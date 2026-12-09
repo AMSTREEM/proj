@@ -367,14 +367,27 @@ function WorkspaceShell() {
   const handleChangeCurrency = (nextCode: CurrencyCode) => {
     const prevCode: CurrencyCode = data.currencyCode ?? 'USD';
     if (prevCode === nextCode) return;
-    const nextFinance = data.finance.map((entry) => ({
-      ...entry,
-      amount: convertCurrencyAmount(entry.amount, prevCode, nextCode),
-    }));
-    const nextClients = data.clients.map((client) => ({
-      ...client,
-      monthlyValue: convertCurrencyAmount(client.monthlyValue, prevCode, nextCode),
-    }));
+    // Always convert from the immutable original amount to prevent rounding drift across repeated switches.
+    const nextFinance = data.finance.map((entry) => {
+      const originalAmount = entry.originalAmount ?? entry.amount;
+      const originalCurrencyCode = entry.originalCurrencyCode ?? prevCode;
+      return {
+        ...entry,
+        originalAmount,
+        originalCurrencyCode,
+        amount: convertCurrencyAmount(originalAmount, originalCurrencyCode, nextCode),
+      };
+    });
+    const nextClients = data.clients.map((client) => {
+      const originalMonthlyValue = client.originalMonthlyValue ?? client.monthlyValue;
+      const originalCurrencyCode = client.originalCurrencyCode ?? prevCode;
+      return {
+        ...client,
+        originalMonthlyValue,
+        originalCurrencyCode,
+        monthlyValue: convertCurrencyAmount(originalMonthlyValue, originalCurrencyCode, nextCode),
+      };
+    });
     setData((prev) => ({
       ...prev,
       currencyCode: nextCode,
@@ -382,7 +395,7 @@ function WorkspaceShell() {
       clients: nextClients,
     }));
     if (uid) syncCurrencyChangeRemote(uid, nextCode, nextFinance, nextClients);
-    showToast(`Display currency switched to ${nextCode}`);
+    showToast(`Display currency switched to ${nextCode}; original values are retained`);
   };
 
   const handleOpenQuickCapture = (tab: QuickCaptureTab) => {
@@ -613,8 +626,14 @@ function WorkspaceShell() {
 
   // Agency OS handlers
   const handleAddClient = (client: AgencyClient) => {
-    setData((prev) => ({ ...prev, clients: [client, ...prev.clients] }));
-    if (uid) upsertClientRemote(uid, client, true);
+    const currency = data.currencyCode ?? 'USD';
+    const normalizedClient = {
+      ...client,
+      originalMonthlyValue: client.originalMonthlyValue ?? client.monthlyValue,
+      originalCurrencyCode: client.originalCurrencyCode ?? currency,
+    };
+    setData((prev) => ({ ...prev, clients: [normalizedClient, ...prev.clients] }));
+    if (uid) upsertClientRemote(uid, normalizedClient, true);
     showToast(`Added prospect "${client.company}"`);
   };
 
@@ -632,17 +651,16 @@ function WorkspaceShell() {
   };
 
   const handleUpdateClient = (clientId: string, patch: Partial<AgencyClient>) => {
-    let updated: AgencyClient | undefined;
-    setData((prev) => ({
-      ...prev,
-      clients: prev.clients.map((c) => {
-        if (c.id !== clientId) return c;
-        updated = { ...c, ...patch };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertClientRemote(uid, updated, false);
-    if (updated) showToast(`Updated "${updated.company}"`);
+    const current = data.clients.find((client) => client.id === clientId);
+    if (!current) return;
+    const updated: AgencyClient = { ...current, ...patch };
+    if (patch.monthlyValue !== undefined && patch.monthlyValue !== current.monthlyValue) {
+      updated.originalMonthlyValue = patch.monthlyValue;
+      updated.originalCurrencyCode = data.currencyCode ?? 'USD';
+    }
+    setData((prev) => ({ ...prev, clients: prev.clients.map((client) => client.id === clientId ? updated : client) }));
+    if (uid) upsertClientRemote(uid, updated, false);
+    showToast(`Updated "${updated.company}"`);
   };
 
   const handleDeleteClient = (clientId: string) => {
@@ -659,23 +677,27 @@ function WorkspaceShell() {
 
   // Finance handlers
   const handleAddFinance = (entry: FinanceEntry) => {
-    setData((prev) => ({ ...prev, finance: [entry, ...prev.finance] }));
-    if (uid) upsertFinanceRemote(uid, entry, true);
+    const normalizedEntry = {
+      ...entry,
+      originalAmount: entry.originalAmount ?? entry.amount,
+      originalCurrencyCode: entry.originalCurrencyCode ?? (data.currencyCode ?? 'USD'),
+    };
+    setData((prev) => ({ ...prev, finance: [normalizedEntry, ...prev.finance] }));
+    if (uid) upsertFinanceRemote(uid, normalizedEntry, true);
     showToast(`Logged "${entry.title}"`);
   };
 
   const handleUpdateFinance = (entryId: string, patch: Partial<FinanceEntry>) => {
-    let updated: FinanceEntry | undefined;
-    setData((prev) => ({
-      ...prev,
-      finance: prev.finance.map((e) => {
-        if (e.id !== entryId) return e;
-        updated = { ...e, ...patch };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertFinanceRemote(uid, updated, false);
-    if (updated) showToast(`Updated "${updated.title}"`);
+    const current = data.finance.find((entry) => entry.id === entryId);
+    if (!current) return;
+    const updated: FinanceEntry = { ...current, ...patch };
+    if (patch.amount !== undefined && patch.amount !== current.amount) {
+      updated.originalAmount = patch.amount;
+      updated.originalCurrencyCode = data.currencyCode ?? 'USD';
+    }
+    setData((prev) => ({ ...prev, finance: prev.finance.map((entry) => entry.id === entryId ? updated : entry) }));
+    if (uid) upsertFinanceRemote(uid, updated, false);
+    showToast(`Updated "${updated.title}"`);
   };
 
   const handleDeleteFinance = (entryId: string) => {
