@@ -75,7 +75,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Strategic Pillars — Flush 1px Hairline Strip */}
-      <Surface aria-label="2027 Strategic Pillars" padding="none" className="overflow-hidden">
+      <Surface aria-label="Strategic Pillars" padding="none" className="overflow-hidden">
         <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
           <SectionHeader
             title={`${currentYear} Strategic Pillars`}
