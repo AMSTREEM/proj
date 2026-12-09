@@ -479,34 +479,24 @@ function WorkspaceShell() {
   };
 
   const handleUpdateHabit = (habitId: string, patch: Partial<HabitItem>) => {
-    let updatedHabit: HabitItem | undefined;
-    setData((prev) => ({
-      ...prev,
-      habits: prev.habits.map((h) => {
-        if (h.id !== habitId) return h;
-        updatedHabit = { ...h, ...patch };
-        return updatedHabit;
-      }),
-    }));
-    if (uid && updatedHabit) upsertHabitRemote(uid, updatedHabit, false);
-    if (updatedHabit) showToast(`Updated habit "${updatedHabit.title}"`);
+    const current = data.habits.find((habit) => habit.id === habitId);
+    if (!current) return;
+    const updatedHabit = { ...current, ...patch };
+    setData((prev) => ({ ...prev, habits: prev.habits.map((habit) => habit.id === habitId ? updatedHabit : habit) }));
+    if (uid) upsertHabitRemote(uid, updatedHabit, false);
+    showToast(`Updated habit "${updatedHabit.title}"`);
   };
 
   const handleToggleHabitDate = (habitId: string, dateIso: string) => {
-    let updatedHabit: HabitItem | undefined;
-    setData((prev) => ({
-      ...prev,
-      habits: prev.habits.map((h) => {
-        if (h.id !== habitId) return h;
-        const exists = h.completedDates.includes(dateIso);
-        const completedDates = exists
-          ? h.completedDates.filter((d) => d !== dateIso)
-          : [...h.completedDates, dateIso];
-        updatedHabit = { ...h, completedDates };
-        return updatedHabit;
-      }),
-    }));
-    if (uid && updatedHabit) upsertHabitRemote(uid, updatedHabit, false);
+    const current = data.habits.find((habit) => habit.id === habitId);
+    if (!current) return;
+    const exists = current.completedDates.includes(dateIso);
+    const completedDates = exists
+      ? current.completedDates.filter((date) => date !== dateIso)
+      : [...current.completedDates, dateIso];
+    const updatedHabit = { ...current, completedDates };
+    setData((prev) => ({ ...prev, habits: prev.habits.map((habit) => habit.id === habitId ? updatedHabit : habit) }));
+    if (uid) upsertHabitRemote(uid, updatedHabit, false);
   };
 
   const handleDeleteHabit = (habitId: string) => {
@@ -529,30 +519,20 @@ function WorkspaceShell() {
   };
 
   const handleUpdateProjectStatus = (projectId: string, status: ProjectStatus) => {
-    let updated: ProjectOrGoal | undefined;
-    setData((prev) => ({
-      ...prev,
-      projects: prev.projects.map((p) => {
-        if (p.id !== projectId) return p;
-        updated = { ...p, status };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertProjectRemote(uid, updated, false);
+    const current = data.projects.find((project) => project.id === projectId);
+    if (!current) return;
+    const updated = { ...current, status };
+    setData((prev) => ({ ...prev, projects: prev.projects.map((project) => project.id === projectId ? updated : project) }));
+    if (uid) upsertProjectRemote(uid, updated, false);
   };
 
   const handleUpdateProject = (projectId: string, patch: Partial<ProjectOrGoal>) => {
-    let updated: ProjectOrGoal | undefined;
-    setData((prev) => ({
-      ...prev,
-      projects: prev.projects.map((p) => {
-        if (p.id !== projectId) return p;
-        updated = { ...p, ...patch };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertProjectRemote(uid, updated, false);
-    if (updated) showToast(`Updated "${updated.title}"`);
+    const current = data.projects.find((project) => project.id === projectId);
+    if (!current) return;
+    const updated = { ...current, ...patch };
+    setData((prev) => ({ ...prev, projects: prev.projects.map((project) => project.id === projectId ? updated : project) }));
+    if (uid) upsertProjectRemote(uid, updated, false);
+    showToast(`Updated "${updated.title}"`);
   };
 
   const handleDeleteProject = (projectId: string) => {
@@ -586,30 +566,20 @@ function WorkspaceShell() {
   };
 
   const handleUpdateCourseGrade = (courseId: string, gradePoints: number, letterGrade: string) => {
-    let updated: StudentCourse | undefined;
-    setData((prev) => ({
-      ...prev,
-      courses: prev.courses.map((c) => {
-        if (c.id !== courseId) return c;
-        updated = { ...c, gradePoints, letterGrade };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertCourseRemote(uid, updated, false);
+    const current = data.courses.find((course) => course.id === courseId);
+    if (!current) return;
+    const updated = { ...current, gradePoints, letterGrade };
+    setData((prev) => ({ ...prev, courses: prev.courses.map((course) => course.id === courseId ? updated : course) }));
+    if (uid) upsertCourseRemote(uid, updated, false);
   };
 
   const handleUpdateCourse = (courseId: string, patch: Partial<StudentCourse>) => {
-    let updated: StudentCourse | undefined;
-    setData((prev) => ({
-      ...prev,
-      courses: prev.courses.map((c) => {
-        if (c.id !== courseId) return c;
-        updated = { ...c, ...patch };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertCourseRemote(uid, updated, false);
-    if (updated) showToast(`Updated course ${updated.code}`);
+    const current = data.courses.find((course) => course.id === courseId);
+    if (!current) return;
+    const updated = { ...current, ...patch };
+    setData((prev) => ({ ...prev, courses: prev.courses.map((course) => course.id === courseId ? updated : course) }));
+    if (uid) upsertCourseRemote(uid, updated, false);
+    showToast(`Updated course ${updated.code}`);
   };
 
   const handleDeleteCourse = (courseId: string) => {
@@ -638,16 +608,11 @@ function WorkspaceShell() {
   };
 
   const handleUpdateClientStage = (clientId: string, stage: ClientStage) => {
-    let updated: AgencyClient | undefined;
-    setData((prev) => ({
-      ...prev,
-      clients: prev.clients.map((c) => {
-        if (c.id !== clientId) return c;
-        updated = { ...c, stage };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertClientRemote(uid, updated, false);
+    const current = data.clients.find((client) => client.id === clientId);
+    if (!current) return;
+    const updated = { ...current, stage };
+    setData((prev) => ({ ...prev, clients: prev.clients.map((client) => client.id === clientId ? updated : client) }));
+    if (uid) upsertClientRemote(uid, updated, false);
   };
 
   const handleUpdateClient = (clientId: string, patch: Partial<AgencyClient>) => {
@@ -720,17 +685,12 @@ function WorkspaceShell() {
   };
 
   const handleUpdateVault = (entryId: string, patch: Partial<VaultEntry>) => {
-    let updated: VaultEntry | undefined;
-    setData((prev) => ({
-      ...prev,
-      vault: prev.vault.map((e) => {
-        if (e.id !== entryId) return e;
-        updated = { ...e, ...patch };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertVaultRemote(uid, updated, false);
-    if (updated) showToast(`Updated "${updated.title}"`);
+    const current = data.vault.find((entry) => entry.id === entryId);
+    if (!current) return;
+    const updated = { ...current, ...patch };
+    setData((prev) => ({ ...prev, vault: prev.vault.map((entry) => entry.id === entryId ? updated : entry) }));
+    if (uid) upsertVaultRemote(uid, updated, false);
+    showToast(`Updated "${updated.title}"`);
   };
 
   const handleDeleteVault = (entryId: string) => {
@@ -746,29 +706,19 @@ function WorkspaceShell() {
   };
 
   const handleToggleFavoriteVault = (entryId: string) => {
-    let updated: VaultEntry | undefined;
-    setData((prev) => ({
-      ...prev,
-      vault: prev.vault.map((e) => {
-        if (e.id !== entryId) return e;
-        updated = { ...e, favorite: !e.favorite };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertVaultRemote(uid, updated, false);
+    const current = data.vault.find((entry) => entry.id === entryId);
+    if (!current) return;
+    const updated = { ...current, favorite: !current.favorite };
+    setData((prev) => ({ ...prev, vault: prev.vault.map((entry) => entry.id === entryId ? updated : entry) }));
+    if (uid) upsertVaultRemote(uid, updated, false);
   };
 
   const handleMoveInboxToVault = (entryId: string, nextKind: VaultKind) => {
-    let updated: VaultEntry | undefined;
-    setData((prev) => ({
-      ...prev,
-      vault: prev.vault.map((e) => {
-        if (e.id !== entryId) return e;
-        updated = { ...e, kind: nextKind, status: 'active' };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertVaultRemote(uid, updated, false);
+    const current = data.vault.find((entry) => entry.id === entryId);
+    if (!current) return;
+    const updated = { ...current, kind: nextKind, status: 'active' as const };
+    setData((prev) => ({ ...prev, vault: prev.vault.map((entry) => entry.id === entryId ? updated : entry) }));
+    if (uid) upsertVaultRemote(uid, updated, false);
     showToast('Filed entry into Knowledge Vault');
   };
 
