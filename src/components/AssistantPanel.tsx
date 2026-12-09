@@ -34,9 +34,9 @@ interface AssistantPanelProps {
   onToggleTask: (taskId: string) => void;
 }
 
-const readContextPreference = () => {
+const readContextPreference = (userId: string | null) => {
   try {
-    const raw = localStorage.getItem('oryn_preferences_v1');
+    const raw = localStorage.getItem(`oryn_preferences_v1:${userId || 'local'}`);
     return raw ? JSON.parse(raw).shareWorkspaceContext === true : false;
   } catch { return false; }
 };
@@ -141,7 +141,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
     setLoading(true);
     try {
       const token = await currentUser.getIdToken();
-      const includeWorkspaceContext = readContextPreference();
+      const includeWorkspaceContext = readContextPreference(userId);
       const response = await fetch('/api/assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -212,7 +212,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
             </header>
 
             <div className="border-b border-[var(--border-subtle)] px-4 py-2 text-[11px] text-[var(--text-muted)]">
-              {readContextPreference()
+              {readContextPreference(userId)
                 ? 'Workspace context sharing is enabled in Settings. Relevant records may be sent with your messages.'
                 : 'General chat only. Enable workspace context in Settings if you want the assistant to use your records.'}
               {' '}Messages are processed by the configured cloud AI provider.
