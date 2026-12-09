@@ -54,6 +54,14 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   React.useEffect(() => {
+    if (!open && recognitionRef.current) {
+      recognitionRef.current.stop();
+      recognitionRef.current = null;
+      setListening(false);
+    }
+  }, [open]);
+
+  React.useEffect(() => {
     if (!userId) {
       setMessages([]);
       setHistoryUserId(null);
