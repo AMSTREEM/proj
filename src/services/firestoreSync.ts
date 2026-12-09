@@ -15,7 +15,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { User } from 'firebase/auth';
-import { auth, db } from '../firebase';
+import { db } from '../firebase';
 import {
   AgencyClient,
   FinanceEntry,
