@@ -27,7 +27,7 @@ import {
   VaultEntry,
   WorkspaceData,
 } from '../types/os';
-import { clampNumber, normalizeEnabledModules, sanitizeMultilineText, sanitizeText, SCHEMA_LIMITS } from '../utils/osLogic';
+import { clampNumber, convertCurrencyAmount, normalizeEnabledModules, sanitizeMultilineText, sanitizeText, SCHEMA_LIMITS } from '../utils/osLogic';
 
 export enum OperationType {
   CREATE = 'create',
@@ -202,6 +202,8 @@ export async function loadOrInitializeUserWorkspace(
     handleFirestoreError(error, OperationType.GET, userDocPath);
   }
 
+  const profileCurrency = (profileData?.currencyCode as CurrencyCode) ?? localFallback.currencyCode ?? 'USD';
+
   if (!profileExists) {
     try {
       await setDoc(userRef, {
@@ -328,6 +330,9 @@ export async function loadOrInitializeUserWorkspace(
       monthlyValue: Number(d.monthlyValue ?? 0),
       originalMonthlyValue: typeof d.originalMonthlyValue === 'number' ? d.originalMonthlyValue : undefined,
       originalCurrencyCode: d.originalCurrencyCode as CurrencyCode | undefined,
+      ...(typeof d.originalMonthlyValue === 'number' && d.originalCurrencyCode
+        ? { monthlyValue: convertCurrencyAmount(d.originalMonthlyValue, d.originalCurrencyCode as CurrencyCode, profileCurrency) }
+        : {}),
       nextAction: String(d.nextAction ?? ''),
       nextActionDate: String(d.nextActionDate ?? ''),
     })),
@@ -338,6 +343,9 @@ export async function loadOrInitializeUserWorkspace(
       amount: Number(d.amount ?? 0),
       originalAmount: typeof d.originalAmount === 'number' ? d.originalAmount : undefined,
       originalCurrencyCode: d.originalCurrencyCode as CurrencyCode | undefined,
+      ...(typeof d.originalAmount === 'number' && d.originalCurrencyCode
+        ? { amount: convertCurrencyAmount(d.originalAmount, d.originalCurrencyCode as CurrencyCode, profileCurrency) }
+        : {}),
       txType: (d.txType as FinanceEntry['txType']) ?? 'expense',
       category: String(d.category ?? 'General'),
       accountName: String(d.accountName ?? 'Main'),
@@ -415,13 +423,6 @@ export async function syncCurrencyChangeRemote(
 ): Promise<void> {
   const path = `users/${uid}`;
   try {
-    const profileBatch = writeBatch(db);
-    profileBatch.update(doc(db, 'users', uid), {
-      currencyCode: sanitizeText(currencyCode, 8),
-      updatedAt: serverTimestamp(),
-    });
-    await profileBatch.commit();
-
     // Keep every write batch below Firestore's 500-operation limit.
     const operations: Array<(batch: WriteBatch) => void> = [];
     for (const entry of finance) {
@@ -445,6 +446,14 @@ export async function syncCurrencyChangeRemote(
       operations.slice(index, index + 400).forEach((operation) => operation(batch));
       await batch.commit();
     }
+
+    // Publish the new workspace currency only after all record conversions succeed.
+    const profileBatch = writeBatch(db);
+    profileBatch.update(doc(db, 'users', uid), {
+      currencyCode: sanitizeText(currencyCode, 8),
+      updatedAt: serverTimestamp(),
+    });
+    await profileBatch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
