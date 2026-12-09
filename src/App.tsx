@@ -1157,7 +1157,10 @@ function WorkspaceShell() {
           onClose={() => setAssistantOpen(false)}
           workspaceData={data}
           isSignedIn={Boolean(user)}
+          userId={user?.uid ?? null}
           onSignIn={handleAuthAction}
+          onAddTask={handleAddTask}
+          onToggleTask={handleToggleTask}
         />
 
         <QuickCaptureModal
