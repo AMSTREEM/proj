@@ -6,7 +6,6 @@ import {
   getDocs,
   limit,
   query,
-  QueryDocumentSnapshot,
   startAfter,
   serverTimestamp,
   setDoc,
@@ -14,6 +13,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+import type { QueryDocumentSnapshot } from 'firebase/firestore';
 import { User } from 'firebase/auth';
 import { db } from '../firebase';
 import {
