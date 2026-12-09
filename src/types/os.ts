@@ -21,7 +21,8 @@ export type WorkspaceView =
   | 'agency'
   | 'finance'
   | 'vault'
-  | 'reset';
+  | 'reset'
+  | 'settings';
 
 export type DomainType = 'life' | 'student' | 'agency';
 export type TaskStatus = 'todo' | 'doing' | 'done';
