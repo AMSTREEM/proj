@@ -28,4 +28,5 @@ The server tries configured providers in order: Gemini, Groq, then OpenRouter. A
 - Workspace context sharing is off by default. Enable it in Settings only if you want workspace records included with assistant prompts.
 - Prompts, tokens and workspace content are not written to server logs.
 - The assistant currently provides advice and dictation-based chat. It cannot create, edit, delete or schedule workspace records. Voice input is transcription only.
-- Chat history is held in the current panel session; durable AI conversation memory is not implemented yet.
+- Assistant chat history is saved locally per Firebase UID in this browser. It is not synchronized across devices or stored in Firestore yet.
+- Supported direct task commands: `add task: ...`, `remind me to ...`, `study session: ...`, and `mark done: ...`. Voice dictation can enter these commands; they execute only after you submit them.
