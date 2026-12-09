@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Database, Eye, Lock, Palette, SlidersHorizontal, Sparkles, Type } from 'lucide-react';
+import { Check, Database, Eye, Lock, Palette, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { CurrencyCode, OptionalModuleId } from '../types/os';
 import { THEME_PRESETS, ThemeVariant } from '../utils/themeTokens';
 import { SUPPORTED_CURRENCIES } from '../utils/osLogic';
@@ -8,9 +8,6 @@ type PreferenceState = {
   reducedMotion: boolean;
   compactDensity: boolean;
   largerText: boolean;
-  weekStartsMonday: boolean;
-  dailyReminder: boolean;
-  taskNotifications: boolean;
 };
 
 const PREFERENCE_KEY = 'oryn_preferences_v1';
@@ -18,9 +15,6 @@ const DEFAULT_PREFERENCES: PreferenceState = {
   reducedMotion: false,
   compactDensity: false,
   largerText: false,
-  weekStartsMonday: true,
-  dailyReminder: false,
-  taskNotifications: true,
 };
 
 interface SettingsViewProps {
@@ -129,7 +123,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <Toggle label="Compact density" description="Reduce vertical spacing across supported views." checked={preferences.compactDensity} onChange={(v) => updatePreference('compactDensity', v)} />
           <Toggle label="Larger text" description="Increase interface text size for readability." checked={preferences.largerText} onChange={(v) => updatePreference('largerText', v)} />
           <Toggle label="Reduce motion" description="Limit non-essential interface animation." checked={preferences.reducedMotion} onChange={(v) => updatePreference('reducedMotion', v)} />
-          <Toggle label="Week starts Monday" description="Use Monday as the first day in planning views." checked={preferences.weekStartsMonday} onChange={(v) => updatePreference('weekStartsMonday', v)} />
         </div>
 
         <div className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
@@ -144,8 +137,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       <section className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
         <div className="flex items-center gap-2"><Eye className="h-4 w-4 text-[var(--accent-primary)]" /><h3 className="font-semibold">Notifications & focus</h3></div>
-        <Toggle label="Daily reminder preference" description="Store your preference for a daily planning reminder. Browser delivery is not configured yet." checked={preferences.dailyReminder} onChange={(v) => updatePreference('dailyReminder', v)} />
-        <Toggle label="Task notification preference" description="Store your preference for task alerts. Push delivery is not configured yet." checked={preferences.taskNotifications} onChange={(v) => updatePreference('taskNotifications', v)} />
+        <p className="text-sm">Notification delivery is not configured in this repository yet. No inactive notification switches are presented.</p>
       </section>
 
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
