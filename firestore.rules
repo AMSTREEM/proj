@@ -42,9 +42,10 @@ service cloud.firestore {
     }
 
     function isValidStringList(listVal, maxItems) {
+      // join() fails closed for non-string list members; bound the total payload as well.
       return listVal is list
         && listVal.size() <= maxItems
-        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 160));
+        && listVal.join('').size() <= maxItems * 160;
     }
 
     // Entity validation blueprints
