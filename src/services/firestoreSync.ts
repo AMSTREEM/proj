@@ -572,7 +572,7 @@ export async function replaceWorkspaceRemote(uid: string, nextData: WorkspaceDat
     const subNames = ['tasks', 'habits', 'projects', 'courses', 'clients', 'finance', 'vault'] as const;
     // Firestore batches are limited to 500 writes. Delete in bounded, paginated batches.
     for (const subName of subNames) {
-      let cursor: (typeof import('firebase/firestore'))['QueryDocumentSnapshot'] | undefined;
+      let cursor: QueryDocumentSnapshot | undefined;
       while (true) {
         const baseQuery = query(collection(db, 'users', uid, subName), where('ownerId', '==', uid), limit(400));
         const pageQuery = cursor ? query(baseQuery, startAfter(cursor)) : baseQuery;
