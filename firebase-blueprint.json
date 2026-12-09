@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "UserWorkspaceProfile": {
+      "title": "UserWorkspaceProfile",
+      "description": "Private user workspace profile, preferences, and weekly reset state.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "theme": { "type": "string", "enum": ["dark", "light"], "maxLength": 16 },
+        "gpaScale": { "type": "string", "enum": ["4.0", "5.0_ph"], "maxLength": 16 },
+        "studyStreak": { "type": "number" },
+        "weeklyResetDoneIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "theme", "gpaScale", "studyStreak", "weeklyResetDoneIds", "createdAt", "updatedAt"]
+    },
+    "TaskItem": {
+      "title": "TaskItem",
+      "description": "Unified GTD task, Student assignment/exam, or Agency deliverable.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "domain": { "type": "string", "enum": ["life", "student", "agency"], "maxLength": 24 },
+        "status": { "type": "string", "enum": ["todo", "doing", "done"], "maxLength": 24 },
+        "priority": { "type": "string", "enum": ["now", "high", "normal", "quick"], "maxLength": 24 },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "areaId": { "type": "string", "maxLength": 64 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "isExam": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "domain", "status", "priority", "dueDate", "areaId", "isExam", "createdAt", "updatedAt"]
+    },
+    "HabitItem": {
+      "title": "HabitItem",
+      "description": "Daily habit tracked in the monthly STACK matrix.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 48 },
+        "polarity": { "type": "string", "enum": ["good", "bad"], "maxLength": 16 },
+        "targetDaysPerMonth": { "type": "number" },
+        "completedDates": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "category", "polarity", "targetDaysPerMonth", "completedDates", "createdAt", "updatedAt"]
+    },
+    "ProjectOrGoal": {
+      "title": "ProjectOrGoal",
+      "description": "PARA project, 2027 quarterly goal, or milestone.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["project", "goal", "milestone"], "maxLength": 24 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "domain": { "type": "string", "enum": ["life", "student", "agency"], "maxLength": 24 },
+        "areaId": { "type": "string", "maxLength": 64 },
+        "quarter": { "type": "string", "enum": ["Q1", "Q2", "Q3", "Q4", "2027"], "maxLength": 16 },
+        "status": { "type": "string", "enum": ["not_started", "in_progress", "on_hold", "completed"], "maxLength": 24 },
+        "actionSteps": { "type": "array" },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "kind", "title", "domain", "areaId", "quarter", "status", "actionSteps", "dueDate", "createdAt", "updatedAt"]
+    },
+    "StudentCourse": {
+      "title": "StudentCourse",
+      "description": "Academic course in Student OS.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "instructor": { "type": "string", "maxLength": 120 },
+        "schedule": { "type": "string", "maxLength": 120 },
+        "credits": { "type": "number" },
+        "gradePoints": { "type": "number" },
+        "letterGrade": { "type": "string", "maxLength": 12 },
+        "semester": { "type": "string", "maxLength": 48 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "name", "instructor", "schedule", "credits", "gradePoints", "letterGrade", "semester", "createdAt", "updatedAt"]
+    },
+    "AgencyClient": {
+      "title": "AgencyClient",
+      "description": "Agency client lead or active retainer in Agency OS.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "company": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "serviceType": { "type": "string", "maxLength": 100 },
+        "stage": { "type": "string", "enum": ["lead", "discovery", "proposal", "active", "completed"], "maxLength": 24 },
+        "monthlyValue": { "type": "number" },
+        "nextAction": { "type": "string", "maxLength": 200 },
+        "nextActionDate": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "company", "serviceType", "stage", "monthlyValue", "nextAction", "nextActionDate", "createdAt", "updatedAt"]
+    },
+    "FinanceEntry": {
+      "title": "FinanceEntry",
+      "description": "Financial account, income/expense transaction, or subscription.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entryType": { "type": "string", "enum": ["account", "transaction", "subscription"], "maxLength": 24 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "amount": { "type": "number" },
+        "txType": { "type": "string", "enum": ["income", "expense", "balance"], "maxLength": 24 },
+        "category": { "type": "string", "maxLength": 64 },
+        "accountName": { "type": "string", "maxLength": 64 },
+        "date": { "type": "string", "maxLength": 32 },
+        "cadence": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "entryType", "title", "amount", "txType", "category", "accountName", "date", "createdAt", "updatedAt"]
+    },
+    "VaultEntry": {
+      "title": "VaultEntry",
+      "description": "Inbox capture, note, resource, idea, book log, journal entry, or health log.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["inbox", "note", "resource", "idea", "book", "journal", "health"], "maxLength": 24 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "body": { "type": "string", "maxLength": 4000 },
+        "topic": { "type": "string", "maxLength": 64 },
+        "url": { "type": "string", "maxLength": 500 },
+        "areaId": { "type": "string", "maxLength": 64 },
+        "favorite": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["to_review", "active", "archived"], "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "kind", "title", "body", "topic", "areaId", "favorite", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspaceProfile" },
+      "description": "Private user profile and workspace preferences."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/TaskItem" },
+      "description": "User tasks across Life, Student OS, and Agency OS."
+    },
+    "/users/{userId}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/HabitItem" },
+      "description": "User daily habits and monthly STACK checkoff dates."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ProjectOrGoal" },
+      "description": "User PARA projects, quarterly goals, and milestones."
+    },
+    "/users/{userId}/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/StudentCourse" },
+      "description": "User academic courses and grades."
+    },
+    "/users/{userId}/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/AgencyClient" },
+      "description": "User agency CRM leads and active retainers."
+    },
+    "/users/{userId}/finance/{entryId}": {
+      "schema": { "$ref": "#/entities/FinanceEntry" },
+      "description": "User accounts, transactions, and recurring subscriptions."
+    },
+    "/users/{userId}/vault/{noteId}": {
+      "schema": { "$ref": "#/entities/VaultEntry" },
+      "description": "User inbox items, notes, resources, reading logs, journals, and health logs."
+    }
+  }
+}

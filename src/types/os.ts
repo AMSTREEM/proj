@@ -1,0 +1,149 @@
+export type ThemeMode = 'dark' | 'light';
+export type GpaScale = '4.0' | '5.0_ph';
+export type CurrencyCode =
+  | 'USD'
+  | 'NGN'
+  | 'GBP'
+  | 'EUR'
+  | 'CAD'
+  | 'GHS'
+  | 'KES'
+  | 'ZAR'
+  | 'INR'
+  | 'JPY';
+
+export type WorkspaceView =
+  | 'command'
+  | 'inbox'
+  | 'projects'
+  | 'habits'
+  | 'student'
+  | 'agency'
+  | 'finance'
+  | 'vault'
+  | 'reset';
+
+export type DomainType = 'life' | 'student' | 'agency';
+export type TaskStatus = 'todo' | 'doing' | 'done';
+export type TaskPriority = 'now' | 'high' | 'normal' | 'quick';
+
+export interface TaskItem {
+  id: string;
+  title: string;
+  domain: DomainType;
+  status: TaskStatus;
+  priority: TaskPriority;
+  dueDate: string; // YYYY-MM-DD
+  areaId: string;
+  projectId?: string;
+  courseId?: string;
+  clientId?: string;
+  isExam: boolean;
+}
+
+export type HabitPolarity = 'good' | 'bad';
+
+export interface HabitItem {
+  id: string;
+  title: string;
+  category: string;
+  polarity: HabitPolarity;
+  targetDaysPerMonth: number;
+  completedDates: string[]; // YYYY-MM-DD[]
+}
+
+export type ProjectKind = 'project' | 'goal' | 'milestone';
+export type ProjectQuarter = 'Q1' | 'Q2' | 'Q3' | 'Q4' | '2027';
+export type ProjectStatus = 'not_started' | 'in_progress' | 'on_hold' | 'completed';
+
+export interface ProjectOrGoal {
+  id: string;
+  kind: ProjectKind;
+  title: string;
+  domain: DomainType;
+  areaId: string;
+  quarter: ProjectQuarter;
+  status: ProjectStatus;
+  actionSteps: string[];
+  dueDate: string;
+}
+
+export interface StudentCourse {
+  id: string;
+  code: string;
+  name: string;
+  instructor: string;
+  schedule: string;
+  credits: number;
+  gradePoints: number;
+  letterGrade: string;
+  semester: string;
+}
+
+export type ClientStage = 'lead' | 'discovery' | 'proposal' | 'active' | 'completed';
+
+export interface AgencyClient {
+  id: string;
+  name: string;
+  company: string;
+  serviceType: string;
+  stage: ClientStage;
+  monthlyValue: number;
+  nextAction: string;
+  nextActionDate: string;
+}
+
+export type FinanceEntryType = 'account' | 'transaction' | 'subscription';
+export type FinanceTxType = 'income' | 'expense' | 'balance';
+
+export interface FinanceEntry {
+  id: string;
+  entryType: FinanceEntryType;
+  title: string;
+  amount: number;
+  txType: FinanceTxType;
+  category: string;
+  accountName: string;
+  date: string;
+  cadence?: string;
+}
+
+export type VaultKind = 'inbox' | 'note' | 'resource' | 'idea' | 'book' | 'journal' | 'health';
+export type VaultStatus = 'to_review' | 'active' | 'archived';
+
+export interface VaultEntry {
+  id: string;
+  kind: VaultKind;
+  title: string;
+  body: string;
+  topic: string;
+  url?: string;
+  areaId: string;
+  favorite: boolean;
+  status: VaultStatus;
+  createdDate: string;
+}
+
+export interface LifeArea {
+  id: string;
+  name: string;
+  domain: DomainType;
+  description: string;
+  subfolders: string[];
+}
+
+export interface WorkspaceData {
+  displayName: string;
+  theme: ThemeMode;
+  currencyCode?: CurrencyCode;
+  gpaScale: GpaScale;
+  studyStreak: number;
+  weeklyResetDoneIds: string[];
+  tasks: TaskItem[];
+  habits: HabitItem[];
+  projects: ProjectOrGoal[];
+  courses: StudentCourse[];
+  clients: AgencyClient[];
+  finance: FinanceEntry[];
+  vault: VaultEntry[];
+}

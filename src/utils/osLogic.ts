@@ -1,0 +1,830 @@
+import {
+  AgencyClient,
+  CurrencyCode,
+  FinanceEntry,
+  GpaScale,
+  HabitItem,
+  ProjectOrGoal,
+  StudentCourse,
+  TaskItem,
+  VaultEntry,
+  WorkspaceData,
+} from '../types/os';
+
+export interface CurrencyMeta {
+  code: CurrencyCode;
+  symbol: string;
+  name: string;
+  rateFromUsd: number;
+}
+
+export const SUPPORTED_CURRENCIES: CurrencyMeta[] = [
+  { code: 'USD', symbol: '$', name: 'US Dollar', rateFromUsd: 1 },
+  { code: 'NGN', symbol: '₦', name: 'Nigerian Naira', rateFromUsd: 1550 },
+  { code: 'GBP', symbol: '£', name: 'British Pound', rateFromUsd: 0.79 },
+  { code: 'EUR', symbol: '€', name: 'Euro', rateFromUsd: 0.92 },
+  { code: 'CAD', symbol: 'C$', name: 'Canadian Dollar', rateFromUsd: 1.38 },
+  { code: 'GHS', symbol: '₵', name: 'Ghanaian Cedi', rateFromUsd: 15.5 },
+  { code: 'KES', symbol: 'KSh ', name: 'Kenyan Shilling', rateFromUsd: 129 },
+  { code: 'ZAR', symbol: 'R', name: 'South African Rand', rateFromUsd: 18.1 },
+  { code: 'INR', symbol: '₹', name: 'Indian Rupee', rateFromUsd: 84.5 },
+  { code: 'JPY', symbol: '¥', name: 'Japanese Yen', rateFromUsd: 151 },
+];
+
+export function getCurrencyMeta(code?: CurrencyCode): CurrencyMeta {
+  return SUPPORTED_CURRENCIES.find((c) => c.code === code) ?? SUPPORTED_CURRENCIES[0];
+}
+
+export function formatCurrency(
+  amount: number,
+  code: CurrencyCode = 'USD',
+  options?: { compact?: boolean; signed?: boolean },
+): string {
+  const meta = getCurrencyMeta(code);
+  const safeVal = Number.isFinite(amount) ? amount : 0;
+  const abs = Math.abs(safeVal);
+  const prefix =
+    safeVal < 0 ? '-' : options?.signed && safeVal > 0 ? '+' : '';
+
+  if (options?.compact) {
+    if (abs >= 1_000_000) {
+      return `${prefix}${meta.symbol}${(abs / 1_000_000).toFixed(1)}M`;
+    }
+    if (abs >= 1_000) {
+      return `${prefix}${meta.symbol}${(abs / 1_000).toFixed(1)}k`;
+    }
+  }
+
+  return `${prefix}${meta.symbol}${Math.round(abs).toLocaleString('en-US')}`;
+}
+
+export function convertCurrencyAmount(
+  amount: number,
+  from: CurrencyCode = 'USD',
+  to: CurrencyCode = 'USD',
+): number {
+  if (from === to || !Number.isFinite(amount)) return amount;
+  const fromRate = getCurrencyMeta(from).rateFromUsd;
+  const toRate = getCurrencyMeta(to).rateFromUsd;
+  return Math.round((amount / fromRate) * toRate);
+}
+
+export const SCHEMA_LIMITS = {
+  titleMax: 180,
+  taskTitleMax: 200,
+  habitTitleMax: 140,
+  bodyMax: 4000,
+  shortMax: 64,
+  mediumMax: 128,
+  urlMax: 500,
+  completedDatesMax: 62,
+  actionStepsMax: 15,
+  weeklyResetMax: 20,
+} as const;
+
+export function sanitizeText(value: string, maxLength: number): string {
+  return value.replace(/\s+/g, ' ').trim().slice(0, maxLength);
+}
+
+export function sanitizeMultilineText(value: string, maxLength: number): string {
+  return value.trim().slice(0, maxLength);
+}
+
+export function clampNumber(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, value));
+}
+
+export function makeSafeId(prefix: string): string {
+  const randomPart = Math.random().toString(36).slice(2, 8);
+  return `${prefix}_${Date.now().toString(36)}_${randomPart}`;
+}
+
+export function toLocalIsoDate(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function addDaysIso(baseIso: string, offsetDays: number): string {
+  const [y, m, d] = baseIso.split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, (d || 1) + offsetDays);
+  return toLocalIsoDate(dt);
+}
+
+export function getMonthDaysIso(year: number, monthIndexZeroBased: number): string[] {
+  const daysInMonth = new Date(year, monthIndexZeroBased + 1, 0).getDate();
+  const list: string[] = [];
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const mm = String(monthIndexZeroBased + 1).padStart(2, '0');
+    const dd = String(day).padStart(2, '0');
+    list.push(`${year}-${mm}-${dd}`);
+  }
+  return list;
+}
+
+export function getWeekDaysIso(anchorIso: string): { iso: string; label: string; dayNum: string }[] {
+  const [y, m, d] = anchorIso.split('-').map(Number);
+  const anchor = new Date(y, (m || 1) - 1, d || 1);
+  const dayOfWeek = anchor.getDay(); // 0=Sun..6=Sat
+  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  return labels.map((label, idx) => {
+    const dt = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + mondayOffset + idx);
+    return {
+      iso: toLocalIsoDate(dt),
+      label,
+      dayNum: String(dt.getDate()),
+    };
+  });
+}
+
+export interface DailyProgressSummary {
+  tasksTotalToday: number;
+  tasksCompletedToday: number;
+  habitsTotal: number;
+  habitsCompletedToday: number;
+  overallPercent: number;
+}
+
+export function calculateDailyProgress(
+  tasks: TaskItem[],
+  habits: HabitItem[],
+  todayIso: string,
+): DailyProgressSummary {
+  const todayTasks = tasks.filter((t) => t.dueDate === todayIso || (t.status !== 'done' && t.priority === 'now'));
+  const tasksTotalToday = todayTasks.length;
+  const tasksCompletedToday = todayTasks.filter((t) => t.status === 'done').length;
+
+  const goodHabits = habits.filter((h) => h.polarity === 'good');
+  const habitsTotal = goodHabits.length;
+  const habitsCompletedToday = goodHabits.filter((h) => h.completedDates.includes(todayIso)).length;
+
+  const totalItems = tasksTotalToday + habitsTotal;
+  const completedItems = tasksCompletedToday + habitsCompletedToday;
+  const overallPercent = totalItems === 0 ? 0 : Math.round((completedItems / totalItems) * 100);
+
+  return {
+    tasksTotalToday,
+    tasksCompletedToday,
+    habitsTotal,
+    habitsCompletedToday,
+    overallPercent,
+  };
+}
+
+export interface HabitCategoryMetric {
+  category: string;
+  completed: number;
+  target: number;
+  percent: number;
+}
+
+export interface HabitStatsSummary {
+  totalCheckoffs: number;
+  overallPercent: number;
+  dailyCounts: { iso: string; day: number; count: number; percent: number }[];
+  byCategory: HabitCategoryMetric[];
+  bestStreak: number;
+}
+
+export function computeHabitStreak(completedDates: string[], anchorIso: string): number {
+  const dateSet = new Set(completedDates);
+  let streak = 0;
+  let cursor = anchorIso;
+  if (!dateSet.has(cursor)) {
+    const yesterday = addDaysIso(anchorIso, -1);
+    if (!dateSet.has(yesterday)) return 0;
+    cursor = yesterday;
+  }
+  while (dateSet.has(cursor) && streak < 365) {
+    streak += 1;
+    cursor = addDaysIso(cursor, -1);
+  }
+  return streak;
+}
+
+export function calculateHabitStats(
+  habits: HabitItem[],
+  monthDays: string[],
+  anchorIso: string,
+): HabitStatsSummary {
+  const goodHabits = habits.filter((h) => h.polarity === 'good');
+  const monthSet = new Set(monthDays);
+  const elapsedDays = monthDays.filter((d) => d <= anchorIso);
+  const activeDayCount = Math.max(1, elapsedDays.length);
+
+  let totalCheckoffs = 0;
+  let bestStreak = 0;
+
+  for (const h of goodHabits) {
+    const inMonth = h.completedDates.filter((d) => monthSet.has(d)).length;
+    totalCheckoffs += inMonth;
+    const streak = computeHabitStreak(h.completedDates, anchorIso);
+    if (streak > bestStreak) bestStreak = streak;
+  }
+
+  const maxPossible = goodHabits.length * activeDayCount;
+  const overallPercent = maxPossible === 0 ? 0 : Math.min(100, Math.round((totalCheckoffs / maxPossible) * 100));
+
+  const dailyCounts = monthDays.map((iso, index) => {
+    const count = goodHabits.filter((h) => h.completedDates.includes(iso)).length;
+    const percent = goodHabits.length === 0 ? 0 : Math.round((count / goodHabits.length) * 100);
+    return { iso, day: index + 1, count, percent };
+  });
+
+  const categoryMap = new Map<string, { completed: number; target: number }>();
+  for (const h of goodHabits) {
+    const prev = categoryMap.get(h.category) ?? { completed: 0, target: 0 };
+    const inMonth = h.completedDates.filter((d) => monthSet.has(d)).length;
+    categoryMap.set(h.category, {
+      completed: prev.completed + inMonth,
+      target: prev.target + Math.min(h.targetDaysPerMonth, activeDayCount),
+    });
+  }
+
+  const byCategory: HabitCategoryMetric[] = Array.from(categoryMap.entries()).map(([category, vals]) => ({
+    category,
+    completed: vals.completed,
+    target: Math.max(1, vals.target),
+    percent: Math.min(100, Math.round((vals.completed / Math.max(1, vals.target)) * 100)),
+  }));
+
+  return {
+    totalCheckoffs,
+    overallPercent,
+    dailyCounts,
+    byCategory,
+    bestStreak,
+  };
+}
+
+export interface GpaSummary {
+  gpa: number;
+  totalCredits: number;
+  standingLabel: string;
+}
+
+export function calculateGPA(courses: StudentCourse[], scale: GpaScale): GpaSummary {
+  if (courses.length === 0) {
+    return { gpa: 0, totalCredits: 0, standingLabel: 'No courses added' };
+  }
+  let weightedSum = 0;
+  let totalCredits = 0;
+  for (const course of courses) {
+    const credits = Math.max(0, course.credits);
+    weightedSum += course.gradePoints * credits;
+    totalCredits += credits;
+  }
+  if (totalCredits === 0) {
+    return { gpa: 0, totalCredits: 0, standingLabel: 'No credits' };
+  }
+  const gpa = Number((weightedSum / totalCredits).toFixed(2));
+  let standingLabel = 'Good Standing';
+  if (scale === '4.0') {
+    if (gpa >= 3.7) standingLabel = "Dean's List Honors";
+    else if (gpa >= 3.3) standingLabel = 'High Merit';
+    else if (gpa < 2.0) standingLabel = 'Academic Focus Needed';
+  } else {
+    // 5.0_ph where 1.00 is highest, 3.00 passing
+    if (gpa <= 1.45) standingLabel = 'Summa / University Scholar';
+    else if (gpa <= 1.75) standingLabel = "Dean's List Honors";
+    else if (gpa > 3.0) standingLabel = 'Academic Focus Needed';
+  }
+  return { gpa, totalCredits, standingLabel };
+}
+
+export interface FinanceSummary {
+  totalBalance: number;
+  monthlyIncome: number;
+  monthlyExpense: number;
+  monthlyNet: number;
+  monthlySubscriptions: number;
+  expenseByCategory: { category: string; amount: number; percent: number }[];
+  incomeByCategory: { category: string; amount: number; percent: number }[];
+}
+
+export function calculateFinanceSummary(entries: FinanceEntry[], monthPrefix: string): FinanceSummary {
+  const accounts = entries.filter((e) => e.entryType === 'account');
+  const transactions = entries.filter((e) => e.entryType === 'transaction');
+  const subscriptions = entries.filter((e) => e.entryType === 'subscription');
+
+  const startingAccountsBalance = accounts.reduce((acc, item) => acc + item.amount, 0);
+
+  let monthlyIncome = 0;
+  let monthlyExpense = 0;
+  let allTimeDelta = 0;
+
+  const expCat = new Map<string, number>();
+  const incCat = new Map<string, number>();
+
+  for (const tx of transactions) {
+    if (tx.txType === 'income') {
+      allTimeDelta += tx.amount;
+      if (tx.date.startsWith(monthPrefix)) {
+        monthlyIncome += tx.amount;
+        incCat.set(tx.category, (incCat.get(tx.category) ?? 0) + tx.amount);
+      }
+    } else if (tx.txType === 'expense') {
+      allTimeDelta -= tx.amount;
+      if (tx.date.startsWith(monthPrefix)) {
+        monthlyExpense += tx.amount;
+        expCat.set(tx.category, (expCat.get(tx.category) ?? 0) + tx.amount);
+      }
+    }
+  }
+
+  const monthlySubscriptions = subscriptions.reduce((sum, sub) => {
+    const monthlyEquivalent = sub.cadence === 'yearly' ? sub.amount / 12 : sub.amount;
+    return sum + monthlyEquivalent;
+  }, 0);
+
+  const buildBreakdown = (map: Map<string, number>, total: number) =>
+    Array.from(map.entries())
+      .map(([category, amount]) => ({
+        category,
+        amount: Math.round(amount * 100) / 100,
+        percent: total <= 0 ? 0 : Math.round((amount / total) * 100),
+      }))
+      .sort((a, b) => b.amount - a.amount);
+
+  return {
+    totalBalance: Math.round((startingAccountsBalance + allTimeDelta) * 100) / 100,
+    monthlyIncome: Math.round(monthlyIncome * 100) / 100,
+    monthlyExpense: Math.round(monthlyExpense * 100) / 100,
+    monthlyNet: Math.round((monthlyIncome - monthlyExpense) * 100) / 100,
+    monthlySubscriptions: Math.round(monthlySubscriptions * 100) / 100,
+    expenseByCategory: buildBreakdown(expCat, monthlyExpense),
+    incomeByCategory: buildBreakdown(incCat, monthlyIncome),
+  };
+}
+
+export function calculateProjectProgress(project: ProjectOrGoal, tasks: TaskItem[]): number {
+  if (project.status === 'completed') return 100;
+  const linked = tasks.filter((t) => t.projectId === project.id);
+  if (linked.length === 0) {
+    if (project.status === 'in_progress') return 35;
+    if (project.status === 'on_hold') return 15;
+    return 0;
+  }
+  const doneCount = linked.filter((t) => t.status === 'done').length;
+  return Math.round((doneCount / linked.length) * 100);
+}
+
+export interface AgencyMetricsSummary {
+  activeRetainers: number;
+  monthlyRecurringRevenue: number;
+  pipelineValue: number;
+  leadsCount: number;
+}
+
+export function calculateAgencyMetrics(clients: AgencyClient[]): AgencyMetricsSummary {
+  const active = clients.filter((c) => c.stage === 'active');
+  const pipeline = clients.filter((c) => c.stage === 'lead' || c.stage === 'discovery' || c.stage === 'proposal');
+  return {
+    activeRetainers: active.length,
+    monthlyRecurringRevenue: active.reduce((sum, c) => sum + c.monthlyValue, 0),
+    pipelineValue: pipeline.reduce((sum, c) => sum + c.monthlyValue, 0),
+    leadsCount: pipeline.length,
+  };
+}
+
+export function calculateAreaSummary(
+  areaId: string,
+  projects: ProjectOrGoal[],
+  tasks: TaskItem[],
+): { goals: number; projects: number; openTasks: number } {
+  const areaProjects = projects.filter((p) => p.areaId === areaId);
+  const goals = areaProjects.filter((p) => p.kind === 'goal' || p.kind === 'milestone').length;
+  const projCount = areaProjects.filter((p) => p.kind === 'project').length;
+  const openTasks = tasks.filter((t) => t.areaId === areaId && t.status !== 'done').length;
+  return { goals, projects: projCount, openTasks };
+}
+
+export function rescheduleTaskInList(
+  tasks: TaskItem[],
+  taskId: string,
+  nextDueDate: string,
+): { nextTasks: TaskItem[]; updatedTask?: TaskItem; previousDueDate?: string } {
+  let updatedTask: TaskItem | undefined;
+  let previousDueDate: string | undefined;
+  const cleanDate = sanitizeText(nextDueDate, 32);
+  if (!cleanDate) return { nextTasks: tasks };
+
+  const nextTasks = tasks.map((t) => {
+    if (t.id !== taskId) return t;
+    if (t.dueDate === cleanDate) return t;
+    previousDueDate = t.dueDate;
+    updatedTask = { ...t, dueDate: cleanDate };
+    return updatedTask;
+  });
+  return { nextTasks, updatedTask, previousDueDate };
+}
+
+export function createBlankWorkspaceData(options?: {
+  displayName?: string;
+  theme?: 'dark' | 'light';
+  currencyCode?: CurrencyCode;
+  gpaScale?: GpaScale;
+}): WorkspaceData {
+  return {
+    displayName: sanitizeText(options?.displayName || 'Workspace Owner', 120) || 'Workspace Owner',
+    theme: options?.theme ?? 'dark',
+    currencyCode: options?.currencyCode ?? 'USD',
+    gpaScale: options?.gpaScale ?? '4.0',
+    studyStreak: 0,
+    weeklyResetDoneIds: [],
+    tasks: [],
+    habits: [],
+    projects: [],
+    courses: [],
+    clients: [],
+    finance: [],
+    vault: [],
+  };
+}
+
+export function validateImportedWorkspace(raw: unknown): WorkspaceData | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const candidate = raw as Record<string, unknown>;
+  if (
+    !Array.isArray(candidate.tasks) ||
+    !Array.isArray(candidate.habits) ||
+    !Array.isArray(candidate.projects) ||
+    !Array.isArray(candidate.courses) ||
+    !Array.isArray(candidate.clients) ||
+    !Array.isArray(candidate.finance) ||
+    !Array.isArray(candidate.vault)
+  ) {
+    return null;
+  }
+
+  const validCurrency = SUPPORTED_CURRENCIES.some((c) => c.code === candidate.currencyCode)
+    ? (candidate.currencyCode as CurrencyCode)
+    : 'USD';
+
+  return {
+    displayName:
+      typeof candidate.displayName === 'string' && candidate.displayName.trim()
+        ? sanitizeText(candidate.displayName, 120)
+        : 'Workspace Owner',
+    theme: candidate.theme === 'light' ? 'light' : 'dark',
+    currencyCode: validCurrency,
+    gpaScale: candidate.gpaScale === '5.0_ph' ? '5.0_ph' : '4.0',
+    studyStreak: clampNumber(Number(candidate.studyStreak ?? 0), 0, 5000),
+    weeklyResetDoneIds: Array.isArray(candidate.weeklyResetDoneIds)
+      ? candidate.weeklyResetDoneIds
+          .filter((id): id is string => typeof id === 'string')
+          .slice(0, SCHEMA_LIMITS.weeklyResetMax)
+      : [],
+    tasks: candidate.tasks as TaskItem[],
+    habits: candidate.habits as HabitItem[],
+    projects: candidate.projects as ProjectOrGoal[],
+    courses: candidate.courses as StudentCourse[],
+    clients: candidate.clients as AgencyClient[],
+    finance: candidate.finance as FinanceEntry[],
+    vault: candidate.vault as VaultEntry[],
+  };
+}
+
+// ============================================================================
+// SURGICAL TELEMETRY INSTRUMENTS — PURE TESTABLE GEOMETRY & STATE LOGIC
+// ============================================================================
+
+export type ConstellationDomain = 'life' | 'student' | 'agency';
+
+export interface ConstellationAnchor {
+  domain: ConstellationDomain;
+  label: string;
+  x: number;
+  y: number;
+  openTasks: number;
+  projectCount: number;
+  goalCount: number;
+}
+
+export interface ConstellationNode {
+  id: string;
+  title: string;
+  kind: 'goal' | 'project' | 'task';
+  domain: ConstellationDomain;
+  x: number;
+  y: number;
+  radius: number;
+  done: boolean;
+  meta: string;
+}
+
+export interface ConstellationEdge {
+  id: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  domain: ConstellationDomain;
+}
+
+export interface ConstellationGraph {
+  width: number;
+  height: number;
+  anchors: ConstellationAnchor[];
+  nodes: ConstellationNode[];
+  edges: ConstellationEdge[];
+}
+
+function deterministicHash(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+export function buildConstellationGraph(
+  projects: ProjectOrGoal[],
+  tasks: TaskItem[],
+): ConstellationGraph {
+  const width = 360;
+  const height = 220;
+
+  const anchorCoords: Record<ConstellationDomain, { label: string; x: number; y: number }> = {
+    life: { label: 'PERSONAL', x: 76, y: 146 },
+    student: { label: 'ACADEMICS', x: 180, y: 54 },
+    agency: { label: 'AGENCY', x: 284, y: 146 },
+  };
+
+  const anchors: ConstellationAnchor[] = (['life', 'student', 'agency'] as ConstellationDomain[]).map(
+    (domain) => {
+      const domProjects = projects.filter((p) => p.domain === domain);
+      const openTasks = tasks.filter((t) => t.domain === domain && t.status !== 'done').length;
+      return {
+        domain,
+        label: anchorCoords[domain].label,
+        x: anchorCoords[domain].x,
+        y: anchorCoords[domain].y,
+        openTasks,
+        projectCount: domProjects.filter((p) => p.kind === 'project').length,
+        goalCount: domProjects.filter((p) => p.kind === 'goal' || p.kind === 'milestone').length,
+      };
+    },
+  );
+
+  const nodes: ConstellationNode[] = [];
+  const edges: ConstellationEdge[] = [];
+  const projectPositions = new Map<string, { x: number; y: number }>();
+
+  // Plot Projects and Goals around their domain anchor
+  (['life', 'student', 'agency'] as ConstellationDomain[]).forEach((domain) => {
+    const anchor = anchorCoords[domain];
+    const domItems = projects.filter((p) => p.domain === domain).slice(0, 10);
+    domItems.forEach((proj, idx) => {
+      const isGoal = proj.kind === 'goal' || proj.kind === 'milestone';
+      const baseAngle = domain === 'student' ? Math.PI * 0.5 : domain === 'life' ? Math.PI * 1.15 : -Math.PI * 0.15;
+      const spread = ((idx - (domItems.length - 1) / 2) * 0.62) + ((deterministicHash(proj.id) % 100) / 500 - 0.1);
+      const angle = baseAngle + spread;
+      const dist = isGoal ? 34 + (idx % 2) * 10 : 46 + (idx % 3) * 8;
+      const x = clampNumber(Math.round(anchor.x + Math.cos(angle) * dist), 18, width - 18);
+      const y = clampNumber(Math.round(anchor.y + Math.sin(angle) * dist), 22, height - 22);
+
+      projectPositions.set(proj.id, { x, y });
+      nodes.push({
+        id: proj.id,
+        title: proj.title,
+        kind: isGoal ? 'goal' : 'project',
+        domain,
+        x,
+        y,
+        radius: isGoal ? 4 : 2.5,
+        done: proj.status === 'completed',
+        meta: `${proj.quarter} · ${isGoal ? 'Goal' : 'Project'}`,
+      });
+      edges.push({
+        id: `edge-${domain}-${proj.id}`,
+        x1: anchor.x,
+        y1: anchor.y,
+        x2: x,
+        y2: y,
+        domain,
+      });
+    });
+  });
+
+  // Plot Tasks linked to projects or directly orbiting domain anchors
+  (['life', 'student', 'agency'] as ConstellationDomain[]).forEach((domain) => {
+    const anchor = anchorCoords[domain];
+    const domTasks = tasks.filter((t) => t.domain === domain).slice(0, 14);
+    domTasks.forEach((task, idx) => {
+      const parentPos = task.projectId ? projectPositions.get(task.projectId) : undefined;
+      const origin = parentPos ?? anchor;
+      const h = deterministicHash(task.id);
+      const angle = ((idx * 137.5 + (h % 60)) * Math.PI) / 180;
+      const dist = parentPos ? 16 + (idx % 3) * 6 : 24 + (idx % 4) * 9;
+      const x = clampNumber(Math.round(origin.x + Math.cos(angle) * dist), 14, width - 14);
+      const y = clampNumber(Math.round(origin.y + Math.sin(angle) * dist), 16, height - 16);
+
+      nodes.push({
+        id: task.id,
+        title: task.title,
+        kind: 'task',
+        domain,
+        x,
+        y,
+        radius: 1.5,
+        done: task.status === 'done',
+        meta: `${task.dueDate} · ${task.status === 'done' ? 'Done' : 'Open'}`,
+      });
+      edges.push({
+        id: `edge-task-${task.id}`,
+        x1: origin.x,
+        y1: origin.y,
+        x2: x,
+        y2: y,
+        domain,
+      });
+    });
+  });
+
+  // Connect the three domain anchors faintly in a central triad
+  edges.push(
+    {
+      id: 'triad-life-student',
+      x1: anchorCoords.life.x,
+      y1: anchorCoords.life.y,
+      x2: anchorCoords.student.x,
+      y2: anchorCoords.student.y,
+      domain: 'life',
+    },
+    {
+      id: 'triad-student-agency',
+      x1: anchorCoords.student.x,
+      y1: anchorCoords.student.y,
+      x2: anchorCoords.agency.x,
+      y2: anchorCoords.agency.y,
+      domain: 'student',
+    },
+    {
+      id: 'triad-agency-life',
+      x1: anchorCoords.agency.x,
+      y1: anchorCoords.agency.y,
+      x2: anchorCoords.life.x,
+      y2: anchorCoords.life.y,
+      domain: 'agency',
+    },
+  );
+
+  return { width, height, anchors, nodes, edges };
+}
+
+export const SOLAR_MIN_HOUR = 6;
+export const SOLAR_MAX_HOUR = 24;
+
+/** Maps hour [6..24] to SVG upper-semicircle angle [180..0] degrees. */
+export function solarTimeToAngle(hourFloat: number): number {
+  const clamped = clampNumber(hourFloat, SOLAR_MIN_HOUR, SOLAR_MAX_HOUR);
+  const ratio = (clamped - SOLAR_MIN_HOUR) / (SOLAR_MAX_HOUR - SOLAR_MIN_HOUR);
+  return 180 - ratio * 180;
+}
+
+/** Maps upper-semicircle angle [180..0] degrees back to decimal hour [6..24]. */
+export function solarAngleToTime(angleDeg: number): number {
+  const clampedAngle = clampNumber(angleDeg, 0, 180);
+  const ratio = (180 - clampedAngle) / 180;
+  const rawHour = SOLAR_MIN_HOUR + ratio * (SOLAR_MAX_HOUR - SOLAR_MIN_HOUR);
+  return Math.round(rawHour * 4) / 4; // snap to 15-minute telemetry ticks
+}
+
+export function formatDecimalTime(hourFloat: number): string {
+  const clamped = clampNumber(hourFloat, SOLAR_MIN_HOUR, SOLAR_MAX_HOUR);
+  if (clamped >= 24) return '24:00';
+  const hrs = Math.floor(clamped);
+  const mins = Math.round((clamped - hrs) * 60);
+  return `${String(hrs).padStart(2, '0')}:${String(mins === 60 ? 0 : mins).padStart(2, '0')}`;
+}
+
+export interface SolarWindowInfo {
+  timeLabel: string;
+  windowLabel: string;
+  preferredDomain: ConstellationDomain;
+  preferredPriority: TaskItem['priority'];
+}
+
+export function getSolarWindowInfo(hourFloat: number): SolarWindowInfo {
+  const clamped = clampNumber(hourFloat, SOLAR_MIN_HOUR, SOLAR_MAX_HOUR);
+  const timeLabel = formatDecimalTime(clamped);
+  if (clamped < 9) {
+    return {
+      timeLabel,
+      windowLabel: 'DAWN PREP & RITUAL',
+      preferredDomain: 'life',
+      preferredPriority: 'quick',
+    };
+  }
+  if (clamped < 12.5) {
+    return {
+      timeLabel,
+      windowLabel: 'MORNING DEEP WORK',
+      preferredDomain: 'agency',
+      preferredPriority: 'now',
+    };
+  }
+  if (clamped < 15.5) {
+    return {
+      timeLabel,
+      windowLabel: 'MIDDAY EXECUTION',
+      preferredDomain: 'student',
+      preferredPriority: 'high',
+    };
+  }
+  if (clamped < 19) {
+    return {
+      timeLabel,
+      windowLabel: 'AFTERNOON SPRINT',
+      preferredDomain: 'agency',
+      preferredPriority: 'now',
+    };
+  }
+  if (clamped < 22) {
+    return {
+      timeLabel,
+      windowLabel: 'EVENING REVIEW & STUDY',
+      preferredDomain: 'student',
+      preferredPriority: 'normal',
+    };
+  }
+  return {
+    timeLabel,
+    windowLabel: 'NIGHT SHUTDOWN',
+    preferredDomain: 'life',
+    preferredPriority: 'quick',
+  };
+}
+
+export interface HabitStreakCell {
+  iso: string;
+  done: boolean;
+  linkLeft: boolean;
+  linkRight: boolean;
+}
+
+export function computeStreakSegments(
+  completedDates: string[],
+  visibleDays: string[],
+): HabitStreakCell[] {
+  const doneSet = new Set(completedDates);
+  return visibleDays.map((iso, idx) => {
+    const done = doneSet.has(iso);
+    const prevDone = idx > 0 && doneSet.has(visibleDays[idx - 1]);
+    const nextDone = idx < visibleDays.length - 1 && doneSet.has(visibleDays[idx + 1]);
+    return {
+      iso,
+      done,
+      linkLeft: done && prevDone,
+      linkRight: done && nextDone,
+    };
+  });
+}
+
+export interface CourseRingSegment {
+  course: StudentCourse;
+  creditSharePct: number;
+  startAngleDeg: number;
+  endAngleDeg: number;
+  gpaContribution: number;
+  standingRatio: number;
+}
+
+export function computeCourseRingSegments(
+  courses: StudentCourse[],
+  scale: GpaScale,
+): CourseRingSegment[] {
+  const totalCredits = courses.reduce((sum, c) => sum + Math.max(0.5, c.credits), 0);
+  if (totalCredits <= 0 || courses.length === 0) return [];
+
+  let cursor = 0;
+  return courses.map((course) => {
+    const credits = Math.max(0.5, course.credits);
+    const share = credits / totalCredits;
+    const span = share * 360;
+    const startAngleDeg = cursor;
+    const endAngleDeg = cursor + span;
+    cursor = endAngleDeg;
+
+    const standingRatio =
+      scale === '4.0'
+        ? clampNumber(course.gradePoints / 4.0, 0, 1)
+        : clampNumber((5.0 - course.gradePoints) / 4.0, 0, 1);
+
+    return {
+      course,
+      creditSharePct: Math.round(share * 100),
+      startAngleDeg,
+      endAngleDeg,
+      gpaContribution: Number(((course.gradePoints * credits) / totalCredits).toFixed(2)),
+      standingRatio,
+    };
+  });
+}
+
+

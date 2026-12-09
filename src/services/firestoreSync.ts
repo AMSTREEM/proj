@@ -1,0 +1,610 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { User } from 'firebase/auth';
+import { auth, db } from '../firebase';
+import {
+  AgencyClient,
+  FinanceEntry,
+  HabitItem,
+  ProjectOrGoal,
+  StudentCourse,
+  TaskItem,
+  VaultEntry,
+  WorkspaceData,
+} from '../types/os';
+import { clampNumber, sanitizeMultilineText, sanitizeText, SCHEMA_LIMITS } from '../utils/osLogic';
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null,
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+function buildTaskPayload(uid: string, item: TaskItem, isCreate: boolean) {
+  const base: Record<string, unknown> = {
+    ownerId: uid,
+    title: sanitizeText(item.title, SCHEMA_LIMITS.taskTitleMax) || 'Untitled Task',
+    domain: item.domain,
+    status: item.status,
+    priority: item.priority,
+    dueDate: sanitizeText(item.dueDate, 32),
+    areaId: sanitizeText(item.areaId, SCHEMA_LIMITS.shortMax) || 'personal_dev',
+    isExam: Boolean(item.isExam),
+    updatedAt: serverTimestamp(),
+  };
+  if (item.projectId) base.projectId = sanitizeText(item.projectId, SCHEMA_LIMITS.mediumMax);
+  if (item.courseId) base.courseId = sanitizeText(item.courseId, SCHEMA_LIMITS.mediumMax);
+  if (item.clientId) base.clientId = sanitizeText(item.clientId, SCHEMA_LIMITS.mediumMax);
+  if (isCreate) base.createdAt = serverTimestamp();
+  return base;
+}
+
+function buildHabitPayload(uid: string, item: HabitItem, isCreate: boolean) {
+  const base: Record<string, unknown> = {
+    ownerId: uid,
+    title: sanitizeText(item.title, SCHEMA_LIMITS.habitTitleMax) || 'Daily Habit',
+    category: sanitizeText(item.category, 48) || 'Productivity',
+    polarity: item.polarity,
+    targetDaysPerMonth: clampNumber(item.targetDaysPerMonth, 1, 31),
+    completedDates: item.completedDates.slice(-SCHEMA_LIMITS.completedDatesMax),
+    updatedAt: serverTimestamp(),
+  };
+  if (isCreate) base.createdAt = serverTimestamp();
+  return base;
+}
+
+function buildProjectPayload(uid: string, item: ProjectOrGoal, isCreate: boolean) {
+  const base: Record<string, unknown> = {
+    ownerId: uid,
+    kind: item.kind,
+    title: sanitizeText(item.title, SCHEMA_LIMITS.titleMax) || 'Untitled Project',
+    domain: item.domain,
+    areaId: sanitizeText(item.areaId, SCHEMA_LIMITS.shortMax) || 'personal_dev',
+    quarter: item.quarter,
+    status: item.status,
+    actionSteps: item.actionSteps
+      .slice(0, SCHEMA_LIMITS.actionStepsMax)
+      .map((s) => sanitizeText(s, 150))
+      .filter(Boolean),
+    dueDate: sanitizeText(item.dueDate, 32),
+    updatedAt: serverTimestamp(),
+  };
+  if (isCreate) base.createdAt = serverTimestamp();
+  return base;
+}
+
+function buildCoursePayload(uid: string, item: StudentCourse, isCreate: boolean) {
+  const base: Record<string, unknown> = {
+    ownerId: uid,
+    code: sanitizeText(item.code, 32) || 'CRS 101',
+    name: sanitizeText(item.name, 160) || 'Untitled Course',
+    instructor: sanitizeText(item.instructor, 120),
+    schedule: sanitizeText(item.schedule, 120),
+    credits: clampNumber(item.credits, 0.5, 15),
+    gradePoints: clampNumber(item.gradePoints, 0, 5),
+    letterGrade: sanitizeText(item.letterGrade, 12) || 'A',
+    semester: sanitizeText(item.semester, 48) || 'Spring 2027',
+    updatedAt: serverTimestamp(),
+  };
+  if (isCreate) base.createdAt = serverTimestamp();
+  return base;
+}
+
+function buildClientPayload(uid: string, item: AgencyClient, isCreate: boolean) {
+  const base: Record<string, unknown> = {
+    ownerId: uid,
+    name: sanitizeText(item.name, 140) || 'Client Contact',
+    company: sanitizeText(item.company, 140) || 'Company',
+    serviceType: sanitizeText(item.serviceType, 100) || 'Retainer',
+    stage: item.stage,
+    monthlyValue: clampNumber(item.monthlyValue, 0, 1000000000),
+    nextAction: sanitizeText(item.nextAction, 200),
+    nextActionDate: sanitizeText(item.nextActionDate, 32),
+    updatedAt: serverTimestamp(),
+  };
+  if (isCreate) base.createdAt = serverTimestamp();
+  return base;
+}
+
+function buildFinancePayload(uid: string, item: FinanceEntry, isCreate: boolean) {
+  const base: Record<string, unknown> = {
+    ownerId: uid,
+    entryType: item.entryType,
+    title: sanitizeText(item.title, 160) || 'Entry',
+    amount: clampNumber(item.amount, -1000000000, 1000000000),
+    txType: item.txType,
+    category: sanitizeText(item.category, 64) || 'General',
+    accountName: sanitizeText(item.accountName, 64) || 'Main',
+    date: sanitizeText(item.date, 32),
+    updatedAt: serverTimestamp(),
+  };
+  if (item.cadence) base.cadence = sanitizeText(item.cadence, 32);
+  if (isCreate) base.createdAt = serverTimestamp();
+  return base;
+}
+
+function buildVaultPayload(uid: string, item: VaultEntry, isCreate: boolean) {
+  const base: Record<string, unknown> = {
+    ownerId: uid,
+    kind: item.kind,
+    title: sanitizeText(item.title, SCHEMA_LIMITS.titleMax) || 'Untitled Note',
+    body: sanitizeMultilineText(item.body, SCHEMA_LIMITS.bodyMax),
+    topic: sanitizeText(item.topic, 64),
+    areaId: sanitizeText(item.areaId, 64) || 'knowledge',
+    favorite: Boolean(item.favorite),
+    status: item.status,
+    updatedAt: serverTimestamp(),
+  };
+  if (item.url) base.url = sanitizeText(item.url, SCHEMA_LIMITS.urlMax);
+  if (isCreate) base.createdAt = serverTimestamp();
+  return base;
+}
+
+export async function loadOrInitializeUserWorkspace(
+  user: User,
+  localFallback: WorkspaceData,
+): Promise<WorkspaceData> {
+  const uid = user.uid;
+  const userDocPath = `users/${uid}`;
+  const userRef = doc(db, 'users', uid);
+
+  let profileExists = false;
+  let profileData: Record<string, unknown> | undefined;
+
+  try {
+    const snap = await getDoc(userRef);
+    profileExists = snap.exists();
+    profileData = snap.data();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, userDocPath);
+  }
+
+  if (!profileExists) {
+    try {
+      await setDoc(userRef, {
+        ownerId: uid,
+        email: sanitizeText(user.email || '', 200),
+        displayName: sanitizeText(user.displayName || localFallback.displayName, 120) || 'Founder',
+        theme: localFallback.theme,
+        currencyCode: localFallback.currencyCode || 'USD',
+        gpaScale: localFallback.gpaScale,
+        studyStreak: clampNumber(localFallback.studyStreak, 0, 5000),
+        weeklyResetDoneIds: localFallback.weeklyResetDoneIds.slice(0, SCHEMA_LIMITS.weeklyResetMax),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, userDocPath);
+    }
+
+    // Seed initial workspace records once for brand-new account
+    try {
+      const batch = writeBatch(db);
+      for (const item of localFallback.tasks.slice(0, 20)) {
+        batch.set(doc(db, 'users', uid, 'tasks', item.id), buildTaskPayload(uid, item, true));
+      }
+      for (const item of localFallback.habits.slice(0, 15)) {
+        batch.set(doc(db, 'users', uid, 'habits', item.id), buildHabitPayload(uid, item, true));
+      }
+      for (const item of localFallback.projects.slice(0, 15)) {
+        batch.set(doc(db, 'users', uid, 'projects', item.id), buildProjectPayload(uid, item, true));
+      }
+      for (const item of localFallback.courses.slice(0, 10)) {
+        batch.set(doc(db, 'users', uid, 'courses', item.id), buildCoursePayload(uid, item, true));
+      }
+      for (const item of localFallback.clients.slice(0, 10)) {
+        batch.set(doc(db, 'users', uid, 'clients', item.id), buildClientPayload(uid, item, true));
+      }
+      for (const item of localFallback.finance.slice(0, 20)) {
+        batch.set(doc(db, 'users', uid, 'finance', item.id), buildFinancePayload(uid, item, true));
+      }
+      for (const item of localFallback.vault.slice(0, 20)) {
+        batch.set(doc(db, 'users', uid, 'vault', item.id), buildVaultPayload(uid, item, true));
+      }
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${uid}/seed`);
+    }
+
+    return {
+      ...localFallback,
+      displayName: sanitizeText(user.displayName || localFallback.displayName, 120) || localFallback.displayName,
+    };
+  }
+
+  async function readSub<T>(subName: string, mapper: (id: string, d: Record<string, unknown>) => T): Promise<T[]> {
+    const path = `users/${uid}/${subName}`;
+    try {
+      const q = query(collection(db, 'users', uid, subName), where('ownerId', '==', uid), limit(100));
+      const snap = await getDocs(q);
+      return snap.docs.map((d) => mapper(d.id, d.data() as Record<string, unknown>));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  }
+
+  const [tasks, habits, projects, courses, clients, finance, vault] = await Promise.all([
+    readSub<TaskItem>('tasks', (id, d) => ({
+      id,
+      title: String(d.title ?? ''),
+      domain: (d.domain as TaskItem['domain']) ?? 'life',
+      status: (d.status as TaskItem['status']) ?? 'todo',
+      priority: (d.priority as TaskItem['priority']) ?? 'normal',
+      dueDate: String(d.dueDate ?? ''),
+      areaId: String(d.areaId ?? 'personal_dev'),
+      projectId: d.projectId ? String(d.projectId) : undefined,
+      courseId: d.courseId ? String(d.courseId) : undefined,
+      clientId: d.clientId ? String(d.clientId) : undefined,
+      isExam: Boolean(d.isExam),
+    })),
+    readSub<HabitItem>('habits', (id, d) => ({
+      id,
+      title: String(d.title ?? ''),
+      category: String(d.category ?? 'Productivity'),
+      polarity: (d.polarity as HabitItem['polarity']) ?? 'good',
+      targetDaysPerMonth: Number(d.targetDaysPerMonth ?? 25),
+      completedDates: Array.isArray(d.completedDates) ? (d.completedDates as string[]) : [],
+    })),
+    readSub<ProjectOrGoal>('projects', (id, d) => ({
+      id,
+      kind: (d.kind as ProjectOrGoal['kind']) ?? 'project',
+      title: String(d.title ?? ''),
+      domain: (d.domain as ProjectOrGoal['domain']) ?? 'life',
+      areaId: String(d.areaId ?? 'personal_dev'),
+      quarter: (d.quarter as ProjectOrGoal['quarter']) ?? '2027',
+      status: (d.status as ProjectOrGoal['status']) ?? 'in_progress',
+      actionSteps: Array.isArray(d.actionSteps) ? (d.actionSteps as string[]) : [],
+      dueDate: String(d.dueDate ?? ''),
+    })),
+    readSub<StudentCourse>('courses', (id, d) => ({
+      id,
+      code: String(d.code ?? ''),
+      name: String(d.name ?? ''),
+      instructor: String(d.instructor ?? ''),
+      schedule: String(d.schedule ?? ''),
+      credits: Number(d.credits ?? 3),
+      gradePoints: Number(d.gradePoints ?? 4.0),
+      letterGrade: String(d.letterGrade ?? 'A'),
+      semester: String(d.semester ?? 'Spring 2027'),
+    })),
+    readSub<AgencyClient>('clients', (id, d) => ({
+      id,
+      name: String(d.name ?? ''),
+      company: String(d.company ?? ''),
+      serviceType: String(d.serviceType ?? ''),
+      stage: (d.stage as AgencyClient['stage']) ?? 'lead',
+      monthlyValue: Number(d.monthlyValue ?? 0),
+      nextAction: String(d.nextAction ?? ''),
+      nextActionDate: String(d.nextActionDate ?? ''),
+    })),
+    readSub<FinanceEntry>('finance', (id, d) => ({
+      id,
+      entryType: (d.entryType as FinanceEntry['entryType']) ?? 'transaction',
+      title: String(d.title ?? ''),
+      amount: Number(d.amount ?? 0),
+      txType: (d.txType as FinanceEntry['txType']) ?? 'expense',
+      category: String(d.category ?? 'General'),
+      accountName: String(d.accountName ?? 'Main'),
+      date: String(d.date ?? ''),
+      cadence: d.cadence ? String(d.cadence) : undefined,
+    })),
+    readSub<VaultEntry>('vault', (id, d) => ({
+      id,
+      kind: (d.kind as VaultEntry['kind']) ?? 'note',
+      title: String(d.title ?? ''),
+      body: String(d.body ?? ''),
+      topic: String(d.topic ?? ''),
+      url: d.url ? String(d.url) : undefined,
+      areaId: String(d.areaId ?? 'knowledge'),
+      favorite: Boolean(d.favorite),
+      status: (d.status as VaultEntry['status']) ?? 'active',
+      createdDate: '',
+    })),
+  ]);
+
+  return {
+    displayName: String(profileData?.displayName ?? user.displayName ?? localFallback.displayName),
+    theme: (profileData?.theme as WorkspaceData['theme']) ?? localFallback.theme,
+    currencyCode: (profileData?.currencyCode as WorkspaceData['currencyCode']) ?? localFallback.currencyCode ?? 'USD',
+    gpaScale: (profileData?.gpaScale as WorkspaceData['gpaScale']) ?? localFallback.gpaScale,
+    studyStreak: Number(profileData?.studyStreak ?? localFallback.studyStreak),
+    weeklyResetDoneIds: Array.isArray(profileData?.weeklyResetDoneIds)
+      ? (profileData?.weeklyResetDoneIds as string[])
+      : [],
+    tasks,
+    habits,
+    projects,
+    courses,
+    clients,
+    finance,
+    vault,
+  };
+}
+
+export async function syncProfilePatch(
+  uid: string,
+  patch: Partial<Pick<WorkspaceData, 'displayName' | 'theme' | 'currencyCode' | 'gpaScale' | 'studyStreak' | 'weeklyResetDoneIds'>>,
+): Promise<void> {
+  const path = `users/${uid}`;
+  try {
+    const cleanPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    if (patch.displayName !== undefined) cleanPatch.displayName = sanitizeText(patch.displayName, 120);
+    if (patch.theme !== undefined) cleanPatch.theme = patch.theme;
+    if (patch.currencyCode !== undefined) cleanPatch.currencyCode = sanitizeText(patch.currencyCode, 8);
+    if (patch.gpaScale !== undefined) cleanPatch.gpaScale = patch.gpaScale;
+    if (patch.studyStreak !== undefined) cleanPatch.studyStreak = clampNumber(patch.studyStreak, 0, 5000);
+    if (patch.weeklyResetDoneIds !== undefined) {
+      cleanPatch.weeklyResetDoneIds = patch.weeklyResetDoneIds.slice(0, SCHEMA_LIMITS.weeklyResetMax);
+    }
+    await updateDoc(doc(db, 'users', uid), cleanPatch);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function syncCurrencyChangeRemote(
+  uid: string,
+  currencyCode: string,
+  finance: FinanceEntry[],
+  clients: AgencyClient[],
+): Promise<void> {
+  const path = `users/${uid}`;
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'users', uid), {
+      currencyCode: sanitizeText(currencyCode, 8),
+      updatedAt: serverTimestamp(),
+    });
+    for (const entry of finance) {
+      batch.update(doc(db, 'users', uid, 'finance', entry.id), {
+        amount: clampNumber(entry.amount, -1000000000, 1000000000),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    for (const client of clients) {
+      batch.update(doc(db, 'users', uid, 'clients', client.id), {
+        monthlyValue: clampNumber(client.monthlyValue, 0, 1000000000),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function upsertTaskRemote(uid: string, item: TaskItem, isCreate: boolean): Promise<void> {
+  const path = `users/${uid}/tasks/${item.id}`;
+  try {
+    if (isCreate) {
+      await setDoc(doc(db, 'users', uid, 'tasks', item.id), buildTaskPayload(uid, item, true));
+    } else {
+      const payload = buildTaskPayload(uid, item, false);
+      delete payload.ownerId;
+      await updateDoc(doc(db, 'users', uid, 'tasks', item.id), payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function updateTaskStatusRemote(uid: string, taskId: string, status: TaskItem['status']): Promise<void> {
+  const path = `users/${uid}/tasks/${taskId}`;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'tasks', taskId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteSubDocRemote(uid: string, subCollection: string, docId: string): Promise<void> {
+  const path = `users/${uid}/${subCollection}/${docId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, subCollection, docId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function upsertHabitRemote(uid: string, item: HabitItem, isCreate: boolean): Promise<void> {
+  const path = `users/${uid}/habits/${item.id}`;
+  try {
+    if (isCreate) {
+      await setDoc(doc(db, 'users', uid, 'habits', item.id), buildHabitPayload(uid, item, true));
+    } else {
+      const payload = buildHabitPayload(uid, item, false);
+      delete payload.ownerId;
+      await updateDoc(doc(db, 'users', uid, 'habits', item.id), payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function upsertProjectRemote(uid: string, item: ProjectOrGoal, isCreate: boolean): Promise<void> {
+  const path = `users/${uid}/projects/${item.id}`;
+  try {
+    if (isCreate) {
+      await setDoc(doc(db, 'users', uid, 'projects', item.id), buildProjectPayload(uid, item, true));
+    } else {
+      const payload = buildProjectPayload(uid, item, false);
+      delete payload.ownerId;
+      await updateDoc(doc(db, 'users', uid, 'projects', item.id), payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function upsertCourseRemote(uid: string, item: StudentCourse, isCreate: boolean): Promise<void> {
+  const path = `users/${uid}/courses/${item.id}`;
+  try {
+    if (isCreate) {
+      await setDoc(doc(db, 'users', uid, 'courses', item.id), buildCoursePayload(uid, item, true));
+    } else {
+      const payload = buildCoursePayload(uid, item, false);
+      delete payload.ownerId;
+      await updateDoc(doc(db, 'users', uid, 'courses', item.id), payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function upsertClientRemote(uid: string, item: AgencyClient, isCreate: boolean): Promise<void> {
+  const path = `users/${uid}/clients/${item.id}`;
+  try {
+    if (isCreate) {
+      await setDoc(doc(db, 'users', uid, 'clients', item.id), buildClientPayload(uid, item, true));
+    } else {
+      const payload = buildClientPayload(uid, item, false);
+      delete payload.ownerId;
+      await updateDoc(doc(db, 'users', uid, 'clients', item.id), payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function upsertFinanceRemote(uid: string, item: FinanceEntry, isCreate: boolean): Promise<void> {
+  const path = `users/${uid}/finance/${item.id}`;
+  try {
+    if (isCreate) {
+      await setDoc(doc(db, 'users', uid, 'finance', item.id), buildFinancePayload(uid, item, true));
+    } else {
+      const payload = buildFinancePayload(uid, item, false);
+      delete payload.ownerId;
+      await updateDoc(doc(db, 'users', uid, 'finance', item.id), payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function upsertVaultRemote(uid: string, item: VaultEntry, isCreate: boolean): Promise<void> {
+  const path = `users/${uid}/vault/${item.id}`;
+  try {
+    if (isCreate) {
+      await setDoc(doc(db, 'users', uid, 'vault', item.id), buildVaultPayload(uid, item, true));
+    } else {
+      const payload = buildVaultPayload(uid, item, false);
+      delete payload.ownerId;
+      await updateDoc(doc(db, 'users', uid, 'vault', item.id), payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function replaceWorkspaceRemote(uid: string, nextData: WorkspaceData): Promise<void> {
+  const path = `users/${uid}`;
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      displayName: sanitizeText(nextData.displayName, 120) || 'Workspace Owner',
+      theme: nextData.theme,
+      currencyCode: sanitizeText(nextData.currencyCode || 'USD', 8),
+      gpaScale: nextData.gpaScale,
+      studyStreak: clampNumber(nextData.studyStreak, 0, 5000),
+      weeklyResetDoneIds: nextData.weeklyResetDoneIds.slice(0, SCHEMA_LIMITS.weeklyResetMax),
+      updatedAt: serverTimestamp(),
+    });
+
+    const subNames = ['tasks', 'habits', 'projects', 'courses', 'clients', 'finance', 'vault'] as const;
+    const deleteBatch = writeBatch(db);
+    for (const subName of subNames) {
+      const q = query(collection(db, 'users', uid, subName), where('ownerId', '==', uid), limit(150));
+      const snap = await getDocs(q);
+      for (const d of snap.docs) {
+        deleteBatch.delete(d.ref);
+      }
+    }
+    await deleteBatch.commit();
+
+    const writeBatchOps = writeBatch(db);
+    for (const item of nextData.tasks.slice(0, 80)) {
+      writeBatchOps.set(doc(db, 'users', uid, 'tasks', item.id), buildTaskPayload(uid, item, true));
+    }
+    for (const item of nextData.habits.slice(0, 40)) {
+      writeBatchOps.set(doc(db, 'users', uid, 'habits', item.id), buildHabitPayload(uid, item, true));
+    }
+    for (const item of nextData.projects.slice(0, 40)) {
+      writeBatchOps.set(doc(db, 'users', uid, 'projects', item.id), buildProjectPayload(uid, item, true));
+    }
+    for (const item of nextData.courses.slice(0, 30)) {
+      writeBatchOps.set(doc(db, 'users', uid, 'courses', item.id), buildCoursePayload(uid, item, true));
+    }
+    for (const item of nextData.clients.slice(0, 40)) {
+      writeBatchOps.set(doc(db, 'users', uid, 'clients', item.id), buildClientPayload(uid, item, true));
+    }
+    for (const item of nextData.finance.slice(0, 80)) {
+      writeBatchOps.set(doc(db, 'users', uid, 'finance', item.id), buildFinancePayload(uid, item, true));
+    }
+    for (const item of nextData.vault.slice(0, 80)) {
+      writeBatchOps.set(doc(db, 'users', uid, 'vault', item.id), buildVaultPayload(uid, item, true));
+    }
+    await writeBatchOps.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}

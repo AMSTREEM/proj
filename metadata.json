@@ -1,0 +1,8 @@
+{
+  "name": "ArcOS 2027 — Second Brain, Student & Agency OS",
+  "description": "An integrated personal operating system uniting Second Brain (GTD + PARA + Wheel of Life), Habit Matrix, Student OS, Agency Launchpad, and Finance Manager.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

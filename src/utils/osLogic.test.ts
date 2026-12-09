@@ -1,0 +1,405 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildConstellationGraph,
+  calculateAgencyMetrics,
+  calculateDailyProgress,
+  calculateFinanceSummary,
+  calculateGPA,
+  calculateHabitStats,
+  calculateProjectProgress,
+  computeCourseRingSegments,
+  computeHabitStreak,
+  computeStreakSegments,
+  convertCurrencyAmount,
+  createBlankWorkspaceData,
+  formatCurrency,
+  formatDecimalTime,
+  getSolarWindowInfo,
+  rescheduleTaskInList,
+  sanitizeText,
+  solarAngleToTime,
+  solarTimeToAngle,
+  validateImportedWorkspace,
+} from './osLogic';
+import {
+  AgencyClient,
+  FinanceEntry,
+  HabitItem,
+  ProjectOrGoal,
+  StudentCourse,
+  TaskItem,
+} from '../types/os';
+
+test('calculateDailyProgress aggregates tasks and good habits accurately', () => {
+  const today = '2026-12-08';
+  const tasks: TaskItem[] = [
+    {
+      id: 't1',
+      title: 'Done task',
+      domain: 'life',
+      status: 'done',
+      priority: 'normal',
+      dueDate: today,
+      areaId: 'personal_dev',
+      isExam: false,
+    },
+    {
+      id: 't2',
+      title: 'Open task',
+      domain: 'agency',
+      status: 'todo',
+      priority: 'now',
+      dueDate: today,
+      areaId: 'business_agency',
+      isExam: false,
+    },
+  ];
+  const habits: HabitItem[] = [
+    {
+      id: 'h1',
+      title: 'Deep Work',
+      category: 'Productivity',
+      polarity: 'good',
+      targetDaysPerMonth: 25,
+      completedDates: [today],
+    },
+    {
+      id: 'h2',
+      title: 'Reading',
+      category: 'Study',
+      polarity: 'good',
+      targetDaysPerMonth: 25,
+      completedDates: [],
+    },
+    {
+      id: 'h_bad',
+      title: 'Doomscrolling',
+      category: 'Sleep',
+      polarity: 'bad',
+      targetDaysPerMonth: 5,
+      completedDates: [today],
+    },
+  ];
+
+  const summary = calculateDailyProgress(tasks, habits, today);
+  assert.equal(summary.tasksTotalToday, 2);
+  assert.equal(summary.tasksCompletedToday, 1);
+  assert.equal(summary.habitsTotal, 2);
+  assert.equal(summary.habitsCompletedToday, 1);
+  assert.equal(summary.overallPercent, 50);
+});
+
+test('computeHabitStreak and calculateHabitStats calculate streak and category rates', () => {
+  const streak = computeHabitStreak(['2026-12-06', '2026-12-07', '2026-12-08'], '2026-12-08');
+  assert.equal(streak, 3);
+
+  const monthDays = ['2026-12-06', '2026-12-07', '2026-12-08'];
+  const habits: HabitItem[] = [
+    {
+      id: 'h1',
+      title: 'Run',
+      category: 'Fitness',
+      polarity: 'good',
+      targetDaysPerMonth: 20,
+      completedDates: ['2026-12-06', '2026-12-07', '2026-12-08'],
+    },
+  ];
+  const stats = calculateHabitStats(habits, monthDays, '2026-12-08');
+  assert.equal(stats.totalCheckoffs, 3);
+  assert.equal(stats.overallPercent, 100);
+  assert.equal(stats.bestStreak, 3);
+  assert.equal(stats.byCategory[0]?.percent, 100);
+});
+
+test('calculateGPA computes weighted credit average and honors standing', () => {
+  const courses: StudentCourse[] = [
+    {
+      id: 'c1',
+      code: 'CS 301',
+      name: 'Algorithms',
+      instructor: 'Dr. Vance',
+      schedule: 'MW',
+      credits: 4,
+      gradePoints: 4.0,
+      letterGrade: 'A',
+      semester: 'Spring 2027',
+    },
+    {
+      id: 'c2',
+      code: 'ECON 204',
+      name: 'Econometrics',
+      instructor: 'Dr. Nair',
+      schedule: 'TTh',
+      credits: 2,
+      gradePoints: 3.1,
+      letterGrade: 'B',
+      semester: 'Spring 2027',
+    },
+  ];
+  const gpa = calculateGPA(courses, '4.0');
+  assert.equal(gpa.totalCredits, 6);
+  assert.equal(gpa.gpa, 3.7);
+  assert.equal(gpa.standingLabel, "Dean's List Honors");
+});
+
+test('calculateFinanceSummary computes net balance, monthly cashflow, and category splits', () => {
+  const entries: FinanceEntry[] = [
+    {
+      id: 'acc1',
+      entryType: 'account',
+      title: 'Checking',
+      amount: 1000,
+      txType: 'balance',
+      category: 'Bank',
+      accountName: 'Mercury',
+      date: '2026-12-01',
+    },
+    {
+      id: 'tx1',
+      entryType: 'transaction',
+      title: 'Retainer',
+      amount: 2000,
+      txType: 'income',
+      category: 'Agency',
+      accountName: 'Mercury',
+      date: '2026-12-05',
+    },
+    {
+      id: 'tx2',
+      entryType: 'transaction',
+      title: 'Software',
+      amount: 500,
+      txType: 'expense',
+      category: 'Tools',
+      accountName: 'Mercury',
+      date: '2026-12-06',
+    },
+    {
+      id: 'sub1',
+      entryType: 'subscription',
+      title: 'Hosting',
+      amount: 24,
+      txType: 'expense',
+      category: 'Infra',
+      accountName: 'Mercury',
+      date: '2026-12-01',
+      cadence: 'monthly',
+    },
+  ];
+  const fin = calculateFinanceSummary(entries, '2026-12');
+  assert.equal(fin.totalBalance, 2500);
+  assert.equal(fin.monthlyIncome, 2000);
+  assert.equal(fin.monthlyExpense, 500);
+  assert.equal(fin.monthlyNet, 1500);
+  assert.equal(fin.monthlySubscriptions, 24);
+  assert.equal(fin.expenseByCategory[0]?.percent, 100);
+});
+
+test('calculateProjectProgress and calculateAgencyMetrics summarize execution', () => {
+  const proj: ProjectOrGoal = {
+    id: 'p1',
+    kind: 'project',
+    title: 'Agency Launch',
+    domain: 'agency',
+    areaId: 'business_agency',
+    quarter: 'Q1',
+    status: 'in_progress',
+    actionSteps: [],
+    dueDate: '2027-03-31',
+  };
+  const tasks: TaskItem[] = [
+    {
+      id: 't1',
+      title: 'Step 1',
+      domain: 'agency',
+      status: 'done',
+      priority: 'now',
+      dueDate: '2026-12-08',
+      areaId: 'business_agency',
+      projectId: 'p1',
+      isExam: false,
+    },
+    {
+      id: 't2',
+      title: 'Step 2',
+      domain: 'agency',
+      status: 'todo',
+      priority: 'normal',
+      dueDate: '2026-12-09',
+      areaId: 'business_agency',
+      projectId: 'p1',
+      isExam: false,
+    },
+  ];
+  assert.equal(calculateProjectProgress(proj, tasks), 50);
+
+  const clients: AgencyClient[] = [
+    {
+      id: 'cl1',
+      name: 'Alex',
+      company: 'Acme',
+      serviceType: 'Web',
+      stage: 'active',
+      monthlyValue: 2000,
+      nextAction: 'Ship',
+      nextActionDate: '2026-12-09',
+    },
+    {
+      id: 'cl2',
+      name: 'Sam',
+      company: 'Beta',
+      serviceType: 'Ops',
+      stage: 'proposal',
+      monthlyValue: 1500,
+      nextAction: 'Follow up',
+      nextActionDate: '2026-12-10',
+    },
+  ];
+  const agency = calculateAgencyMetrics(clients);
+  assert.equal(agency.activeRetainers, 1);
+  assert.equal(agency.monthlyRecurringRevenue, 2000);
+  assert.equal(agency.pipelineValue, 1500);
+  assert.equal(agency.leadsCount, 1);
+});
+
+test('sanitizeText trims whitespace and enforces schema maxLength', () => {
+  assert.equal(sanitizeText('   hello   world  ', 8), 'hello wo');
+});
+
+test('formatCurrency and convertCurrencyAmount format Naira and other currencies accurately', () => {
+  assert.equal(formatCurrency(12077, 'USD'), '$12,077');
+  assert.equal(formatCurrency(2867500, 'NGN'), '₦2,867,500');
+  assert.equal(formatCurrency(2867500, 'NGN', { compact: true }), '₦2.9M');
+  assert.equal(formatCurrency(-523, 'NGN', { signed: true }), '-₦523');
+  assert.equal(formatCurrency(2277, 'GBP', { signed: true }), '+£2,277');
+  assert.equal(convertCurrencyAmount(100, 'USD', 'NGN'), 155000);
+  assert.equal(convertCurrencyAmount(155000, 'NGN', 'USD'), 100);
+});
+
+test('createBlankWorkspaceData, validateImportedWorkspace, and rescheduleTaskInList behave deterministically', () => {
+  const blank = createBlankWorkspaceData({ displayName: 'Tolu', theme: 'light', currencyCode: 'NGN' });
+  assert.equal(blank.displayName, 'Tolu');
+  assert.equal(blank.theme, 'light');
+  assert.equal(blank.currencyCode, 'NGN');
+  assert.equal(blank.tasks.length, 0);
+  assert.equal(blank.finance.length, 0);
+
+  assert.equal(validateImportedWorkspace({ foo: 'bar' }), null);
+  const parsed = validateImportedWorkspace({ ...blank, displayName: '  Tolu   Ade  ', currencyCode: 'INVALID' });
+  assert.ok(parsed);
+  assert.equal(parsed?.displayName, 'Tolu Ade');
+  assert.equal(parsed?.currencyCode, 'USD');
+
+  const initialTasks: TaskItem[] = [
+    {
+      id: 't1',
+      title: 'Proposal',
+      domain: 'agency',
+      status: 'todo',
+      priority: 'now',
+      dueDate: '2026-12-08',
+      areaId: 'business_agency',
+      isExam: false,
+    },
+  ];
+  const moved = rescheduleTaskInList(initialTasks, 't1', '2026-12-10');
+  assert.equal(moved.previousDueDate, '2026-12-08');
+  assert.equal(moved.updatedTask?.dueDate, '2026-12-10');
+  assert.equal(moved.nextTasks[0].dueDate, '2026-12-10');
+});
+
+test('buildConstellationGraph maps goals, projects, and tasks to domain anchors', () => {
+  const projects: ProjectOrGoal[] = [
+    {
+      id: 'g1',
+      kind: 'goal',
+      title: 'Retainer Scale',
+      domain: 'agency',
+      areaId: 'business_agency',
+      quarter: 'Q1',
+      status: 'in_progress',
+      actionSteps: [],
+      dueDate: '2027-03-31',
+    },
+    {
+      id: 'p1',
+      kind: 'project',
+      title: 'Algorithms Study',
+      domain: 'student',
+      areaId: 'studies',
+      quarter: 'Q1',
+      status: 'in_progress',
+      actionSteps: [],
+      dueDate: '2027-02-28',
+    },
+  ];
+  const tasks: TaskItem[] = [
+    {
+      id: 't1',
+      title: 'Send audit',
+      domain: 'agency',
+      status: 'todo',
+      priority: 'now',
+      dueDate: '2026-12-08',
+      areaId: 'business_agency',
+      projectId: 'g1',
+      isExam: false,
+    },
+  ];
+  const graph = buildConstellationGraph(projects, tasks);
+  assert.equal(graph.anchors.length, 3);
+  assert.equal(graph.nodes.find((n) => n.id === 'g1')?.radius, 4);
+  assert.equal(graph.nodes.find((n) => n.id === 'p1')?.radius, 2.5);
+  assert.equal(graph.nodes.find((n) => n.id === 't1')?.radius, 1.5);
+  assert.ok(graph.edges.length >= 6);
+});
+
+test('solarTimeToAngle, solarAngleToTime, and getSolarWindowInfo map 06:00-24:00 accurately', () => {
+  assert.equal(solarTimeToAngle(6), 180);
+  assert.equal(solarTimeToAngle(15), 90);
+  assert.equal(solarTimeToAngle(24), 0);
+  assert.equal(solarAngleToTime(180), 6);
+  assert.equal(solarAngleToTime(90), 15);
+  assert.equal(solarAngleToTime(0), 24);
+  assert.equal(formatDecimalTime(10.5), '10:30');
+  assert.equal(getSolarWindowInfo(10.5).windowLabel, 'MORNING DEEP WORK');
+});
+
+test('computeStreakSegments links consecutive completed days and computeCourseRingSegments allocates credits', () => {
+  const segs = computeStreakSegments(['2026-12-06', '2026-12-07'], ['2026-12-05', '2026-12-06', '2026-12-07']);
+  assert.deepEqual(segs[0], { iso: '2026-12-05', done: false, linkLeft: false, linkRight: false });
+  assert.deepEqual(segs[1], { iso: '2026-12-06', done: true, linkLeft: false, linkRight: true });
+  assert.deepEqual(segs[2], { iso: '2026-12-07', done: true, linkLeft: true, linkRight: false });
+
+  const courses: StudentCourse[] = [
+    {
+      id: 'c1',
+      code: 'CS 301',
+      name: 'Algorithms',
+      instructor: 'Dr. Vance',
+      schedule: 'MW',
+      credits: 4,
+      gradePoints: 4.0,
+      letterGrade: 'A',
+      semester: 'Spring 2027',
+    },
+    {
+      id: 'c2',
+      code: 'MATH 210',
+      name: 'Linear Algebra',
+      instructor: 'Dr. Chen',
+      schedule: 'TTh',
+      credits: 2,
+      gradePoints: 3.4,
+      letterGrade: 'B+',
+      semester: 'Spring 2027',
+    },
+  ];
+  const ring = computeCourseRingSegments(courses, '4.0');
+  assert.equal(ring.length, 2);
+  assert.equal(ring[0].creditSharePct, 67);
+  assert.equal(ring[1].creditSharePct, 33);
+  assert.equal(Math.round(ring[1].endAngleDeg), 360);
+});
+
