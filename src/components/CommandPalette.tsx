@@ -12,22 +12,24 @@ import {
   GraduationCap,
   Inbox,
   LayoutDashboard,
-  Moon,
+  Palette,
   PanelLeft,
   Plus,
   RefreshCw,
   Search,
-  Sun,
+  ToggleLeft,
   Wallet,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { CurrencyCode, ThemeMode, WorkspaceData, WorkspaceView } from '../types/os';
-import { SUPPORTED_CURRENCIES } from '../utils/osLogic';
+import { CurrencyCode, OptionalModuleId, WorkspaceData, WorkspaceView } from '../types/os';
+import { isModuleEnabled, SUPPORTED_CURRENCIES } from '../utils/osLogic';
+import { EASE_SETTLE, SPRING_GENTLE, SPRING_SNAPPY } from '../utils/motionConfig';
+import { THEME_PRESETS, ThemeVariant } from '../utils/themeTokens';
 import { QuickCaptureTab } from './QuickCaptureModal';
 
 interface CommandItem {
   id: string;
-  group: 'Navigate' | 'Quick Create' | 'Workspace' | 'Currency' | 'Records';
+  group: 'Navigate' | 'Quick Create' | 'Themes' | 'Modules' | 'Workspace' | 'Currency' | 'Records';
   label: string;
   hint?: string;
   keywords?: string;
@@ -38,13 +40,15 @@ interface CommandItem {
 interface CommandPaletteProps {
   open: boolean;
   data: WorkspaceData;
-  theme: ThemeMode;
+  themeVariant: ThemeVariant;
   currencyCode: CurrencyCode;
+  enabledModules: OptionalModuleId[];
   onClose: () => void;
   onNavigate: (view: WorkspaceView) => void;
   onOpenQuickCapture: (tab: QuickCaptureTab) => void;
   onChangeCurrency: (code: CurrencyCode) => void;
-  onToggleTheme: () => void;
+  onSelectThemeVariant: (variant: ThemeVariant) => void;
+  onToggleModule: (moduleId: OptionalModuleId) => void;
   onToggleSidebarCollapse: () => void;
   onOpenDataModal: () => void;
   onExportBackup: () => void;
@@ -53,13 +57,15 @@ interface CommandPaletteProps {
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
   open,
   data,
-  theme,
+  themeVariant,
   currencyCode,
+  enabledModules,
   onClose,
   onNavigate,
   onOpenQuickCapture,
   onChangeCurrency,
-  onToggleTheme,
+  onSelectThemeVariant,
+  onToggleModule,
   onToggleSidebarCollapse,
   onOpenDataModal,
   onExportBackup,
@@ -67,6 +73,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const academicsEnabled = isModuleEnabled(enabledModules, 'academics');
+  const agencyEnabled = isModuleEnabled(enabledModules, 'agency');
+  const financeEnabled = isModuleEnabled(enabledModules, 'finance');
 
   useEffect(() => {
     if (open) {
@@ -83,7 +93,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'nav-command',
         group: 'Navigate',
         label: 'Overview',
-        hint: 'Daily command & telemetry',
+        hint: 'Daily execution & telemetry',
         icon: LayoutDashboard,
         onRun: () => onNavigate('command'),
       },
@@ -127,30 +137,42 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         icon: RefreshCw,
         onRun: () => onNavigate('reset'),
       },
-      {
-        id: 'nav-student',
-        group: 'Navigate',
-        label: 'Academics',
-        hint: 'Courses, exams & GPA',
-        icon: GraduationCap,
-        onRun: () => onNavigate('student'),
-      },
-      {
-        id: 'nav-agency',
-        group: 'Navigate',
-        label: 'Agency CRM',
-        hint: 'Pipeline & client retainers',
-        icon: Briefcase,
-        onRun: () => onNavigate('agency'),
-      },
-      {
-        id: 'nav-finance',
-        group: 'Navigate',
-        label: 'Finance',
-        hint: 'Cashflow & ledger',
-        icon: Wallet,
-        onRun: () => onNavigate('finance'),
-      },
+      ...(academicsEnabled
+        ? [
+            {
+              id: 'nav-student',
+              group: 'Navigate' as const,
+              label: 'Academics',
+              hint: 'Courses, exams & GPA',
+              icon: GraduationCap,
+              onRun: () => onNavigate('student'),
+            },
+          ]
+        : []),
+      ...(agencyEnabled
+        ? [
+            {
+              id: 'nav-agency',
+              group: 'Navigate' as const,
+              label: 'Agency CRM',
+              hint: 'Pipeline & client retainers',
+              icon: Briefcase,
+              onRun: () => onNavigate('agency'),
+            },
+          ]
+        : []),
+      ...(financeEnabled
+        ? [
+            {
+              id: 'nav-finance',
+              group: 'Navigate' as const,
+              label: 'Finance',
+              hint: 'Cashflow & ledger',
+              icon: Wallet,
+              onRun: () => onNavigate('finance'),
+            },
+          ]
+        : []),
     ];
 
     const createItems: CommandItem[] = [
@@ -158,7 +180,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'new-task',
         group: 'Quick Create',
         label: 'New Task',
-        hint: 'Personal, Academics, or Agency',
+        hint: 'Add to Today Queue or Week',
         icon: Plus,
         onRun: () => onOpenQuickCapture('task'),
       },
@@ -178,33 +200,73 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         icon: Plus,
         onRun: () => onOpenQuickCapture('habit'),
       },
+      ...(agencyEnabled
+        ? [
+            {
+              id: 'new-client',
+              group: 'Quick Create' as const,
+              label: 'New Agency Prospect',
+              hint: 'Add deal to CRM pipeline',
+              icon: Plus,
+              onRun: () => onOpenQuickCapture('client'),
+            },
+          ]
+        : []),
+      ...(financeEnabled
+        ? [
+            {
+              id: 'new-finance',
+              group: 'Quick Create' as const,
+              label: 'Log Income or Expense',
+              hint: `Record in ${currencyCode}`,
+              icon: Plus,
+              onRun: () => onOpenQuickCapture('finance'),
+            },
+          ]
+        : []),
+    ];
+
+    const themeItems: CommandItem[] = THEME_PRESETS.map((preset) => ({
+      id: `theme-${preset.id}`,
+      group: 'Themes',
+      label: `Theme: ${preset.label}`,
+      hint: preset.id === themeVariant ? 'Active theme' : `${preset.polarity} mode · ${preset.description}`,
+      keywords: `theme appearance ${preset.label} ${preset.polarity} dark light`,
+      icon: Palette,
+      onRun: () => onSelectThemeVariant(preset.id),
+    }));
+
+    const moduleItems: CommandItem[] = [
       {
-        id: 'new-client',
-        group: 'Quick Create',
-        label: 'New Agency Prospect',
-        hint: 'Add deal to CRM pipeline',
-        icon: Plus,
-        onRun: () => onOpenQuickCapture('client'),
+        id: 'mod-academics',
+        group: 'Modules',
+        label: `${academicsEnabled ? 'Hide' : 'Enable'} Academics Module`,
+        hint: academicsEnabled ? 'Currently visible in Kairos' : 'Currently hidden (records preserved)',
+        keywords: 'module toggle student academics gpa',
+        icon: ToggleLeft,
+        onRun: () => onToggleModule('academics'),
       },
       {
-        id: 'new-finance',
-        group: 'Quick Create',
-        label: 'Log Income or Expense',
-        hint: `Record in ${currencyCode}`,
-        icon: Plus,
-        onRun: () => onOpenQuickCapture('finance'),
+        id: 'mod-agency',
+        group: 'Modules',
+        label: `${agencyEnabled ? 'Hide' : 'Enable'} Agency CRM Module`,
+        hint: agencyEnabled ? 'Currently visible in Kairos' : 'Currently hidden (records preserved)',
+        keywords: 'module toggle agency crm clients',
+        icon: ToggleLeft,
+        onRun: () => onToggleModule('agency'),
+      },
+      {
+        id: 'mod-finance',
+        group: 'Modules',
+        label: `${financeEnabled ? 'Hide' : 'Enable'} Finance Module`,
+        hint: financeEnabled ? 'Currently visible in Kairos' : 'Currently hidden (records preserved)',
+        keywords: 'module toggle finance ledger money',
+        icon: ToggleLeft,
+        onRun: () => onToggleModule('finance'),
       },
     ];
 
     const workspaceItems: CommandItem[] = [
-      {
-        id: 'toggle-theme',
-        group: 'Workspace',
-        label: theme === 'dark' ? 'Switch to Light Appearance' : 'Switch to Dark Appearance',
-        hint: 'Theme preference',
-        icon: theme === 'dark' ? Sun : Moon,
-        onRun: onToggleTheme,
-      },
       {
         id: 'toggle-sidebar',
         group: 'Workspace',
@@ -216,9 +278,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'open-data-modal',
         group: 'Workspace',
-        label: 'Workspace Data, Backups & Start Blank',
-        hint: 'Export, import, or reset workspace',
-        keywords: 'backup export import blank clear reset',
+        label: 'Workspace Settings, Modules & Backups',
+        hint: 'Toggle modules, export, import, or reset',
+        keywords: 'backup export import blank clear reset modules settings',
         icon: Database,
         onRun: onOpenDataModal,
       },
@@ -226,7 +288,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'export-backup-json',
         group: 'Workspace',
         label: 'Export JSON Backup Now',
-        hint: 'Download local snapshot',
+        hint: 'Download local Kairos snapshot',
         keywords: 'download backup json export',
         icon: Download,
         onRun: onExportBackup,
@@ -244,14 +306,24 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }));
 
     const recordItems: CommandItem[] = [
-      ...data.tasks.slice(0, 8).map((t) => ({
-        id: `rec-task-${t.id}`,
-        group: 'Records' as const,
-        label: t.title,
-        hint: `Task · ${t.dueDate}`,
-        icon: Compass,
-        onRun: () => onNavigate(t.domain === 'student' ? 'student' : t.domain === 'agency' ? 'agency' : 'command'),
-      })),
+      ...data.tasks
+        .filter((t) => (t.domain === 'student' ? academicsEnabled : t.domain === 'agency' ? agencyEnabled : true))
+        .slice(0, 8)
+        .map((t) => ({
+          id: `rec-task-${t.id}`,
+          group: 'Records' as const,
+          label: t.title,
+          hint: `Task · ${t.dueDate}`,
+          icon: Compass,
+          onRun: () =>
+            onNavigate(
+              t.domain === 'student' && academicsEnabled
+                ? 'student'
+                : t.domain === 'agency' && agencyEnabled
+                  ? 'agency'
+                  : 'command',
+            ),
+        })),
       ...data.projects.slice(0, 6).map((p) => ({
         id: `rec-proj-${p.id}`,
         group: 'Records' as const,
@@ -260,40 +332,56 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         icon: FolderKanban,
         onRun: () => onNavigate('projects'),
       })),
-      ...data.clients.slice(0, 6).map((c) => ({
-        id: `rec-client-${c.id}`,
-        group: 'Records' as const,
-        label: `${c.company} — ${c.name}`,
-        hint: `CRM · ${c.stage}`,
-        icon: Briefcase,
-        onRun: () => onNavigate('agency'),
-      })),
-      ...data.courses.slice(0, 6).map((course) => ({
-        id: `rec-course-${course.id}`,
-        group: 'Records' as const,
-        label: `${course.code}: ${course.name}`,
-        hint: `Grade ${course.letterGrade}`,
-        icon: GraduationCap,
-        onRun: () => onNavigate('student'),
-      })),
+      ...(agencyEnabled
+        ? data.clients.slice(0, 6).map((c) => ({
+            id: `rec-client-${c.id}`,
+            group: 'Records' as const,
+            label: `${c.company} — ${c.name}`,
+            hint: `CRM · ${c.stage}`,
+            icon: Briefcase,
+            onRun: () => onNavigate('agency'),
+          }))
+        : []),
+      ...(academicsEnabled
+        ? data.courses.slice(0, 6).map((course) => ({
+            id: `rec-course-${course.id}`,
+            group: 'Records' as const,
+            label: `${course.code}: ${course.name}`,
+            hint: `Grade ${course.letterGrade}`,
+            icon: GraduationCap,
+            onRun: () => onNavigate('student'),
+          }))
+        : []),
     ];
 
-    return [...navItems, ...createItems, ...workspaceItems, ...currencyItems, ...recordItems];
+    return [
+      ...navItems,
+      ...createItems,
+      ...themeItems,
+      ...moduleItems,
+      ...workspaceItems,
+      ...currencyItems,
+      ...recordItems,
+    ];
   }, [
+    academicsEnabled,
+    agencyEnabled,
     currencyCode,
     data.clients,
     data.courses,
     data.projects,
     data.tasks,
     data.vault,
+    financeEnabled,
     onChangeCurrency,
     onExportBackup,
     onNavigate,
     onOpenDataModal,
     onOpenQuickCapture,
+    onSelectThemeVariant,
+    onToggleModule,
     onToggleSidebarCollapse,
-    onToggleTheme,
-    theme,
+    themeVariant,
   ]);
 
   const filteredItems = useMemo(() => {
@@ -350,42 +438,43 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.14 }}
+          transition={{ duration: 0.14, ease: EASE_SETTLE }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 pt-[12vh] px-4"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-[var(--bg-backdrop)] backdrop-blur-xs pt-[12vh] px-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Command Palette"
+          aria-label="Kairos Command Palette"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.98, y: -6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.98, y: -6 }}
-            transition={{ duration: 0.15, ease: 'easeOut' }}
+            exit={{ opacity: 0, scale: 0.98, y: -4 }}
+            transition={SPRING_GENTLE}
             onClick={(e) => e.stopPropagation()}
             onKeyDown={handleKeyDown}
-            className="w-full max-w-xl rounded-[3px] border border-zinc-300 dark:border-[#1F1F23] bg-white dark:bg-[#050505] overflow-hidden"
+            style={{ boxShadow: 'var(--shadow-popover)' }}
+            className="w-full max-w-xl rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-hidden"
           >
-            <div className="flex items-center gap-3 px-4 py-3 border-b border-zinc-200 dark:border-[#141416] bg-white dark:bg-[#000000]">
-              <Search className="h-3.5 w-3.5 text-[#EF4444] shrink-0" />
+            <div className="flex items-center gap-3 px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
+              <Search className="h-4 w-4 text-[var(--accent-primary)] shrink-0" />
               <input
                 ref={inputRef}
                 type="text"
-                aria-label="Search commands, views, currencies, or records"
+                aria-label="Search commands, modules, currencies, themes, or records"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Jump to module, create entry, switch currency (e.g. NGN), or search records..."
-                className="flex-1 bg-transparent text-xs font-mono text-zinc-900 dark:text-[#FAFAFA] placeholder:text-zinc-400 dark:placeholder:text-[#52525B] focus:outline-none"
+                placeholder="Jump to module, toggle theme (Blackout/Knightfall), currency (NGN), or search..."
+                className="flex-1 bg-transparent text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
-              <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-[2px] border border-zinc-200 dark:border-[#27272A] font-mono text-[10px] text-zinc-400 dark:text-[#71717A]">
+              <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] font-mono text-[10px] text-[var(--text-muted)]">
                 ESC
               </kbd>
             </div>
 
-            <div className="max-h-[360px] overflow-y-auto divide-y divide-zinc-100 dark:divide-[#141416]">
+            <div className="max-h-[360px] overflow-y-auto divide-y divide-[var(--border-subtle)]">
               {filteredItems.length === 0 ? (
-                <p className="px-4 py-8 text-center font-mono text-xs text-zinc-500 dark:text-[#71717A]">
-                  NO MATCHING COMMANDS FOR &ldquo;{query.toUpperCase()}&rdquo;
+                <p className="px-4 py-8 text-center text-xs text-[var(--text-muted)]">
+                  No matching commands for &ldquo;{query}&rdquo;.
                 </p>
               ) : (
                 filteredItems.map((item, idx) => {
@@ -397,33 +486,39 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       type="button"
                       onMouseEnter={() => setSelectedIndex(idx)}
                       onClick={() => runItem(item)}
-                      className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors ${
-                        selected
-                          ? 'bg-zinc-100 dark:bg-[#09090B] text-zinc-950 dark:text-[#FAFAFA] border-l-2 border-l-[#EF4444]'
-                          : 'text-zinc-700 dark:text-[#A1A1AA] border-l-2 border-l-transparent'
+                      className={`relative w-full flex items-center justify-between gap-3 px-4 py-2 text-left transition-colors ${
+                        selected ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
                       }`}
                     >
-                      <span className="flex items-center gap-3 min-w-0">
+                      {selected && (
+                        <motion.span
+                          layoutId="cmd-selected-row"
+                          transition={SPRING_SNAPPY}
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-[var(--bg-hover)] border-l-2 border-l-[var(--accent-primary)]"
+                        />
+                      )}
+                      <span className="relative z-10 flex items-center gap-3 min-w-0">
                         <Icon
                           className={`h-3.5 w-3.5 shrink-0 ${
-                            selected ? 'text-[#EF4444]' : 'text-zinc-400 dark:text-[#52525B]'
+                            selected ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
                           }`}
                         />
                         <span className="min-w-0">
                           <span className="block text-xs font-medium truncate">{item.label}</span>
                           {item.hint && (
-                            <span className="block font-mono text-[10px] text-zinc-500 dark:text-[#71717A] truncate">
+                            <span className="block text-[11px] text-[var(--text-muted)] truncate">
                               {item.hint}
                             </span>
                           )}
                         </span>
                       </span>
 
-                      <span className="flex items-center gap-2 shrink-0">
-                        <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-400 dark:text-[#52525B]">
+                      <span className="relative z-10 flex items-center gap-2 shrink-0">
+                        <span className="px-1.5 py-0.5 rounded bg-[var(--bg-sunken)] border border-[var(--border-subtle)] text-[10px] font-medium text-[var(--text-muted)]">
                           {item.group}
                         </span>
-                        {selected && <ArrowRight className="h-3 w-3 text-[#EF4444]" />}
+                        {selected && <ArrowRight className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}
                       </span>
                     </button>
                   );
@@ -431,9 +526,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               )}
             </div>
 
-            <div className="px-4 py-2 border-t border-zinc-200 dark:border-[#141416] bg-zinc-50 dark:bg-[#000000] flex items-center justify-between font-mono text-[10px] text-zinc-500 dark:text-[#71717A]">
-              <span>TYPE &ldquo;NGN&rdquo;, &ldquo;AGENCY&rdquo;, OR &ldquo;NEW&rdquo;</span>
-              <span>↑↓ NAVIGATE · ↵ SELECT</span>
+            <div className="px-4 py-2 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+              <span>Try &ldquo;NGN&rdquo;, &ldquo;Blackout&rdquo;, &ldquo;Module&rdquo;, or &ldquo;New&rdquo;</span>
+              <span className="font-mono text-[10px]">↑↓ Navigate · ↵ Select</span>
             </div>
           </motion.div>
         </motion.div>

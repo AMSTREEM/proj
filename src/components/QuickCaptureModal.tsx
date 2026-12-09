@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { LIFE_AREAS } from '../data/seedData';
@@ -11,12 +11,16 @@ import {
   FinanceTxType,
   HabitItem,
   HabitPolarity,
+  OptionalModuleId,
   TaskItem,
   TaskPriority,
   VaultEntry,
   VaultKind,
 } from '../types/os';
-import { getCurrencyMeta, makeSafeId, toLocalIsoDate } from '../utils/osLogic';
+import { getCurrencyMeta, isModuleEnabled, makeSafeId, toLocalIsoDate } from '../utils/osLogic';
+import { EASE_SETTLE, SPRING_GENTLE } from '../utils/motionConfig';
+import { SegmentedControl, SegmentedOption } from './MotionPrimitives';
+import { ActionButton } from './DesignSystem';
 
 export type QuickCaptureTab = 'task' | 'inbox' | 'finance' | 'habit' | 'client';
 
@@ -24,6 +28,7 @@ interface QuickCaptureModalProps {
   open: boolean;
   initialTab: QuickCaptureTab;
   currencyCode: CurrencyCode;
+  enabledModules: OptionalModuleId[];
   onClose: () => void;
   onAddTask: (task: TaskItem) => void;
   onAddVault: (entry: VaultEntry) => void;
@@ -36,6 +41,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
   open,
   initialTab,
   currencyCode,
+  enabledModules,
   onClose,
   onAddTask,
   onAddVault,
@@ -45,6 +51,18 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
 }) => {
   const today = toLocalIsoDate();
   const currencyMeta = getCurrencyMeta(currencyCode);
+  const academicsEnabled = isModuleEnabled(enabledModules, 'academics');
+  const agencyEnabled = isModuleEnabled(enabledModules, 'agency');
+  const financeEnabled = isModuleEnabled(enabledModules, 'finance');
+
+  const availableTabs: SegmentedOption<QuickCaptureTab>[] = [
+    { id: 'task', label: 'Task' },
+    { id: 'inbox', label: 'Inbox / Note' },
+    { id: 'habit', label: 'Habit' },
+    ...(agencyEnabled ? [{ id: 'client' as const, label: 'Agency Lead' }] : []),
+    ...(financeEnabled ? [{ id: 'finance' as const, label: 'Transaction' }] : []),
+  ];
+
   const [tab, setTab] = useState<QuickCaptureTab>(initialTab);
   const [errorMsg, setErrorMsg] = useState<string>('');
 
@@ -73,16 +91,22 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
 
   const titleInputRef = React.useRef<HTMLInputElement>(null);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (open) {
-      setTab(initialTab);
+      const tabAllowed = availableTabs.some((t) => t.id === initialTab);
+      setTab(tabAllowed ? initialTab : 'task');
+      setDomain((prev) => {
+        if (prev === 'student' && !academicsEnabled) return 'life';
+        if (prev === 'agency' && !agencyEnabled) return 'life';
+        return prev;
+      });
       setErrorMsg('');
       const timer = window.setTimeout(() => titleInputRef.current?.focus(), 20);
       return () => window.clearTimeout(timer);
     }
-  }, [open, initialTab]);
+  }, [open, initialTab, academicsEnabled, agencyEnabled, financeEnabled]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -119,7 +143,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
         priority,
         dueDate: dueDate || today,
         areaId,
-        isExam,
+        isExam: domain === 'student' ? isExam : false,
       });
       resetAndClose();
       return;
@@ -193,8 +217,8 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
     }
   };
 
-  const inputClass =
-    'w-full rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] px-3 py-2 text-xs text-zinc-900 dark:text-[#FAFAFA] focus:outline-none focus:border-[#EF4444]';
+  const inputClass = 'ui-input w-full px-2.5 py-1.5 text-xs';
+  const labelClass = 'block text-[11px] font-medium text-[var(--text-secondary)]';
 
   return (
     <AnimatePresence>
@@ -203,25 +227,26 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.16 }}
+          transition={{ duration: 0.14, ease: EASE_SETTLE }}
           onClick={resetAndClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-backdrop)] backdrop-blur-xs p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="quick-capture-title"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.97, y: 8 }}
+            initial={{ opacity: 0, scale: 0.98, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 8 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
+            exit={{ opacity: 0, scale: 0.98, y: 6 }}
+            transition={SPRING_GENTLE}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[3px] border border-zinc-300 dark:border-[#1F1F23] bg-white dark:bg-[#000000] overflow-hidden"
+            style={{ boxShadow: 'var(--shadow-popover)' }}
+            className="w-full max-w-lg rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-hidden"
           >
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-200 dark:border-[#141416] bg-zinc-50 dark:bg-[#050505]">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
               <h2
                 id="quick-capture-title"
-                className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]"
+                className="font-display text-xs font-semibold tracking-tight text-[var(--text-primary)]"
               >
                 New Workspace Entry
               </h2>
@@ -229,47 +254,28 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                 type="button"
                 onClick={resetAndClose}
                 aria-label="Close quick capture modal"
-                className="p-1 rounded-[2px] text-zinc-500 hover:text-zinc-900 dark:text-[#71717A] dark:hover:text-[#FAFAFA]"
+                className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
-              <div className="flex flex-wrap border border-zinc-200 dark:border-[#1F1F23] rounded-[2px] bg-zinc-50 dark:bg-[#050505] divide-x divide-zinc-200 dark:divide-[#1F1F23]">
-                {(
-                  [
-                    { id: 'task', label: 'Task' },
-                    { id: 'inbox', label: 'Inbox / Note' },
-                    { id: 'habit', label: 'Habit' },
-                    { id: 'client', label: 'Agency Lead' },
-                    { id: 'finance', label: 'Transaction' },
-                  ] as { id: QuickCaptureTab; label: string }[]
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setTab(item.id);
-                      setErrorMsg('');
-                    }}
-                    className={`flex-1 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.05em] transition-colors whitespace-nowrap ${
-                      tab === item.id
-                        ? 'bg-zinc-900 text-white dark:bg-[#09090B] dark:text-[#EF4444] font-semibold'
-                        : 'text-zinc-600 hover:text-zinc-900 dark:text-[#71717A] dark:hover:text-[#FAFAFA]'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
+            <div className="p-4 space-y-3.5">
+              <SegmentedControl
+                layoutId="qc-tab"
+                ariaLabel="Entry type"
+                fullWidth
+                value={tab}
+                onChange={(next) => {
+                  setTab(next);
+                  setErrorMsg('');
+                }}
+                options={availableTabs}
+              />
 
-              <form onSubmit={handleSubmit} className="space-y-3.5">
+              <form onSubmit={handleSubmit} className="space-y-3">
                 <div className="space-y-1">
-                  <label
-                    htmlFor="qc-title"
-                    className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]"
-                  >
+                  <label htmlFor="qc-title" className={labelClass}>
                     {tab === 'client' ? 'Contact Name' : 'Title'}
                   </label>
                   <input
@@ -292,9 +298,9 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                 </div>
 
                 {tab === 'task' && (
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <div className="space-y-1">
-                      <label htmlFor="qc-domain" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                      <label htmlFor="qc-domain" className={labelClass}>
                         Domain
                       </label>
                       <select
@@ -304,12 +310,12 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                         className={inputClass}
                       >
                         <option value="life">Personal / Second Brain</option>
-                        <option value="student">Academics</option>
-                        <option value="agency">Agency</option>
+                        {academicsEnabled && <option value="student">Academics</option>}
+                        {agencyEnabled && <option value="agency">Agency</option>}
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor="qc-priority" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                      <label htmlFor="qc-priority" className={labelClass}>
                         Priority
                       </label>
                       <select
@@ -325,7 +331,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor="qc-area" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                      <label htmlFor="qc-area" className={labelClass}>
                         Life Area
                       </label>
                       <select
@@ -342,7 +348,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor="qc-due" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                      <label htmlFor="qc-due" className={labelClass}>
                         Due Date
                       </label>
                       <input
@@ -353,13 +359,13 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                         className={`${inputClass} font-mono`}
                       />
                     </div>
-                    {domain === 'student' && (
-                      <label className="col-span-2 flex items-center gap-2 text-xs text-zinc-700 dark:text-[#A1A1AA]">
+                    {domain === 'student' && academicsEnabled && (
+                      <label className="col-span-2 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
                         <input
                           type="checkbox"
                           checked={isExam}
                           onChange={(e) => setIsExam(e.target.checked)}
-                          className="rounded-[2px] border-zinc-300 dark:border-[#27272A]"
+                          className="rounded border-[var(--border-default)] accent-[var(--accent-primary)]"
                         />
                         Mark as upcoming Exam / Major Assessment
                       </label>
@@ -368,10 +374,10 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                 )}
 
                 {tab === 'inbox' && (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-2 gap-2.5">
                       <div className="space-y-1">
-                        <label htmlFor="qc-vkind" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                        <label htmlFor="qc-vkind" className={labelClass}>
                           Entry Type
                         </label>
                         <select
@@ -390,7 +396,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                         </select>
                       </div>
                       <div className="space-y-1">
-                        <label htmlFor="qc-topic" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                        <label htmlFor="qc-topic" className={labelClass}>
                           Topic
                         </label>
                         <input
@@ -404,7 +410,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                       </div>
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor="qc-body" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                      <label htmlFor="qc-body" className={labelClass}>
                         Details
                       </label>
                       <textarea
@@ -420,9 +426,9 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                 )}
 
                 {tab === 'finance' && (
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <div className="space-y-1">
-                      <label htmlFor="qc-txtype" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                      <label htmlFor="qc-txtype" className={labelClass}>
                         Type
                       </label>
                       <select
@@ -436,7 +442,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor="qc-amount" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                      <label htmlFor="qc-amount" className={labelClass}>
                         Amount ({currencyMeta.code} {currencyMeta.symbol.trim()})
                       </label>
                       <input
@@ -450,7 +456,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor="qc-fincat" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                      <label htmlFor="qc-fincat" className={labelClass}>
                         Category
                       </label>
                       <input
@@ -462,7 +468,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor="qc-findate" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                      <label htmlFor="qc-findate" className={labelClass}>
                         Date
                       </label>
                       <input
@@ -477,9 +483,9 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                 )}
 
                 {tab === 'habit' && (
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <div className="space-y-1">
-                      <label htmlFor="qc-hcat" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                      <label htmlFor="qc-hcat" className={labelClass}>
                         Category
                       </label>
                       <select
@@ -497,7 +503,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor="qc-hpol" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                      <label htmlFor="qc-hpol" className={labelClass}>
                         Habit Type
                       </label>
                       <select
@@ -514,9 +520,9 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                 )}
 
                 {tab === 'client' && (
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <div className="space-y-1">
-                      <label htmlFor="qc-comp" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                      <label htmlFor="qc-comp" className={labelClass}>
                         Company / Brand
                       </label>
                       <input
@@ -529,7 +535,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor="qc-mval" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                      <label htmlFor="qc-mval" className={labelClass}>
                         Monthly Value ({currencyMeta.code} {currencyMeta.symbol.trim()})
                       </label>
                       <input
@@ -541,7 +547,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor="qc-srv" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                      <label htmlFor="qc-srv" className={labelClass}>
                         Service Scope
                       </label>
                       <input
@@ -553,7 +559,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor="qc-stage" className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
+                      <label htmlFor="qc-stage" className={labelClass}>
                         Pipeline Stage
                       </label>
                       <select
@@ -572,25 +578,18 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                 )}
 
                 {errorMsg && (
-                  <p role="alert" className="text-xs font-medium text-[#EF4444]">
+                  <p role="alert" className="text-xs font-medium text-[var(--semantic-danger)]">
                     {errorMsg}
                   </p>
                 )}
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-100 dark:border-[#141416]">
-                  <button
-                    type="button"
-                    onClick={resetAndClose}
-                    className="px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.06em] rounded-[2px] border border-zinc-200 dark:border-[#27272A] text-zinc-700 dark:text-[#A1A1AA] hover:text-zinc-950 dark:hover:text-[#FAFAFA]"
-                  >
+                <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border-subtle)]">
+                  <ActionButton variant="ghost" onClick={resetAndClose}>
                     Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.06em] rounded-[3px] border border-[#EF4444] bg-zinc-900 text-white dark:bg-[#09090B] dark:text-[#FAFAFA] hover:bg-[#EF4444]/15 transition-colors"
-                  >
+                  </ActionButton>
+                  <ActionButton type="submit" variant="primary">
                     Save to Workspace
-                  </button>
+                  </ActionButton>
                 </div>
               </form>
             </div>

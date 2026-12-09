@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Check, LayoutGrid, Pencil, Plus, Table2, Trash2, X } from 'lucide-react';
+import { ArrowRight, Briefcase, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { motion } from 'motion/react';
 import { AgencyClient, ClientStage, CurrencyCode, TaskItem } from '../types/os';
 import {
   calculateAgencyMetrics,
@@ -9,7 +10,10 @@ import {
   makeSafeId,
   toLocalIsoDate,
 } from '../utils/osLogic';
+import { SPRING_SNAPPY } from '../utils/motionConfig';
+import { CollapsiblePanel, MotionProgressBar, SegmentedControl, TactileCheckbox } from './MotionPrimitives';
 import { AgencyPipelineChart } from './VisualCharts';
+import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem';
 
 interface AgencyOsViewProps {
   clients: AgencyClient[];
@@ -190,125 +194,122 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
   };
 
   return (
-    <div className="border border-zinc-200 dark:border-[#141416] bg-white dark:bg-[#000000]">
-      {/* Unified KPI Strip */}
-      <section aria-label="Agency Metrics" className="border-b border-zinc-200 dark:border-[#141416]">
-        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-zinc-200 dark:divide-[#141416]">
-          <div className="p-4 sm:p-5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-              Active Retainer MRR
-            </p>
+    <div className="space-y-4">
+      {/* Flush 1px Hairline KPI Overview + 2027 MRR Goal */}
+      <Surface aria-label="Agency Metrics" padding="none" className="overflow-hidden divide-y divide-[var(--border-subtle)]">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+          <div className="px-4 py-3">
+            <p className="ui-section-label">Active Retainer MRR</p>
             <p
               data-testid="agency-mrr"
-              className="font-mono text-xl sm:text-2xl font-semibold tabular-nums text-zinc-950 dark:text-[#FAFAFA] mt-1"
+              className="font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)] mt-1"
             >
               {formatCurrency(metrics.monthlyRecurringRevenue, currencyCode)}
             </p>
           </div>
-          <div className="p-4 sm:p-5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-              Open Pipeline
-            </p>
+          <div className="px-4 py-3">
+            <p className="ui-section-label">Open Pipeline</p>
             <p
               data-testid="agency-pipeline"
-              className="font-mono text-xl sm:text-2xl font-semibold tabular-nums text-zinc-950 dark:text-[#FAFAFA] mt-1"
+              className="font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)] mt-1"
             >
               {formatCurrency(metrics.pipelineValue, currencyCode)}
             </p>
           </div>
-          <div className="p-4 sm:p-5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-              Active Retainers
-            </p>
-            <p className="font-mono text-xl sm:text-2xl font-semibold tabular-nums text-zinc-950 dark:text-[#FAFAFA] mt-1">
+          <div className="px-4 py-3">
+            <p className="ui-section-label">Active Retainers</p>
+            <p className="font-mono text-xl font-semibold tabular-nums text-[var(--domain-agency)] mt-1">
               {metrics.activeRetainers}
             </p>
           </div>
-          <div className="p-4 sm:p-5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-              Deals in Funnel
-            </p>
-            <p className="font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#EF4444] mt-1">
+          <div className="px-4 py-3">
+            <p className="ui-section-label">Deals in Funnel</p>
+            <p className="font-mono text-xl font-semibold tabular-nums text-[var(--accent-primary)] mt-1">
               {metrics.leadsCount}
             </p>
           </div>
         </div>
 
-        <div className="border-t border-zinc-200 dark:border-[#141416] px-4 sm:px-5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="px-4 py-2.5 bg-[var(--bg-elevated)]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center justify-between sm:justify-start gap-3">
-            <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-700 dark:text-[#A1A1AA]">
-              2027 MRR Target
-            </span>
-            <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-[#71717A] whitespace-nowrap shrink-0">
+            <span className="text-xs font-medium text-[var(--text-primary)]">2027 MRR Target</span>
+            <span className="font-mono text-xs tabular-nums text-[var(--text-muted)] whitespace-nowrap shrink-0">
               {formatCurrency(metrics.monthlyRecurringRevenue, currencyCode)} /{' '}
               {formatCurrency(mrrTarget, currencyCode)}
             </span>
           </div>
           <div className="flex items-center gap-3 flex-1 sm:max-w-md">
-            <div className="h-1 flex-1 bg-zinc-100 dark:bg-[#141416] overflow-hidden">
-              <div
-                className="h-full bg-[#EF4444] transition-all duration-300"
-                style={{ width: `${mrrProgressPct}%` }}
-              />
+            <div className="flex-1">
+              <MotionProgressBar percent={mrrProgressPct} accent="agency" heightClass="h-1" />
             </div>
-            <span className="font-mono text-[11px] font-semibold tabular-nums text-zinc-900 dark:text-[#FAFAFA] shrink-0">
+            <span className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)] shrink-0">
               {mrrProgressPct}%
             </span>
           </div>
         </div>
-      </section>
+      </Surface>
 
-      {/* Retainer-to-Balance Telemetry Conduit + Pipeline Distribution */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 border-b border-zinc-200 dark:border-[#141416] divide-y lg:divide-y-0 lg:divide-x divide-zinc-200 dark:divide-[#141416]">
-        <section className="lg:col-span-7 p-4 sm:p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
-                Retainer-to-Balance Telemetry Conduit
-              </h2>
-              <p className="font-mono text-[11px] text-zinc-500 dark:text-[#71717A] mt-0.5">
-                Live contract yield flowing into projected monthly run-rate ({currencyMeta.code})
-              </p>
-            </div>
-            <span className="font-mono text-[11px] font-semibold tabular-nums text-[#EF4444]">
-              {formatCurrency(projectedRunRate, currencyCode)}/MO
-            </span>
-          </div>
+      {/* Flush 1px Hairline Split: Retainer Flow + Pipeline Distribution */}
+      <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
+        <div className="lg:col-span-7 p-4 space-y-3">
+          <SectionHeader
+            title="Retainer & Pipeline Flow"
+            subtitle={`Contract yield flowing into projected monthly run-rate (${currencyMeta.code})`}
+            rightSlot={
+              <span className="font-mono text-xs font-semibold tabular-nums text-[var(--accent-primary)]">
+                {formatCurrency(projectedRunRate, currencyCode)}/mo
+              </span>
+            }
+          />
 
-          <div className="border border-zinc-200 dark:border-[#141416] bg-zinc-50 dark:bg-[#050505] rounded-[2px] p-2">
+          <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-2">
             <svg
               viewBox="0 0 540 124"
-              className="w-full h-[124px] block select-none"
+              className="w-full h-[126px] block select-none"
               role="img"
-              aria-label="Retainer to balance telemetry conduit flow diagram"
+              aria-label="Retainer and pipeline run-rate flow diagram"
             >
-              {/* Conduit lines */}
               <path
                 d="M 142 36 C 200 36, 210 62, 260 62"
                 fill="none"
-                stroke="#EF4444"
+                stroke="var(--domain-agency)"
+                strokeOpacity="0.25"
                 strokeWidth="1.5"
-                style={{ filter: 'drop-shadow(0 0 4px rgba(239,68,68,0.35))' }}
+              />
+              <path
+                d="M 142 36 C 200 36, 210 62, 260 62"
+                fill="none"
+                stroke="var(--domain-agency)"
+                strokeWidth="1.5"
+                strokeDasharray="6 6"
+                className="animate-conduit-flow"
               />
               <path
                 d="M 142 90 C 200 90, 210 62, 260 62"
                 fill="none"
-                stroke="currentColor"
-                strokeWidth="1"
+                stroke="var(--border-strong)"
+                strokeWidth="1.2"
                 strokeDasharray="3 3"
-                className="text-zinc-400 dark:text-[#52525B]"
               />
               <path
                 d="M 358 62 L 404 62"
                 fill="none"
-                stroke="#EF4444"
+                stroke="var(--accent-primary)"
+                strokeOpacity="0.28"
                 strokeWidth="1.5"
               />
+              <path
+                d="M 358 62 L 404 62"
+                fill="none"
+                stroke="var(--accent-primary)"
+                strokeWidth="1.5"
+                strokeDasharray="5 5"
+                className="animate-conduit-flow"
+              />
 
-              {/* Pulse nodes on conduits */}
-              <circle cx="204" cy="49" r="2.2" fill="#EF4444" />
-              <circle cx="204" cy="76" r="2" className="fill-zinc-500 dark:fill-[#71717A]" />
-              <circle cx="381" cy="62" r="2.2" fill="#EF4444" />
+              <circle cx="204" cy="49" r="2.5" fill="var(--domain-agency)" />
+              <circle cx="204" cy="76" r="2.2" fill="var(--text-muted)" />
+              <circle cx="381" cy="62" r="2.5" fill="var(--accent-primary)" />
 
               {/* Left Node 1: Active Retainers */}
               <g
@@ -320,26 +321,27 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                   y="14"
                   width="130"
                   height="44"
-                  rx="2"
-                  className="fill-white dark:fill-[#000000]"
-                  stroke={stageFilter === 'active' ? '#EF4444' : 'currentColor'}
-                  strokeWidth={stageFilter === 'active' ? '1.25' : '0.8'}
-                  style={{ color: '#27272A' }}
+                  rx="4"
+                  fill="var(--bg-surface)"
+                  stroke={stageFilter === 'active' ? 'var(--domain-agency)' : 'var(--border-default)'}
+                  strokeWidth={stageFilter === 'active' ? '1.5' : '1'}
                 />
                 <text
                   x="22"
                   y="31"
                   fontSize="8.5"
-                  className="font-mono uppercase tracking-[0.08em] fill-zinc-500 dark:fill-[#71717A]"
+                  fontWeight="600"
+                  fill="var(--text-muted)"
                 >
-                  ACTIVE MRR ({metrics.activeRetainers})
+                  Active MRR ({metrics.activeRetainers})
                 </text>
                 <text
                   x="22"
                   y="48"
                   fontSize="12"
                   fontWeight="600"
-                  className="font-mono fill-zinc-950 dark:fill-[#FAFAFA]"
+                  className="font-mono"
+                  fill="var(--text-primary)"
                 >
                   {formatCurrency(metrics.monthlyRecurringRevenue, currencyCode, { compact: true })}
                 </text>
@@ -355,50 +357,52 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                   y="68"
                   width="130"
                   height="44"
-                  rx="2"
-                  className="fill-white dark:fill-[#000000]"
-                  stroke={stageFilter === 'proposal' ? '#EF4444' : 'currentColor'}
-                  strokeWidth={stageFilter === 'proposal' ? '1.25' : '0.8'}
-                  style={{ color: '#27272A' }}
+                  rx="4"
+                  fill="var(--bg-surface)"
+                  stroke={stageFilter === 'proposal' ? 'var(--accent-primary)' : 'var(--border-default)'}
+                  strokeWidth={stageFilter === 'proposal' ? '1.5' : '1'}
                 />
                 <text
                   x="22"
                   y="85"
                   fontSize="8.5"
-                  className="font-mono uppercase tracking-[0.08em] fill-zinc-500 dark:fill-[#71717A]"
+                  fontWeight="600"
+                  fill="var(--text-muted)"
                 >
-                  WEIGHTED FUNNEL
+                  Weighted Funnel
                 </text>
                 <text
                   x="22"
                   y="102"
                   fontSize="12"
                   fontWeight="600"
-                  className="font-mono fill-zinc-700 dark:fill-[#A1A1AA]"
+                  className="font-mono"
+                  fill="var(--text-secondary)"
                 >
                   +{formatCurrency(weightedPipeline, currencyCode, { compact: true })}
                 </text>
               </g>
 
-              {/* Center Node: Cashflow Bus */}
+              {/* Center Node: Run Rate */}
               <rect
                 x="260"
                 y="40"
                 width="98"
                 height="44"
-                rx="2"
-                className="fill-white dark:fill-[#09090B]"
-                stroke="#EF4444"
-                strokeWidth="1"
+                rx="4"
+                fill="var(--bg-elevated)"
+                stroke="var(--accent-primary)"
+                strokeWidth="1.2"
               />
               <text
                 x="309"
                 y="57"
                 textAnchor="middle"
                 fontSize="8.5"
-                className="font-mono uppercase tracking-[0.08em] fill-[#EF4444]"
+                fontWeight="600"
+                fill="var(--accent-primary)"
               >
-                RUN RATE
+                Run Rate
               </text>
               <text
                 x="309"
@@ -406,9 +410,10 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                 textAnchor="middle"
                 fontSize="11"
                 fontWeight="600"
-                className="font-mono fill-zinc-950 dark:fill-[#FAFAFA]"
+                className="font-mono"
+                fill="var(--text-primary)"
               >
-                {mrrProgressPct}% GOAL
+                {mrrProgressPct}% goal
               </text>
 
               {/* Right Node: Projected Balance */}
@@ -417,119 +422,90 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                 y="34"
                 width="124"
                 height="56"
-                rx="2"
-                className="fill-white dark:fill-[#000000]"
-                stroke="currentColor"
-                strokeWidth="0.9"
-                style={{ color: '#3F3F46' }}
+                rx="4"
+                fill="var(--bg-surface)"
+                stroke="var(--border-strong)"
+                strokeWidth="1"
               />
               <text
                 x="414"
                 y="52"
                 fontSize="8.5"
-                className="font-mono uppercase tracking-[0.08em] fill-zinc-500 dark:fill-[#71717A]"
+                fontWeight="600"
+                fill="var(--text-muted)"
               >
-                PROJECTED / MO
+                Projected / mo
               </text>
               <text
                 x="414"
                 y="72"
                 fontSize="13"
                 fontWeight="600"
-                className="font-mono fill-zinc-950 dark:fill-[#FAFAFA]"
+                className="font-mono"
+                fill="var(--text-primary)"
               >
                 {formatCurrency(projectedRunRate, currencyCode, { compact: true })}
               </text>
             </svg>
           </div>
-        </section>
+        </div>
 
-        <section className="lg:col-span-5 p-4 sm:p-5">
+        <div className="lg:col-span-5 p-4">
           <AgencyPipelineChart clients={clients} currencyCode={currencyCode} />
-        </section>
+        </div>
       </div>
 
       {/* Client Pipeline & CRM */}
-      <section className="border-b border-zinc-200 dark:border-[#141416]">
-        <div className="px-4 sm:px-5 py-3.5 border-b border-zinc-200 dark:border-[#141416] flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
-            Client Pipeline
-          </h2>
+      <Surface padding="none" className="overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2">
+            <Briefcase className="h-4 w-4 text-[var(--domain-agency)]" />
+            <h2 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
+              Client Pipeline
+            </h2>
+          </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {pipelineMode === 'table' && (
-              <div className="flex flex-wrap items-center border border-zinc-200 dark:border-[#1F1F23] rounded-[2px] bg-zinc-50 dark:bg-[#050505] divide-x divide-zinc-200 dark:divide-[#1F1F23]">
-                <button
-                  type="button"
-                  onClick={() => setStageFilter('all')}
-                  className={`px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.05em] whitespace-nowrap shrink-0 ${
-                    stageFilter === 'all'
-                      ? 'bg-zinc-900 text-white dark:bg-[#09090B] dark:text-[#EF4444] font-semibold'
-                      : 'text-zinc-600 dark:text-[#71717A] hover:text-zinc-900 dark:hover:text-[#FAFAFA]'
-                  }`}
-                >
-                  All
-                </button>
-                {STAGES.map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() => setStageFilter(st.id)}
-                    className={`px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.05em] whitespace-nowrap shrink-0 ${
-                      stageFilter === st.id
-                        ? 'bg-zinc-900 text-white dark:bg-[#09090B] dark:text-[#EF4444] font-semibold'
-                        : 'text-zinc-600 dark:text-[#71717A] hover:text-zinc-900 dark:hover:text-[#FAFAFA]'
-                    }`}
-                  >
-                    {st.label}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                layoutId="agency-stage-filter"
+                ariaLabel="Filter pipeline by stage"
+                value={stageFilter}
+                onChange={setStageFilter}
+                options={[
+                  { id: 'all', label: 'All' },
+                  ...STAGES.map((st) => ({ id: st.id, label: st.label })),
+                ]}
+              />
             )}
 
-            <div className="flex items-center border border-zinc-200 dark:border-[#1F1F23] rounded-[2px] bg-zinc-50 dark:bg-[#050505] divide-x divide-zinc-200 dark:divide-[#1F1F23]">
-              <button
-                type="button"
-                onClick={() => setPipelineMode('table')}
-                className={`flex items-center gap-1.5 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.05em] whitespace-nowrap shrink-0 ${
-                  pipelineMode === 'table'
-                    ? 'bg-zinc-900 text-white dark:bg-[#09090B] dark:text-[#FAFAFA]'
-                    : 'text-zinc-600 dark:text-[#71717A]'
-                }`}
-              >
-                <Table2 className="h-3 w-3" />
-                <span>Table</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPipelineMode('board')}
-                className={`flex items-center gap-1.5 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.05em] whitespace-nowrap shrink-0 ${
-                  pipelineMode === 'board'
-                    ? 'bg-zinc-900 text-white dark:bg-[#09090B] dark:text-[#FAFAFA]'
-                    : 'text-zinc-600 dark:text-[#71717A]'
-                }`}
-              >
-                <LayoutGrid className="h-3 w-3" />
-                <span>Board</span>
-              </button>
-            </div>
+            <SegmentedControl
+              layoutId="agency-mode-toggle"
+              ariaLabel="Pipeline view mode"
+              value={pipelineMode}
+              onChange={setPipelineMode}
+              options={[
+                { id: 'table', label: 'Table' },
+                { id: 'board', label: 'Board' },
+              ]}
+            />
 
-            <button
-              type="button"
+            <ActionButton
+              variant={showClientForm ? 'secondary' : 'primary'}
+              size="sm"
               onClick={() => setShowClientForm((v) => !v)}
               aria-expanded={showClientForm}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] border border-zinc-300 dark:border-[#27272A] bg-zinc-900 text-white dark:bg-[#09090B] dark:text-[#FAFAFA] hover:border-[#EF4444] whitespace-nowrap"
             >
-              <Plus className="h-3 w-3 text-[#EF4444]" />
+              <Plus className="h-3.5 w-3.5" />
               <span>{showClientForm ? 'Close' : 'Add Lead'}</span>
-            </button>
+            </ActionButton>
           </div>
         </div>
 
-        {showClientForm && (
+        <CollapsiblePanel open={showClientForm}>
           <form
             onSubmit={handleAddClient}
-            className="p-4 border-b border-zinc-200 dark:border-[#141416] bg-zinc-50 dark:bg-[#050505] grid grid-cols-1 sm:grid-cols-6 gap-2.5"
+            className="p-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-sunken)] grid grid-cols-1 sm:grid-cols-6 gap-2"
           >
             <input
               type="text"
@@ -538,7 +514,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Contact name"
-              className="rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-white dark:bg-[#000000] px-2.5 py-1.5 text-xs text-zinc-900 dark:text-[#FAFAFA]"
+              className="ui-input px-2.5 py-1.5 text-xs"
             />
             <input
               type="text"
@@ -546,7 +522,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
               value={company}
               onChange={(e) => setCompany(e.target.value)}
               placeholder="Company / Brand"
-              className="rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-white dark:bg-[#000000] px-2.5 py-1.5 text-xs text-zinc-900 dark:text-[#FAFAFA]"
+              className="ui-input px-2.5 py-1.5 text-xs"
             />
             <input
               type="text"
@@ -554,7 +530,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
               value={serviceType}
               onChange={(e) => setServiceType(e.target.value)}
               placeholder="Service offer"
-              className="rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-white dark:bg-[#000000] px-2.5 py-1.5 text-xs text-zinc-900 dark:text-[#FAFAFA]"
+              className="ui-input px-2.5 py-1.5 text-xs"
             />
             <input
               type="number"
@@ -562,7 +538,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
               value={monthlyValue}
               onChange={(e) => setMonthlyValue(e.target.value)}
               placeholder={`Monthly ${currencyMeta.symbol.trim()}`}
-              className="rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-white dark:bg-[#000000] px-2.5 py-1.5 text-xs font-mono tabular-nums text-zinc-900 dark:text-[#FAFAFA]"
+              className="ui-input px-2.5 py-1.5 text-xs font-mono tabular-nums"
             />
             <input
               type="text"
@@ -570,64 +546,59 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
               value={nextAction}
               onChange={(e) => setNextAction(e.target.value)}
               placeholder="Next action step"
-              className="rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-white dark:bg-[#000000] px-2.5 py-1.5 text-xs text-zinc-900 dark:text-[#FAFAFA]"
+              className="ui-input px-2.5 py-1.5 text-xs"
             />
-            <button
-              type="submit"
-              className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] border border-[#EF4444] bg-[#09090B] text-[#FAFAFA] whitespace-nowrap"
-            >
-              <Plus className="h-3 w-3 text-[#EF4444]" />
+            <ActionButton type="submit" variant="primary" size="sm">
+              <Plus className="h-3.5 w-3.5" />
               <span>Save Lead</span>
-            </button>
+            </ActionButton>
             {err && (
-              <p role="alert" className="sm:col-span-6 text-xs text-[#EF4444]">
+              <p role="alert" className="sm:col-span-6 text-xs text-[var(--semantic-danger)]">
                 {err}
               </p>
             )}
           </form>
-        )}
+        </CollapsiblePanel>
 
         {pipelineMode === 'board' ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 xl:divide-x divide-zinc-200 dark:divide-[#141416]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 xl:divide-x divide-[var(--border-subtle)]">
             {FUNNEL_STAGES.map((col) => {
               const colClients = clients.filter((c) => c.stage === col.id);
               const colTotal = colClients.reduce((sum, c) => sum + c.monthlyValue, 0);
               return (
-                <div key={col.id} className="p-4 space-y-3 flex flex-col">
-                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-zinc-200 dark:border-[#141416]">
-                    <h3 className="font-mono text-[10px] uppercase tracking-[0.06em] font-semibold text-zinc-900 dark:text-[#FAFAFA] truncate">
+                <div key={col.id} className="p-3.5 space-y-2.5 flex flex-col">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+                    <h3 className="text-xs font-semibold text-[var(--text-primary)] truncate">
                       {col.label}
                     </h3>
-                    <span className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-[#71717A]">
+                    <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
                       {formatCurrency(colTotal, currencyCode)}/mo
                     </span>
                   </div>
 
-                  <div className="divide-y divide-zinc-100 dark:divide-[#141416] flex-1">
+                  <div className="divide-y divide-[var(--border-subtle)] flex-1">
                     {colClients.length === 0 ? (
-                      <p className="font-mono text-[10px] uppercase text-zinc-400 dark:text-[#52525B] py-4 text-center">
-                        Empty
-                      </p>
+                      <p className="text-xs text-[var(--text-muted)] py-6 text-center">Empty</p>
                     ) : (
                       colClients.map((client) => {
                         const nextStage = getNextStage(client.stage);
                         return (
-                          <div key={client.id} className="py-3 first:pt-0 space-y-2">
+                          <div key={client.id} className="py-2.5 first:pt-0 space-y-1.5">
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="text-xs font-semibold text-zinc-900 dark:text-[#FAFAFA] truncate">
+                                <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
                                   {client.company}
                                 </p>
-                                <p className="text-[11px] text-zinc-500 dark:text-[#71717A] truncate">
+                                <p className="text-[11px] text-[var(--text-muted)] truncate">
                                   {client.name}
                                 </p>
                               </div>
-                              <span className="font-mono text-xs font-semibold tabular-nums text-zinc-900 dark:text-[#FAFAFA] shrink-0">
+                              <span className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)] shrink-0">
                                 {formatCurrency(client.monthlyValue, currencyCode)}
                               </span>
                             </div>
 
-                            <p className="text-[11px] text-zinc-600 dark:text-[#A1A1AA] line-clamp-2">
+                            <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2">
                               {client.serviceType} · {client.nextAction}
                             </p>
 
@@ -636,7 +607,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                                 aria-label={`Pipeline stage for ${client.company}`}
                                 value={client.stage}
                                 onChange={(e) => onUpdateClientStage(client.id, e.target.value as ClientStage)}
-                                className="rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] px-1.5 py-1 font-mono text-[10px] text-zinc-800 dark:text-[#FAFAFA] min-w-0"
+                                className="ui-input px-2 py-1 text-[11px] min-w-0"
                               >
                                 {STAGES.map((st) => (
                                   <option key={st.id} value={st.id}>
@@ -646,21 +617,23 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                               </select>
                               <div className="flex items-center gap-1 shrink-0">
                                 {nextStage && (
-                                  <button
+                                  <motion.button
                                     type="button"
+                                    whileTap={{ scale: 0.9 }}
+                                    transition={SPRING_SNAPPY}
                                     onClick={() => onUpdateClientStage(client.id, nextStage)}
                                     title="Advance to next stage"
                                     aria-label={`Advance ${client.company} to ${nextStage}`}
-                                    className="p-1 rounded-[2px] border border-zinc-200 dark:border-[#27272A] text-zinc-600 dark:text-[#A1A1AA] hover:border-[#EF4444] hover:text-[#EF4444]"
+                                    className="p-1.5 rounded border border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] transition-colors"
                                   >
                                     <ArrowRight className="h-3 w-3" />
-                                  </button>
+                                  </motion.button>
                                 )}
                                 <button
                                   type="button"
                                   onClick={() => onDeleteClient(client.id)}
                                   aria-label={`Delete client ${client.company}`}
-                                  className="p-1 text-zinc-400 hover:text-[#EF4444]"
+                                  className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--semantic-danger-soft)] transition-colors"
                                 >
                                   <Trash2 className="h-3 w-3" />
                                 </button>
@@ -675,11 +648,19 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
               );
             })}
           </div>
+        ) : visibleClients.length === 0 ? (
+          <div className="p-4">
+            <EmptyState
+              icon={<Briefcase className="h-4 w-4" />}
+              title="No clients in this stage"
+              description="Switch the stage filter or add a new lead to populate your CRM pipeline."
+            />
+          </div>
         ) : (
-          <div className="p-4 sm:p-5 overflow-x-auto">
+          <div className="p-4 overflow-x-auto">
             <table className="w-full min-w-[640px] text-left border-collapse">
               <thead>
-                <tr className="border-b border-zinc-200 dark:border-[#141416] font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
+                <tr className="border-b border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-muted)]">
                   <th className="py-2 pr-4 font-medium">Client / Brand</th>
                   <th className="py-2 px-3 font-medium">Service Offer</th>
                   <th className="py-2 px-3 font-medium">Stage</th>
@@ -688,12 +669,12 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                   <th className="py-2 pl-2 text-right font-medium">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-100 dark:divide-[#141416] text-xs">
+              <tbody className="divide-y divide-[var(--border-subtle)] text-xs">
                 {visibleClients.map((client) => {
                   const isEditing = editingClientId === client.id;
                   return (
-                    <tr key={client.id} className="group hover:bg-zinc-50/70 dark:hover:bg-[#050505]">
-                      <td className="py-2.5 pr-4">
+                    <tr key={client.id} className="group hover:bg-[var(--bg-hover)]/60 transition-colors">
+                      <td className="py-2 pr-4">
                         {isEditing ? (
                           <div className="space-y-1">
                             <input
@@ -710,14 +691,14 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                                   setEditingClientId(null);
                                 }
                               }}
-                              className="w-full rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B] px-2 py-1 text-xs font-semibold text-zinc-900 dark:text-[#FAFAFA]"
+                              className="ui-input w-full px-2 py-1 text-xs font-semibold"
                             />
                             <input
                               type="text"
                               aria-label={`Edit contact name for ${client.company}`}
                               value={editContactName}
                               onChange={(e) => setEditContactName(e.target.value)}
-                              className="w-full rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B] px-2 py-1 text-[11px] text-zinc-700 dark:text-[#A1A1AA]"
+                              className="ui-input w-full px-2 py-1 text-[11px]"
                             />
                           </div>
                         ) : (
@@ -725,35 +706,37 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                             type="button"
                             onClick={() => beginEditClient(client)}
                             title="Click to edit client"
-                            className="text-left hover:text-[#EF4444] transition-colors"
+                            className="text-left group/btn"
                           >
-                            <p className="font-semibold text-zinc-900 dark:text-[#FAFAFA]">{client.company}</p>
-                            <p className="text-[11px] text-zinc-500 dark:text-[#71717A]">{client.name}</p>
+                            <p className="font-semibold text-[var(--text-primary)] group-hover/btn:text-[var(--accent-primary)] transition-colors">
+                              {client.company}
+                            </p>
+                            <p className="text-[11px] text-[var(--text-muted)]">{client.name}</p>
                           </button>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-zinc-700 dark:text-[#A1A1AA]">
+                      <td className="py-2 px-3 text-[var(--text-secondary)]">
                         {isEditing ? (
                           <input
                             type="text"
                             aria-label={`Edit service offer for ${client.company}`}
                             value={editService}
                             onChange={(e) => setEditService(e.target.value)}
-                            className="w-full rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B] px-2 py-1 text-xs text-zinc-900 dark:text-[#FAFAFA]"
+                            className="ui-input w-full px-2 py-1 text-xs"
                           />
                         ) : (
                           client.serviceType
                         )}
                       </td>
-                      <td className="py-2.5 px-3">
+                      <td className="py-2 px-3">
                         <select
                           aria-label={`Pipeline stage for ${client.company}`}
                           value={client.stage}
                           onChange={(e) => onUpdateClientStage(client.id, e.target.value as ClientStage)}
-                          className={`rounded-[2px] border bg-zinc-50 dark:bg-[#09090B] px-2 py-1 font-mono text-[11px] ${
+                          className={`ui-input px-2 py-1 text-[11px] font-medium ${
                             client.stage === 'active'
-                              ? 'border-[#EF4444]/60 text-[#EF4444]'
-                              : 'border-zinc-200 dark:border-[#1F1F23] text-zinc-800 dark:text-[#FAFAFA]'
+                              ? '!border-[var(--domain-agency)]/60 text-[var(--domain-agency)]'
+                              : ''
                           }`}
                         >
                           {STAGES.map((st) => (
@@ -763,20 +746,20 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                           ))}
                         </select>
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-semibold tabular-nums text-zinc-900 dark:text-[#FAFAFA]">
+                      <td className="py-2 px-3 text-right font-mono font-semibold tabular-nums text-[var(--text-primary)]">
                         {isEditing ? (
                           <input
                             type="number"
                             aria-label={`Edit monthly value for ${client.company}`}
                             value={editMonthlyValue}
                             onChange={(e) => setEditMonthlyValue(e.target.value)}
-                            className="w-24 rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B] px-2 py-1 text-right text-xs font-mono tabular-nums text-zinc-900 dark:text-[#FAFAFA]"
+                            className="ui-input w-24 px-2 py-1 text-right text-xs font-mono tabular-nums"
                           />
                         ) : (
                           `${formatCurrency(client.monthlyValue, currencyCode)}/mo`
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-zinc-600 dark:text-[#A1A1AA]">
+                      <td className="py-2 px-3 text-[var(--text-secondary)]">
                         {isEditing ? (
                           <div className="flex items-center gap-1.5">
                             <input
@@ -784,35 +767,35 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                               aria-label={`Edit next action for ${client.company}`}
                               value={editNextAction}
                               onChange={(e) => setEditNextAction(e.target.value)}
-                              className="flex-1 min-w-[140px] rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B] px-2 py-1 text-xs text-zinc-900 dark:text-[#FAFAFA]"
+                              className="ui-input flex-1 min-w-[140px] px-2 py-1 text-xs"
                             />
                             <input
                               type="date"
                               aria-label={`Edit next action date for ${client.company}`}
                               value={editNextActionDate}
                               onChange={(e) => setEditNextActionDate(e.target.value)}
-                              className="rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B] px-1.5 py-1 text-xs font-mono text-zinc-900 dark:text-[#FAFAFA]"
+                              className="ui-input px-1.5 py-1 text-xs font-mono"
                             />
                           </div>
                         ) : (
                           <>
                             <span>{client.nextAction}</span>
                             {client.nextActionDate && (
-                              <span className="ml-2 font-mono text-[10.5px] tabular-nums text-zinc-500 dark:text-[#71717A]">
+                              <span className="ml-2 font-mono text-[10.5px] tabular-nums text-[var(--text-muted)]">
                                 {client.nextActionDate}
                               </span>
                             )}
                           </>
                         )}
                       </td>
-                      <td className="py-2.5 pl-2 text-right whitespace-nowrap">
+                      <td className="py-2 pl-2 text-right whitespace-nowrap">
                         {isEditing ? (
                           <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => saveEditClient(client.id)}
                               aria-label={`Save client ${client.company}`}
-                              className="p-1 text-[#FAFAFA]"
+                              className="p-1.5 rounded text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors"
                             >
                               <Check className="h-3.5 w-3.5" />
                             </button>
@@ -820,7 +803,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                               type="button"
                               onClick={() => setEditingClientId(null)}
                               aria-label={`Cancel editing ${client.company}`}
-                              className="p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                              className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
                             >
                               <X className="h-3.5 w-3.5" />
                             </button>
@@ -831,17 +814,17 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                               type="button"
                               onClick={() => beginEditClient(client)}
                               aria-label={`Edit client ${client.company}`}
-                              className="p-1 text-zinc-400 hover:text-zinc-900 dark:hover:text-[#FAFAFA] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                              className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
                             >
-                              <Pencil className="h-3 w-3" />
+                              <Pencil className="h-3.5 w-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => onDeleteClient(client.id)}
                               aria-label={`Delete client ${client.company}`}
-                              className="p-1 text-zinc-400 hover:text-[#EF4444]"
+                              className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--semantic-danger-soft)] transition-colors"
                             >
-                              <Trash2 className="h-3 w-3" />
+                              <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         )}
@@ -853,13 +836,14 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
             </table>
           </div>
         )}
-      </section>
+      </Surface>
 
       {/* Deliverables Queue */}
-      <section className="p-4 sm:p-5 space-y-4">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
-          Agency Deliverables
-        </h2>
+      <Surface className="space-y-3.5">
+        <SectionHeader
+          title="Agency Deliverables"
+          subtitle="Client sprints, audits, and outreach execution queue"
+        />
         <form onSubmit={handleAddDeliverable} className="flex gap-2">
           <input
             type="text"
@@ -867,109 +851,109 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
             value={deliverableTitle}
             onChange={(e) => setDeliverableTitle(e.target.value)}
             placeholder="Add client deliverable, outreach sprint, or SOP..."
-            className="flex-1 rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] px-3 py-1.5 text-xs text-zinc-900 dark:text-[#FAFAFA]"
+            className="ui-input flex-1 px-2.5 py-1.5 text-xs"
           />
-          <button
-            type="submit"
-            className="px-3.5 py-1.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] border border-zinc-300 dark:border-[#27272A] bg-zinc-900 text-white dark:bg-[#09090B] dark:text-[#FAFAFA] hover:border-[#EF4444] whitespace-nowrap"
-          >
-            Add Deliverable
-          </button>
+          <ActionButton type="submit" variant="primary" size="sm">
+            <Plus className="h-3.5 w-3.5" />
+            <span>Add Deliverable</span>
+          </ActionButton>
         </form>
-        <ul className="divide-y divide-zinc-100 dark:divide-[#141416]">
-          {agencyTasks.map((t) => {
-            const done = t.status === 'done';
-            const isEditingTask = editingTaskId === t.id;
-            return (
-              <li key={t.id} className="group py-2.5 flex items-center justify-between gap-3">
-                {isEditingTask ? (
-                  <div className="flex-1 flex flex-wrap items-center gap-2">
-                    <input
-                      type="text"
-                      autoFocus
-                      aria-label={`Edit deliverable ${t.title}`}
-                      value={editTaskTitle}
-                      onChange={(e) => setEditTaskTitle(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          saveEditTask(t.id);
-                        } else if (e.key === 'Escape') {
-                          setEditingTaskId(null);
-                        }
-                      }}
-                      className="flex-1 min-w-[180px] rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-zinc-50 dark:bg-[#09090B] px-2.5 py-1 text-xs text-zinc-900 dark:text-[#FAFAFA]"
-                    />
-                    <input
-                      type="date"
-                      aria-label={`Edit due date for ${t.title}`}
-                      value={editTaskDue}
-                      onChange={(e) => setEditTaskDue(e.target.value)}
-                      className="rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-zinc-50 dark:bg-[#09090B] px-2 py-1 text-xs font-mono text-zinc-900 dark:text-[#FAFAFA]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => saveEditTask(t.id)}
-                      aria-label={`Save deliverable ${t.title}`}
-                      className="p-1 text-[#FAFAFA]"
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingTaskId(null)}
-                      aria-label={`Cancel editing deliverable ${t.title}`}
-                      className="p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <div className="flex items-center gap-3 min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => onToggleTask(t.id)}
-                        aria-label={`Toggle agency deliverable ${t.title}`}
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border ${
-                          done
-                            ? 'bg-[#EF4444]/15 border-[#EF4444] text-[#EF4444]'
-                            : 'border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B]'
-                        }`}
-                      >
-                        {done && <Check className="h-2.5 w-2.5" />}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => beginEditTask(t)}
-                        title="Click to edit deliverable"
-                        className={`text-[13px] truncate text-left hover:text-[#EF4444] transition-colors ${
-                          done ? 'line-through text-zinc-400 dark:text-[#52525B]' : 'text-zinc-900 dark:text-[#FAFAFA]'
-                        }`}
-                      >
-                        {t.title}
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-[#71717A]">
-                        {t.dueDate}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => beginEditTask(t)}
+        {agencyTasks.length === 0 ? (
+          <EmptyState
+            title="No agency deliverables queued"
+            description="Log client milestones or outreach sprints above to keep fulfillment on schedule."
+          />
+        ) : (
+          <ul className="divide-y divide-[var(--border-subtle)]">
+            {agencyTasks.map((t) => {
+              const done = t.status === 'done';
+              const isEditingTask = editingTaskId === t.id;
+              return (
+                <li key={t.id} className="group py-2 flex items-center justify-between gap-3">
+                  {isEditingTask ? (
+                    <div className="flex-1 flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        autoFocus
                         aria-label={`Edit deliverable ${t.title}`}
-                        className="p-1 text-zinc-400 hover:text-zinc-900 dark:hover:text-[#FAFAFA] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                        value={editTaskTitle}
+                        onChange={(e) => setEditTaskTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            saveEditTask(t.id);
+                          } else if (e.key === 'Escape') {
+                            setEditingTaskId(null);
+                          }
+                        }}
+                        className="ui-input flex-1 min-w-[180px] px-2.5 py-1 text-xs"
+                      />
+                      <input
+                        type="date"
+                        aria-label={`Edit due date for ${t.title}`}
+                        value={editTaskDue}
+                        onChange={(e) => setEditTaskDue(e.target.value)}
+                        className="ui-input px-2 py-1 text-xs font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => saveEditTask(t.id)}
+                        aria-label={`Save deliverable ${t.title}`}
+                        className="p-1.5 rounded text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors"
                       >
-                        <Pencil className="h-3 w-3" />
+                        <Check className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingTaskId(null)}
+                        aria-label={`Cancel editing deliverable ${t.title}`}
+                        className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                      >
+                        <X className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <TactileCheckbox
+                          checked={done}
+                          onToggle={() => onToggleTask(t.id)}
+                          ariaLabel={`Toggle agency deliverable ${t.title}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => beginEditTask(t)}
+                          title="Click to edit deliverable"
+                          className={`text-[13px] truncate text-left hover:text-[var(--accent-primary)] transition-colors ${
+                            done
+                              ? 'line-through text-[var(--text-muted)]'
+                              : 'text-[var(--text-primary)] font-medium'
+                          }`}
+                        >
+                          {t.title}
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                          {t.dueDate}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => beginEditTask(t)}
+                          aria-label={`Edit deliverable ${t.title}`}
+                          className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Surface>
     </div>
   );
 };

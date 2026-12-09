@@ -1,12 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, Eraser, RotateCcw, Upload, X } from 'lucide-react';
+import { Briefcase, Download, Eraser, GraduationCap, RotateCcw, Upload, Wallet, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { WorkspaceData } from '../types/os';
-import { validateImportedWorkspace } from '../utils/osLogic';
+import { OptionalModuleId, WorkspaceData } from '../types/os';
+import { isModuleEnabled, validateImportedWorkspace } from '../utils/osLogic';
+import { EASE_SETTLE, SPRING_GENTLE } from '../utils/motionConfig';
+import { CollapsiblePanel } from './MotionPrimitives';
+import { ActionButton } from './DesignSystem';
 
 interface WorkspaceDataModalProps {
   open: boolean;
   data: WorkspaceData;
+  enabledModules: OptionalModuleId[];
+  onToggleModule: (moduleId: OptionalModuleId) => void;
   onClose: () => void;
   onExportBackup: () => void;
   onImportWorkspace: (imported: WorkspaceData) => void;
@@ -14,9 +19,37 @@ interface WorkspaceDataModalProps {
   onRestoreSample: () => void;
 }
 
+const MODULE_DESCRIPTIONS: {
+  id: OptionalModuleId;
+  label: string;
+  description: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  {
+    id: 'academics',
+    label: 'Academics',
+    description: 'Course GPA projection, exams, and study streak',
+    icon: GraduationCap,
+  },
+  {
+    id: 'agency',
+    label: 'Agency CRM',
+    description: 'Client pipeline, retainers, and deliverables',
+    icon: Briefcase,
+  },
+  {
+    id: 'finance',
+    label: 'Finance',
+    description: 'Accounts, multi-currency ledger, and cashflow',
+    icon: Wallet,
+  },
+];
+
 export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
   open,
   data,
+  enabledModules,
+  onToggleModule,
   onClose,
   onExportBackup,
   onImportWorkspace,
@@ -53,13 +86,13 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
       const parsed = JSON.parse(text) as unknown;
       const validated = validateImportedWorkspace(parsed);
       if (!validated) {
-        setImportError('This file does not match a valid ArcOS 2027 JSON backup.');
+        setImportError('This file does not match a valid Kairos JSON backup.');
         return;
       }
       onImportWorkspace(validated);
       onClose();
     } catch {
-      setImportError('Could not read file. Choose a valid JSON backup exported from ArcOS 2027.');
+      setImportError('Could not read file. Choose a valid JSON backup exported from Kairos.');
     }
   };
 
@@ -70,170 +103,205 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.14 }}
+          transition={{ duration: 0.14, ease: EASE_SETTLE }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-backdrop)] backdrop-blur-xs p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Workspace Data & Backups"
+          aria-label="Kairos Settings, Modules & Backups"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.98, y: 6 }}
+            initial={{ opacity: 0, scale: 0.98, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 6 }}
-            transition={{ duration: 0.15, ease: 'easeOut' }}
+            transition={SPRING_GENTLE}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[3px] border border-zinc-300 dark:border-[#1F1F23] bg-white dark:bg-[#000000] overflow-hidden"
+            style={{ boxShadow: 'var(--shadow-popover)' }}
+            className="w-full max-w-lg rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-hidden"
           >
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-200 dark:border-[#141416] bg-zinc-50 dark:bg-[#050505]">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
               <div>
-                <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-950 dark:text-[#FAFAFA]">
-                  Workspace Data &amp; Backups
+                <h2 className="font-display text-xs font-semibold tracking-tight text-[var(--text-primary)]">
+                  Workspace Settings, Modules &amp; Backups
                 </h2>
-                <p className="font-mono text-[11px] text-zinc-500 dark:text-[#71717A]">
-                  Export portable backups, restore JSON snapshots, or start blank
+                <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                  Configure active modules, export portable JSON backups, or reset data
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close workspace data dialog"
-                className="p-1 rounded-[2px] text-zinc-400 hover:text-zinc-900 dark:hover:text-[#FAFAFA]"
+                aria-label="Close workspace settings dialog"
+                className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-5">
-              {/* Current Snapshot Counts */}
-              <div className="rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#050505] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-                  Current Workspace
-                </span>
-                <span className="font-mono text-[11px] tabular-nums text-zinc-800 dark:text-[#FAFAFA]">
+            <div className="p-4 space-y-4 max-h-[82vh] overflow-y-auto">
+              <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-medium text-[var(--text-secondary)]">Current Workspace</span>
+                <span className="font-mono text-[11px] tabular-nums text-[var(--text-primary)]">
                   {data.tasks.length} tasks · {data.habits.length} habits · {data.projects.length} goals · {data.vault.length} notes
                 </span>
               </div>
 
-              {/* Export / Import */}
-              <div className="space-y-2.5">
-                <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
-                  Portable JSON Backup
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={onExportBackup}
-                    className="flex items-center justify-center gap-2 px-3.5 py-2 rounded-[2px] border border-zinc-200 dark:border-[#27272A] bg-white dark:bg-[#09090B] text-xs font-medium text-zinc-900 dark:text-[#FAFAFA] hover:border-[#EF4444] transition-colors"
-                  >
-                    <Download className="h-3.5 w-3.5 text-[#EF4444]" />
-                    <span>Export Backup (.json)</span>
-                  </button>
+              {/* Optional Modules */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="ui-section-label">Optional Modules</p>
+                  <span className="text-[10px] text-[var(--text-muted)]">
+                    Hidden modules keep all stored records safe
+                  </span>
+                </div>
+                <div className="border border-[var(--border-subtle)] rounded divide-y divide-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                  {MODULE_DESCRIPTIONS.map((mod) => {
+                    const enabled = isModuleEnabled(enabledModules, mod.id);
+                    const Icon = mod.icon;
+                    return (
+                      <div
+                        key={mod.id}
+                        className="flex items-center justify-between gap-3 px-3 py-2"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Icon
+                            className={`h-3.5 w-3.5 shrink-0 ${
+                              enabled ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
+                            }`}
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-[var(--text-primary)]">
+                              {mod.label}
+                            </p>
+                            <p className="text-[11px] text-[var(--text-muted)] truncate">
+                              {mod.description}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={enabled}
+                          aria-label={`Toggle ${mod.label} module`}
+                          onClick={() => onToggleModule(mod.id)}
+                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded border transition-colors ${
+                            enabled
+                              ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)]'
+                              : 'bg-[var(--bg-sunken)] border-[var(--border-default)]'
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-3.5 w-3.5 rounded-xs bg-white transition-transform ${
+                              enabled ? 'translate-x-4.5' : 'translate-x-0.5'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
 
-                  <button
-                    type="button"
+              {/* Portable JSON Backup */}
+              <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
+                <p className="ui-section-label">Portable JSON Backup</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <ActionButton variant="secondary" size="md" onClick={onExportBackup}>
+                    <Download className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                    <span>Export Backup (.json)</span>
+                  </ActionButton>
+                  <ActionButton
+                    variant="secondary"
+                    size="md"
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex items-center justify-center gap-2 px-3.5 py-2 rounded-[2px] border border-zinc-200 dark:border-[#27272A] bg-white dark:bg-[#09090B] text-xs font-medium text-zinc-900 dark:text-[#FAFAFA] hover:border-[#EF4444] transition-colors"
                   >
-                    <Upload className="h-3.5 w-3.5 text-zinc-500 dark:text-[#A1A1AA]" />
+                    <Upload className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                     <span>Import Backup (.json)</span>
-                  </button>
+                  </ActionButton>
                   <input
                     ref={fileInputRef}
                     type="file"
                     accept=".json,application/json"
-                    aria-label="Import ArcOS JSON backup file"
+                    aria-label="Import Kairos JSON backup file"
                     onChange={handleFileChange}
                     className="hidden"
                   />
                 </div>
                 {importError && (
-                  <p role="alert" className="text-xs text-[#EF4444]">
+                  <p role="alert" className="text-xs text-[var(--semantic-danger)]">
                     {importError}
                   </p>
                 )}
               </div>
 
-              {/* Reset / Clean Slate */}
-              <div className="pt-4 border-t border-zinc-200 dark:border-[#141416] space-y-3">
-                <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A]">
-                  Workspace Onboarding &amp; Reset
-                </p>
+              {/* Reset Options */}
+              <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2.5">
+                <p className="ui-section-label">Workspace Reset</p>
 
                 {confirmMode === 'none' && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <ActionButton
+                      variant="secondary"
+                      size="md"
                       onClick={() => setConfirmMode('blank')}
-                      className="flex items-center justify-center gap-2 px-3.5 py-2 rounded-[2px] border border-zinc-200 dark:border-[#27272A] bg-white dark:bg-[#09090B] text-xs font-medium text-zinc-800 dark:text-[#FAFAFA] hover:border-[#EF4444] transition-colors"
                     >
-                      <Eraser className="h-3.5 w-3.5 text-zinc-500 dark:text-[#A1A1AA]" />
+                      <Eraser className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                       <span>Start Blank Workspace</span>
-                    </button>
-                    <button
-                      type="button"
+                    </ActionButton>
+                    <ActionButton
+                      variant="secondary"
+                      size="md"
                       onClick={() => setConfirmMode('sample')}
-                      className="flex items-center justify-center gap-2 px-3.5 py-2 rounded-[2px] border border-zinc-200 dark:border-[#27272A] bg-white dark:bg-[#09090B] text-xs font-medium text-zinc-800 dark:text-[#FAFAFA] hover:border-[#EF4444] transition-colors"
                     >
-                      <RotateCcw className="h-3.5 w-3.5 text-zinc-500 dark:text-[#A1A1AA]" />
+                      <RotateCcw className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                       <span>Restore Sample Data</span>
-                    </button>
+                    </ActionButton>
                   </div>
                 )}
 
-                {confirmMode === 'blank' && (
-                  <div className="rounded-[2px] border border-[#EF4444]/40 bg-[#EF4444]/5 p-3.5 space-y-2.5">
-                    <p className="text-xs text-zinc-700 dark:text-[#A1A1AA] leading-relaxed">
-                      Clear all sample tasks, habits, courses, clients, and ledger entries to begin fresh? Your name, theme, and currency stay intact, and you can undo right after.
+                <CollapsiblePanel open={confirmMode === 'blank'}>
+                  <div className="rounded border border-[var(--semantic-danger)]/35 bg-[var(--semantic-danger-soft)] p-3 space-y-2.5">
+                    <p className="text-xs text-[var(--text-primary)] leading-relaxed">
+                      Clear all sample tasks, habits, courses, clients, and ledger entries to begin fresh? Your name, theme, currency, and module selection stay intact, and you can undo right after.
                     </p>
                     <div className="flex items-center gap-2">
-                      <button
-                        type="button"
+                      <ActionButton
+                        variant="danger"
                         onClick={() => {
                           onStartBlank();
                           onClose();
                         }}
-                        className="px-3 py-1.5 rounded-[2px] font-mono text-[10px] uppercase tracking-[0.06em] border border-[#EF4444] bg-[#09090B] text-[#FAFAFA]"
                       >
                         Confirm Blank Slate
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmMode('none')}
-                        className="px-3 py-1.5 font-mono text-[10px] uppercase text-zinc-600 dark:text-[#71717A] hover:text-zinc-900 dark:hover:text-[#FAFAFA]"
-                      >
+                      </ActionButton>
+                      <ActionButton variant="ghost" onClick={() => setConfirmMode('none')}>
                         Cancel
-                      </button>
+                      </ActionButton>
                     </div>
                   </div>
-                )}
+                </CollapsiblePanel>
 
-                {confirmMode === 'sample' && (
-                  <div className="rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-zinc-50 dark:bg-[#050505] p-3.5 space-y-2.5">
-                    <p className="text-xs text-zinc-700 dark:text-[#A1A1AA] leading-relaxed">
+                <CollapsiblePanel open={confirmMode === 'sample'}>
+                  <div className="rounded border border-[var(--border-default)] bg-[var(--bg-sunken)] p-3 space-y-2.5">
+                    <p className="text-xs text-[var(--text-primary)] leading-relaxed">
                       Replace current entries with the 2027 sample workspace template? You can undo right after if needed.
                     </p>
                     <div className="flex items-center gap-2">
-                      <button
-                        type="button"
+                      <ActionButton
+                        variant="primary"
                         onClick={() => {
                           onRestoreSample();
                           onClose();
                         }}
-                        className="px-3 py-1.5 rounded-[2px] font-mono text-[10px] uppercase tracking-[0.06em] border border-[#EF4444] bg-[#09090B] text-[#FAFAFA]"
                       >
                         Confirm Restore Sample
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmMode('none')}
-                        className="px-3 py-1.5 font-mono text-[10px] uppercase text-zinc-600 dark:text-[#71717A] hover:text-zinc-900 dark:hover:text-[#FAFAFA]"
-                      >
+                      </ActionButton>
+                      <ActionButton variant="ghost" onClick={() => setConfirmMode('none')}>
                         Cancel
-                      </button>
+                      </ActionButton>
                     </div>
                   </div>
-                )}
+                </CollapsiblePanel>
               </div>
             </div>
           </motion.div>

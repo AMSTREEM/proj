@@ -132,6 +132,8 @@ export interface LifeArea {
   subfolders: string[];
 }
 
+export type OptionalModuleId = 'academics' | 'agency' | 'finance';
+
 export interface WorkspaceData {
   displayName: string;
   theme: ThemeMode;
@@ -139,6 +141,7 @@ export interface WorkspaceData {
   gpaScale: GpaScale;
   studyStreak: number;
   weeklyResetDoneIds: string[];
+  enabledModules?: OptionalModuleId[];
   tasks: TaskItem[];
   habits: HabitItem[];
   projects: ProjectOrGoal[];

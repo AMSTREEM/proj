@@ -50,7 +50,7 @@ service cloud.firestore {
     // Entity validation blueprints
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['ownerId', 'displayName', 'theme', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'email', 'displayName', 'theme', 'currencyCode', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'displayName', 'theme', 'currencyCode', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'enabledModules', 'createdAt', 'updatedAt'])
         && data.ownerId == userId
         && isValidOptionalString(data, 'email', 200)
         && isValidOptionalString(data, 'currencyCode', 8)
@@ -59,6 +59,7 @@ service cloud.firestore {
         && data.gpaScale in ['4.0', '5.0_ph']
         && data.studyStreak is number && data.studyStreak >= 0 && data.studyStreak <= 5000
         && isValidStringList(data.weeklyResetDoneIds, 20)
+        && (!('enabledModules' in data) || isValidStringList(data.enabledModules, 6))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -188,7 +189,7 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'theme', 'currencyCode', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'theme', 'currencyCode', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'enabledModules', 'updatedAt']);
       allow delete: if isValidId(userId) && isVerifiedOwner(userId);
 
       // Subcollection: Tasks

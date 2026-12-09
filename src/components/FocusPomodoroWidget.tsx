@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { motion } from 'motion/react';
+import { EASE_SETTLE, SPRING_SNAPPY } from '../utils/motionConfig';
+import { SegmentedControl } from './MotionPrimitives';
 import { SemicircleSolarArc } from './VisualCharts';
 
 type TimerMode = 'focus' | 'short' | 'long';
@@ -16,6 +19,7 @@ interface FocusPomodoroWidgetProps {
   onChangeSolarHour?: (nextHour: number) => void;
   onResetSolarHour?: () => void;
   showSolarArc?: boolean;
+  instanceId?: string;
 }
 
 export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
@@ -23,6 +27,7 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
   onChangeSolarHour,
   onResetSolarHour,
   showSolarArc = false,
+  instanceId = 'overview',
 }) => {
   const [mode, setMode] = useState<TimerMode>('focus');
   const [secondsLeft, setSecondsLeft] = useState<number>(MODE_SECONDS.focus);
@@ -135,30 +140,22 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
   const seconds = String(secondsLeft % 60).padStart(2, '0');
 
   return (
-    <section
-      aria-label="Focus Timer & Ambient Noise"
-      className="space-y-3.5"
-    >
+    <section aria-label="Focus Timer & Ambient Noise" className="space-y-3.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500 dark:text-[#71717A]">
-          Focus Engine
+        <span className="font-display text-xs font-semibold text-[var(--text-primary)]">
+          Focus Timer
         </span>
-        <div className="flex items-center gap-0.5 border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] rounded-[2px] p-0.5">
-          {(['focus', 'short', 'long'] as TimerMode[]).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => handleModeChange(m)}
-              className={`px-2 py-0.5 font-mono text-[10px] font-medium rounded-[2px] transition-colors whitespace-nowrap ${
-                mode === m
-                  ? 'bg-zinc-900 text-white dark:bg-[#1C1C1F] dark:text-[#FAFAFA]'
-                  : 'text-zinc-500 hover:text-zinc-900 dark:text-[#71717A] dark:hover:text-[#FAFAFA]'
-              }`}
-            >
-              {m === 'focus' ? '25M' : m === 'short' ? '05M' : '15M'}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          layoutId={`pomodoro-mode-${instanceId}`}
+          ariaLabel="Focus timer duration preset"
+          value={mode}
+          onChange={handleModeChange}
+          options={[
+            { id: 'focus', label: '25m' },
+            { id: 'short', label: '5m' },
+            { id: 'long', label: '15m' },
+          ]}
+        />
       </div>
 
       <div className="flex items-center justify-between gap-3">
@@ -170,60 +167,68 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
                 cy="30"
                 r={ringRadius}
                 fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className="text-zinc-200 dark:text-[#18181B]"
+                stroke="var(--border-subtle)"
+                strokeWidth="3"
               />
               <circle
                 cx="30"
                 cy="30"
                 r={ringRadius}
                 fill="none"
-                stroke="#EF4444"
-                strokeWidth="2"
+                stroke="var(--accent-primary)"
+                strokeWidth="3"
+                strokeLinecap="round"
                 strokeDasharray={ringCircumference}
                 strokeDashoffset={ringOffset}
-                className="transition-all duration-500"
+                style={{
+                  transition: `stroke-dashoffset 400ms cubic-bezier(${EASE_SETTLE.join(',')})`,
+                }}
               />
             </svg>
-            <span className="relative z-10 font-mono text-[9.5px] font-medium tabular-nums text-zinc-500 dark:text-[#71717A]">
+            <span className="relative z-10 font-mono text-[10px] font-medium tabular-nums text-[var(--text-muted)]">
               {Math.round(progressRatio * 100)}%
             </span>
           </div>
 
           <span
             data-testid="pomodoro-clock"
-            className="font-mono text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-[#FAFAFA]"
+            className={`font-mono text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums transition-colors ${
+              running ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
+            }`}
           >
             {minutes}:{seconds}
           </span>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.96 }}
+            transition={SPRING_SNAPPY}
             onClick={() => setRunning((r) => !r)}
             aria-label={running ? 'Pause focus timer' : 'Start focus timer'}
-            className={`flex h-8 px-3 items-center gap-1.5 rounded-[3px] font-mono text-[11px] uppercase tracking-[0.06em] border transition-all ${
+            className={`flex h-8 px-2.5 items-center gap-1.5 rounded text-xs font-medium border transition-colors ${
               running
-                ? 'border-[#EF4444] bg-[#EF4444]/10 text-[#EF4444] shadow-[0_0_8px_rgba(239,68,68,0.25)]'
-                : 'border-[#EF4444] bg-[#09090B] text-[#FAFAFA] hover:shadow-[0_0_8px_rgba(239,68,68,0.25)]'
+                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                : 'border-transparent bg-[var(--accent-primary)] text-[var(--text-on-accent)] hover:bg-[var(--accent-primary-hover)]'
             }`}
           >
-            {running ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3 text-[#EF4444]" />}
+            {running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             <span>{running ? 'Pause' : 'Start'}</span>
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.94 }}
+            transition={SPRING_SNAPPY}
             onClick={() => {
               setRunning(false);
               setSecondsLeft(MODE_SECONDS[mode]);
             }}
             aria-label="Reset focus timer"
-            className="flex h-8 w-8 items-center justify-center rounded-[3px] border border-zinc-200 dark:border-[#27272A] bg-white dark:bg-[#09090B] text-zinc-600 dark:text-[#A1A1AA] hover:text-zinc-950 dark:hover:text-[#FAFAFA] transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-          </button>
+          </motion.button>
         </div>
       </div>
 
@@ -232,8 +237,8 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
         aria-label="Current focus session target"
         value={focusIntent}
         onChange={(e) => setFocusIntent(e.target.value)}
-        placeholder="Single target for this sprint..."
-        className="w-full rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-900 dark:text-[#FAFAFA] placeholder:text-zinc-400 dark:placeholder:text-[#52525B] focus:outline-none focus:border-[#EF4444]"
+        placeholder="Single target for this focus sprint..."
+        className="ui-input w-full px-2.5 py-1.5 text-xs"
       />
 
       {showSolarArc &&
@@ -247,27 +252,27 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
           />
         )}
 
-      <div className="pt-2 border-t border-zinc-200 dark:border-[#141416] flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-          {ambient === 'off' ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3 text-[#EF4444]" />}
-          Audio
+      <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+          {ambient === 'off' ? (
+            <VolumeX className="h-3.5 w-3.5" />
+          ) : (
+            <Volume2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+          )}
+          Ambient
         </span>
-        <div className="flex items-center gap-1">
-          {(['off', 'brown', 'rain', 'warm'] as AmbientPreset[]).map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => setAmbient(preset)}
-              className={`px-1.5 py-0.5 font-mono text-[10px] rounded-[2px] uppercase tracking-[0.04em] transition-colors ${
-                ambient === preset
-                  ? 'border border-zinc-300 dark:border-[#27272A] bg-zinc-900 text-white dark:bg-[#141416] dark:text-[#FAFAFA]'
-                  : 'text-zinc-500 hover:text-zinc-900 dark:text-[#71717A] dark:hover:text-[#FAFAFA]'
-              }`}
-            >
-              {preset}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          layoutId={`pomodoro-audio-${instanceId}`}
+          ariaLabel="Ambient focus audio preset"
+          value={ambient}
+          onChange={setAmbient}
+          options={[
+            { id: 'off', label: 'Off' },
+            { id: 'brown', label: 'Brown' },
+            { id: 'rain', label: 'Rain' },
+            { id: 'warm', label: 'Warm' },
+          ]}
+        />
       </div>
     </section>
   );

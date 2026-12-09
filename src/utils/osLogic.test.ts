@@ -16,12 +16,20 @@ import {
   formatCurrency,
   formatDecimalTime,
   getSolarWindowInfo,
+  isModuleEnabled,
+  normalizeEnabledModules,
   rescheduleTaskInList,
   sanitizeText,
   solarAngleToTime,
   solarTimeToAngle,
   validateImportedWorkspace,
 } from './osLogic';
+import {
+  THEME_PRESETS,
+  getThemePreset,
+  normalizeThemeVariant,
+  resolveThemePolarity,
+} from './themeTokens';
 import {
   AgencyClient,
   FinanceEntry,
@@ -402,4 +410,102 @@ test('computeStreakSegments links consecutive completed days and computeCourseRi
   assert.equal(ring[1].creditSharePct, 33);
   assert.equal(Math.round(ring[1].endAngleDeg), 360);
 });
+
+test('themeTokens exposes 4 distinct theme variants and preserves Firestore dark/light polarity compatibility', () => {
+  assert.equal(THEME_PRESETS.length, 4);
+  assert.equal(resolveThemePolarity('blackout'), 'dark');
+  assert.equal(resolveThemePolarity('knightfall'), 'dark');
+  assert.equal(resolveThemePolarity('graphite'), 'dark');
+  assert.equal(resolveThemePolarity('porcelain'), 'light');
+  assert.equal(normalizeThemeVariant('graphite', 'dark'), 'graphite');
+  assert.equal(normalizeThemeVariant('graphite', 'light'), 'porcelain');
+  assert.equal(normalizeThemeVariant('blackout', 'dark'), 'blackout');
+  assert.equal(normalizeThemeVariant('studio', 'light'), 'porcelain');
+  assert.equal(normalizeThemeVariant('invalid', 'dark'), 'knightfall');
+  assert.equal(getThemePreset('blackout').swatches.accent, '#DC2626');
+});
+
+test('normalizeEnabledModules, isModuleEnabled, and buildConstellationGraph respect optional module toggles without mutating data', () => {
+  assert.deepEqual(normalizeEnabledModules(undefined), ['academics', 'agency', 'finance']);
+  assert.deepEqual(normalizeEnabledModules([]), []);
+  assert.deepEqual(normalizeEnabledModules(['finance', 'invalid', 'academics', 'finance']), [
+    'academics',
+    'finance',
+  ]);
+  assert.equal(isModuleEnabled(undefined, 'academics'), true);
+  assert.equal(isModuleEnabled(['finance'], 'academics'), false);
+  assert.equal(isModuleEnabled(['finance'], 'finance'), true);
+
+  const projects: ProjectOrGoal[] = [
+    {
+      id: 'g1',
+      kind: 'goal',
+      title: 'Personal Milestone',
+      domain: 'life',
+      areaId: 'personal_dev',
+      quarter: 'Q1',
+      status: 'in_progress',
+      actionSteps: [],
+      dueDate: '2027-03-31',
+    },
+    {
+      id: 'p1',
+      kind: 'project',
+      title: 'Algorithms Study',
+      domain: 'student',
+      areaId: 'studies',
+      quarter: 'Q1',
+      status: 'in_progress',
+      actionSteps: [],
+      dueDate: '2027-02-28',
+    },
+    {
+      id: 'p2',
+      kind: 'project',
+      title: 'Retainer Ops',
+      domain: 'agency',
+      areaId: 'business_agency',
+      quarter: 'Q1',
+      status: 'in_progress',
+      actionSteps: [],
+      dueDate: '2027-04-01',
+    },
+  ];
+  const tasks: TaskItem[] = [
+    {
+      id: 't1',
+      title: 'Exam prep',
+      domain: 'student',
+      status: 'todo',
+      priority: 'now',
+      dueDate: '2026-12-08',
+      areaId: 'studies',
+      projectId: 'p1',
+      isExam: true,
+    },
+    {
+      id: 't2',
+      title: 'Send invoice',
+      domain: 'agency',
+      status: 'todo',
+      priority: 'high',
+      dueDate: '2026-12-08',
+      areaId: 'business_agency',
+      projectId: 'p2',
+      isExam: false,
+    },
+  ];
+
+  const filtered = buildConstellationGraph(projects, tasks, ['academics']);
+  assert.deepEqual(
+    filtered.anchors.map((a) => a.domain),
+    ['life', 'student'],
+  );
+  assert.equal(filtered.nodes.some((n) => n.domain === 'agency'), false);
+  assert.equal(filtered.nodes.some((n) => n.id === 'p1'), true);
+  assert.equal(projects.length, 3);
+  assert.equal(tasks.length, 2);
+});
+
+
 

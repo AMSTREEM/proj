@@ -6,8 +6,6 @@ import {
   CheckSquare,
   Cloud,
   CloudOff,
-  Compass,
-  Database,
   FolderKanban,
   Globe2,
   GraduationCap,
@@ -17,11 +15,22 @@ import {
   PanelLeftOpen,
   Pencil,
   RefreshCw,
+  SlidersHorizontal,
   Wallet,
   X,
 } from 'lucide-react';
-import { CurrencyCode, WorkspaceView } from '../types/os';
-import { formatCurrency, getCurrencyMeta, SUPPORTED_CURRENCIES } from '../utils/osLogic';
+import { AnimatePresence, motion } from 'motion/react';
+import { CurrencyCode, OptionalModuleId, WorkspaceView } from '../types/os';
+import {
+  formatCurrency,
+  getCurrencyMeta,
+  isModuleEnabled,
+  SUPPORTED_CURRENCIES,
+} from '../utils/osLogic';
+import { EASE_SETTLE, SPRING_SNAPPY } from '../utils/motionConfig';
+import { THEME_PRESETS, ThemeVariant } from '../utils/themeTokens';
+import { CollapsiblePanel } from './MotionPrimitives';
+import { Tooltip } from './DesignSystem';
 
 interface SidebarProps {
   activeView: WorkspaceView;
@@ -30,6 +39,9 @@ interface SidebarProps {
   onUpdateDisplayName: (name: string) => void;
   currencyCode: CurrencyCode;
   onChangeCurrency: (code: CurrencyCode) => void;
+  themeVariant: ThemeVariant;
+  onSelectThemeVariant: (variant: ThemeVariant) => void;
+  enabledModules: OptionalModuleId[];
   inboxCount: number;
   todayPendingCount: number;
   monthlyBalance: number;
@@ -58,6 +70,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onUpdateDisplayName,
   currencyCode,
   onChangeCurrency,
+  themeVariant,
+  onSelectThemeVariant,
+  enabledModules,
   inboxCount,
   todayPendingCount,
   monthlyBalance,
@@ -75,9 +90,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [nameDraft, setNameDraft] = useState(displayName);
   const currencyMeta = getCurrencyMeta(currencyCode);
 
+  const academicsEnabled = isModuleEnabled(enabledModules, 'academics');
+  const agencyEnabled = isModuleEnabled(enabledModules, 'agency');
+  const financeEnabled = isModuleEnabled(enabledModules, 'finance');
+
+  const operationsItems: NavItem[] = [
+    ...(academicsEnabled ? [{ id: 'student' as const, label: 'Academics', icon: GraduationCap }] : []),
+    ...(agencyEnabled ? [{ id: 'agency' as const, label: 'Agency CRM', icon: Briefcase }] : []),
+    ...(financeEnabled ? [{ id: 'finance' as const, label: 'Finance', icon: Wallet }] : []),
+  ];
+
   const sections: { title: string; items: NavItem[] }[] = [
     {
-      title: 'WORKSPACE',
+      title: 'Workspace',
       items: [
         { id: 'command', label: 'Overview', icon: LayoutDashboard, count: todayPendingCount },
         { id: 'inbox', label: 'Inbox', icon: Inbox, count: inboxCount },
@@ -86,20 +111,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ],
     },
     {
-      title: 'DISCIPLINE',
+      title: 'Discipline',
       items: [
         { id: 'habits', label: 'Habit Matrix', icon: CheckSquare },
         { id: 'reset', label: 'Review Studio', icon: RefreshCw },
       ],
     },
-    {
-      title: 'OPERATIONS',
-      items: [
-        { id: 'student', label: 'Academics', icon: GraduationCap },
-        { id: 'agency', label: 'Agency CRM', icon: Briefcase },
-        { id: 'finance', label: 'Finance', icon: Wallet },
-      ],
-    },
+    ...(operationsItems.length > 0
+      ? [
+          {
+            title: 'Operations',
+            items: operationsItems,
+          },
+        ]
+      : []),
   ];
 
   const handleSelect = (view: WorkspaceView) => {
@@ -118,47 +143,55 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-[1px] lg:hidden"
-          onClick={onCloseMobile}
-          aria-hidden="true"
-        />
-      )}
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16, ease: EASE_SETTLE }}
+            className="fixed inset-0 z-40 bg-[var(--bg-backdrop)] backdrop-blur-xs lg:hidden"
+            onClick={onCloseMobile}
+            aria-hidden="true"
+          />
+        )}
+      </AnimatePresence>
+
       <aside
         aria-label="Workspace navigation rail"
-        className={`fixed inset-y-0 left-0 z-50 w-[248px] flex flex-col border-r border-zinc-200 dark:border-[#141416] bg-zinc-50 dark:bg-[#050505] transition-all duration-150 lg:sticky lg:top-0 lg:h-screen ${
-          collapsed ? 'lg:w-[60px]' : 'lg:w-[236px]'
+        className={`fixed inset-y-0 left-0 z-50 w-[240px] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sunken)] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] lg:sticky lg:top-0 lg:h-screen ${
+          collapsed ? 'lg:w-[58px]' : 'lg:w-[228px]'
         } lg:shrink-0 lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        {/* Brand + Owner Header + Collapse Toggle */}
+        {/* Brand + Owner Header */}
         <div
-          className={`h-12 flex items-center justify-between border-b border-zinc-200 dark:border-[#141416] shrink-0 ${
-            collapsed ? 'lg:px-2 px-3.5' : 'px-3.5'
+          className={`h-12 flex items-center justify-between border-b border-[var(--border-subtle)] shrink-0 ${
+            collapsed ? 'lg:px-2 px-3' : 'px-3'
           }`}
         >
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.98 }}
             onClick={() => handleSelect('command')}
-            title="ArcOS 2027 · Overview"
-            className={`flex items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#EF4444] rounded-[2px] min-w-0 ${
+            title="Kairos · Overview"
+            className={`flex items-center gap-2.5 text-left rounded min-w-0 ${
               collapsed ? 'lg:mx-auto' : ''
             }`}
           >
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B] text-zinc-950 dark:text-[#FAFAFA]">
-              <Compass className="h-3.5 w-3.5 text-[#EF4444]" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-[var(--border-default)] bg-[var(--bg-surface)] font-mono text-xs font-bold text-[var(--accent-primary)]">
+              K
             </span>
             <div className={`min-w-0 ${collapsed ? 'lg:hidden' : ''}`}>
-              <span className="block text-[13px] font-semibold tracking-[-0.025em] text-zinc-950 dark:text-[#FAFAFA] whitespace-nowrap">
-                ArcOS 2027
+              <span className="block font-display text-[13px] font-semibold tracking-tight text-[var(--text-primary)] whitespace-nowrap">
+                Kairos
               </span>
-              <span className="block font-mono text-[10px] text-zinc-500 dark:text-[#71717A] truncate">
+              <span className="block text-[10px] text-[var(--text-muted)] truncate leading-tight">
                 {displayName}
               </span>
             </div>
-          </button>
+          </motion.button>
 
           <div className={`flex items-center gap-0.5 shrink-0 ${collapsed ? 'lg:hidden' : ''}`}>
             <button
@@ -169,16 +202,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }}
               aria-label="Edit owner name"
               title="Personalize workspace name"
-              className="p-1.5 rounded-[2px] text-zinc-400 hover:text-zinc-900 dark:text-[#71717A] dark:hover:text-[#FAFAFA] transition-colors"
+              className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
             >
-              <Pencil className="h-3 w-3" />
+              <Pencil className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={onToggleCollapse}
               aria-label="Collapse sidebar"
               title="Collapse sidebar (Cmd+\)"
-              className="hidden lg:inline-flex p-1.5 rounded-[2px] text-zinc-400 hover:text-zinc-900 dark:text-[#71717A] dark:hover:text-[#FAFAFA] transition-colors"
+              className="hidden lg:inline-flex p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
             >
               <PanelLeftClose className="h-3.5 w-3.5" />
             </button>
@@ -186,7 +219,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               type="button"
               onClick={onCloseMobile}
               aria-label="Close navigation menu"
-              className="p-1.5 rounded-[2px] text-zinc-500 hover:text-zinc-900 dark:text-[#71717A] dark:hover:text-[#FAFAFA] lg:hidden"
+              className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] lg:hidden"
             >
               <X className="h-4 w-4" />
             </button>
@@ -194,23 +227,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {collapsed && (
-          <div className="hidden lg:flex justify-center py-2 border-b border-zinc-200 dark:border-[#141416]">
-            <button
-              type="button"
-              onClick={onToggleCollapse}
-              aria-label="Expand sidebar"
-              title="Expand sidebar (Cmd+\)"
-              className="p-1.5 rounded-[2px] text-zinc-400 hover:text-zinc-900 dark:text-[#71717A] dark:hover:text-[#FAFAFA] transition-colors"
-            >
-              <PanelLeftOpen className="h-3.5 w-3.5" />
-            </button>
+          <div className="hidden lg:flex justify-center py-1.5 border-b border-[var(--border-subtle)]">
+            <Tooltip content="Expand sidebar (⌘\)" side="right">
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                aria-label="Expand sidebar"
+                className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+              >
+                <PanelLeftOpen className="h-3.5 w-3.5" />
+              </button>
+            </Tooltip>
           </div>
         )}
 
-        {editingName && !collapsed && (
+        <CollapsiblePanel open={editingName && !collapsed}>
           <form
             onSubmit={handleSaveName}
-            className="flex items-center gap-1.5 px-3 py-2 border-b border-zinc-200 dark:border-[#141416]"
+            className="flex items-center gap-1.5 px-3 py-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]"
           >
             <input
               type="text"
@@ -219,27 +253,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onChange={(e) => setNameDraft(e.target.value)}
               maxLength={60}
               placeholder="Owner name..."
-              className="flex-1 min-w-0 rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B] px-2 py-1 text-xs text-zinc-900 dark:text-[#FAFAFA] focus:outline-none focus:border-[#EF4444]"
+              className="ui-input flex-1 min-w-0 px-2 py-1 text-xs"
             />
-            <button
+            <motion.button
               type="submit"
+              whileTap={{ scale: 0.94 }}
               aria-label="Save owner name"
-              className="p-1 rounded-[2px] border border-[#EF4444] bg-[#09090B] text-[#FAFAFA]"
+              className="p-1.5 rounded bg-[var(--accent-primary)] text-[var(--text-on-accent)] hover:bg-[var(--accent-primary-hover)] transition-colors"
             >
               <Check className="h-3.5 w-3.5" />
-            </button>
+            </motion.button>
           </form>
-        )}
+        </CollapsiblePanel>
 
         {/* Navigation Links */}
         <nav
           aria-label="Workspace Navigation"
-          className={`flex-1 overflow-y-auto py-4 space-y-5 ${collapsed ? 'lg:px-1.5 px-0' : ''}`}
+          className={`flex-1 overflow-y-auto py-3 space-y-4 ${collapsed ? 'lg:px-1.5 px-2' : 'px-2'}`}
         >
           {sections.map((section) => (
             <div key={section.title} className="space-y-0.5">
               <p
-                className={`px-3.5 pb-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-[#52525B] ${
+                className={`px-2.5 pb-1 ui-section-label ${
                   collapsed ? 'lg:hidden' : ''
                 }`}
               >
@@ -248,101 +283,126 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {section.items.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeView === item.id;
-                return (
-                  <button
+                const buttonEl = (
+                  <motion.button
                     key={item.id}
                     type="button"
+                    whileTap={{ scale: 0.99 }}
                     onClick={() => handleSelect(item.id)}
                     aria-current={isActive ? 'page' : undefined}
-                    title={collapsed ? item.label : undefined}
-                    className={`relative w-full flex items-center gap-2.5 px-3.5 py-2 text-[12.5px] font-medium transition-colors whitespace-nowrap ${
-                      collapsed ? 'lg:justify-center lg:px-2 justify-between' : 'justify-between'
+                    className={`relative w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded text-[13px] font-medium transition-colors whitespace-nowrap ${
+                      collapsed ? 'lg:justify-center lg:px-0 justify-between' : 'justify-between'
                     } ${
                       isActive
-                        ? 'bg-white dark:bg-[#000000] text-zinc-950 dark:text-[#FAFAFA] border-y border-zinc-200 dark:border-[#141416]'
-                        : 'text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100/70 dark:text-[#71717A] dark:hover:text-[#FAFAFA] dark:hover:bg-[#09090B]'
+                        ? 'text-[var(--text-primary)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
                     }`}
                   >
                     {isActive && (
-                      <span
+                      <motion.span
+                        layoutId="sidebar-active-surface"
+                        transition={SPRING_SNAPPY}
                         aria-hidden="true"
-                        className="absolute left-0 top-0 bottom-0 w-[2px] bg-[#EF4444] shadow-[0_0_8px_rgba(239,68,68,0.45)]"
+                        className="absolute inset-0 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]"
                       />
                     )}
-                    <span className="flex items-center gap-2.5 min-w-0">
+                    {isActive && (
+                      <motion.span
+                        layoutId="sidebar-active-rail"
+                        transition={SPRING_SNAPPY}
+                        aria-hidden="true"
+                        className="absolute left-0 top-1 bottom-1 w-[2px] bg-[var(--accent-primary)] z-10"
+                      />
+                    )}
+                    <span className="relative z-10 flex items-center gap-2.5 min-w-0 pl-0.5">
                       <Icon
                         className={`h-3.5 w-3.5 shrink-0 transition-colors ${
-                          isActive ? 'text-[#EF4444]' : 'text-zinc-400 dark:text-[#52525B]'
+                          isActive ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
                         }`}
                       />
                       <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>{item.label}</span>
                     </span>
                     {item.count !== undefined && item.count > 0 && (
                       <span
-                        className={`font-mono text-[10px] tabular-nums ${
+                        className={`relative z-10 px-1.5 py-0.5 rounded font-mono text-[10px] tabular-nums ${
                           isActive
-                            ? 'text-zinc-900 dark:text-[#FAFAFA]'
-                            : 'text-zinc-400 dark:text-[#52525B]'
+                            ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] font-semibold'
+                            : 'bg-[var(--bg-surface)] text-[var(--text-muted)]'
                         } ${collapsed ? 'lg:hidden' : ''}`}
                       >
                         {item.count}
                       </span>
                     )}
-                  </button>
+                  </motion.button>
+                );
+
+                return collapsed ? (
+                  <Tooltip key={item.id} content={item.label} side="right">
+                    {buttonEl}
+                  </Tooltip>
+                ) : (
+                  buttonEl
                 );
               })}
             </div>
           ))}
         </nav>
 
-        {/* Footer Telemetry, Currency & Sync */}
+        {/* Footer Telemetry, Currency, Themes & Sync */}
         <div
-          className={`p-3 border-t border-zinc-200 dark:border-[#141416] space-y-2.5 ${
+          className={`p-2.5 border-t border-[var(--border-subtle)] space-y-2 ${
             collapsed ? 'lg:px-1.5' : ''
           }`}
         >
-          <div className={`px-1 py-0.5 space-y-1.5 text-[11px] ${collapsed ? 'lg:hidden' : ''}`}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-                Monthly Net
-              </span>
-              <span
-                className={`font-mono font-medium tabular-nums ${
-                  monthlyBalance >= 0
-                    ? 'text-zinc-900 dark:text-[#FAFAFA]'
-                    : 'text-[#EF4444]'
-                }`}
-              >
-                {formatCurrency(monthlyBalance, currencyCode, { signed: true })}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-                Continuity
-              </span>
-              <span className="font-mono font-medium tabular-nums text-zinc-900 dark:text-[#FAFAFA]">
-                {studyStreak}D
-              </span>
-            </div>
-          </div>
-
-          {collapsed ? (
-            <button
-              type="button"
-              onClick={() => handleSelect('finance')}
-              title={`Currency: ${currencyMeta.code} (${currencyMeta.symbol.trim()})`}
-              className="hidden lg:flex w-full items-center justify-center py-1.5 rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] text-[10px] font-mono font-medium text-zinc-700 dark:text-[#A1A1AA] hover:border-[#EF4444]"
+          {(financeEnabled || academicsEnabled) && (
+            <div
+              className={`rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 space-y-1 text-xs ${
+                collapsed ? 'lg:hidden' : ''
+              }`}
             >
-              {currencyMeta.code}
-            </button>
+              {financeEnabled && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-[var(--text-muted)]">Monthly Net</span>
+                  <span
+                    className={`font-mono text-[11px] font-medium tabular-nums ${
+                      monthlyBalance >= 0
+                        ? 'text-[var(--semantic-success)]'
+                        : 'text-[var(--semantic-danger)]'
+                    }`}
+                  >
+                    {formatCurrency(monthlyBalance, currencyCode, { signed: true })}
+                  </span>
+                </div>
+              )}
+              {academicsEnabled && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-[var(--text-muted)]">Study Streak</span>
+                  <span className="font-mono text-[11px] font-medium tabular-nums text-[var(--text-primary)]">
+                    {studyStreak} days
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {collapsed && (financeEnabled || agencyEnabled) ? (
+            <Tooltip content={`Currency: ${currencyMeta.code}`} side="right">
+              <button
+                type="button"
+                onClick={() => handleSelect(financeEnabled ? 'finance' : 'agency')}
+                className="hidden lg:flex w-full items-center justify-center py-1 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] text-[10px] font-mono font-medium text-[var(--text-secondary)] hover:border-[var(--accent-primary)] transition-colors"
+              >
+                {currencyMeta.code}
+              </button>
+            </Tooltip>
           ) : null}
 
           <div
-            className={`flex items-center gap-2 px-2 py-1.5 rounded-[3px] border border-zinc-200 dark:border-[#1F1F23] bg-white dark:bg-[#09090B] ${
+            className={`flex items-center gap-2 px-2 py-1 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] ${
               collapsed ? 'lg:hidden' : ''
             }`}
           >
-            <Globe2 className="h-3 w-3 shrink-0 text-zinc-400 dark:text-[#71717A]" />
+            <Globe2 className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
             <label htmlFor="sidebar-currency-select" className="sr-only">
               Workspace currency
             </label>
@@ -351,48 +411,87 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-label="Workspace currency"
               value={currencyCode}
               onChange={(e) => onChangeCurrency(e.target.value as CurrencyCode)}
-              className="w-full bg-transparent font-mono text-[11px] text-zinc-800 dark:text-[#FAFAFA] focus:outline-none cursor-pointer"
+              className="w-full bg-transparent text-[11px] font-medium text-[var(--text-primary)] focus:outline-none cursor-pointer"
             >
               {SUPPORTED_CURRENCIES.map((c) => (
-                <option key={c.code} value={c.code} className="bg-white dark:bg-[#09090B]">
+                <option
+                  key={c.code}
+                  value={c.code}
+                  className="bg-[var(--bg-surface)] text-[var(--text-primary)]"
+                >
                   {c.code} ({c.symbol.trim()}) · {c.name}
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <button
+          <div
+            className={`flex items-center justify-between gap-1 px-0.5 ${
+              collapsed ? 'lg:hidden' : ''
+            }`}
+          >
+            <span className="ui-section-label">Theme</span>
+            <div className="flex items-center gap-1">
+              {THEME_PRESETS.map((preset) => {
+                const selected = preset.id === themeVariant;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => onSelectThemeVariant(preset.id)}
+                    aria-label={`Switch to ${preset.label} theme`}
+                    title={preset.label}
+                    className={`h-4 w-4 rounded flex items-center justify-center border transition-transform ${
+                      selected
+                        ? 'scale-110 border-[var(--accent-primary)]'
+                        : 'border-[var(--border-default)] hover:scale-105'
+                    }`}
+                    style={{ backgroundColor: preset.swatches.canvas }}
+                  >
+                    <span
+                      className="h-1.5 w-1.5 rounded-xs"
+                      style={{ backgroundColor: preset.swatches.accent }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.98 }}
               onClick={onAuthAction}
               disabled={isSyncing}
               title={userEmail ? `Synced: ${userEmail}` : 'Local Mode · Sync Cloud'}
-              className={`flex-1 min-w-0 flex items-center gap-2 px-2 py-1.5 rounded-[3px] text-[11px] font-mono border border-zinc-200 dark:border-[#1F1F23] bg-white dark:bg-[#09090B] text-zinc-700 dark:text-[#A1A1AA] hover:text-zinc-950 dark:hover:text-[#FAFAFA] hover:border-zinc-300 dark:hover:border-[#27272A] transition-colors ${
-                collapsed ? 'lg:justify-center lg:px-1.5' : 'justify-between'
+              className={`flex-1 min-w-0 flex items-center gap-1.5 px-2 py-1 rounded text-[11px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors ${
+                collapsed ? 'lg:justify-center lg:px-1' : 'justify-between'
               }`}
             >
-              <span className="flex items-center gap-2 min-w-0">
+              <span className="flex items-center gap-1.5 min-w-0">
                 {userEmail ? (
-                  <Cloud className="h-3 w-3 shrink-0 text-[#FAFAFA]" />
+                  <Cloud className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
                 ) : (
-                  <CloudOff className="h-3 w-3 shrink-0 text-zinc-400 dark:text-[#52525B]" />
+                  <CloudOff className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
                 )}
                 <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>
                   {isSyncing ? 'Syncing...' : userEmail ? userEmail : 'Local · Sync'}
                 </span>
               </span>
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.95 }}
               onClick={onOpenDataModal}
-              aria-label="Workspace data and backups"
-              title="Backups & Reset Workspace"
-              className={`p-1.5 rounded-[3px] border border-zinc-200 dark:border-[#1F1F23] bg-white dark:bg-[#09090B] text-zinc-500 dark:text-[#71717A] hover:text-zinc-900 dark:hover:text-[#FAFAFA] hover:border-zinc-300 dark:hover:border-[#27272A] transition-colors shrink-0 ${
+              aria-label="Workspace settings, modules, and backups"
+              title="Settings, Modules & Backups"
+              className={`p-1.5 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors shrink-0 ${
                 collapsed ? 'lg:hidden' : ''
               }`}
             >
-              <Database className="h-3.5 w-3.5" />
-            </button>
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+            </motion.button>
           </div>
         </div>
       </aside>

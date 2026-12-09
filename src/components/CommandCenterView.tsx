@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Check, GripVertical, Pencil, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, GripVertical, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { LIFE_AREAS } from '../data/seedData';
 import {
   CurrencyCode,
   DomainType,
   HabitItem,
+  OptionalModuleId,
   ProjectOrGoal,
   TaskItem,
   TaskPriority,
@@ -23,10 +25,14 @@ import {
   formatCurrency,
   getSolarWindowInfo,
   getWeekDaysIso,
+  isModuleEnabled,
   makeSafeId,
   toLocalIsoDate,
 } from '../utils/osLogic';
+import { BAR_TRANSITION, EASE_SETTLE } from '../utils/motionConfig';
 import { FocusPomodoroWidget } from './FocusPomodoroWidget';
+import { SegmentedControl, TactileCheckbox } from './MotionPrimitives';
+import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem';
 import { QuickCaptureTab } from './QuickCaptureModal';
 import {
   ExecutionMomentumChart,
@@ -37,6 +43,7 @@ import {
 interface CommandCenterViewProps {
   data: WorkspaceData;
   currencyCode: CurrencyCode;
+  enabledModules: OptionalModuleId[];
   onToggleTask: (taskId: string) => void;
   onCycleTaskPriority: (taskId: string) => void;
   onUpdateTask: (taskId: string, patch: Partial<TaskItem>) => void;
@@ -51,13 +58,14 @@ interface CommandCenterViewProps {
 type TaskTab = 'today' | 'now' | 'quick' | 'done' | 'tomorrow' | 'overdue';
 type DailyInboxTab = 'habits' | 'journal' | 'reading' | 'inbox';
 
-const SCRATCHPAD_STORAGE_KEY = 'arcos_2027_scratchpad_v1';
+const SCRATCHPAD_STORAGE_KEY = 'kairos_scratchpad_v1';
+const LEGACY_SCRATCHPAD_STORAGE_KEY = 'arcos_2027_scratchpad_v1';
 
 const PRIORITY_CYCLE_LABEL: Record<TaskPriority, string> = {
-  now: 'NOW',
-  high: 'HIGH',
-  normal: 'STD',
-  quick: 'QUICK',
+  now: 'Now',
+  high: 'High',
+  normal: 'Std',
+  quick: 'Quick',
 };
 
 function currentLocalSolarHour(): number {
@@ -66,9 +74,16 @@ function currentLocalSolarHour(): number {
   return Math.min(24, Math.max(6, Math.round(raw * 4) / 4));
 }
 
+function domainBadgeStyle(d: DomainType): { label: string; colorVar: string } {
+  if (d === 'agency') return { label: 'Agency', colorVar: 'var(--domain-agency)' };
+  if (d === 'student') return { label: 'Academics', colorVar: 'var(--domain-student)' };
+  return { label: 'Personal', colorVar: 'var(--domain-life)' };
+}
+
 export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
   data,
   currencyCode,
+  enabledModules,
   onToggleTask,
   onCycleTaskPriority,
   onUpdateTask,
@@ -82,6 +97,10 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
   const todayIso = toLocalIsoDate();
   const tomorrowIso = addDaysIso(todayIso, 1);
   const monthPrefix = todayIso.slice(0, 7);
+
+  const academicsEnabled = isModuleEnabled(enabledModules, 'academics');
+  const agencyEnabled = isModuleEnabled(enabledModules, 'agency');
+  const financeEnabled = isModuleEnabled(enabledModules, 'finance');
 
   const [taskTab, setTaskTab] = useState<TaskTab>('today');
   const [dailyTab, setDailyTab] = useState<DailyInboxTab>('habits');
@@ -100,7 +119,11 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
   const [dragOverDateIso, setDragOverDateIso] = useState<string | null>(null);
   const [scratchpad, setScratchpad] = useState<string>(() => {
     try {
-      return window.localStorage.getItem(SCRATCHPAD_STORAGE_KEY) ?? '';
+      return (
+        window.localStorage.getItem(SCRATCHPAD_STORAGE_KEY) ??
+        window.localStorage.getItem(LEGACY_SCRATCHPAD_STORAGE_KEY) ??
+        ''
+      );
     } catch {
       return '';
     }
@@ -113,6 +136,16 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
       // Ignore storage quota errors
     }
   }, [scratchpad]);
+
+  useEffect(() => {
+    if (domainFilter === 'student' && !academicsEnabled) setDomainFilter(null);
+    if (domainFilter === 'agency' && !agencyEnabled) setDomainFilter(null);
+  }, [domainFilter, academicsEnabled, agencyEnabled]);
+
+  useEffect(() => {
+    if (inlineTaskDomain === 'student' && !academicsEnabled) setInlineTaskDomain('life');
+    if (inlineTaskDomain === 'agency' && !agencyEnabled) setInlineTaskDomain('life');
+  }, [inlineTaskDomain, academicsEnabled, agencyEnabled]);
 
   const progress = useMemo(
     () => calculateDailyProgress(data.tasks, data.habits, todayIso),
@@ -131,11 +164,15 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
     [data.clients],
   );
   const weekDays = useMemo(() => getWeekDaysIso(todayIso), [todayIso]);
-
   const solarWindow = useMemo(() => getSolarWindowInfo(solarHour), [solarHour]);
 
   const domainAllocation = useMemo(() => {
-    const open = data.tasks.filter((t) => t.status !== 'done');
+    const open = data.tasks.filter((t) => {
+      if (t.status === 'done') return false;
+      if (t.domain === 'student' && !academicsEnabled) return false;
+      if (t.domain === 'agency' && !agencyEnabled) return false;
+      return true;
+    });
     const total = Math.max(1, open.length);
     const life = open.filter((t) => t.domain === 'life').length;
     const student = open.filter((t) => t.domain === 'student').length;
@@ -149,7 +186,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
       studentPct: Math.round((student / total) * 100),
       agencyPct: Math.round((agencyCount / total) * 100),
     };
-  }, [data.tasks]);
+  }, [data.tasks, academicsEnabled, agencyEnabled]);
 
   const filteredTasks = useMemo(() => {
     let base: TaskItem[];
@@ -239,222 +276,251 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
   const readingEntries = data.vault.filter((v) => v.kind === 'book' || v.kind === 'resource');
   const inboxEntries = data.vault.filter((v) => v.kind === 'inbox');
 
+  const visibleLifeAreas = useMemo(
+    () =>
+      LIFE_AREAS.filter((area) => {
+        if (area.id === 'studies' && !academicsEnabled) return false;
+        if (area.id === 'business_agency' && !agencyEnabled) return false;
+        if (area.id === 'finances' && !financeEnabled) return false;
+        return true;
+      }),
+    [academicsEnabled, agencyEnabled, financeEnabled],
+  );
+
   const handleAreaClick = (areaId: string) => {
-    if (areaId === 'studies') onNavigate('student');
-    else if (areaId === 'business_agency') onNavigate('agency');
-    else if (areaId === 'finances') onNavigate('finance');
+    if (areaId === 'studies' && academicsEnabled) onNavigate('student');
+    else if (areaId === 'business_agency' && agencyEnabled) onNavigate('agency');
+    else if (areaId === 'finances' && financeEnabled) onNavigate('finance');
     else if (areaId === 'health_fitness') onNavigate('habits');
     else if (areaId === 'knowledge') onNavigate('vault');
     else onNavigate('projects');
   };
 
-  const domainTag = (d: DomainType) =>
-    d === 'agency' ? 'AGENCY' : d === 'student' ? 'ACADEMICS' : 'PERSONAL';
+  const activeScopeNames = [
+    'Personal',
+    ...(academicsEnabled ? ['Academics'] : []),
+    ...(agencyEnabled ? ['Agency'] : []),
+    ...(financeEnabled ? ['Finance'] : []),
+  ];
+
+  const kpiCount = 1 + (academicsEnabled ? 1 : 0) + (agencyEnabled ? 1 : 0) + (financeEnabled ? 1 : 0);
+  const kpiGridCols =
+    kpiCount === 4
+      ? 'grid-cols-2 lg:grid-cols-4'
+      : kpiCount === 3
+        ? 'grid-cols-1 sm:grid-cols-3'
+        : kpiCount === 2
+          ? 'grid-cols-1 sm:grid-cols-2'
+          : 'grid-cols-1';
 
   const formattedToday = new Date().toLocaleDateString('en-US', {
-    weekday: 'short',
+    weekday: 'long',
     month: 'short',
     day: 'numeric',
   });
 
   return (
-    <div className="border border-zinc-200 dark:border-[#141416] bg-white dark:bg-[#000000]">
-      {/* Compact Editorial Masthead */}
-      <section className="px-4 sm:px-5 py-3 border-b border-zinc-200 dark:border-[#141416] flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <h2 className="text-base sm:text-lg font-semibold tracking-[-0.025em] text-zinc-950 dark:text-[#FAFAFA]">
-            2027 Operating System
+    <div className="space-y-3.5">
+      {/* Compact Masthead */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-1">
+        <div>
+          <h2 className="font-display text-base sm:text-lg font-semibold text-[var(--text-primary)] leading-tight">
+            {formattedToday}
           </h2>
-          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500 dark:text-[#71717A]">
-            {formattedToday} · {data.displayName}
-          </span>
+          <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+            {data.displayName} · Unified command across {activeScopeNames.join(', ')}
+          </p>
         </div>
+        <ActionButton variant="secondary" size="sm" onClick={() => onNavigate('reset')}>
+          <span className="font-mono text-[11px] tabular-nums">
+            Weekly Audit ({data.weeklyResetDoneIds.length}/6)
+          </span>
+          <ArrowUpRight className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+        </ActionButton>
+      </div>
 
-        <button
-          type="button"
-          onClick={() => onNavigate('reset')}
-          className="font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-600 dark:text-[#A1A1AA] hover:text-[#EF4444] dark:hover:text-[#EF4444] transition-colors whitespace-nowrap"
-        >
-          Review Audit ({data.weeklyResetDoneIds.length}/6) →
-        </button>
-      </section>
-
-      {/* Seamless 4-Column KPI Strip */}
+      {/* Seamless 1px Hairline KPI Strip */}
       <section
         aria-label="Daily Progress"
-        className="grid grid-cols-2 lg:grid-cols-4 border-b border-zinc-200 dark:border-[#141416]"
+        className={`grid ${kpiGridCols} border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)] overflow-hidden`}
       >
-        <div className="px-4 py-3.5 space-y-1 border-r border-b lg:border-b-0 border-zinc-200 dark:border-[#141416]">
-          <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500 dark:text-[#71717A]">
-            Daily Completion
-          </p>
-          <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-2">
+        <div className="min-w-0 px-3.5 py-2.5 space-y-1">
+          <span className="ui-section-label block">Daily Progress</span>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
             <span
               data-testid="daily-progress-percent"
-              className="font-mono text-xl sm:text-2xl font-semibold tabular-nums text-zinc-950 dark:text-[#FAFAFA]"
+              className="font-mono text-lg sm:text-xl font-semibold tabular-nums text-[var(--text-primary)]"
             >
               {progress.overallPercent}%
             </span>
-            <span className="font-mono text-[10.5px] tabular-nums text-zinc-500 dark:text-[#71717A] whitespace-nowrap">
+            <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
               <span data-testid="daily-tasks-ratio">
                 {progress.tasksCompletedToday}/{progress.tasksTotalToday}
-              </span>{' '}
+              </span>
               T ·{' '}
               <span data-testid="daily-habits-ratio">
                 {progress.habitsCompletedToday}/{progress.habitsTotal}
-              </span>{' '}
+              </span>
               H
             </span>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onNavigate('student')}
-          className="px-4 py-3.5 space-y-1 text-left border-b lg:border-b-0 lg:border-r border-zinc-200 dark:border-[#141416] hover:bg-zinc-50 dark:hover:bg-[#09090B] transition-colors"
-        >
-          <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500 dark:text-[#71717A]">
-            Academic Standing
-          </p>
-          <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-2">
-            <span className="font-mono text-xl sm:text-2xl font-semibold tabular-nums text-zinc-950 dark:text-[#FAFAFA]">
-              {gpa.gpa.toFixed(2)}
-            </span>
-            <span className="font-mono text-[10.5px] tabular-nums text-zinc-500 dark:text-[#71717A] whitespace-nowrap">
-              {gpa.totalCredits} CR
-            </span>
-          </div>
-        </button>
+        {academicsEnabled && (
+          <button
+            type="button"
+            onClick={() => onNavigate('student')}
+            className="min-w-0 text-left px-3.5 py-2.5 space-y-1 hover:bg-[var(--bg-hover)] transition-colors"
+          >
+            <span className="ui-section-label block">Academic Standing</span>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+              <span className="font-mono text-lg sm:text-xl font-semibold tabular-nums text-[var(--text-primary)]">
+                {gpa.gpa.toFixed(2)}
+              </span>
+              <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                {gpa.totalCredits} credits
+              </span>
+            </div>
+          </button>
+        )}
 
-        <button
-          type="button"
-          onClick={() => onNavigate('agency')}
-          className="px-4 py-3.5 space-y-1 text-left border-r border-zinc-200 dark:border-[#141416] hover:bg-zinc-50 dark:hover:bg-[#09090B] transition-colors"
-        >
-          <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500 dark:text-[#71717A]">
-            Agency Retainer MRR
-          </p>
-          <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-2">
-            <span className="font-mono text-xl sm:text-2xl font-semibold tabular-nums text-zinc-950 dark:text-[#FAFAFA]">
-              {formatCurrency(agency.monthlyRecurringRevenue, currencyCode)}
-            </span>
-            <span className="font-mono text-[10.5px] tabular-nums text-zinc-500 dark:text-[#71717A] whitespace-nowrap">
-              {formatCurrency(agency.pipelineValue, currencyCode, { compact: true })} PIPE
-            </span>
-          </div>
-        </button>
+        {agencyEnabled && (
+          <button
+            type="button"
+            onClick={() => onNavigate('agency')}
+            className="min-w-0 text-left px-3.5 py-2.5 space-y-1 hover:bg-[var(--bg-hover)] transition-colors"
+          >
+            <span className="ui-section-label block">Agency MRR</span>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+              <span className="font-mono text-lg sm:text-xl font-semibold tabular-nums text-[var(--text-primary)]">
+                {formatCurrency(agency.monthlyRecurringRevenue, currencyCode)}
+              </span>
+              <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                {formatCurrency(agency.pipelineValue, currencyCode, { compact: true })} pipe
+              </span>
+            </div>
+          </button>
+        )}
 
-        <button
-          type="button"
-          onClick={() => onNavigate('finance')}
-          className="px-4 py-3.5 space-y-1 text-left hover:bg-zinc-50 dark:hover:bg-[#09090B] transition-colors"
-        >
-          <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500 dark:text-[#71717A]">
-            Net Balance
-          </p>
-          <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-2">
-            <span className="font-mono text-xl sm:text-2xl font-semibold tabular-nums text-zinc-950 dark:text-[#FAFAFA]">
-              {formatCurrency(finance.totalBalance, currencyCode)}
-            </span>
-            <span
-              className={`font-mono text-[10.5px] tabular-nums whitespace-nowrap ${
-                finance.monthlyNet >= 0
-                  ? 'text-zinc-900 dark:text-[#FAFAFA]'
-                  : 'text-[#EF4444]'
-              }`}
-            >
-              {formatCurrency(finance.monthlyNet, currencyCode, { compact: true, signed: true })} MO
-            </span>
-          </div>
-        </button>
+        {financeEnabled && (
+          <button
+            type="button"
+            onClick={() => onNavigate('finance')}
+            className="min-w-0 text-left px-3.5 py-2.5 space-y-1 hover:bg-[var(--bg-hover)] transition-colors"
+          >
+            <span className="ui-section-label block">Net Balance</span>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+              <span className="font-mono text-lg sm:text-xl font-semibold tabular-nums text-[var(--text-primary)]">
+                {formatCurrency(finance.totalBalance, currencyCode)}
+              </span>
+              <span
+                className={`font-mono text-[11px] tabular-nums ${
+                  finance.monthlyNet >= 0
+                    ? 'text-[var(--semantic-success)]'
+                    : 'text-[var(--semantic-danger)]'
+                }`}
+              >
+                {formatCurrency(finance.monthlyNet, currencyCode, { compact: true, signed: true })}/mo
+              </span>
+            </div>
+          </button>
+        )}
       </section>
 
-      {/* Architectural Visual Telemetry Sheet: Oscilloscope + Live Life Constellation */}
+      {/* Flush 1px Structural Split: Telemetry + Domain Topology */}
       <section
         aria-label="Visual Telemetry"
-        className="grid grid-cols-1 lg:grid-cols-12 border-b border-zinc-200 dark:border-[#141416] divide-y lg:divide-y-0 lg:divide-x divide-zinc-200 dark:divide-[#141416]"
+        className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden"
       >
-        <div className="lg:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-7 p-3.5 flex flex-col justify-between gap-3">
           <ExecutionMomentumChart habits={data.habits} tasks={data.tasks} daysCount={14} />
 
-          {/* Slim 4px Open Workload Distribution Hairline Bar */}
-          <div className="pt-3 border-t border-zinc-200 dark:border-[#141416] space-y-2">
+          <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500 dark:text-[#71717A]">
-                Open Workload · {domainAllocation.totalOpen} Active
+              <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                Open Workload ·{' '}
+                <span className="font-mono tabular-nums text-[var(--text-primary)]">
+                  {domainAllocation.totalOpen}
+                </span>{' '}
+                active
               </span>
-              <div className="flex flex-wrap items-center gap-3 font-mono text-[10px] uppercase tracking-[0.06em] tabular-nums text-zinc-500 dark:text-[#71717A]">
+              <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 bg-zinc-400 dark:bg-[#52525B]" />
-                  PERSONAL {domainAllocation.life}
+                  <span className="h-2 w-2 rounded-xs bg-[var(--domain-life)]" />
+                  Personal {domainAllocation.life}
                 </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 bg-zinc-700 dark:bg-[#FAFAFA]" />
-                  ACADEMICS {domainAllocation.student}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 bg-[#EF4444]" />
-                  AGENCY {domainAllocation.agency}
-                </span>
+                {academicsEnabled && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-xs bg-[var(--domain-student)]" />
+                    Academics {domainAllocation.student}
+                  </span>
+                )}
+                {agencyEnabled && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-xs bg-[var(--domain-agency)]" />
+                    Agency {domainAllocation.agency}
+                  </span>
+                )}
               </div>
             </div>
-            <div className="h-1 w-full bg-zinc-100 dark:bg-[#141416] overflow-hidden flex">
-              <div
-                className="bg-zinc-400 dark:bg-[#52525B] transition-all duration-300"
-                style={{ width: `${domainAllocation.lifePct}%` }}
+            <div className="h-1 w-full rounded-xs bg-[var(--bg-sunken)] overflow-hidden flex">
+              <motion.div
+                initial={false}
+                animate={{ width: `${domainAllocation.lifePct}%` }}
+                transition={BAR_TRANSITION}
+                style={{ backgroundColor: 'var(--domain-life)' }}
                 title={`Personal: ${domainAllocation.lifePct}%`}
               />
-              <div
-                className="bg-zinc-700 dark:bg-[#FAFAFA] transition-all duration-300"
-                style={{ width: `${domainAllocation.studentPct}%` }}
-                title={`Academics: ${domainAllocation.studentPct}%`}
-              />
-              <div
-                className="bg-[#EF4444] transition-all duration-300"
-                style={{ width: `${domainAllocation.agencyPct}%` }}
-                title={`Agency: ${domainAllocation.agencyPct}%`}
-              />
+              {academicsEnabled && (
+                <motion.div
+                  initial={false}
+                  animate={{ width: `${domainAllocation.studentPct}%` }}
+                  transition={BAR_TRANSITION}
+                  style={{ backgroundColor: 'var(--domain-student)' }}
+                  title={`Academics: ${domainAllocation.studentPct}%`}
+                />
+              )}
+              {agencyEnabled && (
+                <motion.div
+                  initial={false}
+                  animate={{ width: `${domainAllocation.agencyPct}%` }}
+                  transition={BAR_TRANSITION}
+                  style={{ backgroundColor: 'var(--domain-agency)' }}
+                  title={`Agency: ${domainAllocation.agencyPct}%`}
+                />
+              )}
             </div>
           </div>
         </div>
 
-        <div className="lg:col-span-5 p-4 sm:p-5 flex flex-col justify-between gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
-                Life Constellation
-              </h3>
-              <p className="text-[11px] font-mono text-zinc-500 dark:text-[#71717A]">
-                Live Goals, Projects &amp; Tasks graph
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('projects')}
-              className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A] hover:text-[#EF4444] dark:hover:text-[#EF4444] whitespace-nowrap"
-            >
-              Roadmap →
-            </button>
-          </div>
-
+        <div className="lg:col-span-5 p-3.5 flex flex-col justify-between gap-2.5">
+          <SectionHeader
+            title="Domain Topology"
+            subtitle="Live goals, projects, and active tasks"
+            rightSlot={
+              <ActionButton variant="ghost" size="xs" onClick={() => onNavigate('projects')}>
+                Roadmap
+              </ActionButton>
+            }
+          />
           <LifeConstellationMap
             projects={data.projects}
             tasks={data.tasks}
+            enabledModules={enabledModules}
             activeDomainFilter={domainFilter}
             onSelectDomainFilter={setDomainFilter}
           />
         </div>
       </section>
 
-      {/* Main 2-Column Architectural Execution Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 border-b border-zinc-200 dark:border-[#141416] divide-y lg:divide-y-0 lg:divide-x divide-zinc-200 dark:divide-[#141416]">
-        {/* Left Primary Column (8 cols): Today's Queue + Daily Check-In */}
-        <div className="lg:col-span-8 divide-y divide-zinc-200 dark:divide-[#141416]">
-          {/* Today's Queue */}
-          <section aria-label="Today's Tasks" className="p-4 sm:p-5 space-y-3.5">
+      {/* Main 2-Column Structural Execution Grid */}
+      <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
+        {/* Left Column: Today's Queue + Daily Check-In */}
+        <div className="lg:col-span-8 divide-y divide-[var(--border-subtle)]">
+          <section aria-label="Today's Tasks" className="p-3.5 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
+                <h2 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
                   {selectedCalendarDate !== todayIso && taskTab === 'today'
                     ? `Queue · ${selectedCalendarDate}`
                     : "Today's Queue"}
@@ -463,55 +529,44 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setDomainFilter(null)}
-                    className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#EF4444] hover:underline"
+                    className="px-2 py-0.5 rounded text-[11px] font-medium bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] hover:opacity-85"
                   >
-                    [{domainTag(domainFilter)} ×]
+                    {domainBadgeStyle(domainFilter).label} ×
                   </button>
                 )}
                 {solarScrubbed && (
-                  <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-                    · Window: {solarWindow.windowLabel}
+                  <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                    · {solarWindow.windowLabel}
                   </span>
                 )}
                 {selectedCalendarDate !== todayIso && (
                   <button
                     type="button"
                     onClick={() => setSelectedCalendarDate(todayIso)}
-                    className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#EF4444] hover:underline"
+                    className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
                   >
-                    Reset Today
+                    Back to Today
                   </button>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-0.5 border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#050505] rounded-[2px] p-0.5">
-                {(
-                  [
-                    { id: 'today', label: 'Today' },
-                    { id: 'now', label: 'Priority' },
-                    { id: 'quick', label: 'Quick' },
-                    { id: 'tomorrow', label: 'Tomorrow' },
-                    { id: 'overdue', label: 'Overdue' },
-                    { id: 'done', label: 'Done' },
-                  ] as { id: TaskTab; label: string }[]
-                ).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedCalendarDate(todayIso);
-                      setTaskTab(t.id);
-                    }}
-                    className={`px-2 py-1 font-mono text-[10px] uppercase tracking-[0.04em] rounded-[2px] transition-colors whitespace-nowrap shrink-0 ${
-                      taskTab === t.id
-                        ? 'bg-zinc-900 text-white dark:bg-[#141416] dark:text-[#FAFAFA]'
-                        : 'text-zinc-500 hover:text-zinc-900 dark:text-[#71717A] dark:hover:text-[#FAFAFA]'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                layoutId="cc-task-tabs"
+                ariaLabel="Task queue filter"
+                value={taskTab}
+                onChange={(next) => {
+                  setSelectedCalendarDate(todayIso);
+                  setTaskTab(next);
+                }}
+                options={[
+                  { id: 'today', label: 'Today' },
+                  { id: 'now', label: 'Priority' },
+                  { id: 'quick', label: 'Quick' },
+                  { id: 'tomorrow', label: 'Tomorrow' },
+                  { id: 'overdue', label: 'Overdue' },
+                  { id: 'done', label: 'Done' },
+                ]}
+              />
             </div>
 
             <form onSubmit={handleInlineAddTask} className="flex flex-col sm:flex-row gap-2">
@@ -520,8 +575,8 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 aria-label="Quick add task"
                 value={inlineTaskTitle}
                 onChange={(e) => setInlineTaskTitle(e.target.value)}
-                placeholder="Add task across Personal, Academics, or Agency..."
-                className="flex-1 min-w-0 rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] px-3 py-1.5 text-xs text-zinc-900 dark:text-[#FAFAFA] placeholder:text-zinc-400 dark:placeholder:text-[#52525B] focus:outline-none focus:border-[#EF4444]"
+                placeholder={`Add task (${activeScopeNames.filter((n) => n !== 'Finance').join(', ')})...`}
+                className="ui-input flex-1 min-w-0 px-2.5 py-1.5 text-xs"
               />
               <div className="flex gap-2">
                 <select
@@ -531,270 +586,292 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                     setDomainFilter(null);
                     setInlineTaskDomain(e.target.value as DomainType);
                   }}
-                  className="flex-1 sm:flex-none rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] px-2.5 py-1.5 font-mono text-[11px] text-zinc-800 dark:text-[#FAFAFA]"
+                  className="ui-input flex-1 sm:flex-none px-2.5 py-1.5 text-xs"
                 >
-                  <option value="life">PERSONAL</option>
-                  <option value="student">ACADEMICS</option>
-                  <option value="agency">AGENCY</option>
+                  <option value="life">Personal</option>
+                  {academicsEnabled && <option value="student">Academics</option>}
+                  {agencyEnabled && <option value="agency">Agency</option>}
                 </select>
-                <button
-                  type="submit"
-                  className="px-3.5 py-1.5 rounded-[3px] font-mono text-[11px] uppercase tracking-[0.06em] border border-zinc-300 dark:border-[#27272A] bg-zinc-900 text-white dark:bg-[#09090B] dark:text-[#FAFAFA] hover:border-[#EF4444] transition-colors whitespace-nowrap shrink-0"
-                >
-                  Add Task
-                </button>
+                <ActionButton type="submit" variant="primary" size="sm">
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add Task</span>
+                </ActionButton>
               </div>
             </form>
 
             {filteredTasks.length === 0 ? (
-              <div className="py-6 text-center font-mono text-[11px] text-zinc-500 dark:text-[#71717A]">
-                NO TASKS MATCHING THIS VIEW
-              </div>
+              <EmptyState
+                title="No tasks in this queue"
+                description="Capture a task above or switch tabs to review upcoming work."
+              />
             ) : (
-              <ul className="divide-y divide-zinc-100 dark:divide-[#141416]">
-                {filteredTasks.map((task) => {
-                  const isDone = task.status === 'done';
-                  const isEditing = editingTaskId === task.id;
-                  const matchesSolarWindow =
-                    solarScrubbed &&
-                    !isDone &&
-                    (task.domain === solarWindow.preferredDomain ||
-                      task.priority === solarWindow.preferredPriority);
+              <ul className="divide-y divide-[var(--border-subtle)]">
+                <AnimatePresence initial={false}>
+                  {filteredTasks.map((task) => {
+                    const isDone = task.status === 'done';
+                    const isEditing = editingTaskId === task.id;
+                    const badge = domainBadgeStyle(task.domain);
+                    const matchesSolarWindow =
+                      solarScrubbed &&
+                      !isDone &&
+                      (task.domain === solarWindow.preferredDomain ||
+                        task.priority === solarWindow.preferredPriority);
 
-                  if (isEditing) {
-                    return (
-                      <li key={task.id} className="py-2">
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            saveEditTask(task.id);
-                          }}
-                          className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-zinc-50 dark:bg-[#09090B] p-2"
-                        >
-                          <input
-                            type="text"
-                            autoFocus
-                            aria-label="Edit task title"
-                            value={editTitle}
-                            onChange={(e) => setEditTitle(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Escape') {
-                                e.preventDefault();
-                                setEditingTaskId(null);
-                              }
+                    if (isEditing) {
+                      return (
+                        <li key={task.id} className="py-2">
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              saveEditTask(task.id);
                             }}
-                            className="flex-1 min-w-0 rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-white dark:bg-[#000000] px-2.5 py-1 text-xs text-zinc-900 dark:text-[#FAFAFA] focus:outline-none focus:border-[#EF4444]"
-                          />
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <select
-                              aria-label="Edit task domain"
-                              value={editDomain}
-                              onChange={(e) => setEditDomain(e.target.value as DomainType)}
-                              className="rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-white dark:bg-[#000000] px-2 py-1 font-mono text-[11px] text-zinc-800 dark:text-[#FAFAFA]"
-                            >
-                              <option value="life">PERSONAL</option>
-                              <option value="student">ACADEMICS</option>
-                              <option value="agency">AGENCY</option>
-                            </select>
+                            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-md border border-[var(--border-default)] bg-[var(--bg-sunken)] p-2"
+                          >
                             <input
-                              type="date"
-                              aria-label="Edit task due date"
-                              value={editDueDate}
-                              onChange={(e) => setEditDueDate(e.target.value)}
-                              className="rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-white dark:bg-[#000000] px-2 py-1 text-[11px] font-mono text-zinc-800 dark:text-[#FAFAFA]"
+                              type="text"
+                              autoFocus
+                              aria-label="Edit task title"
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') {
+                                  e.preventDefault();
+                                  setEditingTaskId(null);
+                                }
+                              }}
+                              className="ui-input flex-1 min-w-0 px-2.5 py-1 text-xs"
                             />
-                            <button
-                              type="submit"
-                              className="px-2.5 py-1 rounded-[2px] font-mono text-[11px] border border-[#EF4444] bg-[#09090B] text-[#FAFAFA]"
-                            >
-                              Save
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingTaskId(null)}
-                              aria-label="Cancel task edit"
-                              className="p-1 text-zinc-400 hover:text-zinc-900 dark:hover:text-[#FAFAFA]"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </form>
-                      </li>
-                    );
-                  }
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <select
+                                aria-label="Edit task domain"
+                                value={editDomain}
+                                onChange={(e) => setEditDomain(e.target.value as DomainType)}
+                                className="ui-input px-2 py-1 text-xs"
+                              >
+                                <option value="life">Personal</option>
+                                {academicsEnabled && <option value="student">Academics</option>}
+                                {agencyEnabled && <option value="agency">Agency</option>}
+                              </select>
+                              <input
+                                type="date"
+                                aria-label="Edit task due date"
+                                value={editDueDate}
+                                onChange={(e) => setEditDueDate(e.target.value)}
+                                className="ui-input px-2 py-1 text-xs font-mono"
+                              />
+                              <ActionButton type="submit" variant="primary" size="xs">
+                                Save
+                              </ActionButton>
+                              <button
+                                type="button"
+                                onClick={() => setEditingTaskId(null)}
+                                aria-label="Cancel task edit"
+                                className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </form>
+                        </li>
+                      );
+                    }
 
-                  return (
-                    <li
-                      key={task.id}
-                      draggable
-                      onDragStart={(e) => {
-                        e.dataTransfer.setData('text/plain', task.id);
-                        e.dataTransfer.effectAllowed = 'move';
-                        setDraggingTaskId(task.id);
-                      }}
-                      onDragEnd={() => {
-                        setDraggingTaskId(null);
-                        setDragOverDateIso(null);
-                      }}
-                      className={`flex items-center justify-between gap-3 py-2.5 px-1 -mx-1 transition-colors group ${
-                        matchesSolarWindow
-                          ? 'bg-[#EF4444]/[0.05] border-l-2 border-[#EF4444] pl-2'
-                          : ''
-                      } ${draggingTaskId === task.id ? 'opacity-50' : ''}`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <GripVertical
-                          className="h-3.5 w-3.5 text-zinc-300 dark:text-[#27272A] opacity-0 group-hover:opacity-100 transition-opacity shrink-0 hidden sm:block cursor-grab"
-                          aria-hidden="true"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => onToggleTask(task.id)}
-                          aria-label={`Toggle task ${task.title}`}
-                          aria-pressed={isDone}
-                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border transition-all ${
-                            isDone
-                              ? 'bg-[#EF4444]/15 border-[#EF4444] text-[#EF4444]'
-                              : 'border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B] hover:border-zinc-500 dark:hover:border-[#52525B]'
-                          }`}
-                        >
-                          {isDone && <Check className="h-2.5 w-2.5" />}
-                        </button>
-                        <div className="min-w-0">
+                    return (
+                      <motion.li
+                        key={task.id}
+                        initial={{ opacity: 0, y: 3 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.14, ease: EASE_SETTLE }}
+                        draggable
+                        onDragStart={(e) => {
+                          const dt = (e as unknown as React.DragEvent<HTMLLIElement>).dataTransfer;
+                          if (dt) {
+                            dt.setData('text/plain', task.id);
+                            dt.effectAllowed = 'move';
+                          }
+                          setDraggingTaskId(task.id);
+                        }}
+                        onDragEnd={() => {
+                          setDraggingTaskId(null);
+                          setDragOverDateIso(null);
+                        }}
+                        className={`flex items-center justify-between gap-3 py-2 px-2 -mx-2 rounded transition-colors group ${
+                          matchesSolarWindow
+                            ? 'bg-[var(--accent-primary-soft)] ring-1 ring-inset ring-[var(--accent-primary)]/30'
+                            : 'hover:bg-[var(--bg-hover)]'
+                        } ${draggingTaskId === task.id ? 'opacity-50' : ''}`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <GripVertical
+                            className="h-3.5 w-3.5 text-[var(--text-muted)] opacity-0 group-hover:opacity-100 transition-opacity shrink-0 hidden sm:block cursor-grab"
+                            aria-hidden="true"
+                          />
+                          <TactileCheckbox
+                            checked={isDone}
+                            onToggle={() => onToggleTask(task.id)}
+                            ariaLabel={`Toggle task ${task.title}`}
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="h-2 w-2 rounded-xs shrink-0"
+                                style={{ backgroundColor: badge.colorVar }}
+                                aria-hidden="true"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => beginEditTask(task)}
+                                title="Click to edit title or date"
+                                className={`text-left text-[13px] font-medium truncate block max-w-full hover:text-[var(--accent-primary)] transition-colors ${
+                                  isDone
+                                    ? 'line-through text-[var(--text-muted)]'
+                                    : 'text-[var(--text-primary)]'
+                                }`}
+                              >
+                                {task.title}
+                              </button>
+                            </div>
+                            <p className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5 sm:hidden mt-0.5">
+                              <span>{badge.label}</span>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono tabular-nums">{task.dueDate}</span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onCycleTaskPriority(task.id)}
+                            title="Click to cycle priority"
+                            className={`hidden sm:inline-block px-1.5 py-0.5 rounded text-[10.5px] font-medium border transition-colors ${
+                              task.priority === 'now'
+                                ? 'bg-[var(--accent-primary-soft)] border-[var(--accent-primary)]/30 text-[var(--accent-primary)]'
+                                : 'bg-[var(--bg-sunken)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {PRIORITY_CYCLE_LABEL[task.priority]}
+                          </button>
                           <button
                             type="button"
                             onClick={() => beginEditTask(task)}
-                            title="Click to edit title or date"
-                            className={`text-left text-[13px] truncate block max-w-full hover:text-[#EF4444] transition-colors ${
-                              isDone
-                                ? 'line-through text-zinc-400 dark:text-[#52525B]'
-                                : 'text-zinc-900 dark:text-[#FAFAFA]'
-                            }`}
+                            className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+                            title="Edit domain or due date"
                           >
-                            {task.title}
-                          </button>
-                          <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A] flex items-center gap-1.5 sm:hidden">
-                            <span>{domainTag(task.domain)}</span>
+                            <span>{badge.label}</span>
                             <span aria-hidden="true">·</span>
-                            <span className="tabular-nums">{task.dueDate}</span>
-                          </p>
+                            <span className="font-mono tabular-nums">{task.dueDate.slice(5)}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => beginEditTask(task)}
+                            aria-label={`Edit task ${task.title}`}
+                            className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] opacity-60 group-hover:opacity-100 transition-opacity"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteTask(task.id)}
+                            aria-label={`Delete task ${task.title}`}
+                            className="p-1 text-[var(--text-muted)] hover:text-[var(--semantic-danger)] opacity-60 group-hover:opacity-100 transition-opacity"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
                         </div>
-                      </div>
-
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => onCycleTaskPriority(task.id)}
-                          title="Click to cycle priority"
-                          className={`hidden sm:inline-block font-mono text-[10px] uppercase tracking-[0.06em] transition-colors ${
-                            task.priority === 'now'
-                              ? 'text-[#EF4444] font-semibold'
-                              : 'text-zinc-500 dark:text-[#71717A] hover:text-zinc-900 dark:hover:text-[#FAFAFA]'
-                          }`}
-                        >
-                          {PRIORITY_CYCLE_LABEL[task.priority]}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => beginEditTask(task)}
-                          className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A] hover:text-zinc-900 dark:hover:text-[#FAFAFA] transition-colors"
-                          title="Edit domain or due date"
-                        >
-                          <span>{domainTag(task.domain)}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="tabular-nums">{task.dueDate.slice(5)}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => beginEditTask(task)}
-                          aria-label={`Edit task ${task.title}`}
-                          className="p-1 text-zinc-400 hover:text-zinc-900 dark:hover:text-[#FAFAFA] opacity-60 group-hover:opacity-100 transition-opacity"
-                        >
-                          <Pencil className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteTask(task.id)}
-                          aria-label={`Delete task ${task.title}`}
-                          className="p-1 text-zinc-400 hover:text-[#EF4444] opacity-60 group-hover:opacity-100 transition-opacity"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
+                      </motion.li>
+                    );
+                  })}
+                </AnimatePresence>
               </ul>
             )}
           </section>
 
           {/* Daily Check-In */}
-          <section aria-label="Daily Inbox" className="p-4 sm:p-5 space-y-3.5">
+          <section aria-label="Daily Inbox" className="p-3.5 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
-                Daily Check-In
-              </h2>
-              <div className="flex flex-wrap items-center gap-0.5 border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#050505] rounded-[2px] p-0.5">
-                {(
-                  [
-                    { id: 'habits', label: 'Habits' },
-                    { id: 'journal', label: 'Journal' },
-                    { id: 'reading', label: 'Reading' },
-                    { id: 'inbox', label: `Inbox (${inboxEntries.length})` },
-                  ] as { id: DailyInboxTab; label: string }[]
-                ).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setDailyTab(t.id)}
-                    className={`px-2 py-1 font-mono text-[10px] uppercase tracking-[0.04em] rounded-[2px] transition-colors whitespace-nowrap shrink-0 ${
-                      dailyTab === t.id
-                        ? 'bg-zinc-900 text-white dark:bg-[#141416] dark:text-[#FAFAFA]'
-                        : 'text-zinc-500 hover:text-zinc-900 dark:text-[#71717A] dark:hover:text-[#FAFAFA]'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
+              <SectionHeader title="Daily Check-In" subtitle="Habits, reflections, reading & inbox" />
+              <SegmentedControl
+                layoutId="cc-daily-tabs"
+                ariaLabel="Daily check-in tabs"
+                value={dailyTab}
+                onChange={setDailyTab}
+                options={[
+                  { id: 'habits', label: 'Habits' },
+                  { id: 'journal', label: 'Journal' },
+                  { id: 'reading', label: 'Reading' },
+                  { id: 'inbox', label: `Inbox (${inboxEntries.length})` },
+                ]}
+              />
             </div>
 
             {dailyTab === 'habits' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {goodHabits.map((habit: HabitItem) => {
                   const checkedToday = habit.completedDates.includes(todayIso);
                   return (
-                    <button
+                    <motion.button
                       key={habit.id}
                       type="button"
+                      whileTap={{ scale: 0.99 }}
                       onClick={() => onToggleHabitToday(habit.id)}
                       aria-pressed={checkedToday}
-                      className="flex items-center justify-between gap-3 py-2 border-b border-zinc-100 dark:border-[#141416] text-left hover:bg-zinc-50 dark:hover:bg-[#09090B] px-1 transition-colors"
+                      className={`flex items-center justify-between gap-3 px-3 py-2 rounded-md border text-left transition-colors ${
+                        checkedToday
+                          ? 'border-[var(--accent-primary)]/40 bg-[var(--accent-primary-soft)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-sunken)]/60 hover:bg-[var(--bg-hover)]'
+                      }`}
                     >
                       <div className="min-w-0">
                         <p
                           className={`text-xs font-medium truncate ${
                             checkedToday
-                              ? 'text-zinc-400 dark:text-[#52525B] line-through'
-                              : 'text-zinc-900 dark:text-[#FAFAFA]'
+                              ? 'text-[var(--text-muted)] line-through'
+                              : 'text-[var(--text-primary)]'
                           }`}
                         >
                           {habit.title}
                         </p>
-                        <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-                          {habit.category} · {habit.completedDates.length}D
+                        <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                          {habit.category} ·{' '}
+                          <span className="font-mono tabular-nums">{habit.completedDates.length}d</span>
                         </p>
                       </div>
                       <span
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border transition-all ${
+                        className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border transition-colors ${
                           checkedToday
-                            ? 'bg-[#EF4444]/15 border-[#EF4444] text-[#EF4444] shadow-[0_0_8px_rgba(239,68,68,0.2)]'
-                            : 'border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B]'
+                            ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--text-on-accent)]'
+                            : 'border-[var(--border-default)] bg-[var(--bg-surface)]'
                         }`}
                       >
-                        {checkedToday && <Check className="h-2.5 w-2.5" />}
+                        <AnimatePresence initial={false}>
+                          {checkedToday && (
+                            <motion.svg
+                              key="chk"
+                              viewBox="0 0 12 12"
+                              className="h-3 w-3"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              initial={{ opacity: 0, scale: 0.7 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={{ opacity: 0, scale: 0.7 }}
+                              transition={{ duration: 0.14, ease: EASE_SETTLE }}
+                            >
+                              <motion.path
+                                d="M2.5 6.2L4.9 8.6L9.6 3.5"
+                                initial={{ pathLength: 0 }}
+                                animate={{ pathLength: 1 }}
+                                transition={{ duration: 0.18, ease: EASE_SETTLE }}
+                              />
+                            </motion.svg>
+                          )}
+                        </AnimatePresence>
                       </span>
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>
@@ -805,21 +882,21 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 {journalEntries.map((entry: VaultEntry) => (
                   <div
                     key={entry.id}
-                    className="py-2 border-b last:border-b-0 border-zinc-100 dark:border-[#141416] space-y-1"
+                    className="py-2 border-b last:border-b-0 border-[var(--border-subtle)] space-y-1"
                   >
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-zinc-900 dark:text-[#FAFAFA]">{entry.title}</span>
-                      <span className="font-mono text-[10px] text-zinc-500 dark:text-[#71717A]">
+                      <span className="font-medium text-[var(--text-primary)]">{entry.title}</span>
+                      <span className="font-mono text-[11px] text-[var(--text-muted)]">
                         {entry.createdDate}
                       </span>
                     </div>
-                    <p className="text-xs text-zinc-600 dark:text-[#A1A1AA] leading-relaxed">{entry.body}</p>
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{entry.body}</p>
                   </div>
                 ))}
                 <button
                   type="button"
                   onClick={() => onOpenQuickCapture('inbox')}
-                  className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#EF4444] hover:underline"
+                  className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
                 >
                   + Write reflection
                 </button>
@@ -827,14 +904,14 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             )}
 
             {dailyTab === 'reading' && (
-              <div className="divide-y divide-zinc-100 dark:divide-[#141416]">
+              <div className="divide-y divide-[var(--border-subtle)]">
                 {readingEntries.map((item) => (
                   <div key={item.id} className="py-2 flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs font-medium text-zinc-900 dark:text-[#FAFAFA]">{item.title}</p>
-                      <p className="text-xs text-zinc-500 dark:text-[#71717A] mt-0.5">{item.body}</p>
+                      <p className="text-xs font-medium text-[var(--text-primary)]">{item.title}</p>
+                      <p className="text-xs text-[var(--text-secondary)] mt-0.5">{item.body}</p>
                     </div>
-                    <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A] whitespace-nowrap">
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg-sunken)] border border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-muted)] whitespace-nowrap">
                       {item.topic}
                     </span>
                   </div>
@@ -843,19 +920,19 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             )}
 
             {dailyTab === 'inbox' && (
-              <div className="divide-y divide-zinc-100 dark:divide-[#141416]">
+              <div className="divide-y divide-[var(--border-subtle)]">
                 {inboxEntries.map((item) => (
                   <div key={item.id} className="flex items-center justify-between gap-3 py-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-zinc-900 dark:text-[#FAFAFA] truncate">
+                      <p className="text-xs font-medium text-[var(--text-primary)] truncate">
                         {item.title}
                       </p>
-                      <p className="text-xs text-zinc-500 dark:text-[#71717A] truncate">{item.body}</p>
+                      <p className="text-xs text-[var(--text-muted)] truncate">{item.body}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => onNavigate('inbox')}
-                      className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#EF4444] hover:underline whitespace-nowrap"
+                      className="text-xs font-medium text-[var(--accent-primary)] hover:underline whitespace-nowrap"
                     >
                       Triage →
                     </button>
@@ -866,10 +943,11 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
           </section>
         </div>
 
-        {/* Right Telemetry Rail (4 cols): Focus + Solar Arc + Calendar + Scratchpad */}
-        <div className="lg:col-span-4 divide-y divide-zinc-200 dark:divide-[#141416]">
-          <div className="p-4 sm:p-5">
+        {/* Right Utility Rail: Focus + Solar Arc + Calendar + Scratchpad */}
+        <div className="lg:col-span-4 divide-y divide-[var(--border-subtle)]">
+          <div className="p-3.5 bg-[var(--bg-elevated)]/40">
             <FocusPomodoroWidget
+              instanceId="overview"
               showSolarArc
               solarHour={solarHour}
               onChangeSolarHour={(h) => {
@@ -883,7 +961,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             />
           </div>
 
-          <div className="p-4 sm:p-5">
+          <div className="p-3.5">
             <MiniMonthCalendar
               tasks={data.tasks}
               selectedDate={selectedCalendarDate}
@@ -894,48 +972,43 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             />
           </div>
 
-          <section aria-label="Daily Scratchpad" className="p-4 sm:p-5 space-y-2">
+          <section aria-label="Daily Scratchpad" className="p-3.5 space-y-2">
             <div className="flex items-center justify-between">
-              <h3 className="font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500 dark:text-[#71717A]">
+              <h3 className="font-display text-xs font-semibold text-[var(--text-primary)]">
                 Scratchpad
               </h3>
-              <span className="font-mono text-[10px] text-zinc-400 dark:text-[#52525B]">
-                LOCAL SYNC
-              </span>
+              <span className="text-[11px] font-mono text-[var(--text-muted)]">Auto-saved</span>
             </div>
             <textarea
               aria-label="Daily quick notes scratchpad"
               rows={3}
               value={scratchpad}
               onChange={(e) => setScratchpad(e.target.value)}
-              placeholder="Rapid notes, phone numbers, sprint focus..."
-              className="w-full rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] px-2.5 py-2 text-xs leading-relaxed text-zinc-900 dark:text-[#FAFAFA] placeholder:text-zinc-400 dark:placeholder:text-[#52525B] focus:outline-none focus:border-[#EF4444]"
+              placeholder="Rapid notes, sprint focus, reminders..."
+              className="ui-input w-full px-2.5 py-2 text-xs leading-relaxed"
             />
           </section>
         </div>
       </div>
 
-      {/* Unified Weekly Schedule Grid (7-Column Hairline Matrix) */}
-      <section
-        aria-label="This Week Schedule"
-        className="border-b border-zinc-200 dark:border-[#141416]"
-      >
-        <div className="px-4 sm:px-5 py-3 border-b border-zinc-200 dark:border-[#141416] flex flex-wrap items-center justify-between gap-2">
+      {/* Weekly Schedule Grid (7-Column Drag & Drop) */}
+      <Surface aria-label="This Week Schedule" padding="none" className="overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
+            <h2 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
               This Week
             </h2>
-            <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-400 dark:text-[#52525B]">
-              Drag tasks between columns to reschedule
+            <span className="hidden sm:inline text-[11px] text-[var(--text-muted)]">
+              Drag tasks between days to reschedule
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-4 text-xs text-zinc-500 dark:text-[#71717A]">
+          <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-secondary)]">
             {data.projects
               .filter((p: ProjectOrGoal) => p.status === 'in_progress')
               .slice(0, 2)
               .map((p) => (
-                <span key={p.id} className="truncate max-w-[260px] text-[11px]">
-                  <strong className="font-mono text-[10px] text-zinc-800 dark:text-[#FAFAFA]">
+                <span key={p.id} className="truncate max-w-[260px]">
+                  <strong className="font-mono text-[11px] text-[var(--accent-primary)]">
                     {p.quarter}
                   </strong>{' '}
                   {p.title}
@@ -944,14 +1017,14 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('projects')}
-              className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-800 dark:text-[#FAFAFA] hover:text-[#EF4444]"
+              className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
             >
               Roadmap →
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 divide-y sm:divide-y-0 sm:divide-x divide-zinc-200 dark:divide-[#141416]">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
           {weekDays.map((day) => {
             const dayTasks = data.tasks.filter((t) => t.dueDate === day.iso);
             const isToday = day.iso === todayIso;
@@ -990,19 +1063,19 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 }}
                 className={`p-3 space-y-2 min-h-[116px] transition-colors ${
                   isDragTarget
-                    ? 'bg-[#EF4444]/[0.08] ring-1 ring-inset ring-[#EF4444]/60'
+                    ? 'bg-[var(--accent-primary-soft)] ring-1 ring-inset ring-[var(--accent-primary)]'
                     : isToday
-                      ? 'bg-zinc-50 dark:bg-[#050505]'
+                      ? 'bg-[var(--bg-sunken)]/70'
                       : ''
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
+                  <span className="text-[11px] font-medium text-[var(--text-muted)]">
                     {day.label}
                   </span>
                   <span
                     className={`font-mono text-xs font-semibold tabular-nums ${
-                      isToday ? 'text-[#EF4444]' : 'text-zinc-800 dark:text-[#FAFAFA]'
+                      isToday ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
                     }`}
                   >
                     {day.dayNum}
@@ -1010,7 +1083,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 </div>
                 <div className="space-y-1">
                   {dayTasks.length === 0 ? (
-                    <p className="font-mono text-[10px] text-zinc-300 dark:text-[#27272A]">—</p>
+                    <p className="text-[11px] text-[var(--text-muted)]/60">—</p>
                   ) : (
                     dayTasks.map((t: TaskItem) => (
                       <button
@@ -1028,10 +1101,10 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                         }}
                         onClick={() => onToggleTask(t.id)}
                         title="Click to toggle or drag to reschedule"
-                        className={`w-full text-left text-[11px] leading-snug py-0.5 transition-colors hover:text-[#EF4444] cursor-grab active:cursor-grabbing ${
+                        className={`w-full text-left text-[11px] leading-snug py-1 px-1.5 rounded transition-colors hover:bg-[var(--bg-hover)] cursor-grab active:cursor-grabbing ${
                           t.status === 'done'
-                            ? 'line-through text-zinc-400 dark:text-[#52525B]'
-                            : 'text-zinc-700 dark:text-[#A1A1AA]'
+                            ? 'line-through text-[var(--text-muted)]'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         } ${draggingTaskId === t.id ? 'opacity-40' : ''}`}
                       >
                         {t.title}
@@ -1043,54 +1116,49 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             );
           })}
         </div>
-      </section>
+      </Surface>
 
-      {/* Architectural Domains Matrix (4x2 Hairline Directory) */}
-      <section aria-label="Life Areas and Topics">
-        <div className="px-4 sm:px-5 py-3 border-b border-zinc-200 dark:border-[#141416] flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
-            Domains &amp; Areas
-          </h2>
-          <button
-            type="button"
-            onClick={() => onNavigate('projects')}
-            className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#71717A] hover:text-[#EF4444]"
-          >
-            All Goals &amp; Projects →
-          </button>
+      {/* Seamless Hairline Life Areas Directory */}
+      <Surface aria-label="Life Areas and Topics" padding="none" className="overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
+          <SectionHeader
+            title="Life Areas"
+            subtitle="Structured spheres across active workspace domains"
+            rightSlot={
+              <ActionButton variant="ghost" size="xs" onClick={() => onNavigate('projects')}>
+                All Goals &amp; Projects →
+              </ActionButton>
+            }
+          />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-          {LIFE_AREAS.map((area, idx) => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 -mb-px -mr-px">
+          {visibleLifeAreas.map((area) => {
             const summary = calculateAreaSummary(area.id, data.projects, data.tasks);
             return (
               <button
                 key={area.id}
                 type="button"
                 onClick={() => handleAreaClick(area.id)}
-                className={`group text-left p-4 hover:bg-zinc-50 dark:hover:bg-[#050505] transition-colors space-y-1.5 border-zinc-200 dark:border-[#141416] ${
-                  idx < 4 ? 'lg:border-b' : ''
-                } ${idx % 4 !== 3 ? 'lg:border-r' : ''} ${idx < 6 ? 'sm:border-b' : ''} ${
-                  idx % 2 === 0 ? 'sm:border-r lg:border-r' : 'sm:border-r-0'
-                } border-b last:border-b-0 sm:last:border-b-0`}
+                className="group text-left p-3.5 border-r border-b border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] transition-colors space-y-1"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold text-zinc-900 dark:text-[#FAFAFA]">
+                  <h3 className="font-display text-xs font-semibold text-[var(--text-primary)]">
                     {area.name}
                   </h3>
-                  <ArrowUpRight className="h-3.5 w-3.5 text-[#EF4444] opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[var(--accent-primary)] opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
                 </div>
-                <p className="text-[11px] text-zinc-500 dark:text-[#71717A] line-clamp-1">
+                <p className="text-[11px] text-[var(--text-secondary)] line-clamp-1">
                   {area.description}
                 </p>
-                <p className="font-mono text-[10px] uppercase tracking-[0.06em] tabular-nums text-zinc-500 dark:text-[#52525B] pt-1">
-                  {summary.goals}G · {summary.projects}P · {summary.openTasks} OPEN
+                <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)] pt-0.5">
+                  {summary.goals} goals · {summary.projects} projects · {summary.openTasks} open
                 </p>
               </button>
             );
           })}
         </div>
-      </section>
+      </Surface>
     </div>
   );
 };

@@ -9,9 +9,11 @@
         "email": { "type": "string", "maxLength": 200 },
         "displayName": { "type": "string", "maxLength": 120 },
         "theme": { "type": "string", "enum": ["dark", "light"], "maxLength": 16 },
+        "currencyCode": { "type": "string", "maxLength": 8 },
         "gpaScale": { "type": "string", "enum": ["4.0", "5.0_ph"], "maxLength": 16 },
         "studyStreak": { "type": "number" },
         "weeklyResetDoneIds": { "type": "array" },
+        "enabledModules": { "type": "array", "description": "Optional active workspace module IDs." },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

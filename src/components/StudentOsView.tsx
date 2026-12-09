@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { BookOpen, Check, GraduationCap, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { motion } from 'motion/react';
 import { GpaScale, StudentCourse, TaskItem } from '../types/os';
 import {
   calculateGPA,
@@ -7,7 +8,10 @@ import {
   makeSafeId,
   toLocalIsoDate,
 } from '../utils/osLogic';
+import { DRAW_TRANSITION } from '../utils/motionConfig';
 import { FocusPomodoroWidget } from './FocusPomodoroWidget';
+import { CollapsiblePanel, TactileCheckbox } from './MotionPrimitives';
+import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem';
 
 interface StudentOsViewProps {
   courses: StudentCourse[];
@@ -33,6 +37,14 @@ const GRADE_OPTIONS_4: { letter: string; points: number }[] = [
   { letter: 'B- / 2.7', points: 2.7 },
   { letter: 'C+ / 2.3', points: 2.3 },
   { letter: 'C / 2.0', points: 2.0 },
+];
+
+const SEGMENT_COLORS = [
+  'var(--domain-student)',
+  'var(--accent-primary)',
+  'var(--domain-agency)',
+  'var(--domain-life)',
+  'var(--text-secondary)',
 ];
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
@@ -197,72 +209,76 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
   const activeSegment =
     ringSegments.find((s) => s.course.id === hoveredCourseId) ?? null;
 
+  const innerCircumference = 2 * Math.PI * 36;
+  const targetDashOffset = innerCircumference * (1 - normalizedGpaPercent / 100);
+
   return (
-    <div className="border border-zinc-200 dark:border-[#141416] bg-white dark:bg-[#000000]">
-      {/* Top 3-Column Academic Telemetry Strip */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 border-b border-zinc-200 dark:border-[#141416] divide-y lg:divide-y-0 lg:divide-x divide-zinc-200 dark:divide-[#141416]">
+    <div className="space-y-4">
+      {/* Flush 1px Hairline Top 3-Column Academic Suite */}
+      <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
         {/* Concentric Credit & GPA Ring */}
-        <section className="lg:col-span-4 p-4 sm:p-5 flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between gap-2">
+        <div className="lg:col-span-4 p-4 flex flex-col justify-between gap-3.5 bg-[var(--bg-elevated)]/30">
+          <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
-                Credit &amp; GPA Ring
-              </h2>
-              <p className="font-mono text-[10px] text-zinc-500 dark:text-[#71717A] mt-0.5">
-                {gpa.standingLabel} · {gpa.totalCredits} CR
+              <div className="flex items-center gap-2">
+                <GraduationCap className="h-4 w-4 text-[var(--domain-student)] shrink-0" />
+                <h2 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
+                  Credit &amp; GPA Ring
+                </h2>
+              </div>
+              <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                {gpa.standingLabel} · <span className="font-mono tabular-nums">{gpa.totalCredits} CR</span>
               </p>
             </div>
             <select
               aria-label="GPA Scale"
               value={gpaScale}
               onChange={(e) => onChangeGpaScale(e.target.value as GpaScale)}
-              className="rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] px-2 py-1 font-mono text-[10px] text-zinc-800 dark:text-[#FAFAFA]"
+              className="ui-input px-2 py-1 font-mono text-[11px]"
             >
-              <option value="4.0">4.0 SCALE</option>
-              <option value="5.0_ph">1.0–5.0 SCALE</option>
+              <option value="4.0">4.0 Scale</option>
+              <option value="5.0_ph">1.0–5.0 Scale</option>
             </select>
           </div>
 
           <div className="flex items-center gap-4">
             <div className="relative h-32 w-32 shrink-0 flex items-center justify-center">
               <svg viewBox="0 0 120 120" className="h-32 w-32" aria-label="Interactive concentric credit weight and GPA ring">
-                {/* Inner Track */}
                 <circle
                   cx="60"
                   cy="60"
                   r="36"
                   fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                  className="text-zinc-200 dark:text-[#141416]"
+                  stroke="var(--border-subtle)"
+                  strokeWidth="3.5"
                 />
-                {/* Inner GPA Standing Arc */}
-                <circle
+                <motion.circle
                   cx="60"
                   cy="60"
                   r="36"
                   fill="none"
-                  stroke="#EF4444"
-                  strokeWidth="3"
-                  strokeDasharray={`${(normalizedGpaPercent / 100) * 2 * Math.PI * 36} ${2 * Math.PI * 36}`}
+                  stroke="var(--domain-student)"
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                  strokeDasharray={innerCircumference}
+                  initial={{ strokeDashoffset: innerCircumference }}
+                  animate={{ strokeDashoffset: targetDashOffset }}
+                  transition={DRAW_TRANSITION}
                   transform="rotate(-90 60 60)"
-                  style={{ filter: 'drop-shadow(0 0 4px rgba(239,68,68,0.3))' }}
                 />
 
-                {/* Outer Segmented Credit Weight Ring */}
                 {ringSegments.length === 0 ? (
                   <circle
                     cx="60"
                     cy="60"
                     r="50"
                     fill="none"
-                    stroke="currentColor"
+                    stroke="var(--border-subtle)"
                     strokeWidth="6"
-                    className="text-zinc-200 dark:text-[#141416]"
                   />
                 ) : (
                   ringSegments.map((seg, idx) => {
-                    const gap = ringSegments.length > 1 ? 2.5 : 0;
+                    const gap = ringSegments.length > 1 ? 3 : 0;
                     const path = describeArc(
                       60,
                       60,
@@ -271,22 +287,20 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                       Math.max(seg.startAngleDeg + gap, seg.endAngleDeg - gap / 2),
                     );
                     const isHovered = hoveredCourseId === seg.course.id;
+                    const dimmed = hoveredCourseId !== null && !isHovered;
+                    const color = SEGMENT_COLORS[idx % SEGMENT_COLORS.length];
                     return (
                       <path
                         key={seg.course.id}
                         d={path}
                         fill="none"
-                        stroke={isHovered ? '#EF4444' : 'currentColor'}
-                        strokeWidth={isHovered ? 8 : 6}
+                        stroke={isHovered ? 'var(--accent-primary)' : color}
+                        strokeOpacity={dimmed ? 0.3 : 0.9}
+                        strokeWidth={isHovered ? 8.5 : 6.5}
+                        strokeLinecap="round"
                         onMouseEnter={() => setHoveredCourseId(seg.course.id)}
                         onMouseLeave={() => setHoveredCourseId(null)}
-                        className={`cursor-pointer transition-all ${
-                          isHovered
-                            ? ''
-                            : idx % 2 === 0
-                              ? 'text-zinc-900 dark:text-[#FAFAFA]'
-                              : 'text-zinc-400 dark:text-[#52525B]'
-                        }`}
+                        className="cursor-pointer transition-all duration-150"
                       />
                     );
                   })
@@ -295,11 +309,11 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                 <span
                   data-testid="student-gpa-value"
-                  className="font-mono text-2xl font-semibold tabular-nums text-zinc-950 dark:text-[#FAFAFA]"
+                  className="font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]"
                 >
                   {gpa.gpa.toFixed(2)}
                 </span>
-                <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
+                <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
                   {normalizedGpaPercent}%
                 </span>
               </div>
@@ -307,35 +321,44 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
 
             <div className="flex-1 min-w-0 space-y-1.5">
               {activeSegment ? (
-                <div className="space-y-1 border-l-2 border-[#EF4444] pl-2.5">
-                  <p className="font-mono text-[11px] font-semibold text-[#EF4444]">
-                    {activeSegment.course.code}
-                  </p>
-                  <p className="text-xs text-zinc-900 dark:text-[#FAFAFA] truncate">
+                <div className="space-y-1 rounded border border-[var(--accent-primary)]/40 bg-[var(--accent-primary-soft)] p-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-xs bg-[var(--accent-primary)]" aria-hidden="true" />
+                    <p className="font-mono text-[11px] font-semibold text-[var(--accent-primary)]">
+                      {activeSegment.course.code}
+                    </p>
+                  </div>
+                  <p className="text-xs font-medium text-[var(--text-primary)] truncate">
                     {activeSegment.course.name}
                   </p>
-                  <p className="font-mono text-[10px] tabular-nums text-zinc-500 dark:text-[#71717A]">
+                  <p className="font-mono text-[10.5px] tabular-nums text-[var(--text-secondary)]">
                     {activeSegment.course.credits} CR ({activeSegment.creditSharePct}%) · +{activeSegment.gpaContribution} PTS
                   </p>
                 </div>
               ) : (
                 <div className="space-y-1">
-                  {ringSegments.slice(0, 4).map((seg) => (
+                  {ringSegments.slice(0, 4).map((seg, idx) => (
                     <div
                       key={seg.course.id}
                       onMouseEnter={() => setHoveredCourseId(seg.course.id)}
                       onMouseLeave={() => setHoveredCourseId(null)}
-                      className="flex items-center justify-between text-[11px] font-mono cursor-pointer hover:text-[#EF4444]"
+                      className="flex items-center justify-between text-xs cursor-pointer px-1.5 py-0.5 -mx-1.5 rounded hover:bg-[var(--bg-hover)] transition-colors"
                     >
-                      <span className="truncate text-zinc-700 dark:text-[#A1A1AA]">{seg.course.code}</span>
-                      <span className="tabular-nums text-zinc-500 dark:text-[#71717A]">
+                      <span className="flex items-center gap-2 truncate text-[var(--text-secondary)] font-mono text-[11px]">
+                        <span
+                          className="h-2 w-2 rounded-xs shrink-0"
+                          style={{ backgroundColor: SEGMENT_COLORS[idx % SEGMENT_COLORS.length] }}
+                        />
+                        {seg.course.code}
+                      </span>
+                      <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                         {seg.creditSharePct}% · {seg.course.letterGrade}
                       </span>
                     </div>
                   ))}
                   {ringSegments.length === 0 && (
-                    <p className="font-mono text-[10px] text-zinc-500 dark:text-[#71717A]">
-                      ADD COURSES TO PLOT RING
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Add courses below to map credits.
                     </p>
                   )}
                 </div>
@@ -343,95 +366,94 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-zinc-200 dark:border-[#141416] flex items-center justify-between">
-            <div className="font-mono text-[11px] text-zinc-700 dark:text-[#A1A1AA]">
-              <span className="font-semibold tabular-nums text-zinc-950 dark:text-[#FAFAFA]">
-                {studyStreak}D
+          <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between">
+            <div className="text-xs text-[var(--text-secondary)]">
+              <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
+                {studyStreak}d
               </span>{' '}
-              <span className="text-zinc-500 dark:text-[#71717A] uppercase text-[10px]">Continuity</span>
+              study continuity
             </div>
-            <button
-              type="button"
-              onClick={onIncrementStudyStreak}
-              className="px-2.5 py-1 rounded-[2px] font-mono text-[10px] uppercase tracking-[0.06em] border border-zinc-200 dark:border-[#27272A] bg-white dark:bg-[#09090B] hover:border-[#EF4444] whitespace-nowrap shrink-0"
-            >
+            <ActionButton variant="secondary" size="xs" onClick={onIncrementStudyStreak}>
               +1 Day
-            </button>
+            </ActionButton>
           </div>
-        </section>
-
-        <div className="lg:col-span-4 p-4 sm:p-5">
-          <FocusPomodoroWidget />
         </div>
 
-        <section className="lg:col-span-4 p-4 sm:p-5 space-y-3">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
-            Upcoming Exams
-          </h2>
+        <div className="lg:col-span-4 p-4">
+          <FocusPomodoroWidget instanceId="student" />
+        </div>
+
+        <div className="lg:col-span-4 p-4 space-y-3">
+          <SectionHeader
+            title="Upcoming Exams"
+            subtitle="Assessments requiring targeted prep"
+          />
           {exams.length === 0 ? (
-            <p className="font-mono text-[11px] text-zinc-500 dark:text-[#71717A]">
-              NO UPCOMING EXAMS LOGGED
-            </p>
+            <EmptyState
+              icon={<Sparkles className="h-4 w-4" />}
+              title="No upcoming exams logged"
+              description="Flag any deliverable as an exam below to track it here."
+            />
           ) : (
-            <ul className="divide-y divide-zinc-100 dark:divide-[#141416]">
+            <ul className="divide-y divide-[var(--border-subtle)]">
               {exams.map((exam) => {
                 const course = courses.find((c) => c.id === exam.courseId);
+                const done = exam.status === 'done';
                 return (
-                  <li key={exam.id} className="py-2.5 flex items-center justify-between gap-2">
+                  <li key={exam.id} className="py-2 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-zinc-900 dark:text-[#FAFAFA] truncate">
+                      <p
+                        className={`text-xs font-medium truncate ${
+                          done
+                            ? 'line-through text-[var(--text-muted)]'
+                            : 'text-[var(--text-primary)]'
+                        }`}
+                      >
                         {exam.title}
                       </p>
-                      <p className="text-[10.5px] font-mono tabular-nums text-zinc-500 dark:text-[#71717A]">
+                      <p className="text-[11px] font-mono tabular-nums text-[var(--text-muted)] mt-0.5">
                         {course ? `${course.code} · ` : ''}
                         {exam.dueDate}
                       </p>
                     </div>
-                    <button
-                      type="button"
+                    <ActionButton
+                      size="xs"
+                      variant={done ? 'primary' : 'secondary'}
                       onClick={() => onToggleTask(exam.id)}
-                      className={`px-2 py-1 rounded-[2px] font-mono text-[10px] uppercase tracking-[0.04em] border shrink-0 whitespace-nowrap ${
-                        exam.status === 'done'
-                          ? 'border-[#EF4444] bg-[#EF4444]/15 text-[#EF4444]'
-                          : 'border-zinc-200 dark:border-[#27272A] bg-white dark:bg-[#09090B] text-zinc-700 dark:text-[#A1A1AA]'
-                      }`}
                     >
-                      {exam.status === 'done' ? 'Done' : 'Pending'}
-                    </button>
+                      {done ? 'Done' : 'Pending'}
+                    </ActionButton>
                   </li>
                 );
               })}
             </ul>
           )}
-        </section>
+        </div>
       </div>
 
       {/* Semester Courses Table */}
-      <section className="p-4 sm:p-5 border-b border-zinc-200 dark:border-[#141416] space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
-              Enrolled Courses
-            </h2>
-            <p className="text-[11px] font-mono text-zinc-500 dark:text-[#71717A] mt-0.5">
-              Hover or adjust grades to simulate semester GPA ring impact
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowCourseForm((v) => !v)}
-            aria-expanded={showCourseForm}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] border border-zinc-300 dark:border-[#27272A] bg-zinc-900 text-white dark:bg-[#09090B] dark:text-[#FAFAFA] hover:border-[#EF4444] whitespace-nowrap"
-          >
-            <Plus className="h-3 w-3 text-[#EF4444]" />
-            <span>{showCourseForm ? 'Close' : 'Add Course'}</span>
-          </button>
-        </div>
+      <Surface className="space-y-3.5">
+        <SectionHeader
+          title="Enrolled Courses"
+          subtitle="Hover any row or adjust grades to simulate semester GPA impact"
+          icon={<BookOpen className="h-4 w-4 text-[var(--domain-student)]" />}
+          rightSlot={
+            <ActionButton
+              variant={showCourseForm ? 'secondary' : 'primary'}
+              size="sm"
+              onClick={() => setShowCourseForm((v) => !v)}
+              aria-expanded={showCourseForm}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{showCourseForm ? 'Close' : 'Add Course'}</span>
+            </ActionButton>
+          }
+        />
 
-        {showCourseForm && (
+        <CollapsiblePanel open={showCourseForm}>
           <form
             onSubmit={handleCreateCourse}
-            className="p-3 rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] grid grid-cols-1 sm:grid-cols-6 gap-2.5"
+            className="p-3 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-sunken)] grid grid-cols-1 sm:grid-cols-6 gap-2"
           >
             <input
               type="text"
@@ -440,7 +462,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
               value={code}
               onChange={(e) => setCode(e.target.value)}
               placeholder="Code (CS 402)"
-              className="rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-white dark:bg-[#000000] px-2.5 py-1.5 text-xs text-zinc-900 dark:text-[#FAFAFA]"
+              className="ui-input px-2.5 py-1.5 text-xs"
             />
             <input
               type="text"
@@ -448,7 +470,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Course Name"
-              className="sm:col-span-2 rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-white dark:bg-[#000000] px-2.5 py-1.5 text-xs text-zinc-900 dark:text-[#FAFAFA]"
+              className="ui-input sm:col-span-2 px-2.5 py-1.5 text-xs"
             />
             <input
               type="number"
@@ -457,7 +479,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
               value={credits}
               onChange={(e) => setCredits(e.target.value)}
               placeholder="Credits"
-              className="rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-white dark:bg-[#000000] px-2.5 py-1.5 text-xs font-mono tabular-nums text-zinc-900 dark:text-[#FAFAFA]"
+              className="ui-input px-2.5 py-1.5 text-xs font-mono tabular-nums"
             />
             <input
               type="number"
@@ -466,195 +488,209 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
               value={gradePoints}
               onChange={(e) => setGradePoints(e.target.value)}
               placeholder="Grade (4.0)"
-              className="rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-white dark:bg-[#000000] px-2.5 py-1.5 text-xs font-mono tabular-nums text-zinc-900 dark:text-[#FAFAFA]"
+              className="ui-input px-2.5 py-1.5 text-xs font-mono tabular-nums"
             />
-            <button
-              type="submit"
-              className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] border border-[#EF4444] bg-[#09090B] text-[#FAFAFA]"
-            >
-              <Plus className="h-3 w-3 text-[#EF4444]" />
+            <ActionButton type="submit" variant="primary" size="sm">
+              <Plus className="h-3.5 w-3.5" />
               <span>Save</span>
-            </button>
+            </ActionButton>
             {courseErr && (
-              <p role="alert" className="sm:col-span-6 text-xs text-[#EF4444]">
+              <p role="alert" className="sm:col-span-6 text-xs text-[var(--semantic-danger)]">
                 {courseErr}
               </p>
             )}
           </form>
-        )}
+        </CollapsiblePanel>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[600px] text-left border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-zinc-200 dark:border-[#141416] font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-                <th className="py-2 pr-3 font-medium">Code</th>
-                <th className="py-2 px-3 font-medium">Course Title</th>
-                <th className="py-2 px-3 font-medium">Schedule</th>
-                <th className="py-2 px-3 font-medium text-right">Credits</th>
-                <th className="py-2 px-3 font-medium text-right">Grade</th>
-                <th className="py-2 pl-2 text-right font-medium">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100 dark:divide-[#141416]">
-              {courses.map((c) => {
-                const isEditing = editingCourseId === c.id;
-                const isHighlighted = hoveredCourseId === c.id;
-                return (
-                  <tr
-                    key={c.id}
-                    onMouseEnter={() => setHoveredCourseId(c.id)}
-                    onMouseLeave={() => setHoveredCourseId(null)}
-                    className={`group transition-colors ${
-                      isHighlighted
-                        ? 'bg-zinc-50 dark:bg-[#09090B]'
-                        : 'hover:bg-zinc-50/70 dark:hover:bg-[#050505]'
-                    }`}
-                  >
-                    <td className="py-2.5 pr-3 font-mono font-semibold text-zinc-900 dark:text-[#FAFAFA] whitespace-nowrap">
-                      <span className={isHighlighted ? 'text-[#EF4444]' : ''}>{c.code}</span>
-                    </td>
-                    <td className="py-2.5 px-3">
-                      {isEditing ? (
-                        <div className="space-y-1.5">
-                          <input
-                            type="text"
-                            autoFocus
-                            aria-label={`Edit course name for ${c.code}`}
-                            value={editCourseName}
-                            onChange={(e) => setEditCourseName(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                saveEditCourse(c.id);
-                              } else if (e.key === 'Escape') {
-                                setEditingCourseId(null);
-                              }
-                            }}
-                            className="w-full rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B] px-2 py-1 text-xs text-zinc-900 dark:text-[#FAFAFA]"
-                          />
-                          <input
-                            type="text"
-                            aria-label={`Edit instructor for ${c.code}`}
-                            value={editCourseInstructor}
-                            onChange={(e) => setEditCourseInstructor(e.target.value)}
-                            placeholder="Instructor"
-                            className="w-full rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B] px-2 py-1 text-[11px] text-zinc-700 dark:text-[#A1A1AA]"
-                          />
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => beginEditCourse(c)}
-                          title="Click to edit course"
-                          className="text-left hover:text-[#EF4444] transition-colors"
+        {courses.length === 0 ? (
+          <EmptyState
+            icon={<GraduationCap className="h-4 w-4" />}
+            title="No courses enrolled yet"
+            description="Add your current semester courses to calculate weighted GPA and credit share."
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[600px] text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-muted)]">
+                  <th className="py-2 pr-3 font-medium">Code</th>
+                  <th className="py-2 px-3 font-medium">Course Title</th>
+                  <th className="py-2 px-3 font-medium">Schedule</th>
+                  <th className="py-2 px-3 font-medium text-right">Credits</th>
+                  <th className="py-2 px-3 font-medium text-right">Grade</th>
+                  <th className="py-2 pl-2 text-right font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]">
+                {courses.map((c) => {
+                  const isEditing = editingCourseId === c.id;
+                  const isHighlighted = hoveredCourseId === c.id;
+                  return (
+                    <tr
+                      key={c.id}
+                      onMouseEnter={() => setHoveredCourseId(c.id)}
+                      onMouseLeave={() => setHoveredCourseId(null)}
+                      className={`group transition-colors ${
+                        isHighlighted ? 'bg-[var(--bg-hover)]' : 'hover:bg-[var(--bg-hover)]/60'
+                      }`}
+                    >
+                      <td className="py-2 pr-3 font-mono font-semibold whitespace-nowrap">
+                        <span
+                          className={
+                            isHighlighted
+                              ? 'text-[var(--accent-primary)]'
+                              : 'text-[var(--text-primary)]'
+                          }
                         >
-                          <p className="font-medium text-zinc-900 dark:text-[#FAFAFA]">{c.name}</p>
-                          <p className="text-[11px] text-zinc-500 dark:text-[#71717A]">{c.instructor}</p>
-                        </button>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3 font-mono text-[11px] text-zinc-500 dark:text-[#71717A] whitespace-nowrap">
-                      {isEditing ? (
-                        <input
-                          type="text"
-                          aria-label={`Edit schedule for ${c.code}`}
-                          value={editCourseSchedule}
-                          onChange={(e) => setEditCourseSchedule(e.target.value)}
-                          className="w-36 rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B] px-2 py-1 text-xs text-zinc-900 dark:text-[#FAFAFA]"
-                        />
-                      ) : (
-                        c.schedule
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums text-zinc-700 dark:text-[#A1A1AA]">
-                      {isEditing ? (
-                        <input
-                          type="number"
-                          step="0.5"
-                          aria-label={`Edit credits for ${c.code}`}
-                          value={editCourseCredits}
-                          onChange={(e) => setEditCourseCredits(e.target.value)}
-                          className="w-16 rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B] px-2 py-1 text-right text-xs font-mono tabular-nums text-zinc-900 dark:text-[#FAFAFA]"
-                        />
-                      ) : (
-                        c.credits
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3 text-right">
-                      <select
-                        aria-label={`Grade for ${c.code}`}
-                        value={c.gradePoints}
-                        onChange={(e) => {
-                          const pts = Number(e.target.value);
-                          const match = GRADE_OPTIONS_4.find((g) => g.points === pts);
-                          onUpdateCourseGrade(c.id, pts, match ? match.letter.split(' ')[0] : String(pts));
-                        }}
-                        className="rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] px-2 py-1 text-xs font-mono tabular-nums text-zinc-900 dark:text-[#FAFAFA]"
-                      >
-                        {GRADE_OPTIONS_4.map((g) => (
-                          <option key={g.points} value={g.points}>
-                            {g.letter}
-                          </option>
-                        ))}
-                        {!GRADE_OPTIONS_4.some((g) => g.points === c.gradePoints) && (
-                          <option value={c.gradePoints}>{c.gradePoints.toFixed(2)}</option>
-                        )}
-                      </select>
-                    </td>
-                    <td className="py-2.5 pl-2 text-right whitespace-nowrap">
-                      {isEditing ? (
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => saveEditCourse(c.id)}
-                            aria-label={`Save course ${c.code}`}
-                            className="p-1 text-[#FAFAFA]"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setEditingCourseId(null)}
-                            aria-label={`Cancel editing ${c.code}`}
-                            className="p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="inline-flex items-center gap-1">
+                          {c.code}
+                        </span>
+                      </td>
+                      <td className="py-2 px-3">
+                        {isEditing ? (
+                          <div className="space-y-1.5">
+                            <input
+                              type="text"
+                              autoFocus
+                              aria-label={`Edit course name for ${c.code}`}
+                              value={editCourseName}
+                              onChange={(e) => setEditCourseName(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  saveEditCourse(c.id);
+                                } else if (e.key === 'Escape') {
+                                  setEditingCourseId(null);
+                                }
+                              }}
+                              className="ui-input w-full px-2 py-1 text-xs"
+                            />
+                            <input
+                              type="text"
+                              aria-label={`Edit instructor for ${c.code}`}
+                              value={editCourseInstructor}
+                              onChange={(e) => setEditCourseInstructor(e.target.value)}
+                              placeholder="Instructor"
+                              className="ui-input w-full px-2 py-1 text-[11px]"
+                            />
+                          </div>
+                        ) : (
                           <button
                             type="button"
                             onClick={() => beginEditCourse(c)}
-                            aria-label={`Edit course ${c.code}`}
-                            className="p-1 text-zinc-400 hover:text-zinc-900 dark:hover:text-[#FAFAFA] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                            title="Click to edit course"
+                            className="text-left group/btn"
                           >
-                            <Pencil className="h-3 w-3" />
+                            <p className="font-medium text-[var(--text-primary)] group-hover/btn:text-[var(--accent-primary)] transition-colors">
+                              {c.name}
+                            </p>
+                            <p className="text-[11px] text-[var(--text-muted)]">{c.instructor}</p>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => onDeleteCourse(c.id)}
-                            aria-label={`Delete course ${c.code}`}
-                            className="p-1 text-zinc-400 hover:text-[#EF4444]"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                        )}
+                      </td>
+                      <td className="py-2 px-3 font-mono text-[11px] text-[var(--text-secondary)] whitespace-nowrap">
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            aria-label={`Edit schedule for ${c.code}`}
+                            value={editCourseSchedule}
+                            onChange={(e) => setEditCourseSchedule(e.target.value)}
+                            className="ui-input w-36 px-2 py-1 text-xs"
+                          />
+                        ) : (
+                          c.schedule
+                        )}
+                      </td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums text-[var(--text-secondary)]">
+                        {isEditing ? (
+                          <input
+                            type="number"
+                            step="0.5"
+                            aria-label={`Edit credits for ${c.code}`}
+                            value={editCourseCredits}
+                            onChange={(e) => setEditCourseCredits(e.target.value)}
+                            className="ui-input w-16 px-2 py-1 text-right text-xs font-mono tabular-nums"
+                          />
+                        ) : (
+                          c.credits
+                        )}
+                      </td>
+                      <td className="py-2 px-3 text-right">
+                        <select
+                          aria-label={`Grade for ${c.code}`}
+                          value={c.gradePoints}
+                          onChange={(e) => {
+                            const pts = Number(e.target.value);
+                            const match = GRADE_OPTIONS_4.find((g) => g.points === pts);
+                            onUpdateCourseGrade(c.id, pts, match ? match.letter.split(' ')[0] : String(pts));
+                          }}
+                          className="ui-input px-2 py-1 text-xs font-mono tabular-nums"
+                        >
+                          {GRADE_OPTIONS_4.map((g) => (
+                            <option key={g.points} value={g.points}>
+                              {g.letter}
+                            </option>
+                          ))}
+                          {!GRADE_OPTIONS_4.some((g) => g.points === c.gradePoints) && (
+                            <option value={c.gradePoints}>{c.gradePoints.toFixed(2)}</option>
+                          )}
+                        </select>
+                      </td>
+                      <td className="py-2 pl-2 text-right whitespace-nowrap">
+                        {isEditing ? (
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => saveEditCourse(c.id)}
+                              aria-label={`Save course ${c.code}`}
+                              className="p-1.5 rounded text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingCourseId(null)}
+                              aria-label={`Cancel editing ${c.code}`}
+                              className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => beginEditCourse(c)}
+                              aria-label={`Edit course ${c.code}`}
+                              className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteCourse(c.id)}
+                              aria-label={`Delete course ${c.code}`}
+                              className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--semantic-danger-soft)] transition-colors"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Surface>
 
       {/* Assignments & Exams Queue */}
-      <section className="p-4 sm:p-5 space-y-4">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
-          Assignments &amp; Deliverables
-        </h2>
+      <Surface className="space-y-3.5">
+        <SectionHeader
+          title="Assignments & Deliverables"
+          subtitle="Coursework, labs, and exam prep milestones"
+        />
         <form onSubmit={handleCreateStudentTask} className="flex flex-wrap items-center gap-2">
           <input
             type="text"
@@ -662,13 +698,13 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
             value={taskTitle}
             onChange={(e) => setTaskTitle(e.target.value)}
             placeholder="Add an assignment, lab, or exam..."
-            className="flex-1 min-w-[200px] rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] px-3 py-1.5 text-xs text-zinc-900 dark:text-[#FAFAFA]"
+            className="ui-input flex-1 min-w-[200px] px-2.5 py-1.5 text-xs"
           />
           <select
             aria-label="Select course"
             value={taskCourseId}
             onChange={(e) => setTaskCourseId(e.target.value)}
-            className="rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] px-2.5 py-1.5 font-mono text-xs text-zinc-900 dark:text-[#FAFAFA]"
+            className="ui-input px-2.5 py-1.5 font-mono text-xs"
           >
             {courses.map((c) => (
               <option key={c.id} value={c.id}>
@@ -681,118 +717,123 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
             aria-label="Assignment due date"
             value={taskDue}
             onChange={(e) => setTaskDue(e.target.value)}
-            className="rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] px-2.5 py-1.5 font-mono text-xs text-zinc-900 dark:text-[#FAFAFA]"
+            className="ui-input px-2.5 py-1.5 font-mono text-xs"
           />
-          <label className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-700 dark:text-[#A1A1AA]">
-            <input type="checkbox" checked={isExam} onChange={(e) => setIsExam(e.target.checked)} />
+          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={isExam}
+              onChange={(e) => setIsExam(e.target.checked)}
+              className="accent-[var(--accent-primary)]"
+            />
             <span>Exam</span>
           </label>
-          <button
-            type="submit"
-            className="px-3.5 py-1.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] border border-zinc-300 dark:border-[#27272A] bg-zinc-900 text-white dark:bg-[#09090B] dark:text-[#FAFAFA] hover:border-[#EF4444]"
-          >
-            Add
-          </button>
+          <ActionButton type="submit" variant="primary" size="sm">
+            <Plus className="h-3.5 w-3.5" />
+            <span>Add</span>
+          </ActionButton>
         </form>
 
-        <ul className="divide-y divide-zinc-100 dark:divide-[#141416]">
-          {assignments.map((task) => {
-            const course = courses.find((c) => c.id === task.courseId);
-            const done = task.status === 'done';
-            const isEditingTask = editingTaskId === task.id;
-            return (
-              <li key={task.id} className="group py-2.5 flex items-center justify-between gap-3">
-                {isEditingTask ? (
-                  <div className="flex-1 flex flex-wrap items-center gap-2">
-                    <input
-                      type="text"
-                      autoFocus
-                      aria-label={`Edit assignment ${task.title}`}
-                      value={editTaskTitle}
-                      onChange={(e) => setEditTaskTitle(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          saveEditTask(task.id);
-                        } else if (e.key === 'Escape') {
-                          setEditingTaskId(null);
-                        }
-                      }}
-                      className="flex-1 min-w-[180px] rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-zinc-50 dark:bg-[#09090B] px-2.5 py-1 text-xs text-zinc-900 dark:text-[#FAFAFA]"
-                    />
-                    <input
-                      type="date"
-                      aria-label={`Edit due date for ${task.title}`}
-                      value={editTaskDue}
-                      onChange={(e) => setEditTaskDue(e.target.value)}
-                      className="rounded-[2px] border border-zinc-300 dark:border-[#27272A] bg-zinc-50 dark:bg-[#09090B] px-2 py-1 text-xs font-mono text-zinc-900 dark:text-[#FAFAFA]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => saveEditTask(task.id)}
-                      aria-label={`Save assignment ${task.title}`}
-                      className="p-1 text-[#FAFAFA]"
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingTaskId(null)}
-                      aria-label={`Cancel editing assignment ${task.title}`}
-                      className="p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <div className="flex items-center gap-3 min-w-0">
+        {assignments.length === 0 ? (
+          <EmptyState
+            title="No coursework in queue"
+            description="Add a lab, paper, or problem set above to track upcoming academic deadlines."
+          />
+        ) : (
+          <ul className="divide-y divide-[var(--border-subtle)]">
+            {assignments.map((task) => {
+              const course = courses.find((c) => c.id === task.courseId);
+              const done = task.status === 'done';
+              const isEditingTask = editingTaskId === task.id;
+              return (
+                <li key={task.id} className="group py-2 flex items-center justify-between gap-3">
+                  {isEditingTask ? (
+                    <div className="flex-1 flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        autoFocus
+                        aria-label={`Edit assignment ${task.title}`}
+                        value={editTaskTitle}
+                        onChange={(e) => setEditTaskTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            saveEditTask(task.id);
+                          } else if (e.key === 'Escape') {
+                            setEditingTaskId(null);
+                          }
+                        }}
+                        className="ui-input flex-1 min-w-[180px] px-2.5 py-1 text-xs"
+                      />
+                      <input
+                        type="date"
+                        aria-label={`Edit due date for ${task.title}`}
+                        value={editTaskDue}
+                        onChange={(e) => setEditTaskDue(e.target.value)}
+                        className="ui-input px-2 py-1 text-xs font-mono"
+                      />
                       <button
                         type="button"
-                        onClick={() => onToggleTask(task.id)}
-                        aria-label={`Toggle student task ${task.title}`}
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border ${
-                          done
-                            ? 'bg-[#EF4444]/15 border-[#EF4444] text-[#EF4444]'
-                            : 'border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B]'
-                        }`}
+                        onClick={() => saveEditTask(task.id)}
+                        aria-label={`Save assignment ${task.title}`}
+                        className="p-1.5 rounded text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors"
                       >
-                        {done && <Check className="h-2.5 w-2.5" />}
+                        <Check className="h-3.5 w-3.5" />
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingTaskId(null)}
+                        aria-label={`Cancel editing assignment ${task.title}`}
+                        className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <TactileCheckbox
+                          checked={done}
+                          onToggle={() => onToggleTask(task.id)}
+                          ariaLabel={`Toggle student task ${task.title}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => beginEditTask(task)}
+                          title="Click to edit assignment"
+                          className="min-w-0 text-left"
+                        >
+                          <p
+                            className={`text-[13px] truncate hover:text-[var(--accent-primary)] transition-colors ${
+                              done
+                                ? 'line-through text-[var(--text-muted)]'
+                                : 'text-[var(--text-primary)] font-medium'
+                            }`}
+                          >
+                            {task.title}
+                          </p>
+                          <p className="text-[11px] font-mono tabular-nums text-[var(--text-muted)] mt-0.5">
+                            {course ? `${course.code} · ` : ''}
+                            Due {task.dueDate}
+                          </p>
+                        </button>
+                      </div>
                       <button
                         type="button"
                         onClick={() => beginEditTask(task)}
-                        title="Click to edit assignment"
-                        className="min-w-0 text-left"
+                        aria-label={`Edit assignment ${task.title}`}
+                        className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all shrink-0"
                       >
-                        <p
-                          className={`text-[13px] truncate hover:text-[#EF4444] transition-colors ${
-                            done ? 'line-through text-zinc-400 dark:text-[#52525B]' : 'text-zinc-900 dark:text-[#FAFAFA]'
-                          }`}
-                        >
-                          {task.title}
-                        </p>
-                        <p className="text-[10.5px] font-mono tabular-nums text-zinc-500 dark:text-[#71717A]">
-                          {course ? `${course.code} · ` : ''}
-                          DUE {task.dueDate}
-                        </p>
+                        <Pencil className="h-3.5 w-3.5" />
                       </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => beginEditTask(task)}
-                      aria-label={`Edit assignment ${task.title}`}
-                      className="p-1 text-zinc-400 hover:text-zinc-900 dark:hover:text-[#FAFAFA] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0"
-                    >
-                      <Pencil className="h-3 w-3" />
-                    </button>
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Surface>
     </div>
   );
 };

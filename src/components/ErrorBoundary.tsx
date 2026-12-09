@@ -21,21 +21,21 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[#FAFAFA] dark:bg-[#0B0C0E] px-6">
-          <div className="max-w-md w-full border border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-[#121417] rounded-xl p-6 space-y-4">
-            <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+        <div className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] px-6">
+          <div className="max-w-md w-full surface-elevated rounded-2xl p-6 space-y-4">
+            <h1 className="font-display text-base font-semibold text-[var(--text-primary)]">
               Workspace Recovery
             </h1>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
               A workspace operation encountered an error. Reload to restore your session safely.
             </p>
-            <p className="text-xs font-mono text-red-600 dark:text-red-400 break-words">
+            <p className="text-xs font-mono text-[var(--semantic-danger)] break-words rounded-lg bg-[var(--bg-sunken)] p-3 border border-[var(--border-subtle)]">
               {this.state.message}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-4 py-2 text-sm font-medium rounded-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 hover:opacity-90 transition-opacity"
+              className="px-4 py-2 text-xs font-medium rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)] hover:bg-[var(--accent-primary-hover)] transition-colors"
             >
               Reload Workspace
             </button>

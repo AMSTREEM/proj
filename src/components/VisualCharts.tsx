@@ -1,10 +1,38 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, List, Network } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  Background,
+  Controls,
+  Edge,
+  Handle,
+  Node,
+  NodeProps,
+  Position,
+  ReactFlow,
+} from '@xyflow/react';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  PolarAngleAxis,
+  PolarGrid,
+  Radar,
+  RadarChart,
+  ResponsiveContainer,
+  Tooltip as RechartsTooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import {
   AgencyClient,
   ClientStage,
   CurrencyCode,
   HabitItem,
+  OptionalModuleId,
   ProjectOrGoal,
   TaskItem,
 } from '../types/os';
@@ -12,230 +40,455 @@ import {
   addDaysIso,
   buildConstellationGraph,
   ConstellationDomain,
-  ConstellationNode,
   formatCurrency,
   getCurrencyMeta,
   getMonthDaysIso,
   getSolarWindowInfo,
+  isModuleEnabled,
   SOLAR_MAX_HOUR,
   SOLAR_MIN_HOUR,
   solarAngleToTime,
   solarTimeToAngle,
   toLocalIsoDate,
 } from '../utils/osLogic';
+import { EASE_SETTLE, SPRING_SNAPPY } from '../utils/motionConfig';
+import { MotionProgressBar } from './MotionPrimitives';
 
 export interface RadarPoint {
   label: string;
   score: number; // 0..100
 }
 
+function domainColorVar(domain: ConstellationDomain): string {
+  if (domain === 'student') return 'var(--domain-student)';
+  if (domain === 'agency') return 'var(--domain-agency)';
+  return 'var(--domain-life)';
+}
+
+function domainLabel(domain: ConstellationDomain): string {
+  if (domain === 'student') return 'Academics';
+  if (domain === 'agency') return 'Agency';
+  return 'Personal';
+}
+
+interface AnchorNodeData extends Record<string, unknown> {
+  domain: ConstellationDomain;
+  label: string;
+  openTasks: number;
+  projectCount: number;
+  goalCount: number;
+  isActive: boolean;
+  dimmed: boolean;
+}
+
+interface ItemNodeData extends Record<string, unknown> {
+  title: string;
+  kind: 'goal' | 'project' | 'task';
+  domain: ConstellationDomain;
+  done: boolean;
+  meta: string;
+  dimmed: boolean;
+  isHovered: boolean;
+}
+
+const ConstellationAnchorNode: React.FC<NodeProps<Node<AnchorNodeData>>> = ({ data }) => {
+  const color = domainColorVar(data.domain);
+  return (
+    <div
+      className={`px-2 py-1 rounded border text-[10px] font-medium transition-opacity cursor-pointer select-none flex items-center gap-1.5 bg-[var(--bg-surface)] ${
+        data.isActive
+          ? 'border-[var(--accent-primary)] text-[var(--text-primary)]'
+          : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+      }`}
+      style={{ opacity: data.dimmed ? 0.35 : 1 }}
+    >
+      <Handle type="target" position={Position.Top} className="!opacity-0 !w-1 !h-1" />
+      <span className="h-2 w-2 rounded-xs shrink-0" style={{ backgroundColor: color }} />
+      <span className="whitespace-nowrap">{data.label}</span>
+      <span className="font-mono text-[9px] tabular-nums text-[var(--text-muted)]">
+        {data.openTasks}
+      </span>
+      <Handle type="source" position={Position.Bottom} className="!opacity-0 !w-1 !h-1" />
+    </div>
+  );
+};
+
+const ConstellationItemNode: React.FC<NodeProps<Node<ItemNodeData>>> = ({ data }) => {
+  const color = domainColorVar(data.domain);
+  const isGoal = data.kind === 'goal';
+  const isProject = data.kind === 'project';
+
+  return (
+    <div
+      className="relative flex items-center justify-center cursor-pointer group"
+      style={{
+        width: isGoal ? 14 : isProject ? 11 : 8,
+        height: isGoal ? 14 : isProject ? 11 : 8,
+        opacity: data.dimmed ? 0.25 : data.done ? 0.45 : 1,
+      }}
+    >
+      <Handle type="target" position={Position.Top} className="!opacity-0 !w-1 !h-1" />
+      <span
+        className="block rounded-full transition-transform group-hover:scale-125"
+        style={{
+          width: isGoal ? 8 : isProject ? 6 : 4,
+          height: isGoal ? 8 : isProject ? 6 : 4,
+          backgroundColor: isGoal ? color : isProject ? 'var(--text-primary)' : 'var(--text-muted)',
+          border: isProject ? `1.5px solid ${color}` : isGoal ? '1.5px solid var(--bg-surface)' : 'none',
+          boxShadow: data.isHovered ? `0 0 0 3px color-mix(in srgb, ${color} 30%, transparent)` : 'none',
+        }}
+      />
+      <Handle type="source" position={Position.Bottom} className="!opacity-0 !w-1 !h-1" />
+    </div>
+  );
+};
+
+const CONSTELLATION_NODE_TYPES = {
+  anchor: ConstellationAnchorNode,
+  item: ConstellationItemNode,
+};
+
 // ============================================================================
-// 1. OVERVIEW — MINIMALIST LIVE LIFE CONSTELLATION
+// 1. OVERVIEW — INTERACTIVE DOMAIN TOPOLOGY MAP (REACT FLOW + ACCESSIBLE LIST)
 // ============================================================================
 export const LifeConstellationMap: React.FC<{
   projects: ProjectOrGoal[];
   tasks: TaskItem[];
+  enabledModules?: OptionalModuleId[];
   activeDomainFilter: ConstellationDomain | null;
   onSelectDomainFilter: (domain: ConstellationDomain | null) => void;
-}> = ({ projects, tasks, activeDomainFilter, onSelectDomainFilter }) => {
-  const [hoveredNode, setHoveredNode] = useState<ConstellationNode | null>(null);
-  const graph = useMemo(() => buildConstellationGraph(projects, tasks), [projects, tasks]);
+}> = ({ projects, tasks, enabledModules, activeDomainFilter, onSelectDomainFilter }) => {
+  const [viewMode, setViewMode] = useState<'graph' | 'list'>('graph');
+  const [hoveredInfo, setHoveredInfo] = useState<{
+    title: string;
+    meta: string;
+    domain: ConstellationDomain;
+  } | null>(null);
 
-  const totalItems = projects.length + tasks.length;
+  const graph = useMemo(
+    () => buildConstellationGraph(projects, tasks, enabledModules),
+    [projects, tasks, enabledModules],
+  );
+
+  const academicsEnabled = isModuleEnabled(enabledModules, 'academics');
+  const agencyEnabled = isModuleEnabled(enabledModules, 'agency');
+
+  const { flowNodes, flowEdges } = useMemo(() => {
+    const scaleX = 1.45;
+    const scaleY = 1.15;
+
+    const anchorNodes: Node<AnchorNodeData>[] = graph.anchors.map((a) => ({
+      id: `anchor-${a.domain}`,
+      type: 'anchor',
+      position: { x: a.x * scaleX - 36, y: a.y * scaleY - 12 },
+      draggable: true,
+      data: {
+        domain: a.domain,
+        label: domainLabel(a.domain),
+        openTasks: a.openTasks,
+        projectCount: a.projectCount,
+        goalCount: a.goalCount,
+        isActive: activeDomainFilter === a.domain,
+        dimmed: activeDomainFilter !== null && activeDomainFilter !== a.domain,
+      },
+    }));
+
+    const itemNodes: Node<ItemNodeData>[] = graph.nodes.map((n) => ({
+      id: n.id,
+      type: 'item',
+      position: { x: n.x * scaleX, y: n.y * scaleY },
+      draggable: true,
+      data: {
+        title: n.title,
+        kind: n.kind,
+        domain: n.domain,
+        done: n.done,
+        meta: n.meta,
+        dimmed: activeDomainFilter !== null && activeDomainFilter !== n.domain,
+        isHovered: hoveredInfo?.title === n.title,
+      },
+    }));
+
+    const edges: Edge[] = [];
+    graph.anchors.forEach((a) => {
+      const domProjs = projects
+        .filter((p) => p.domain === a.domain)
+        .slice(0, 10);
+      domProjs.forEach((p) => {
+        const dimmed = activeDomainFilter !== null && activeDomainFilter !== a.domain;
+        edges.push({
+          id: `rf-e-${a.domain}-${p.id}`,
+          source: `anchor-${a.domain}`,
+          target: p.id,
+          type: 'straight',
+          style: {
+            stroke: domainColorVar(a.domain),
+            strokeWidth: 0.75,
+            strokeOpacity: dimmed ? 0.14 : 0.42,
+          },
+        });
+      });
+
+      const projIds = new Set(domProjs.map((p) => p.id));
+      const domTasks = tasks
+        .filter((t) => t.domain === a.domain)
+        .slice(0, 14);
+      domTasks.forEach((t) => {
+        const dimmed = activeDomainFilter !== null && activeDomainFilter !== a.domain;
+        const sourceId = t.projectId && projIds.has(t.projectId) ? t.projectId : `anchor-${a.domain}`;
+        edges.push({
+          id: `rf-t-${t.id}`,
+          source: sourceId,
+          target: t.id,
+          type: 'straight',
+          style: {
+            stroke: domainColorVar(a.domain),
+            strokeWidth: 0.75,
+            strokeOpacity: dimmed ? 0.12 : 0.28,
+          },
+        });
+      });
+    });
+
+    for (let i = 0; i < graph.anchors.length; i += 1) {
+      for (let j = i + 1; j < graph.anchors.length; j += 1) {
+        const a = graph.anchors[i];
+        const b = graph.anchors[j];
+        edges.push({
+          id: `rf-triad-${a.domain}-${b.domain}`,
+          source: `anchor-${a.domain}`,
+          target: `anchor-${b.domain}`,
+          type: 'straight',
+          style: {
+            stroke: 'var(--border-default)',
+            strokeWidth: 0.75,
+            strokeDasharray: '2 3',
+            strokeOpacity: activeDomainFilter ? 0.18 : 0.55,
+          },
+        });
+      }
+    }
+
+    return { flowNodes: [...anchorNodes, ...itemNodes], flowEdges: edges };
+  }, [graph, projects, tasks, activeDomainFilter, hoveredInfo?.title]);
+
+  const totalItems = graph.nodes.length;
 
   return (
     <div className="space-y-2">
-      <div className="relative bg-zinc-50 dark:bg-[#000000] border border-zinc-200 dark:border-[#141416] rounded-[2px]">
-        <svg
-          viewBox={`0 0 ${graph.width} ${graph.height}`}
-          className="w-full h-[196px] block select-none"
-          role="img"
-          aria-label="Live Life Constellation mapping Goals, Projects, and Tasks across Personal, Academics, and Agency"
+      {viewMode === 'graph' ? (
+        <div
+          className="relative w-full h-[220px] min-w-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] overflow-hidden"
+          role="region"
+          aria-label="Interactive domain topology graph"
         >
-          <defs>
-            <filter id="crimsonMicroGlow" x="-40%" y="-40%" width="180%" height="180%">
-              <feDropShadow dx="0" dy="0" stdDeviation="2.5" floodColor="#EF4444" floodOpacity="0.45" />
-            </filter>
-          </defs>
+          <ReactFlow
+            nodes={flowNodes}
+            edges={flowEdges}
+            nodeTypes={CONSTELLATION_NODE_TYPES}
+            fitView
+            fitViewOptions={{ padding: 0.22 }}
+            minZoom={0.6}
+            maxZoom={2}
+            zoomOnScroll={false}
+            panOnScroll={false}
+            proOptions={{ hideAttribution: true }}
+            onNodeMouseEnter={(_, node) => {
+              const d = node.data as Partial<AnchorNodeData & ItemNodeData>;
+              if (node.type === 'anchor' && d.domain) {
+                setHoveredInfo({
+                  title: `${d.label} Domain Hub`,
+                  meta: `${d.openTasks ?? 0} open · ${d.projectCount ?? 0} proj · ${d.goalCount ?? 0} goals`,
+                  domain: d.domain,
+                });
+              } else if (d.title && d.domain) {
+                setHoveredInfo({
+                  title: d.title,
+                  meta: d.meta ?? '',
+                  domain: d.domain,
+                });
+              }
+            }}
+            onNodeMouseLeave={() => setHoveredInfo(null)}
+            onNodeClick={(_, node) => {
+              const d = node.data as { domain?: ConstellationDomain };
+              if (d?.domain) {
+                onSelectDomainFilter(activeDomainFilter === d.domain ? null : d.domain);
+              }
+            }}
+          >
+            <Background gap={22} size={0.8} color="var(--border-subtle)" />
+            <Controls showInteractive={false} position="top-right" />
+          </ReactFlow>
 
-          {/* Subtle crosshair calibration ticks */}
-          <line
-            x1={graph.width / 2}
-            y1="8"
-            x2={graph.width / 2}
-            y2={graph.height - 8}
-            stroke="currentColor"
-            strokeWidth="0.5"
-            strokeDasharray="2 4"
-            className="text-zinc-200 dark:text-[#141416]"
-          />
-          <line
-            x1="12"
-            y1={graph.height / 2}
-            x2={graph.width - 12}
-            y2={graph.height / 2}
-            stroke="currentColor"
-            strokeWidth="0.5"
-            strokeDasharray="2 4"
-            className="text-zinc-200 dark:text-[#141416]"
-          />
-
-          {/* Hairline 0.75px filaments */}
-          {graph.edges.map((edge) => {
-            const dimmed = activeDomainFilter !== null && edge.domain !== activeDomainFilter;
-            const isTriad = edge.id.startsWith('triad-');
-            return (
-              <line
-                key={edge.id}
-                x1={edge.x1}
-                y1={edge.y1}
-                x2={edge.x2}
-                y2={edge.y2}
-                stroke="currentColor"
-                strokeWidth="0.75"
-                strokeDasharray={isTriad ? '2 3' : undefined}
-                className={`transition-opacity duration-200 ${
-                  dimmed
-                    ? 'text-zinc-200/40 dark:text-[#1C1C1F]/40'
-                    : isTriad
-                      ? 'text-zinc-300/70 dark:text-[#18181B]'
-                      : 'text-zinc-300 dark:text-[#1C1C1F]'
-                }`}
-              />
-            );
-          })}
-
-          {/* Nodes: Tasks (1.5px), Projects (2.5px white), Goals (4px crimson) */}
-          {graph.nodes.map((node) => {
-            const dimmed = activeDomainFilter !== null && node.domain !== activeDomainFilter;
-            const isHovered = hoveredNode?.id === node.id;
-            const isGoal = node.kind === 'goal';
-            const isProject = node.kind === 'project';
-            return (
-              <g
-                key={node.id}
-                onMouseEnter={() => setHoveredNode(node)}
-                onMouseLeave={() => setHoveredNode(null)}
-                onClick={() =>
-                  onSelectDomainFilter(activeDomainFilter === node.domain ? null : node.domain)
-                }
-                className="cursor-pointer"
-                style={{ opacity: dimmed ? 0.25 : node.done ? 0.45 : 1 }}
+          <AnimatePresence>
+            {hoveredInfo && (
+              <motion.div
+                initial={{ opacity: 0, y: 2 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.12, ease: EASE_SETTLE }}
+                className="pointer-events-none absolute top-2 left-2 right-2 flex justify-center z-10"
               >
-                <circle cx={node.x} cy={node.y} r={9} fill="transparent" />
-                {isGoal ? (
-                  <circle
-                    cx={node.x}
-                    cy={node.y}
-                    r={isHovered ? 5.2 : 4}
-                    fill="#EF4444"
-                    filter="url(#crimsonMicroGlow)"
-                    className="transition-all duration-150"
+                <div className="max-w-full px-2.5 py-1 rounded border border-[var(--border-default)] bg-[var(--bg-floating)] text-[11px] flex items-center gap-2">
+                  <span
+                    className="h-2 w-2 rounded-xs shrink-0"
+                    style={{ backgroundColor: domainColorVar(hoveredInfo.domain) }}
                   />
-                ) : isProject ? (
-                  <circle
-                    cx={node.x}
-                    cy={node.y}
-                    r={isHovered ? 3.8 : 2.5}
-                    className="fill-zinc-900 dark:fill-[#FAFAFA] transition-all duration-150"
-                  />
-                ) : (
-                  <circle
-                    cx={node.x}
-                    cy={node.y}
-                    r={isHovered ? 2.6 : 1.5}
-                    className="fill-zinc-500 dark:fill-[#52525B] transition-all duration-150"
-                  />
-                )}
-              </g>
-            );
-          })}
+                  <span className="truncate font-medium text-[var(--text-primary)]">
+                    {hoveredInfo.title}
+                  </span>
+                  <span className="font-mono text-[10px] text-[var(--text-muted)] shrink-0">
+                    {hoveredInfo.meta}
+                  </span>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          {/* Domain Anchor Stars */}
+          {totalItems === 0 && (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <span className="text-xs text-[var(--text-muted)]">
+                Add goals or tasks to populate your domain map
+              </span>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="h-[220px] overflow-y-auto rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] divide-y divide-[var(--border-subtle)]">
           {graph.anchors.map((anchor) => {
             const isActive = activeDomainFilter === anchor.domain;
-            const labelY = anchor.domain === 'student' ? anchor.y - 16 : anchor.y + 20;
+            const domNodes = graph.nodes.filter((n) => n.domain === anchor.domain);
             return (
-              <g
-                key={anchor.domain}
-                onClick={() =>
-                  onSelectDomainFilter(activeDomainFilter === anchor.domain ? null : anchor.domain)
-                }
-                className="cursor-pointer group"
-              >
-                <circle
-                  cx={anchor.x}
-                  cy={anchor.y}
-                  r={7}
-                  fill="none"
-                  stroke={isActive ? '#EF4444' : 'currentColor'}
-                  strokeWidth="0.75"
-                  className={isActive ? '' : 'text-zinc-300 dark:text-[#27272A]'}
-                />
-                <circle
-                  cx={anchor.x}
-                  cy={anchor.y}
-                  r={2}
-                  fill={isActive ? '#EF4444' : 'currentColor'}
-                  className={isActive ? '' : 'text-zinc-800 dark:text-[#FAFAFA]'}
-                />
-                <text
-                  x={anchor.x}
-                  y={labelY}
-                  textAnchor="middle"
-                  fontSize="9"
-                  className={`font-mono tracking-[0.1em] uppercase transition-colors ${
-                    isActive
-                      ? 'fill-[#EF4444] font-semibold'
-                      : 'fill-zinc-500 dark:fill-[#71717A]'
-                  }`}
+              <div key={anchor.domain} className="p-2.5 space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSelectDomainFilter(isActive ? null : anchor.domain)
+                  }
+                  className="w-full flex items-center justify-between text-left"
                 >
-                  {anchor.label} · {anchor.openTasks}
-                </text>
-              </g>
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                    <span
+                      className="h-2 w-2 rounded-xs"
+                      style={{ backgroundColor: domainColorVar(anchor.domain) }}
+                    />
+                    {domainLabel(anchor.domain)}
+                  </span>
+                  <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                    {anchor.openTasks} open · {anchor.projectCount} proj · {anchor.goalCount} goals
+                  </span>
+                </button>
+                {domNodes.length > 0 && (
+                  <div className="pl-4 space-y-0.5">
+                    {domNodes.slice(0, 4).map((node) => (
+                      <div
+                        key={node.id}
+                        className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]"
+                      >
+                        <span className="truncate">{node.title}</span>
+                        <span className="font-mono text-[10px] text-[var(--text-muted)] shrink-0 ml-2">
+                          {node.kind}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             );
           })}
-        </svg>
+        </div>
+      )}
 
-        {totalItems === 0 && (
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500 dark:text-[#52525B]">
-              No active nodes plotted
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Monospace Telemetry Readout Footer */}
-      <div className="flex items-center justify-between gap-2 min-h-[18px] text-[10px] font-mono tabular-nums">
-        {hoveredNode ? (
-          <span className="truncate text-zinc-900 dark:text-[#FAFAFA]">
-            <span className={hoveredNode.kind === 'goal' ? 'text-[#EF4444]' : 'text-zinc-500 dark:text-[#71717A]'}>
-              [{hoveredNode.kind.toUpperCase()}]
-            </span>{' '}
-            {hoveredNode.title} · <span className="text-zinc-500 dark:text-[#71717A]">{hoveredNode.meta}</span>
-          </span>
-        ) : (
-          <span className="text-zinc-500 dark:text-[#71717A] uppercase tracking-[0.06em]">
-            Click anchor to filter queue · <span className="text-[#EF4444]">●</span> Goal · ○ Project
-          </span>
-        )}
-        {activeDomainFilter && (
+      {/* Clean Legend, View Mode Toggle & Filter Reset Footer */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={() => onSelectDomainFilter(null)}
-            className="text-[#EF4444] hover:underline uppercase tracking-[0.06em] shrink-0"
+            onClick={() => onSelectDomainFilter(activeDomainFilter === 'life' ? null : 'life')}
+            className={`inline-flex items-center gap-1.5 hover:text-[var(--text-primary)] transition-colors ${
+              activeDomainFilter === 'life' ? 'text-[var(--text-primary)] font-semibold' : ''
+            }`}
           >
-            Reset
+            <span className="h-2 w-2 rounded-xs bg-[var(--domain-life)]" />
+            Personal
           </button>
-        )}
+          {academicsEnabled && (
+            <button
+              type="button"
+              onClick={() =>
+                onSelectDomainFilter(activeDomainFilter === 'student' ? null : 'student')
+              }
+              className={`inline-flex items-center gap-1.5 hover:text-[var(--text-primary)] transition-colors ${
+                activeDomainFilter === 'student' ? 'text-[var(--text-primary)] font-semibold' : ''
+              }`}
+            >
+              <span className="h-2 w-2 rounded-xs bg-[var(--domain-student)]" />
+              Academics
+            </button>
+          )}
+          {agencyEnabled && (
+            <button
+              type="button"
+              onClick={() =>
+                onSelectDomainFilter(activeDomainFilter === 'agency' ? null : 'agency')
+              }
+              className={`inline-flex items-center gap-1.5 hover:text-[var(--text-primary)] transition-colors ${
+                activeDomainFilter === 'agency' ? 'text-[var(--text-primary)] font-semibold' : ''
+              }`}
+            >
+              <span className="h-2 w-2 rounded-xs bg-[var(--domain-agency)]" />
+              Agency
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {activeDomainFilter && (
+            <button
+              type="button"
+              onClick={() => onSelectDomainFilter(null)}
+              className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+            >
+              Clear filter
+            </button>
+          )}
+          <div className="inline-flex items-center border border-[var(--border-subtle)] rounded bg-[var(--bg-sunken)] p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('graph')}
+              aria-label="Graph topology view"
+              className={`px-1.5 py-0.5 rounded text-[10px] inline-flex items-center gap-1 ${
+                viewMode === 'graph'
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium'
+                  : 'text-[var(--text-muted)]'
+              }`}
+            >
+              <Network className="h-3 w-3" />
+              <span>Graph</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              aria-label="List topology view"
+              className={`px-1.5 py-0.5 rounded text-[10px] inline-flex items-center gap-1 ${
+                viewMode === 'list'
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium'
+                  : 'text-[var(--text-muted)]'
+              }`}
+            >
+              <List className="h-3 w-3" />
+              <span>List</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
 };
 
 // ============================================================================
-// 2. PRECISION SEMICIRCLE SOLAR / ECLIPSE TIMELINE ARC
+// 2. SEMICIRCLE DAY CHRONOMETER ARC
 // ============================================================================
 export const SemicircleSolarArc: React.FC<{
   hourValue: number;
@@ -246,10 +499,10 @@ export const SemicircleSolarArc: React.FC<{
   const [dragging, setDragging] = useState(false);
 
   const width = 260;
-  const height = 104;
+  const height = 98;
   const cx = width / 2;
-  const cy = 88;
-  const radius = 72;
+  const cy = 84;
+  const radius = 68;
 
   const angleDeg = solarTimeToAngle(hourValue);
   const rad = (angleDeg * Math.PI) / 180;
@@ -266,20 +519,19 @@ export const SemicircleSolarArc: React.FC<{
     const scaleY = height / rect.height;
     const x = (clientX - rect.left) * scaleX - cx;
     const y = cy - (clientY - rect.top) * scaleY;
-    // Clamp y >= 0 for upper semicircle
     const clampedY = Math.max(0, y);
     const deg = (Math.atan2(clampedY, x) * 180) / Math.PI;
     onChangeHour(solarAngleToTime(deg));
   };
 
-  const ticks = [6, 9, 12, 15, 18, 21, 24];
+  const majorTicks = [6, 9, 12, 15, 18, 21, 24];
 
   return (
-    <div className="space-y-2 pt-2 border-t border-zinc-200 dark:border-[#141416]">
-      <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.08em]">
-        <span className="text-zinc-500 dark:text-[#71717A]">Solar Arc · 06–24</span>
-        <span className="text-zinc-900 dark:text-[#FAFAFA] tabular-nums">
-          {info.timeLabel} · <span className="text-[#EF4444]">{info.windowLabel}</span>
+    <div className="space-y-1.5 pt-2.5 border-t border-[var(--border-subtle)]">
+      <div className="flex items-center justify-between text-[11px]">
+        <span className="ui-section-label">Day Arc (06–24h)</span>
+        <span className="font-mono text-[11px] tabular-nums text-[var(--text-primary)]">
+          {info.timeLabel} · <span className="text-[var(--accent-primary)] font-medium">{info.windowLabel}</span>
         </span>
       </div>
 
@@ -302,7 +554,7 @@ export const SemicircleSolarArc: React.FC<{
             e.currentTarget.releasePointerCapture(e.pointerId);
           }
         }}
-        className="w-full h-[94px] cursor-ew-resize touch-none select-none overflow-visible"
+        className="w-full h-[88px] cursor-ew-resize touch-none select-none overflow-visible"
         role="slider"
         aria-label="Solar execution timeline scrubber from 06:00 to 24:00"
         aria-valuemin={SOLAR_MIN_HOUR}
@@ -319,37 +571,31 @@ export const SemicircleSolarArc: React.FC<{
           }
         }}
       >
-        {/* Horizon Baseline */}
         <line
           x1={cx - radius - 10}
           y1={cy}
           x2={cx + radius + 10}
           y2={cy}
-          stroke="currentColor"
-          strokeWidth="0.75"
-          className="text-zinc-200 dark:text-[#18181B]"
+          stroke="var(--border-subtle)"
+          strokeWidth="0.85"
         />
 
-        {/* 180° Hairline Track */}
         <path
           d={`M ${cx - radius} ${cy} A ${radius} ${radius} 0 0 1 ${cx + radius} ${cy}`}
           fill="none"
-          stroke="currentColor"
-          strokeWidth="0.75"
-          className="text-zinc-300 dark:text-[#27272A]"
+          stroke="var(--border-default)"
+          strokeWidth="1"
         />
 
-        {/* Elapsed Progress Arc in Subtle Crimson */}
         <path
           d={`M ${cx - radius} ${cy} A ${radius} ${radius} 0 0 1 ${sunX.toFixed(1)} ${sunY.toFixed(1)}`}
           fill="none"
-          stroke="#EF4444"
-          strokeWidth="1"
-          strokeOpacity="0.65"
+          stroke="var(--accent-primary)"
+          strokeWidth="1.5"
+          strokeLinecap="round"
         />
 
-        {/* 3-Hour Precision Tick Marks */}
-        {ticks.map((hr) => {
+        {majorTicks.map((hr) => {
           const tDeg = solarTimeToAngle(hr);
           const tRad = (tDeg * Math.PI) / 180;
           const x1 = cx + (radius - 3) * Math.cos(tRad);
@@ -365,9 +611,8 @@ export const SemicircleSolarArc: React.FC<{
                 y1={y1}
                 x2={x2}
                 y2={y2}
-                stroke="currentColor"
-                strokeWidth="0.75"
-                className="text-zinc-400 dark:text-[#3F3F46]"
+                stroke="var(--text-muted)"
+                strokeWidth="0.85"
               />
               <text
                 x={lx}
@@ -375,7 +620,8 @@ export const SemicircleSolarArc: React.FC<{
                 textAnchor="middle"
                 dominantBaseline="middle"
                 fontSize="8"
-                className="font-mono fill-zinc-400 dark:fill-[#52525B]"
+                className="font-mono"
+                fill="var(--text-muted)"
               >
                 {String(hr).padStart(2, '0')}
               </text>
@@ -383,36 +629,33 @@ export const SemicircleSolarArc: React.FC<{
           );
         })}
 
-        {/* Vertical Zenith Drop Indicator */}
         <line
           x1={sunX}
           y1={sunY}
           x2={sunX}
           y2={cy}
-          stroke="#EF4444"
+          stroke="var(--accent-primary)"
           strokeWidth="0.75"
           strokeDasharray="2 2"
-          strokeOpacity="0.4"
+          strokeOpacity="0.45"
         />
 
-        {/* Draggable 6px Hollow Crimson Sun Ring */}
         <circle
           cx={sunX}
           cy={sunY}
-          r={4}
-          fill="#000000"
-          stroke="#EF4444"
-          strokeWidth="1.5"
-          style={{ filter: 'drop-shadow(0 0 6px rgba(239,68,68,0.45))' }}
+          r={dragging ? 4 : 3}
+          fill="var(--bg-surface)"
+          stroke="var(--accent-primary)"
+          strokeWidth="1.75"
         />
       </svg>
 
-      <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400 dark:text-[#52525B]">
-        <span>Drag arc to preview window</span>
+      <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+        <span>Drag arc or use arrow keys</span>
         <button
           type="button"
           onClick={onResetToNow}
-          className="hover:text-zinc-900 dark:hover:text-[#FAFAFA] transition-colors"
+          className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
         >
           Snap Now
         </button>
@@ -422,145 +665,63 @@ export const SemicircleSolarArc: React.FC<{
 };
 
 // ============================================================================
-// 3. WHEEL OF LIFE RADAR (MINIMALIST 1PX CONCENTRIC WEB)
+// 3. WHEEL OF LIFE RADAR (RECHARTS — MINIMAL 1PX WEB + 10% FILL)
 // ============================================================================
 export const WheelOfLifeRadar: React.FC<{ points: RadarPoint[]; compact?: boolean }> = ({
   points,
   compact = false,
 }) => {
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  const size = 250;
-  const cx = size / 2;
-  const cy = size / 2;
-  const maxR = 80;
-  const rings = [25, 50, 75, 100];
-
-  const getCoord = (idx: number, value: number) => {
-    const angle = (Math.PI * 2 * idx) / points.length - Math.PI / 2;
-    const r = (Math.max(12, Math.min(100, value)) / 100) * maxR;
-    return {
-      x: cx + r * Math.cos(angle),
-      y: cy + r * Math.sin(angle),
-    };
-  };
-
-  const polygonPoints = points
-    .map((p, idx) => {
-      const { x, y } = getCoord(idx, p.score);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(' ');
+  const height = compact ? 210 : 244;
 
   return (
-    <div className="flex flex-col items-center space-y-2">
-      <svg
-        viewBox={`0 0 ${size} ${size}`}
-        className={`w-full overflow-visible ${compact ? 'max-w-[205px]' : 'max-w-[248px]'}`}
-        role="img"
-        aria-label="Wheel of Life balance radar chart"
-      >
-        {rings.map((ring) => {
-          const ringPts = points
-            .map((_, idx) => {
-              const angle = (Math.PI * 2 * idx) / points.length - Math.PI / 2;
-              const r = (ring / 100) * maxR;
-              return `${(cx + r * Math.cos(angle)).toFixed(1)},${(cy + r * Math.sin(angle)).toFixed(1)}`;
-            })
-            .join(' ');
-          return (
-            <polygon
-              key={ring}
-              points={ringPts}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="0.75"
-              className="text-zinc-200 dark:text-[#18181B]"
+    <div className="space-y-1.5">
+      <div style={{ height }} className="w-full min-w-0">
+        <ResponsiveContainer width="100%" height={height}>
+          <RadarChart cx="50%" cy="50%" outerRadius="70%" data={points}>
+            <PolarGrid stroke="var(--border-subtle)" strokeWidth={0.85} />
+            <PolarAngleAxis
+              dataKey="label"
+              tick={{
+                fill: 'var(--text-secondary)',
+                fontSize: 10,
+                fontFamily: 'var(--font-sans)',
+              }}
             />
-          );
-        })}
-
-        {points.map((p, idx) => {
-          const angle = (Math.PI * 2 * idx) / points.length - Math.PI / 2;
-          const x2 = cx + maxR * Math.cos(angle);
-          const y2 = cy + maxR * Math.sin(angle);
-          const lx = cx + (maxR + 22) * Math.cos(angle);
-          const ly = cy + (maxR + 18) * Math.sin(angle);
-          const isHovered = hoveredIdx === idx;
-          return (
-            <g key={p.label}>
-              <line
-                x1={cx}
-                y1={cy}
-                x2={x2}
-                y2={y2}
-                stroke="currentColor"
-                strokeWidth={isHovered ? '1' : '0.75'}
-                className={
-                  isHovered ? 'text-[#EF4444]' : 'text-zinc-200 dark:text-[#18181B]'
-                }
-              />
-              <text
-                x={lx}
-                y={ly}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                fontSize="9"
-                className={`font-mono uppercase tracking-[0.06em] transition-colors ${
-                  isHovered
-                    ? 'fill-[#EF4444]'
-                    : 'fill-zinc-500 dark:fill-[#71717A]'
-                }`}
-              >
-                {p.label}
-              </text>
-            </g>
-          );
-        })}
-
-        <polygon
-          points={polygonPoints}
-          fill="#EF4444"
-          fillOpacity="0.09"
-          stroke="#EF4444"
-          strokeWidth="1.25"
-          className="transition-all duration-300"
-        />
-
-        {points.map((p, idx) => {
-          const { x, y } = getCoord(idx, p.score);
-          const isHovered = hoveredIdx === idx;
-          return (
-            <circle
-              key={p.label}
-              cx={x}
-              cy={y}
-              r={isHovered ? 4 : 2.5}
-              onMouseEnter={() => setHoveredIdx(idx)}
-              onMouseLeave={() => setHoveredIdx(null)}
-              className="fill-[#EF4444] stroke-white dark:stroke-[#000000] cursor-pointer transition-all"
-              strokeWidth="1.25"
+            <RechartsTooltip
+              content={({ active, payload }) => {
+                if (!active || !payload?.length) return null;
+                const item = payload[0].payload as RadarPoint;
+                return (
+                  <div className="px-2.5 py-1 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-[11px] tabular-nums text-[var(--text-primary)]">
+                    {item.label} ·{' '}
+                    <span className="text-[var(--accent-primary)] font-semibold">{item.score}/100</span>
+                  </div>
+                );
+              }}
             />
-          );
-        })}
-      </svg>
-
-      <div className="h-4 text-center">
-        {hoveredIdx !== null ? (
-          <span className="font-mono text-[10px] tabular-nums text-[#EF4444] uppercase tracking-[0.06em]">
-            {points[hoveredIdx].label}: {points[hoveredIdx].score}/100
-          </span>
-        ) : (
-          <span className="font-mono text-[10px] text-zinc-400 dark:text-[#52525B] uppercase tracking-[0.06em]">
-            Hover axis to inspect score
-          </span>
-        )}
+            <Radar
+              name="Domain Score"
+              dataKey="score"
+              isAnimationActive={false}
+              stroke="var(--accent-primary)"
+              strokeWidth={1.5}
+              fill="var(--accent-primary)"
+              fillOpacity={0.1}
+              dot={{ r: 2.5, fill: 'var(--accent-primary)', strokeWidth: 0 }}
+              activeDot={{ r: 4, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }}
+            />
+          </RadarChart>
+        </ResponsiveContainer>
       </div>
+      <p className="text-center text-[11px] text-[var(--text-muted)]">
+        Hover a vertex to inspect domain balance
+      </p>
     </div>
   );
 };
 
 // ============================================================================
-// 4. NET WORTH TRAJECTORY WAVEFORM (MONOCHROME + CRIMSON CURSOR)
+// 4. NET WORTH TRAJECTORY AREA CHART (RECHARTS — 1.5PX CURVE + HAIRLINE GRID)
 // ============================================================================
 export const FinanceAreaChart: React.FC<{
   currentBalance: number;
@@ -568,13 +729,12 @@ export const FinanceAreaChart: React.FC<{
   monthlyExpense: number;
   currencyCode: CurrencyCode;
 }> = ({ currentBalance, monthlyIncome, monthlyExpense, currencyCode }) => {
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const currencyMeta = getCurrencyMeta(currencyCode);
 
   const series = useMemo(() => {
     const netStep = Math.max(100, Math.round((monthlyIncome - monthlyExpense) * 0.68));
     const base = Math.max(0, currentBalance - netStep * 5);
-    const months = ['JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const months = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const multipliers = [0, 0.9, 1.85, 2.7, 3.85, 5];
     return months.map((m, idx) => ({
       month: m,
@@ -582,151 +742,82 @@ export const FinanceAreaChart: React.FC<{
     }));
   }, [currentBalance, monthlyIncome, monthlyExpense]);
 
-  const width = 640;
-  const height = 176;
-  const padX = 40;
-  const padTop = 22;
-  const padBottom = 24;
-  const chartW = width - padX * 2;
-  const chartH = height - padTop - padBottom;
-
-  const minVal = Math.min(...series.map((s) => s.value)) * 0.85;
-  const maxVal = Math.max(...series.map((s) => s.value), 1) * 1.08;
-  const span = Math.max(1, maxVal - minVal);
-
-  const coords = series.map((s, idx) => ({
-    x: padX + (idx / (series.length - 1)) * chartW,
-    y: padTop + chartH - ((s.value - minVal) / span) * chartH,
-    ...s,
-  }));
-
-  const polylinePoints = coords.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
-  const areaPath = `M ${coords[0].x} ${height - padBottom} ${coords
-    .map((pt) => `L ${pt.x} ${pt.y}`)
-    .join(' ')} L ${coords[coords.length - 1].x} ${height - padBottom} Z`;
-
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
+          <h3 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
             Net Worth Trajectory ({currencyMeta.code})
           </h3>
-          <p className="text-[11px] font-mono text-zinc-500 dark:text-[#71717A] mt-0.5">
-            6-month accumulation waveform across accounts
+          <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+            6-month accumulation curve across linked accounts
           </p>
         </div>
-        {hoveredIdx !== null ? (
-          <div className="text-right">
-            <span className="font-mono text-sm font-semibold tabular-nums text-[#EF4444]">
-              {formatCurrency(coords[hoveredIdx].value, currencyCode)}
-            </span>
-            <p className="font-mono text-[10px] text-zinc-500 dark:text-[#71717A]">
-              {coords[hoveredIdx].month}
-            </p>
-          </div>
-        ) : (
-          <div className="text-right">
-            <span className="font-mono text-sm font-semibold tabular-nums text-zinc-950 dark:text-[#FAFAFA]">
-              {formatCurrency(currentBalance, currencyCode)}
-            </span>
-            <p className="font-mono text-[10px] text-zinc-500 dark:text-[#71717A] uppercase">
-              Current Net
-            </p>
-          </div>
-        )}
+        <div className="text-right">
+          <span className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+            {formatCurrency(currentBalance, currencyCode)}
+          </span>
+          <p className="text-[11px] text-[var(--text-muted)]">Current Net</p>
+        </div>
       </div>
 
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="w-full h-40 overflow-visible"
-        role="img"
-        aria-label="Net worth trajectory area chart"
-      >
-        <defs>
-          <linearGradient id="netWorthObsidianGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#EF4444" stopOpacity="0.16" />
-            <stop offset="100%" stopColor="#EF4444" stopOpacity="0.0" />
-          </linearGradient>
-        </defs>
-
-        {[0, 0.33, 0.66, 1].map((t) => {
-          const y = padTop + chartH * t;
-          return (
-            <line
-              key={t}
-              x1={padX}
-              y1={y}
-              x2={width - padX}
-              y2={y}
-              stroke="currentColor"
-              strokeDasharray="2 4"
-              strokeWidth="0.75"
-              className="text-zinc-200 dark:text-[#161618]"
+      <div className="w-full h-[180px] min-w-0">
+        <ResponsiveContainer width="100%" height={180}>
+          <AreaChart data={series} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+            <defs>
+              <linearGradient id="kairosFinanceGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity={0.14} />
+                <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="var(--border-subtle)" />
+            <XAxis
+              dataKey="month"
+              tick={{ fill: 'var(--text-muted)', fontSize: 10 }}
+              axisLine={false}
+              tickLine={false}
             />
-          );
-        })}
-
-        <path d={areaPath} fill="url(#netWorthObsidianGrad)" />
-        <polyline
-          points={polylinePoints}
-          fill="none"
-          stroke="#EF4444"
-          strokeWidth="1.5"
-          style={{ filter: 'drop-shadow(0 0 4px rgba(239,68,68,0.28))' }}
-        />
-
-        {hoveredIdx !== null && (
-          <line
-            x1={coords[hoveredIdx].x}
-            y1={padTop}
-            x2={coords[hoveredIdx].x}
-            y2={height - padBottom}
-            stroke="#EF4444"
-            strokeWidth="0.75"
-            strokeDasharray="2 2"
-            strokeOpacity="0.7"
-          />
-        )}
-
-        {coords.map((pt, idx) => (
-          <g key={pt.month}>
-            <circle
-              cx={pt.x}
-              cy={pt.y}
-              r={hoveredIdx === idx ? 4.5 : 2.5}
-              onMouseEnter={() => setHoveredIdx(idx)}
-              onMouseLeave={() => setHoveredIdx(null)}
-              className="fill-white dark:fill-[#000000] stroke-[#EF4444] cursor-pointer transition-all"
-              strokeWidth="1.5"
+            <YAxis
+              width={56}
+              tickFormatter={(v: number) => formatCurrency(v, currencyCode, { compact: true })}
+              tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'var(--font-mono)' }}
+              axisLine={false}
+              tickLine={false}
             />
-            <text
-              x={pt.x}
-              y={pt.y - 10}
-              textAnchor="middle"
-              fontSize="9"
-              className="font-mono fill-zinc-600 dark:fill-[#A1A1AA]"
-            >
-              {formatCurrency(pt.value, currencyCode, { compact: true })}
-            </text>
-            <text
-              x={pt.x}
-              y={height - 6}
-              textAnchor="middle"
-              fontSize="9.5"
-              className="font-mono fill-zinc-500 dark:fill-[#71717A]"
-            >
-              {pt.month}
-            </text>
-          </g>
-        ))}
-      </svg>
+            <RechartsTooltip
+              cursor={{ stroke: 'var(--accent-primary)', strokeWidth: 1, strokeDasharray: '2 2' }}
+              content={({ active, payload }) => {
+                if (!active || !payload?.length) return null;
+                const pt = payload[0].payload as { month: string; value: number };
+                return (
+                  <div className="px-2.5 py-1 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-[11px] tabular-nums">
+                    <span className="text-[var(--text-muted)]">{pt.month} · </span>
+                    <span className="text-[var(--text-primary)] font-semibold">
+                      {formatCurrency(pt.value, currencyCode)}
+                    </span>
+                  </div>
+                );
+              }}
+            />
+            <Area
+              type="monotone"
+              dataKey="value"
+              isAnimationActive={false}
+              stroke="var(--accent-primary)"
+              strokeWidth={1.5}
+              fill="url(#kairosFinanceGrad)"
+              dot={{ r: 2.5, fill: 'var(--bg-surface)', stroke: 'var(--accent-primary)', strokeWidth: 1.5 }}
+              activeDot={{ r: 4, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 };
 
 // ============================================================================
-// 5. 14-DAY EXECUTION MOMENTUM — PRECISION LASER OSCILLOSCOPE
+// 5. 14-DAY EXECUTION MOMENTUM (RECHARTS — 1.5PX SHARP POLYLINE + BARS)
 // ============================================================================
 export const ExecutionMomentumChart: React.FC<{
   habits: HabitItem[];
@@ -734,7 +825,6 @@ export const ExecutionMomentumChart: React.FC<{
   daysCount?: number;
 }> = ({ habits, tasks, daysCount = 14 }) => {
   const todayIso = toLocalIsoDate();
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   const series = useMemo(() => {
     const goodHabits = habits.filter((h) => h.polarity === 'good');
@@ -746,200 +836,111 @@ export const ExecutionMomentumChart: React.FC<{
       const dayTasks = tasks.filter((t) => t.dueDate === iso);
       const tasksDone = dayTasks.filter((t) => t.status === 'done').length;
       const tasksTotal = dayTasks.length;
+      const taskBarPct = tasksTotal === 0 ? 0 : Math.min(35, Math.round((tasksDone / Math.max(1, tasksTotal)) * 28));
       items.push({
         iso,
         label: iso.slice(5),
         habitPct,
         habitDone,
+        habitTotal: goodHabits.length,
         tasksDone,
         tasksTotal,
+        taskBarPct,
       });
     }
     return items;
   }, [habits, tasks, daysCount, todayIso]);
 
-  const width = 580;
-  const height = 152;
-  const padX = 18;
-  const padTop = 16;
-  const padBottom = 22;
-  const chartW = width - padX * 2;
-  const chartH = height - padTop - padBottom;
-
-  const coords = series.map((pt, idx) => ({
-    ...pt,
-    x: padX + (idx / Math.max(1, series.length - 1)) * chartW,
-    y: padTop + chartH - (pt.habitPct / 100) * chartH,
-  }));
-
-  const polylinePoints = coords.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
-  const areaPath = `M ${coords[0].x} ${height - padBottom} ${coords
-    .map((pt) => `L ${pt.x} ${pt.y}`)
-    .join(' ')} L ${coords[coords.length - 1].x} ${height - padBottom} Z`;
-
   const avgHabitPct = Math.round(
     series.reduce((sum, s) => sum + s.habitPct, 0) / Math.max(1, series.length),
   );
-  const activePoint = hoveredIdx !== null ? coords[hoveredIdx] : coords[coords.length - 1];
+  const latest = series[series.length - 1];
 
   return (
-    <div className="space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
+    <div className="space-y-2">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
             14-Day Execution Momentum
           </h3>
-          <p className="text-[11px] font-mono text-zinc-500 dark:text-[#71717A] mt-0.5">
-            Laser oscilloscope · Habit rate &amp; task throughput
+          <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+            Habit adherence curve &amp; daily task throughput
           </p>
         </div>
-        <div className="text-right">
-          <p className="font-mono text-xs font-semibold tabular-nums text-[#EF4444]">
-            {activePoint.label} · {activePoint.habitPct}%
+        <div className="text-right shrink-0">
+          <p className="font-mono text-xs font-semibold tabular-nums text-[var(--accent-primary)]">
+            {latest.label} · {latest.habitPct}%
           </p>
-          <p className="font-mono text-[10px] tabular-nums text-zinc-500 dark:text-[#71717A]">
-            {activePoint.tasksDone}/{activePoint.tasksTotal} tasks · {avgHabitPct}% avg
+          <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+            {latest.tasksDone}/{latest.tasksTotal} tasks · {avgHabitPct}% avg
           </p>
         </div>
       </div>
 
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="w-full h-[142px] overflow-visible select-none"
-        role="img"
-        aria-label="14-day execution momentum oscilloscope"
-        onMouseLeave={() => setHoveredIdx(null)}
-      >
-        <defs>
-          <linearGradient id="laserCrimsonFade" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#EF4444" stopOpacity="0.16" />
-            <stop offset="100%" stopColor="#EF4444" stopOpacity="0.0" />
-          </linearGradient>
-        </defs>
-
-        {[0, 0.5, 1].map((t) => {
-          const y = padTop + chartH * t;
-          return (
-            <line
-              key={t}
-              x1={padX}
-              y1={y}
-              x2={width - padX}
-              y2={y}
-              stroke="currentColor"
-              strokeDasharray="2 4"
-              strokeWidth="0.75"
-              className="text-zinc-200 dark:text-[#141416]"
+      <div className="w-full h-[168px] min-w-0">
+        <ResponsiveContainer width="100%" height={168}>
+          <ComposedChart data={series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="var(--border-subtle)" />
+            <XAxis
+              dataKey="label"
+              interval={2}
+              tick={{ fill: 'var(--text-muted)', fontSize: 9.5, fontFamily: 'var(--font-mono)' }}
+              axisLine={false}
+              tickLine={false}
             />
-          );
-        })}
-
-        {/* Baseline micro task density markers */}
-        {coords.map((pt) => {
-          const barH = Math.min(28, pt.tasksTotal * 6);
-          const doneH = Math.min(barH, pt.tasksDone * 6);
-          return (
-            <g key={`bar_${pt.iso}`}>
-              {barH > 0 && (
-                <rect
-                  x={pt.x - 1.5}
-                  y={height - padBottom - barH}
-                  width="3"
-                  height={barH}
-                  className="fill-zinc-200 dark:fill-[#18181B]"
-                />
-              )}
-              {doneH > 0 && (
-                <rect
-                  x={pt.x - 1.5}
-                  y={height - padBottom - doneH}
-                  width="3"
-                  height={doneH}
-                  className="fill-zinc-500 dark:fill-[#52525B]"
-                />
-              )}
-            </g>
-          );
-        })}
-
-        <path d={areaPath} fill="url(#laserCrimsonFade)" />
-        <polyline
-          points={polylinePoints}
-          fill="none"
-          stroke="#EF4444"
-          strokeWidth="1.5"
-          style={{ filter: 'drop-shadow(0 0 4px rgba(239,68,68,0.35))' }}
-        />
-
-        {/* Vertical Laser Crosshair Scrub Line */}
-        {hoveredIdx !== null && (
-          <g>
-            <line
-              x1={coords[hoveredIdx].x}
-              y1={padTop}
-              x2={coords[hoveredIdx].x}
-              y2={height - padBottom}
-              stroke="#EF4444"
-              strokeWidth="0.75"
-              strokeDasharray="2 2"
-              strokeOpacity="0.8"
+            <YAxis
+              domain={[0, 100]}
+              ticks={[0, 50, 100]}
+              width={32}
+              tickFormatter={(v: number) => `${v}%`}
+              tick={{ fill: 'var(--text-muted)', fontSize: 9.5, fontFamily: 'var(--font-mono)' }}
+              axisLine={false}
+              tickLine={false}
             />
-            <line
-              x1={padX}
-              y1={coords[hoveredIdx].y}
-              x2={width - padX}
-              y2={coords[hoveredIdx].y}
-              stroke="#EF4444"
-              strokeWidth="0.5"
-              strokeDasharray="2 4"
-              strokeOpacity="0.4"
+            <RechartsTooltip
+              cursor={{ stroke: 'var(--accent-primary)', strokeWidth: 1, strokeDasharray: '2 2' }}
+              content={({ active, payload }) => {
+                if (!active || !payload?.length) return null;
+                const pt = payload[0].payload as (typeof series)[number];
+                return (
+                  <div className="px-2.5 py-1 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-[11px] tabular-nums flex items-center gap-2">
+                    <span className="text-[var(--text-muted)]">{pt.label}</span>
+                    <span className="text-[var(--accent-primary)] font-semibold">
+                      {pt.habitPct}% ({pt.habitDone}/{pt.habitTotal}H)
+                    </span>
+                    <span className="text-[var(--domain-agency)]">
+                      {pt.tasksDone}/{pt.tasksTotal}T
+                    </span>
+                  </div>
+                );
+              }}
             />
-          </g>
-        )}
-
-        {coords.map((pt, idx) => {
-          const isHovered = hoveredIdx === idx;
-          return (
-            <g key={pt.iso}>
-              <rect
-                x={pt.x - chartW / Math.max(2, coords.length * 2)}
-                y={padTop}
-                width={chartW / Math.max(1, coords.length - 1)}
-                height={chartH}
-                fill="transparent"
-                onMouseEnter={() => setHoveredIdx(idx)}
-                className="cursor-crosshair"
-              />
-              <circle
-                cx={pt.x}
-                cy={pt.y}
-                r={isHovered ? 4 : 2}
-                className={`pointer-events-none transition-all ${
-                  isHovered ? 'fill-[#EF4444] stroke-[#FAFAFA]' : 'fill-[#000000] stroke-[#EF4444]'
-                }`}
-                strokeWidth="1.25"
-              />
-              {(idx % 3 === 0 || idx === coords.length - 1) && (
-                <text
-                  x={pt.x}
-                  y={height - 6}
-                  textAnchor="middle"
-                  fontSize="9"
-                  className="font-mono fill-zinc-400 dark:fill-[#52525B]"
-                >
-                  {pt.label}
-                </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
+            <Bar
+              dataKey="taskBarPct"
+              isAnimationActive={false}
+              barSize={5}
+              radius={[1, 1, 0, 0]}
+              fill="var(--domain-agency)"
+              fillOpacity={0.55}
+            />
+            <Line
+              type="linear"
+              dataKey="habitPct"
+              isAnimationActive={false}
+              stroke="var(--accent-primary)"
+              strokeWidth={1.5}
+              dot={{ r: 2, fill: 'var(--bg-surface)', stroke: 'var(--accent-primary)', strokeWidth: 1.25 }}
+              activeDot={{ r: 4, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }}
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 };
 
 // ============================================================================
-// 6. 28-DAY CONSISTENCY HEATMAP (MONOCHROME -> CRIMSON SCALE)
+// 6. 28-DAY CONSISTENCY HEATMAP
 // ============================================================================
 export const ConsistencyHeatmap: React.FC<{
   habits: HabitItem[];
@@ -970,18 +971,21 @@ export const ConsistencyHeatmap: React.FC<{
 
   const activeCell = cells.find((c) => c.iso === hoveredIso) ?? cells[cells.length - 1];
 
-  const levelClass = (level: number) => {
+  const levelStyle = (level: number): React.CSSProperties => {
     switch (level) {
       case 1:
-        return 'bg-zinc-200 dark:bg-[#141416] border-zinc-300 dark:border-[#27272A]';
+        return { backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-default)' };
       case 2:
-        return 'bg-zinc-400 dark:bg-[#27272A] border-zinc-500 dark:border-[#3F3F46]';
+        return { backgroundColor: 'var(--accent-primary-soft)', borderColor: 'var(--border-strong)' };
       case 3:
-        return 'bg-zinc-700 dark:bg-[#52525B] border-zinc-800 dark:border-[#71717A]';
+        return {
+          backgroundColor: 'color-mix(in srgb, var(--accent-primary) 55%, var(--bg-surface))',
+          borderColor: 'var(--accent-primary)',
+        };
       case 4:
-        return 'bg-[#EF4444]/90 border-[#EF4444] shadow-[0_0_8px_rgba(239,68,68,0.25)]';
+        return { backgroundColor: 'var(--accent-primary)', borderColor: 'var(--accent-primary)' };
       default:
-        return 'bg-zinc-50 dark:bg-[#050505] border-zinc-200 dark:border-[#141416]';
+        return { backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border-subtle)' };
     }
   };
 
@@ -989,45 +993,53 @@ export const ConsistencyHeatmap: React.FC<{
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
+          <h3 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
             28-Day Discipline Matrix
           </h3>
-          <p className="text-[11px] font-mono text-zinc-500 dark:text-[#71717A] mt-0.5">
+          <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
             Combined habit check-offs &amp; completed tasks
           </p>
         </div>
-        <span className="font-mono text-[10px] tabular-nums text-zinc-600 dark:text-[#A1A1AA]">
-          {activeCell.iso}: {activeCell.habitCount}H · {activeCell.taskDoneCount}T
+        <span className="font-mono text-[11px] tabular-nums px-2 py-0.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] text-[var(--text-primary)]">
+          {activeCell.iso} · {activeCell.habitCount}H · {activeCell.taskDoneCount}T
         </span>
       </div>
 
-      <div className="grid grid-cols-7 gap-1.5 pt-1">
-        {cells.map((cell) => (
-          <button
-            key={cell.iso}
-            type="button"
-            onMouseEnter={() => setHoveredIso(cell.iso)}
-            onFocus={() => setHoveredIso(cell.iso)}
-            aria-label={`${cell.iso}: ${cell.total} completed items`}
-            className={`h-8 rounded-[2px] border transition-colors flex items-center justify-center font-mono text-[10px] tabular-nums ${levelClass(
-              cell.level,
-            )} ${
-              cell.level >= 3
-                ? 'text-white font-semibold'
-                : 'text-zinc-500 dark:text-[#71717A]'
-            }`}
-          >
-            {Number(cell.iso.slice(8))}
-          </button>
-        ))}
+      <div className="grid grid-cols-7 gap-1 pt-1">
+        {cells.map((cell) => {
+          const isActive = cell.iso === hoveredIso;
+          return (
+            <motion.button
+              key={cell.iso}
+              type="button"
+              whileHover={{ scale: 1.04 }}
+              whileTap={{ scale: 0.95 }}
+              transition={SPRING_SNAPPY}
+              onMouseEnter={() => setHoveredIso(cell.iso)}
+              onMouseLeave={() => setHoveredIso(null)}
+              onFocus={() => setHoveredIso(cell.iso)}
+              aria-label={`${cell.iso}: ${cell.total} completed items`}
+              style={levelStyle(cell.level)}
+              className={`h-7 rounded border transition-colors flex items-center justify-center font-mono text-[10px] tabular-nums ${
+                isActive ? 'ring-1 ring-[var(--accent-primary)]' : ''
+              } ${cell.level >= 3 ? 'text-[var(--text-on-accent)] font-semibold' : 'text-[var(--text-muted)]'}`}
+            >
+              {Number(cell.iso.slice(8))}
+            </motion.button>
+          );
+        })}
       </div>
 
-      <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.06em] text-zinc-400 dark:text-[#52525B] pt-1">
-        <span>28D Window</span>
-        <div className="flex items-center gap-1.5">
+      <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] pt-1">
+        <span>Last 28 days</span>
+        <div className="flex items-center gap-1">
           <span>Low</span>
           {[0, 1, 2, 3, 4].map((lvl) => (
-            <span key={lvl} className={`h-2.5 w-2.5 rounded-[1px] border ${levelClass(lvl)}`} />
+            <span
+              key={lvl}
+              style={levelStyle(lvl)}
+              className="h-2.5 w-2.5 rounded-xs border"
+            />
           ))}
           <span>Peak</span>
         </div>
@@ -1037,17 +1049,18 @@ export const ConsistencyHeatmap: React.FC<{
 };
 
 // ============================================================================
-// 7. AGENCY PIPELINE FUNNEL DISTRIBUTION (HAIRLINE MONOCHROME + CRIMSON)
+// 7. AGENCY PIPELINE FUNNEL DISTRIBUTION
 // ============================================================================
 export const AgencyPipelineChart: React.FC<{
   clients: AgencyClient[];
   currencyCode: CurrencyCode;
 }> = ({ clients, currencyCode }) => {
-  const stages: { id: ClientStage; label: string; barClass: string }[] = [
-    { id: 'lead', label: 'LEAD', barClass: 'bg-zinc-400 dark:bg-[#3F3F46]' },
-    { id: 'discovery', label: 'DISCOVERY', barClass: 'bg-zinc-500 dark:bg-[#71717A]' },
-    { id: 'proposal', label: 'PROPOSAL', barClass: 'bg-zinc-700 dark:bg-[#FAFAFA]' },
-    { id: 'active', label: 'ACTIVE RETAINER', barClass: 'bg-[#EF4444]' },
+  const [hoveredStage, setHoveredStage] = useState<ClientStage | null>(null);
+  const stages: { id: ClientStage; label: string; accent: 'crimson' | 'neutral' | 'agency' }[] = [
+    { id: 'lead', label: 'Lead', accent: 'neutral' },
+    { id: 'discovery', label: 'Discovery', accent: 'neutral' },
+    { id: 'proposal', label: 'Proposal', accent: 'crimson' },
+    { id: 'active', label: 'Active Retainer', accent: 'agency' },
   ];
 
   const rows = stages.map((st) => {
@@ -1059,40 +1072,49 @@ export const AgencyPipelineChart: React.FC<{
   const maxTotal = Math.max(1, ...rows.map((r) => r.total));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
-            Pipeline Weighted Distribution
+          <h3 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
+            Pipeline Stage Distribution
           </h3>
-          <p className="text-[11px] font-mono text-zinc-500 dark:text-[#71717A] mt-0.5">
+          <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
             Monthly recurring value across CRM stages
           </p>
         </div>
-        <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-[#71717A]">
-          {clients.length} DEALS
+        <span className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
+          {clients.length} deals
         </span>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {rows.map((row) => {
           const widthPct = row.total === 0 ? 0 : Math.max(4, Math.round((row.total / maxTotal) * 100));
+          const isHovered = hoveredStage === row.id;
           return (
-            <div key={row.id} className="space-y-1">
+            <div
+              key={row.id}
+              onMouseEnter={() => setHoveredStage(row.id)}
+              onMouseLeave={() => setHoveredStage(null)}
+              className={`space-y-1 px-2 py-1 -mx-2 rounded transition-colors ${
+                isHovered ? 'bg-[var(--bg-hover)]' : ''
+              }`}
+            >
               <div className="flex items-center justify-between text-xs">
-                <span className="font-mono text-[10px] tracking-[0.08em] text-zinc-700 dark:text-[#A1A1AA]">
-                  {row.label} ({row.count})
+                <span
+                  className={`font-medium transition-colors ${
+                    isHovered || row.id === 'active'
+                      ? 'text-[var(--text-primary)]'
+                      : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {row.label} <span className="text-[var(--text-muted)]">({row.count})</span>
                 </span>
-                <span className="font-mono font-semibold tabular-nums text-zinc-900 dark:text-[#FAFAFA]">
+                <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
                   {formatCurrency(row.total, currencyCode)}/mo
                 </span>
               </div>
-              <div className="h-1 w-full bg-zinc-100 dark:bg-[#141416] overflow-hidden">
-                <div
-                  className={`h-full transition-all duration-300 ${row.barClass}`}
-                  style={{ width: `${widthPct}%` }}
-                />
-              </div>
+              <MotionProgressBar percent={widthPct} accent={row.accent} heightClass="h-1" />
             </div>
           );
         })}
@@ -1102,7 +1124,7 @@ export const AgencyPipelineChart: React.FC<{
 };
 
 // ============================================================================
-// 8. MINI MONTH CALENDAR (PITCH-BLACK HAIRLINE CELL MATRIX)
+// 8. MINI MONTH CALENDAR (DOMAIN DOTS + SELECTED-DAY PREVIEW + TODAY JUMP)
 // ============================================================================
 export const MiniMonthCalendar: React.FC<{
   tasks: TaskItem[];
@@ -1112,101 +1134,162 @@ export const MiniMonthCalendar: React.FC<{
   const todayIso = toLocalIsoDate();
   const [cursor, setCursor] = useState(() => {
     const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() };
+    return { year: now.getFullYear(), month: now.getMonth(), dir: 1 };
   });
 
   const days = useMemo(() => getMonthDaysIso(cursor.year, cursor.month), [cursor.year, cursor.month]);
   const firstWeekday = new Date(cursor.year, cursor.month, 1).getDay();
   const leadingBlanks = firstWeekday === 0 ? 6 : firstWeekday - 1;
 
-  const taskDates = useMemo(() => {
-    const map = new Map<string, number>();
+  const taskDomainsByDate = useMemo(() => {
+    const map = new Map<string, { count: number; domains: Set<ConstellationDomain> }>();
     for (const t of tasks) {
       if (t.status !== 'done') {
-        map.set(t.dueDate, (map.get(t.dueDate) ?? 0) + 1);
+        const entry = map.get(t.dueDate) ?? { count: 0, domains: new Set() };
+        entry.count += 1;
+        entry.domains.add(t.domain);
+        map.set(t.dueDate, entry);
       }
     }
     return map;
   }, [tasks]);
 
   const monthTitle = new Date(cursor.year, cursor.month, 1).toLocaleString('en-US', {
-    month: 'short',
+    month: 'long',
     year: 'numeric',
   });
+  const monthKey = `${cursor.year}-${cursor.month}`;
+  const selectedCount = taskDomainsByDate.get(selectedDate)?.count ?? 0;
+  const now = new Date();
+  const isCurrentMonthAndDay =
+    cursor.year === now.getFullYear() &&
+    cursor.month === now.getMonth() &&
+    selectedDate === todayIso;
 
   const shiftMonth = (delta: number) => {
     setCursor((prev) => {
       const dt = new Date(prev.year, prev.month + delta, 1);
-      return { year: dt.getFullYear(), month: dt.getMonth() };
+      return { year: dt.getFullYear(), month: dt.getMonth(), dir: delta };
     });
   };
 
+  const jumpToday = () => {
+    const dt = new Date();
+    setCursor({ year: dt.getFullYear(), month: dt.getMonth(), dir: 1 });
+    onSelectDate(todayIso);
+  };
+
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500 dark:text-[#71717A]">
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-display text-xs font-semibold text-[var(--text-primary)]">
           {monthTitle}
         </h3>
         <div className="flex items-center gap-1">
-          <button
+          {!isCurrentMonthAndDay && (
+            <button
+              type="button"
+              onClick={jumpToday}
+              className="px-1.5 py-0.5 rounded text-[10px] font-medium text-[var(--accent-primary)] bg-[var(--accent-primary-soft)] hover:opacity-90 transition-opacity mr-0.5"
+            >
+              Today
+            </button>
+          )}
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.92 }}
             onClick={() => shiftMonth(-1)}
             aria-label="Previous calendar month"
-            className="p-1 rounded-[2px] border border-transparent hover:border-zinc-200 dark:hover:border-[#27272A] text-zinc-500 dark:text-[#71717A]"
+            className="p-1 rounded border border-transparent hover:border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.92 }}
             onClick={() => shiftMonth(1)}
             aria-label="Next calendar month"
-            className="p-1 rounded-[2px] border border-transparent hover:border-zinc-200 dark:hover:border-[#27272A] text-zinc-500 dark:text-[#71717A]"
+            className="p-1 rounded border border-transparent hover:border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
           >
             <ChevronRight className="h-3.5 w-3.5" />
-          </button>
+          </motion.button>
         </div>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center text-[9px] font-mono uppercase text-zinc-400 dark:text-[#52525B]">
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
+      <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[var(--text-muted)]">
+        {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d, i) => (
           <span key={i}>{d}</span>
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center">
-        {Array.from({ length: leadingBlanks }).map((_, i) => (
-          <span key={`b_${i}`} />
-        ))}
-        {days.map((iso) => {
-          const dayNum = Number(iso.slice(8));
-          const isToday = iso === todayIso;
-          const isSelected = iso === selectedDate;
-          const count = taskDates.get(iso) ?? 0;
-          return (
-            <button
-              key={iso}
-              type="button"
-              onClick={() => onSelectDate(iso)}
-              aria-label={`Select ${iso}`}
-              className={`relative h-7 rounded-[2px] text-[11px] font-mono tabular-nums transition-colors flex flex-col items-center justify-center ${
-                isSelected
-                  ? 'border border-[#EF4444] bg-[#EF4444]/10 text-zinc-950 dark:text-[#FAFAFA] font-semibold'
-                  : isToday
-                    ? 'border border-zinc-400 dark:border-[#3F3F46] text-zinc-900 dark:text-[#FAFAFA] font-semibold'
-                    : 'text-zinc-600 dark:text-[#A1A1AA] hover:bg-zinc-100 dark:hover:bg-[#09090B]'
-              }`}
-            >
-              <span>{dayNum}</span>
-              {count > 0 && (
-                <span
-                  className={`h-1 w-1 rounded-full ${
-                    isSelected ? 'bg-[#EF4444]' : 'bg-zinc-400 dark:bg-[#71717A]'
+      <div className="overflow-hidden">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={monthKey}
+            initial={{ opacity: 0, x: cursor.dir * 10 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: cursor.dir * -10 }}
+            transition={{ duration: 0.14, ease: EASE_SETTLE }}
+            className="grid grid-cols-7 gap-0.5 text-center"
+          >
+            {Array.from({ length: leadingBlanks }).map((_, i) => (
+              <span key={`b_${i}`} />
+            ))}
+            {days.map((iso) => {
+              const dayNum = Number(iso.slice(8));
+              const isToday = iso === todayIso;
+              const isSelected = iso === selectedDate;
+              const info = taskDomainsByDate.get(iso);
+              const domainList = info ? Array.from(info.domains).slice(0, 3) : [];
+              return (
+                <motion.button
+                  key={iso}
+                  type="button"
+                  whileTap={{ scale: 0.93 }}
+                  onClick={() => onSelectDate(iso)}
+                  aria-label={`Select ${iso}`}
+                  className={`relative h-7 rounded text-[11px] font-mono tabular-nums transition-colors flex flex-col items-center justify-center ${
+                    isSelected
+                      ? 'text-[var(--text-primary)] font-semibold'
+                      : isToday
+                        ? 'border border-[var(--border-strong)] text-[var(--text-primary)] font-semibold'
+                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                   }`}
-                />
-              )}
-            </button>
-          );
-        })}
+                >
+                  {isSelected && (
+                    <motion.span
+                      layoutId="calendar-selected-day"
+                      transition={SPRING_SNAPPY}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]"
+                    />
+                  )}
+                  <span className="relative z-10 leading-none">{dayNum}</span>
+                  {domainList.length > 0 && (
+                    <span className="relative z-10 flex items-center gap-0.5 mt-0.5">
+                      {domainList.map((dom) => (
+                        <span
+                          key={dom}
+                          className="h-1 w-1 rounded-full"
+                          style={{ backgroundColor: domainColorVar(dom) }}
+                        />
+                      ))}
+                    </span>
+                  )}
+                </motion.button>
+              );
+            })}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+        <span className="font-mono">{selectedDate}</span>
+        <span>
+          {selectedCount === 0
+            ? 'No open tasks'
+            : `${selectedCount} open ${selectedCount === 1 ? 'task' : 'tasks'}`}
+        </span>
       </div>
     </div>
   );

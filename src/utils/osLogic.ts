@@ -4,12 +4,35 @@ import {
   FinanceEntry,
   GpaScale,
   HabitItem,
+  OptionalModuleId,
   ProjectOrGoal,
   StudentCourse,
   TaskItem,
   VaultEntry,
   WorkspaceData,
 } from '../types/os';
+
+export const OPTIONAL_MODULE_IDS: OptionalModuleId[] = ['academics', 'agency', 'finance'];
+export const DEFAULT_ENABLED_MODULES: OptionalModuleId[] = ['academics', 'agency', 'finance'];
+
+export function normalizeEnabledModules(raw?: unknown): OptionalModuleId[] {
+  if (!Array.isArray(raw)) return [...DEFAULT_ENABLED_MODULES];
+  const valid = new Set<OptionalModuleId>();
+  for (const item of raw) {
+    if (item === 'academics' || item === 'agency' || item === 'finance') {
+      valid.add(item);
+    }
+  }
+  return OPTIONAL_MODULE_IDS.filter((id) => valid.has(id));
+}
+
+export function isModuleEnabled(
+  enabledModules: OptionalModuleId[] | undefined,
+  moduleId: OptionalModuleId,
+): boolean {
+  if (!enabledModules) return true;
+  return enabledModules.includes(moduleId);
+}
 
 export interface CurrencyMeta {
   code: CurrencyCode;
@@ -427,6 +450,7 @@ export function createBlankWorkspaceData(options?: {
   theme?: 'dark' | 'light';
   currencyCode?: CurrencyCode;
   gpaScale?: GpaScale;
+  enabledModules?: OptionalModuleId[];
 }): WorkspaceData {
   return {
     displayName: sanitizeText(options?.displayName || 'Workspace Owner', 120) || 'Workspace Owner',
@@ -435,6 +459,7 @@ export function createBlankWorkspaceData(options?: {
     gpaScale: options?.gpaScale ?? '4.0',
     studyStreak: 0,
     weeklyResetDoneIds: [],
+    enabledModules: normalizeEnabledModules(options?.enabledModules),
     tasks: [],
     habits: [],
     projects: [],
@@ -478,6 +503,7 @@ export function validateImportedWorkspace(raw: unknown): WorkspaceData | null {
           .filter((id): id is string => typeof id === 'string')
           .slice(0, SCHEMA_LIMITS.weeklyResetMax)
       : [],
+    enabledModules: normalizeEnabledModules(candidate.enabledModules),
     tasks: candidate.tasks as TaskItem[],
     habits: candidate.habits as HabitItem[],
     projects: candidate.projects as ProjectOrGoal[],
@@ -545,6 +571,7 @@ function deterministicHash(str: string): number {
 export function buildConstellationGraph(
   projects: ProjectOrGoal[],
   tasks: TaskItem[],
+  enabledModules?: OptionalModuleId[],
 ): ConstellationGraph {
   const width = 360;
   const height = 220;
@@ -555,28 +582,34 @@ export function buildConstellationGraph(
     agency: { label: 'AGENCY', x: 284, y: 146 },
   };
 
-  const anchors: ConstellationAnchor[] = (['life', 'student', 'agency'] as ConstellationDomain[]).map(
+  const activeDomains: ConstellationDomain[] = (['life', 'student', 'agency'] as ConstellationDomain[]).filter(
     (domain) => {
-      const domProjects = projects.filter((p) => p.domain === domain);
-      const openTasks = tasks.filter((t) => t.domain === domain && t.status !== 'done').length;
-      return {
-        domain,
-        label: anchorCoords[domain].label,
-        x: anchorCoords[domain].x,
-        y: anchorCoords[domain].y,
-        openTasks,
-        projectCount: domProjects.filter((p) => p.kind === 'project').length,
-        goalCount: domProjects.filter((p) => p.kind === 'goal' || p.kind === 'milestone').length,
-      };
+      if (domain === 'student') return isModuleEnabled(enabledModules, 'academics');
+      if (domain === 'agency') return isModuleEnabled(enabledModules, 'agency');
+      return true;
     },
   );
+
+  const anchors: ConstellationAnchor[] = activeDomains.map((domain) => {
+    const domProjects = projects.filter((p) => p.domain === domain);
+    const openTasks = tasks.filter((t) => t.domain === domain && t.status !== 'done').length;
+    return {
+      domain,
+      label: anchorCoords[domain].label,
+      x: anchorCoords[domain].x,
+      y: anchorCoords[domain].y,
+      openTasks,
+      projectCount: domProjects.filter((p) => p.kind === 'project').length,
+      goalCount: domProjects.filter((p) => p.kind === 'goal' || p.kind === 'milestone').length,
+    };
+  });
 
   const nodes: ConstellationNode[] = [];
   const edges: ConstellationEdge[] = [];
   const projectPositions = new Map<string, { x: number; y: number }>();
 
   // Plot Projects and Goals around their domain anchor
-  (['life', 'student', 'agency'] as ConstellationDomain[]).forEach((domain) => {
+  activeDomains.forEach((domain) => {
     const anchor = anchorCoords[domain];
     const domItems = projects.filter((p) => p.domain === domain).slice(0, 10);
     domItems.forEach((proj, idx) => {
@@ -612,7 +645,7 @@ export function buildConstellationGraph(
   });
 
   // Plot Tasks linked to projects or directly orbiting domain anchors
-  (['life', 'student', 'agency'] as ConstellationDomain[]).forEach((domain) => {
+  activeDomains.forEach((domain) => {
     const anchor = anchorCoords[domain];
     const domTasks = tasks.filter((t) => t.domain === domain).slice(0, 14);
     domTasks.forEach((task, idx) => {
@@ -646,33 +679,21 @@ export function buildConstellationGraph(
     });
   });
 
-  // Connect the three domain anchors faintly in a central triad
-  edges.push(
-    {
-      id: 'triad-life-student',
-      x1: anchorCoords.life.x,
-      y1: anchorCoords.life.y,
-      x2: anchorCoords.student.x,
-      y2: anchorCoords.student.y,
-      domain: 'life',
-    },
-    {
-      id: 'triad-student-agency',
-      x1: anchorCoords.student.x,
-      y1: anchorCoords.student.y,
-      x2: anchorCoords.agency.x,
-      y2: anchorCoords.agency.y,
-      domain: 'student',
-    },
-    {
-      id: 'triad-agency-life',
-      x1: anchorCoords.agency.x,
-      y1: anchorCoords.agency.y,
-      x2: anchorCoords.life.x,
-      y2: anchorCoords.life.y,
-      domain: 'agency',
-    },
-  );
+  // Connect active domain anchors faintly
+  for (let i = 0; i < activeDomains.length; i += 1) {
+    for (let j = i + 1; j < activeDomains.length; j += 1) {
+      const a = activeDomains[i];
+      const b = activeDomains[j];
+      edges.push({
+        id: `triad-${a}-${b}`,
+        x1: anchorCoords[a].x,
+        y1: anchorCoords[a].y,
+        x2: anchorCoords[b].x,
+        y2: anchorCoords[b].y,
+        domain: a,
+      });
+    }
+  }
 
   return { width, height, anchors, nodes, edges };
 }

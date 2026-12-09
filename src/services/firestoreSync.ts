@@ -24,7 +24,7 @@ import {
   VaultEntry,
   WorkspaceData,
 } from '../types/os';
-import { clampNumber, sanitizeMultilineText, sanitizeText, SCHEMA_LIMITS } from '../utils/osLogic';
+import { clampNumber, normalizeEnabledModules, sanitizeMultilineText, sanitizeText, SCHEMA_LIMITS } from '../utils/osLogic';
 
 export enum OperationType {
   CREATE = 'create',
@@ -228,6 +228,7 @@ export async function loadOrInitializeUserWorkspace(
         gpaScale: localFallback.gpaScale,
         studyStreak: clampNumber(localFallback.studyStreak, 0, 5000),
         weeklyResetDoneIds: localFallback.weeklyResetDoneIds.slice(0, SCHEMA_LIMITS.weeklyResetMax),
+        enabledModules: normalizeEnabledModules(localFallback.enabledModules),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -369,6 +370,7 @@ export async function loadOrInitializeUserWorkspace(
     weeklyResetDoneIds: Array.isArray(profileData?.weeklyResetDoneIds)
       ? (profileData?.weeklyResetDoneIds as string[])
       : [],
+    enabledModules: normalizeEnabledModules(profileData?.enabledModules ?? localFallback.enabledModules),
     tasks,
     habits,
     projects,
@@ -381,7 +383,12 @@ export async function loadOrInitializeUserWorkspace(
 
 export async function syncProfilePatch(
   uid: string,
-  patch: Partial<Pick<WorkspaceData, 'displayName' | 'theme' | 'currencyCode' | 'gpaScale' | 'studyStreak' | 'weeklyResetDoneIds'>>,
+  patch: Partial<
+    Pick<
+      WorkspaceData,
+      'displayName' | 'theme' | 'currencyCode' | 'gpaScale' | 'studyStreak' | 'weeklyResetDoneIds' | 'enabledModules'
+    >
+  >,
 ): Promise<void> {
   const path = `users/${uid}`;
   try {
@@ -393,6 +400,9 @@ export async function syncProfilePatch(
     if (patch.studyStreak !== undefined) cleanPatch.studyStreak = clampNumber(patch.studyStreak, 0, 5000);
     if (patch.weeklyResetDoneIds !== undefined) {
       cleanPatch.weeklyResetDoneIds = patch.weeklyResetDoneIds.slice(0, SCHEMA_LIMITS.weeklyResetMax);
+    }
+    if (patch.enabledModules !== undefined) {
+      cleanPatch.enabledModules = normalizeEnabledModules(patch.enabledModules);
     }
     await updateDoc(doc(db, 'users', uid), cleanPatch);
   } catch (error) {
@@ -567,6 +577,7 @@ export async function replaceWorkspaceRemote(uid: string, nextData: WorkspaceDat
       gpaScale: nextData.gpaScale,
       studyStreak: clampNumber(nextData.studyStreak, 0, 5000),
       weeklyResetDoneIds: nextData.weeklyResetDoneIds.slice(0, SCHEMA_LIMITS.weeklyResetMax),
+      enabledModules: normalizeEnabledModules(nextData.enabledModules),
       updatedAt: serverTimestamp(),
     });
 

@@ -1,11 +1,199 @@
 @import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* ============================================================================
+   KAIROS — SEMANTIC DESIGN TOKEN SYSTEM (4-THEME ARCHITECTURE)
+   Themes: Blackout (dark), Knightfall (dark), Porcelain (light), Graphite (dark)
+   ============================================================================ */
+
+:root,
+html[data-theme="porcelain"] {
+  color-scheme: light;
+  --bg-canvas: #f6f5f1;
+  --bg-surface: #ffffff;
+  --bg-elevated: #fbfaf7;
+  --bg-floating: rgba(255, 255, 255, 0.96);
+  --bg-sunken: #eeece5;
+  --bg-hover: rgba(24, 24, 27, 0.04);
+  --bg-backdrop: rgba(15, 23, 42, 0.36);
+
+  --border-subtle: #e4e0d6;
+  --border-default: #d4cfc3;
+  --border-strong: #b9b2a2;
+
+  --text-primary: #141417;
+  --text-secondary: #52525b;
+  --text-muted: #76757e;
+  --text-on-accent: #ffffff;
+
+  --accent-primary: #be123c;
+  --accent-primary-hover: #9f1239;
+  --accent-primary-soft: rgba(190, 18, 60, 0.1);
+  --accent-secondary: #3f3f46;
+
+  --semantic-success: #15803d;
+  --semantic-success-soft: rgba(21, 128, 61, 0.11);
+  --semantic-warning: #b45309;
+  --semantic-warning-soft: rgba(180, 83, 9, 0.11);
+  --semantic-danger: #dc2626;
+  --semantic-danger-soft: rgba(220, 38, 38, 0.11);
+  --semantic-info: #0369a1;
+  --semantic-info-soft: rgba(3, 105, 161, 0.1);
+
+  --domain-life: #be123c;
+  --domain-student: #0284c7;
+  --domain-agency: #059669;
+  --domain-finance: #d97706;
+
+  --shadow-surface: none;
+  --shadow-floating: 0 8px 24px -8px rgba(17, 18, 22, 0.12), 0 1px 2px rgba(17, 18, 22, 0.06);
+  --shadow-popover: 0 18px 44px -12px rgba(17, 18, 22, 0.18), 0 2px 6px rgba(17, 18, 22, 0.06);
+  --scrollbar-thumb: #d1ccc0;
+  --scrollbar-thumb-hover: #b4ad9e;
+}
+
+html[data-theme="blackout"] {
+  color-scheme: dark;
+  --bg-canvas: #000000;
+  --bg-surface: #060608;
+  --bg-elevated: #0d0d10;
+  --bg-floating: rgba(8, 8, 10, 0.96);
+  --bg-sunken: #030304;
+  --bg-hover: rgba(255, 255, 255, 0.045);
+  --bg-backdrop: rgba(0, 0, 0, 0.8);
+
+  --border-subtle: #18181c;
+  --border-default: #26262c;
+  --border-strong: #383842;
+
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --text-on-accent: #ffffff;
+
+  --accent-primary: #dc2626;
+  --accent-primary-hover: #b91c1c;
+  --accent-primary-soft: rgba(220, 38, 38, 0.14);
+  --accent-secondary: #e4e4e7;
+
+  --semantic-success: #10b981;
+  --semantic-success-soft: rgba(16, 185, 129, 0.14);
+  --semantic-warning: #f59e0b;
+  --semantic-warning-soft: rgba(245, 158, 11, 0.14);
+  --semantic-danger: #ef4444;
+  --semantic-danger-soft: rgba(239, 68, 68, 0.14);
+  --semantic-info: #38bdf8;
+  --semantic-info-soft: rgba(56, 189, 248, 0.14);
+
+  --domain-life: #dc2626;
+  --domain-student: #38bdf8;
+  --domain-agency: #10b981;
+  --domain-finance: #f59e0b;
+
+  --shadow-surface: none;
+  --shadow-floating: 0 12px 32px -10px rgba(0, 0, 0, 0.85);
+  --shadow-popover: 0 24px 56px -12px rgba(0, 0, 0, 0.92);
+  --scrollbar-thumb: #222227;
+  --scrollbar-thumb-hover: #35353d;
+}
+
+html[data-theme="knightfall"],
+html.dark:not([data-theme="graphite"]):not([data-theme="blackout"]) {
+  color-scheme: dark;
+  --bg-canvas: #0a0a0b;
+  --bg-surface: #0c0c0e;
+  --bg-elevated: #131317;
+  --bg-floating: rgba(14, 14, 16, 0.96);
+  --bg-sunken: #0e0e10;
+  --bg-hover: rgba(255, 255, 255, 0.045);
+  --bg-backdrop: rgba(0, 0, 0, 0.74);
+
+  --border-subtle: #1f1f23;
+  --border-default: #292930;
+  --border-strong: #3c3c46;
+
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --text-on-accent: #ffffff;
+
+  --accent-primary: #e11d48;
+  --accent-primary-hover: #be123c;
+  --accent-primary-soft: rgba(225, 29, 72, 0.14);
+  --accent-secondary: #d4d4d8;
+
+  --semantic-success: #10b981;
+  --semantic-success-soft: rgba(16, 185, 129, 0.14);
+  --semantic-warning: #f59e0b;
+  --semantic-warning-soft: rgba(245, 158, 11, 0.14);
+  --semantic-danger: #ef4444;
+  --semantic-danger-soft: rgba(239, 68, 68, 0.14);
+  --semantic-info: #38bdf8;
+  --semantic-info-soft: rgba(56, 189, 248, 0.14);
+
+  --domain-life: #e11d48;
+  --domain-student: #38bdf8;
+  --domain-agency: #10b981;
+  --domain-finance: #f59e0b;
+
+  --shadow-surface: none;
+  --shadow-floating: 0 12px 32px -10px rgba(0, 0, 0, 0.72);
+  --shadow-popover: 0 24px 56px -12px rgba(0, 0, 0, 0.85);
+  --scrollbar-thumb: #24242b;
+  --scrollbar-thumb-hover: #363640;
+}
+
+html[data-theme="graphite"] {
+  color-scheme: dark;
+  --bg-canvas: #0d1017;
+  --bg-surface: #111620;
+  --bg-elevated: #18202e;
+  --bg-floating: rgba(17, 22, 32, 0.96);
+  --bg-sunken: #0a0d13;
+  --bg-hover: rgba(148, 163, 184, 0.08);
+  --bg-backdrop: rgba(6, 9, 15, 0.74);
+
+  --border-subtle: #1e2736;
+  --border-default: #2b364a;
+  --border-strong: #3d4c66;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --text-on-accent: #ffffff;
+
+  --accent-primary: #3b82f6;
+  --accent-primary-hover: #2563eb;
+  --accent-primary-soft: rgba(59, 130, 246, 0.15);
+  --accent-secondary: #2dd4bf;
+
+  --semantic-success: #10b981;
+  --semantic-success-soft: rgba(16, 185, 129, 0.15);
+  --semantic-warning: #f59e0b;
+  --semantic-warning-soft: rgba(245, 158, 11, 0.15);
+  --semantic-danger: #f87171;
+  --semantic-danger-soft: rgba(248, 113, 113, 0.15);
+  --semantic-info: #38bdf8;
+  --semantic-info-soft: rgba(56, 189, 248, 0.15);
+
+  --domain-life: #818cf8;
+  --domain-student: #38bdf8;
+  --domain-agency: #34d399;
+  --domain-finance: #fbbf24;
+
+  --shadow-surface: none;
+  --shadow-floating: 0 12px 32px -10px rgba(3, 6, 12, 0.68);
+  --shadow-popover: 0 24px 56px -12px rgba(3, 6, 12, 0.82);
+  --scrollbar-thumb: #273144;
+  --scrollbar-thumb-hover: #3b4963;
 }
 
 @layer base {
@@ -13,41 +201,158 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
   }
 
   body {
-    background-color: #ffffff;
-    color: #09090b;
-    transition: background-color 140ms ease, color 140ms ease;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 160ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  html.dark body {
-    background-color: #000000;
-    color: #fafafa;
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
   }
 
   ::selection {
-    background-color: rgba(239, 68, 68, 0.25);
-    color: #ffffff;
+    background-color: var(--accent-primary-soft);
+    color: var(--text-primary);
   }
 
-  html.dark ::-webkit-scrollbar {
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [role="slider"]:focus-visible,
+  [role="tab"]:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
-  html.dark ::-webkit-scrollbar-track {
-    background: #000000;
+  ::-webkit-scrollbar-track {
+    background: transparent;
   }
-  html.dark ::-webkit-scrollbar-thumb {
-    background: #1f1f23;
-    border-radius: 2px;
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
   }
-  html.dark ::-webkit-scrollbar-thumb:hover {
-    background: #27272a;
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.ui-section-label {
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.surface-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+}
+
+.surface-floating {
+  background-color: var(--bg-floating);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-floating);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.ui-input {
+  background-color: var(--bg-sunken);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  border-radius: 0.375rem;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ui-input::placeholder {
+  color: var(--text-muted);
+}
+
+.ui-input:focus {
+  border-color: var(--accent-primary);
+  background-color: var(--bg-surface);
+  outline: none;
+}
+
+/* React Flow structural overrides */
+.react-flow__node {
+  border: none;
+  background: transparent;
+  padding: 0;
+}
+
+.react-flow__controls {
+  box-shadow: none !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 4px !important;
+  overflow: hidden;
+}
+
+.react-flow__controls-button {
+  background-color: var(--bg-surface) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  fill: var(--text-secondary) !important;
+  color: var(--text-secondary) !important;
+  width: 22px !important;
+  height: 22px !important;
+}
+
+.react-flow__controls-button:hover {
+  background-color: var(--bg-elevated) !important;
+  fill: var(--text-primary) !important;
+}
+
+.react-flow__attribution {
+  display: none !important;
+}
+
+@keyframes conduitFlow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-conduit-flow {
+  animation: conduitFlow 2.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-conduit-flow {
+    animation: none;
+  }
 }

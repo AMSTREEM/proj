@@ -1,25 +1,32 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Check, RotateCcw } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowUpRight, Compass, RotateCcw } from 'lucide-react';
 import { LIFE_AREAS, WEEKLY_RESET_STEPS } from '../data/seedData';
-import { CurrencyCode, WorkspaceData, WorkspaceView } from '../types/os';
+import { CurrencyCode, OptionalModuleId, WorkspaceData, WorkspaceView } from '../types/os';
 import {
   calculateFinanceSummary,
   calculateHabitStats,
   calculateProjectProgress,
+  DEFAULT_ENABLED_MODULES,
   formatCurrency,
   getMonthDaysIso,
+  isModuleEnabled,
   toLocalIsoDate,
 } from '../utils/osLogic';
+import { EASE_SETTLE, SPRING_SNAPPY } from '../utils/motionConfig';
+import { MotionProgressBar, SegmentedControl } from './MotionPrimitives';
 import {
   ConsistencyHeatmap,
   ExecutionMomentumChart,
   RadarPoint,
   WheelOfLifeRadar,
 } from './VisualCharts';
+import { ActionButton, SectionHeader, Surface } from './DesignSystem';
 
 interface WeeklyResetViewProps {
   data: WorkspaceData;
   currencyCode: CurrencyCode;
+  enabledModules?: OptionalModuleId[];
   onToggleResetStep: (stepId: string) => void;
   onClearResetSteps: () => void;
   onNavigate: (view: WorkspaceView) => void;
@@ -33,11 +40,13 @@ interface WeeklyReflectionState {
   nextWeekFocus: string;
 }
 
-const REFLECTION_STORAGE_KEY = 'arcos_2027_weekly_reflection_v1';
+const REFLECTION_STORAGE_KEY = 'kairos_weekly_reflection_v1';
+const LEGACY_REFLECTION_STORAGE_KEY = 'arcos_2027_weekly_reflection_v1';
 
 export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
   data,
   currencyCode,
+  enabledModules = DEFAULT_ENABLED_MODULES,
   onToggleResetStep,
   onClearResetSteps,
   onNavigate,
@@ -50,10 +59,14 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
     [now.getFullYear(), now.getMonth()],
   );
 
+  const financeEnabled = isModuleEnabled(enabledModules, 'finance');
+
   const [activeNode, setActiveNode] = useState<SystemNode>('gtd');
   const [reflection, setReflection] = useState<WeeklyReflectionState>(() => {
     try {
-      const raw = window.localStorage.getItem(REFLECTION_STORAGE_KEY);
+      const raw =
+        window.localStorage.getItem(REFLECTION_STORAGE_KEY) ??
+        window.localStorage.getItem(LEGACY_REFLECTION_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as WeeklyReflectionState;
         return {
@@ -146,8 +159,8 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
     },
     wol: {
       title: 'WoL · Wheel of Life Equilibrium',
-      role: 'Balance & Telemetry',
-      summary: `Monitors whether Academics, Agency growth, Finance, and Health habits (${habitStats.overallPercent}% monthly consistency) stay aligned without burnout.`,
+      role: 'Balance & Discipline',
+      summary: `Monitors whether active goals, personal routines, and habits (${habitStats.overallPercent}% monthly consistency) stay aligned without burnout.`,
       ctaLabel: 'Open Habit Matrix',
       target: 'habits',
     },
@@ -155,147 +168,140 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
 
   const activeNodeInfo = nodeDetail[activeNode];
 
+  const nodeCoords: Record<SystemNode, { cx: number; cy: number }> = {
+    gtd: { cx: 118, cy: 90 },
+    para: { cx: 202, cy: 90 },
+    wol: { cx: 160, cy: 154 },
+  };
+  const activeCoord = nodeCoords[activeNode];
+
   return (
-    <div className="border border-zinc-200 dark:border-[#141416] bg-white dark:bg-[#000000]">
-      {/* Review Studio Top KPI Strip */}
+    <div className="space-y-4">
+      {/* Flush 1px Hairline Review Summary KPIs */}
       <section
         aria-label="Review Summary Metrics"
-        className="border-b border-zinc-200 dark:border-[#141416] grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-zinc-200 dark:divide-[#141416]"
+        className={`grid ${
+          financeEnabled ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3'
+        } border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)] overflow-hidden`}
       >
-        <div className="p-4 sm:p-5">
-          <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-            Sunday Audit
-          </p>
-          <p className="font-mono text-xl sm:text-2xl font-semibold tabular-nums text-zinc-950 dark:text-[#FAFAFA] mt-1">
+        <div className="px-4 py-3">
+          <p className="ui-section-label">Sunday Audit</p>
+          <p className="font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)] mt-1">
             {pct}%
           </p>
         </div>
-        <div className="p-4 sm:p-5">
-          <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-            Monthly Habit Rate
-          </p>
-          <p className="font-mono text-xl sm:text-2xl font-semibold tabular-nums text-zinc-950 dark:text-[#FAFAFA] mt-1">
+        <div className="px-4 py-3">
+          <p className="ui-section-label">Monthly Habit Rate</p>
+          <p className="font-mono text-xl font-semibold tabular-nums text-[var(--domain-life)] mt-1">
             {habitStats.overallPercent}%
           </p>
         </div>
-        <div className="p-4 sm:p-5">
-          <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-            Monthly Net Cashflow
-          </p>
-          <p
-            className={`font-mono text-xl sm:text-2xl font-semibold tabular-nums mt-1 ${
-              financeSummary.monthlyNet >= 0
-                ? 'text-zinc-950 dark:text-[#FAFAFA]'
-                : 'text-[#EF4444]'
-            }`}
-          >
-            {formatCurrency(financeSummary.monthlyNet, currencyCode, { signed: true })}
-          </p>
-        </div>
-        <div className="p-4 sm:p-5">
-          <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-            Avg Roadmap Progress
-          </p>
-          <p className="font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#EF4444] mt-1">
+        {financeEnabled && (
+          <div className="px-4 py-3">
+            <p className="ui-section-label">Monthly Net Cashflow</p>
+            <p
+              className={`font-mono text-xl font-semibold tabular-nums mt-1 ${
+                financeSummary.monthlyNet >= 0
+                  ? 'text-[var(--semantic-success)]'
+                  : 'text-[var(--accent-primary)]'
+              }`}
+            >
+              {formatCurrency(financeSummary.monthlyNet, currencyCode, { signed: true })}
+            </p>
+          </div>
+        )}
+        <div className="px-4 py-3">
+          <p className="ui-section-label">Avg Roadmap Progress</p>
+          <p className="font-mono text-xl font-semibold tabular-nums text-[var(--accent-primary)] mt-1">
             {avgGoalProgress}%
           </p>
         </div>
       </section>
 
-      {/* Row 1: Interactive Second Brain Architecture Diagram + Wheel of Life Domain Radar */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 border-b border-zinc-200 dark:border-[#141416] divide-y lg:divide-y-0 lg:divide-x divide-zinc-200 dark:divide-[#141416]">
-        <section className="lg:col-span-6 p-4 sm:p-5 flex flex-col justify-between gap-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-                Interactive System Diagram
-              </p>
-              <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA] mt-0.5">
-                GTD + PARA + Wheel of Life
-              </h2>
-            </div>
-            <div className="flex items-center border border-zinc-200 dark:border-[#1F1F23] rounded-[2px] bg-zinc-50 dark:bg-[#050505] divide-x divide-zinc-200 dark:divide-[#1F1F23]">
-              {(['gtd', 'para', 'wol'] as SystemNode[]).map((node) => (
-                <button
-                  key={node}
-                  type="button"
-                  onClick={() => setActiveNode(node)}
-                  className={`px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.05em] transition-colors whitespace-nowrap ${
-                    activeNode === node
-                      ? 'bg-zinc-900 text-white dark:bg-[#09090B] dark:text-[#EF4444] font-semibold'
-                      : 'text-zinc-500 hover:text-zinc-900 dark:text-[#71717A] dark:hover:text-[#FAFAFA]'
-                  }`}
-                >
-                  {node === 'gtd' ? 'GTD' : node === 'para' ? 'PARA' : 'WoL'}
-                </button>
-              ))}
-            </div>
-          </div>
+      {/* Row 1: Flush Structural Split — Architecture Diagram + Wheel of Life Radar */}
+      <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
+        <div className="lg:col-span-6 p-4 flex flex-col justify-between gap-3.5">
+          <SectionHeader
+            title="GTD + PARA + Wheel of Life"
+            subtitle="Interactive second-brain architecture connecting capture, memory, and balance"
+            icon={<Compass className="h-4 w-4 text-[var(--accent-primary)]" />}
+            rightSlot={
+              <SegmentedControl<SystemNode>
+                layoutId="reset-system-node"
+                ariaLabel="Select second brain methodology node"
+                value={activeNode}
+                onChange={setActiveNode}
+                options={[
+                  { id: 'gtd', label: 'GTD' },
+                  { id: 'para', label: 'PARA' },
+                  { id: 'wol', label: 'WoL' },
+                ]}
+              />
+            }
+          />
 
-          <div className="flex justify-center py-1">
+          <div className="flex justify-center py-2 rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)]">
             <svg
               viewBox="0 0 320 235"
               className="w-full max-w-[280px]"
               aria-label="Interactive GTD, PARA, and Wheel of Life synergy diagram"
             >
+              <motion.circle
+                initial={false}
+                animate={{ cx: activeCoord.cx, cy: activeCoord.cy }}
+                transition={{ duration: 0.25, ease: EASE_SETTLE }}
+                r="74"
+                fill="none"
+                stroke="var(--accent-primary)"
+                strokeWidth="1"
+                strokeDasharray="3 4"
+                opacity="0.55"
+                className="pointer-events-none"
+              />
+
               <circle
                 cx="118"
                 cy="90"
                 r="70"
                 onClick={() => setActiveNode('gtd')}
-                fill="currentColor"
-                fillOpacity={activeNode === 'gtd' ? '0.07' : '0'}
-                stroke="currentColor"
-                strokeWidth={activeNode === 'gtd' ? '1.5' : '0.85'}
-                className={`cursor-pointer transition-all ${
-                  activeNode === 'gtd'
-                    ? 'text-[#EF4444]'
-                    : 'text-zinc-300 dark:text-[#27272A] hover:text-zinc-500'
-                }`}
+                fill={activeNode === 'gtd' ? 'var(--accent-primary)' : 'transparent'}
+                fillOpacity={activeNode === 'gtd' ? '0.1' : '0'}
+                stroke={activeNode === 'gtd' ? 'var(--accent-primary)' : 'var(--border-default)'}
+                strokeWidth={activeNode === 'gtd' ? '1.5' : '1'}
+                className="cursor-pointer transition-all duration-200"
               />
               <circle
                 cx="202"
                 cy="90"
                 r="70"
                 onClick={() => setActiveNode('para')}
-                fill="currentColor"
-                fillOpacity={activeNode === 'para' ? '0.07' : '0'}
-                stroke="currentColor"
-                strokeWidth={activeNode === 'para' ? '1.5' : '0.85'}
-                className={`cursor-pointer transition-all ${
-                  activeNode === 'para'
-                    ? 'text-[#EF4444]'
-                    : 'text-zinc-300 dark:text-[#27272A] hover:text-zinc-500'
-                }`}
+                fill={activeNode === 'para' ? 'var(--accent-primary)' : 'transparent'}
+                fillOpacity={activeNode === 'para' ? '0.1' : '0'}
+                stroke={activeNode === 'para' ? 'var(--accent-primary)' : 'var(--border-default)'}
+                strokeWidth={activeNode === 'para' ? '1.5' : '1'}
+                className="cursor-pointer transition-all duration-200"
               />
               <circle
                 cx="160"
                 cy="154"
                 r="70"
                 onClick={() => setActiveNode('wol')}
-                fill="currentColor"
-                fillOpacity={activeNode === 'wol' ? '0.07' : '0'}
-                stroke="currentColor"
-                strokeWidth={activeNode === 'wol' ? '1.5' : '0.85'}
-                className={`cursor-pointer transition-all ${
-                  activeNode === 'wol'
-                    ? 'text-[#EF4444]'
-                    : 'text-zinc-300 dark:text-[#27272A] hover:text-zinc-500'
-                }`}
+                fill={activeNode === 'wol' ? 'var(--accent-primary)' : 'transparent'}
+                fillOpacity={activeNode === 'wol' ? '0.1' : '0'}
+                stroke={activeNode === 'wol' ? 'var(--accent-primary)' : 'var(--border-default)'}
+                strokeWidth={activeNode === 'wol' ? '1.5' : '1'}
+                className="cursor-pointer transition-all duration-200"
               />
 
               <text
                 x="84"
                 y="82"
                 fontSize="12"
-                fontWeight="600"
+                fontWeight="700"
                 textAnchor="middle"
                 onClick={() => setActiveNode('gtd')}
-                className={`font-mono cursor-pointer ${
-                  activeNode === 'gtd'
-                    ? 'fill-[#EF4444]'
-                    : 'fill-zinc-900 dark:fill-[#FAFAFA]'
-                }`}
+                fill={activeNode === 'gtd' ? 'var(--accent-primary)' : 'var(--text-primary)'}
+                className="cursor-pointer transition-colors"
               >
                 GTD
               </text>
@@ -303,14 +309,11 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 x="236"
                 y="82"
                 fontSize="12"
-                fontWeight="600"
+                fontWeight="700"
                 textAnchor="middle"
                 onClick={() => setActiveNode('para')}
-                className={`font-mono cursor-pointer ${
-                  activeNode === 'para'
-                    ? 'fill-[#EF4444]'
-                    : 'fill-zinc-900 dark:fill-[#FAFAFA]'
-                }`}
+                fill={activeNode === 'para' ? 'var(--accent-primary)' : 'var(--text-primary)'}
+                className="cursor-pointer transition-colors"
               >
                 PARA
               </text>
@@ -318,198 +321,193 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 x="160"
                 y="198"
                 fontSize="12"
-                fontWeight="600"
+                fontWeight="700"
                 textAnchor="middle"
                 onClick={() => setActiveNode('wol')}
-                className={`font-mono cursor-pointer ${
-                  activeNode === 'wol'
-                    ? 'fill-[#EF4444]'
-                    : 'fill-zinc-900 dark:fill-[#FAFAFA]'
-                }`}
+                fill={activeNode === 'wol' ? 'var(--accent-primary)' : 'var(--text-primary)'}
+                className="cursor-pointer transition-colors"
               >
                 WoL
               </text>
 
               <rect
-                x="122"
+                x="121"
                 y="50"
-                width="76"
-                height="18"
-                rx="2"
-                className="fill-zinc-100 dark:fill-[#09090B] stroke-zinc-200 dark:stroke-[#27272A] pointer-events-none"
+                width="78"
+                height="19"
+                rx="4"
+                fill="var(--bg-surface)"
+                stroke="var(--border-default)"
+                className="pointer-events-none"
               />
               <text
                 x="160"
-                y="62"
+                y="62.5"
                 fontSize="8.5"
-                fontWeight="500"
+                fontWeight="600"
                 textAnchor="middle"
-                className="font-mono uppercase fill-zinc-700 dark:fill-[#A1A1AA] pointer-events-none"
+                fill="var(--text-secondary)"
+                className="pointer-events-none"
               >
                 Maintenance
               </text>
 
               <rect
-                x="78"
+                x="76"
                 y="124"
-                width="74"
-                height="18"
-                rx="2"
-                className="fill-zinc-100 dark:fill-[#09090B] stroke-zinc-200 dark:stroke-[#27272A] pointer-events-none"
+                width="78"
+                height="19"
+                rx="4"
+                fill="var(--bg-surface)"
+                stroke="var(--border-default)"
+                className="pointer-events-none"
               />
               <text
                 x="115"
-                y="136"
+                y="136.5"
                 fontSize="8.5"
-                fontWeight="500"
+                fontWeight="600"
                 textAnchor="middle"
-                className="font-mono uppercase fill-zinc-700 dark:fill-[#A1A1AA] pointer-events-none"
+                fill="var(--text-secondary)"
+                className="pointer-events-none"
               >
                 Organization
               </text>
 
               <rect
-                x="182"
+                x="181"
                 y="124"
-                width="52"
-                height="18"
-                rx="2"
-                className="fill-zinc-100 dark:fill-[#09090B] stroke-zinc-200 dark:stroke-[#27272A] pointer-events-none"
+                width="54"
+                height="19"
+                rx="4"
+                fill="var(--bg-surface)"
+                stroke="var(--border-default)"
+                className="pointer-events-none"
               />
               <text
                 x="208"
-                y="136"
+                y="136.5"
                 fontSize="8.5"
-                fontWeight="500"
+                fontWeight="600"
                 textAnchor="middle"
-                className="font-mono uppercase fill-zinc-700 dark:fill-[#A1A1AA] pointer-events-none"
+                fill="var(--text-secondary)"
+                className="pointer-events-none"
               >
                 Areas
               </text>
 
-              <circle cx="160" cy="112" r="3.5" className="fill-[#EF4444]" />
+              <circle cx="160" cy="112" r="3.5" fill="var(--accent-primary)" />
             </svg>
           </div>
 
-          <div className="pt-3 border-t border-zinc-200 dark:border-[#141416] space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-zinc-900 dark:text-[#FAFAFA]">
-                {activeNodeInfo.title}
-              </span>
-              <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#EF4444]">
-                {activeNodeInfo.role}
-              </span>
-            </div>
-            <p className="text-xs text-zinc-600 dark:text-[#A1A1AA] leading-relaxed">
-              {activeNodeInfo.summary}
-            </p>
-            <button
-              type="button"
-              onClick={() => onNavigate(activeNodeInfo.target)}
-              className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[#EF4444] hover:underline pt-0.5"
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeNode}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.14, ease: EASE_SETTLE }}
+              className="pt-3 border-t border-[var(--border-subtle)] space-y-2"
             >
-              <span>{activeNodeInfo.ctaLabel}</span>
-              <ArrowUpRight className="h-3 w-3" />
-            </button>
-          </div>
-        </section>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--text-primary)]">
+                  {activeNodeInfo.title}
+                </span>
+                <span className="px-2 py-0.5 rounded bg-[var(--accent-primary-soft)] text-[10.5px] font-medium text-[var(--accent-primary)]">
+                  {activeNodeInfo.role}
+                </span>
+              </div>
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                {activeNodeInfo.summary}
+              </p>
+              <ActionButton
+                variant="ghost"
+                size="xs"
+                onClick={() => onNavigate(activeNodeInfo.target)}
+                className="!px-0 text-[var(--accent-primary)] hover:bg-transparent hover:underline"
+              >
+                <span>{activeNodeInfo.ctaLabel}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </ActionButton>
+            </motion.div>
+          </AnimatePresence>
+        </div>
 
         {/* Wheel of Life Radar + Live Domain Scores */}
-        <section className="lg:col-span-6 p-4 sm:p-5 flex flex-col justify-between gap-4">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-              Domain Equilibrium
-            </p>
-            <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA] mt-0.5">
-              Wheel of Life Balance Breakdown
-            </h2>
-          </div>
+        <div className="lg:col-span-6 p-4 flex flex-col justify-between gap-3.5">
+          <SectionHeader
+            title="Wheel of Life Balance Breakdown"
+            subtitle="Live equilibrium scores derived from tasks, projects, and life areas"
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
             <WheelOfLifeRadar points={radarPoints} />
 
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {radarPoints.map((pt) => (
                 <div key={pt.label} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono text-[10.5px] uppercase tracking-[0.04em] text-zinc-700 dark:text-[#A1A1AA]">
-                      {pt.label}
-                    </span>
-                    <span className="font-mono text-[11px] tabular-nums text-zinc-900 dark:text-[#FAFAFA]">
+                    <span className="font-medium text-[var(--text-secondary)]">{pt.label}</span>
+                    <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--text-primary)]">
                       {pt.score}%
                     </span>
                   </div>
-                  <div className="h-1 w-full bg-zinc-100 dark:bg-[#141416] overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-500 ${
-                        pt.score >= 80 ? 'bg-[#EF4444]' : 'bg-zinc-900 dark:bg-[#FAFAFA]'
-                      }`}
-                      style={{ width: `${pt.score}%` }}
-                    />
-                  </div>
+                  <MotionProgressBar
+                    percent={pt.score}
+                    accent={pt.score >= 80 ? 'crimson' : 'neutral'}
+                  />
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="grid grid-cols-2 divide-x divide-zinc-200 dark:divide-[#141416] pt-3 border-t border-zinc-200 dark:border-[#141416] text-xs">
+          <div className="grid grid-cols-2 divide-x divide-[var(--border-subtle)] pt-3 border-t border-[var(--border-subtle)] text-xs">
             <div className="pr-3">
-              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-                Inbox Waiting
-              </p>
-              <p className="font-mono text-base font-semibold tabular-nums text-zinc-900 dark:text-[#FAFAFA] mt-0.5">
+              <p className="ui-section-label">Inbox Waiting</p>
+              <p className="font-mono text-base font-semibold tabular-nums text-[var(--text-primary)] mt-0.5">
                 {inboxWaiting} {inboxWaiting === 1 ? 'item' : 'items'}
               </p>
             </div>
             <div className="pl-4">
-              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500 dark:text-[#71717A]">
-                Overdue Tasks
-              </p>
+              <p className="ui-section-label">Overdue Tasks</p>
               <p
                 className={`font-mono text-base font-semibold tabular-nums mt-0.5 ${
-                  overdueTasks > 0 ? 'text-[#EF4444]' : 'text-zinc-900 dark:text-[#FAFAFA]'
+                  overdueTasks > 0 ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
                 }`}
               >
                 {overdueTasks} {overdueTasks === 1 ? 'item' : 'items'}
               </p>
             </div>
           </div>
-        </section>
+        </div>
       </div>
 
-      {/* Row 2: 14-Day Momentum Chart & 28-Day Discipline Heatmap */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 border-b border-zinc-200 dark:border-[#141416] divide-y lg:divide-y-0 lg:divide-x divide-zinc-200 dark:divide-[#141416]">
-        <section className="lg:col-span-7 p-4 sm:p-5">
+      {/* Row 2: Flush 1px Split — 14-Day Momentum Chart & 28-Day Discipline Heatmap */}
+      <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
+        <div className="lg:col-span-7 p-4">
           <ExecutionMomentumChart habits={data.habits} tasks={data.tasks} daysCount={14} />
-        </section>
-
-        <section className="lg:col-span-5 p-4 sm:p-5">
+        </div>
+        <div className="lg:col-span-5 p-4">
           <ConsistencyHeatmap habits={data.habits} tasks={data.tasks} />
-        </section>
+        </div>
       </div>
 
-      {/* Row 3: Weekly Reflection Tool & Sunday Audit Checklist */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-zinc-200 dark:divide-[#141416]">
-        <section className="lg:col-span-5 p-4 sm:p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
-                Weekly Reflection Log
-              </h2>
-              <p className="font-mono text-[11px] text-zinc-500 dark:text-[#71717A] mt-0.5">
-                Close the loop before starting Monday
-              </p>
-            </div>
-            <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-400 dark:text-[#52525B]">
-              Saved locally
-            </span>
-          </div>
+      {/* Row 3: Flush 1px Split — Weekly Reflection Tool & Sunday Audit Checklist */}
+      <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
+        <div className="lg:col-span-5 p-4 space-y-3.5">
+          <SectionHeader
+            title="Weekly Reflection Log"
+            subtitle="Close the loop before starting Monday"
+            rightSlot={
+              <span className="text-[11px] font-mono text-[var(--text-muted)]">Saved locally</span>
+            }
+          />
 
           <div className="space-y-3">
             <div className="space-y-1">
               <label
                 htmlFor="rev-wins"
-                className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#A1A1AA]"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
               >
                 Key Wins This Week
               </label>
@@ -518,14 +516,14 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 rows={2}
                 value={reflection.wins}
                 onChange={(e) => setReflection((prev) => ({ ...prev, wins: e.target.value }))}
-                className="w-full rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] px-3 py-2 text-xs text-zinc-900 dark:text-[#FAFAFA] focus:outline-none focus:border-[#EF4444]"
+                className="ui-input w-full px-2.5 py-2 text-xs"
               />
             </div>
 
             <div className="space-y-1">
               <label
                 htmlFor="rev-bottleneck"
-                className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#A1A1AA]"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
               >
                 Primary Friction / Bottleneck
               </label>
@@ -534,14 +532,14 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 rows={2}
                 value={reflection.bottleneck}
                 onChange={(e) => setReflection((prev) => ({ ...prev, bottleneck: e.target.value }))}
-                className="w-full rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] px-3 py-2 text-xs text-zinc-900 dark:text-[#FAFAFA] focus:outline-none focus:border-[#EF4444]"
+                className="ui-input w-full px-2.5 py-2 text-xs"
               />
             </div>
 
             <div className="space-y-1">
               <label
                 htmlFor="rev-next"
-                className="block font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-600 dark:text-[#A1A1AA]"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
               >
                 Next Week Non-Negotiable
               </label>
@@ -552,86 +550,116 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 onChange={(e) =>
                   setReflection((prev) => ({ ...prev, nextWeekFocus: e.target.value }))
                 }
-                className="w-full rounded-[2px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] px-3 py-2 text-xs text-zinc-900 dark:text-[#FAFAFA] focus:outline-none focus:border-[#EF4444]"
+                className="ui-input w-full px-2.5 py-2 text-xs"
               />
             </div>
           </div>
-        </section>
+        </div>
 
         {/* Weekly Reset Checklist */}
-        <section className="lg:col-span-7 p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-900 dark:text-[#FAFAFA]">
-                Sunday Weekly Review
-              </h2>
-              <p className="font-mono text-[11px] text-zinc-500 dark:text-[#71717A] mt-0.5">
-                15-minute operational audit across Academics, Agency, and Personal systems.
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-sm font-semibold tabular-nums text-zinc-900 dark:text-[#FAFAFA]">
-                {pct}%
-              </span>
-              <button
-                type="button"
-                onClick={onClearResetSteps}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] font-mono text-[10px] uppercase tracking-[0.06em] border border-zinc-200 dark:border-[#27272A] bg-white dark:bg-[#09090B] text-zinc-700 dark:text-[#A1A1AA] hover:border-[#EF4444] hover:text-[#FAFAFA] whitespace-nowrap"
-              >
-                <RotateCcw className="h-3 w-3" />
-                <span>Start New Week</span>
-              </button>
-            </div>
-          </div>
+        <div className="lg:col-span-7 p-4 space-y-3.5">
+          <SectionHeader
+            title="Sunday Weekly Review"
+            subtitle="15-minute operational audit across your active workspace systems."
+            rightSlot={
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                  {pct}%
+                </span>
+                <ActionButton variant="secondary" size="xs" onClick={onClearResetSteps}>
+                  <RotateCcw className="h-3 w-3" />
+                  <span>Start New Week</span>
+                </ActionButton>
+              </div>
+            }
+          />
 
-          <div className="h-1 w-full bg-zinc-100 dark:bg-[#141416] overflow-hidden">
-            <div
-              className="h-full bg-[#EF4444] transition-all duration-300"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
+          <MotionProgressBar percent={pct} accent="crimson" heightClass="h-1" />
 
-          <ul className="divide-y divide-zinc-100 dark:divide-[#141416]">
+          <ul className="divide-y divide-[var(--border-subtle)]">
             {WEEKLY_RESET_STEPS.map((step, idx) => {
               const checked = data.weeklyResetDoneIds.includes(step.id);
               return (
-                <li key={step.id} className="py-3">
-                  <button
+                <li key={step.id} className="py-2.5">
+                  <motion.button
                     type="button"
+                    whileTap={{ scale: 0.995 }}
+                    transition={SPRING_SNAPPY}
                     onClick={() => onToggleResetStep(step.id)}
                     aria-pressed={checked}
                     className="w-full flex items-start gap-3 text-left group"
                   >
                     <span
-                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border transition-colors ${
+                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
                         checked
-                          ? 'bg-[#EF4444]/15 border-[#EF4444] text-[#EF4444]'
-                          : 'border-zinc-300 dark:border-[#27272A] bg-white dark:bg-[#09090B] group-hover:border-zinc-500'
+                          ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--text-on-accent)]'
+                          : 'border-[var(--border-default)] bg-[var(--bg-surface)] group-hover:border-[var(--border-strong)]'
                       }`}
                     >
-                      {checked && <Check className="h-2.5 w-2.5" />}
+                      <AnimatePresence initial={false}>
+                        {checked && (
+                          <motion.svg
+                            key="step-check"
+                            viewBox="0 0 12 12"
+                            className="h-2.5 w-2.5"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            initial={{ opacity: 0, scale: 0.7 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.7 }}
+                            transition={{ duration: 0.14, ease: EASE_SETTLE }}
+                          >
+                            <motion.path
+                              d="M2.5 6.2L4.9 8.6L9.6 3.5"
+                              initial={{ pathLength: 0 }}
+                              animate={{ pathLength: 1 }}
+                              transition={{ duration: 0.18, ease: EASE_SETTLE }}
+                            />
+                          </motion.svg>
+                        )}
+                      </AnimatePresence>
                     </span>
                     <div>
                       <p
-                        className={`text-[13px] font-medium ${
+                        className={`text-[13px] font-medium transition-colors ${
                           checked
-                            ? 'line-through text-zinc-400 dark:text-[#52525B]'
-                            : 'text-zinc-900 dark:text-[#FAFAFA]'
+                            ? 'line-through text-[var(--text-muted)]'
+                            : 'text-[var(--text-primary)]'
                         }`}
                       >
-                        {String(idx + 1).padStart(2, '0')}. {step.title}
+                        <span className="font-mono text-xs text-[var(--text-muted)] mr-1.5">
+                          {String(idx + 1).padStart(2, '0')}.
+                        </span>
+                        {step.title}
                       </p>
-                      <p className="text-xs text-zinc-500 dark:text-[#71717A] mt-0.5">
+                      <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
                         {step.detail}
                       </p>
                     </div>
-                  </button>
+                  </motion.button>
                 </li>
               );
             })}
           </ul>
-        </section>
+        </div>
       </div>
+
+      {/* Footer Quick Link */}
+      <Surface padding="sm" className="flex items-center justify-between text-xs">
+        <span className="text-[var(--text-muted)]">
+          Need to adjust enabled modules or backup your system?
+        </span>
+        <button
+          type="button"
+          onClick={() => onNavigate('command')}
+          className="font-medium text-[var(--accent-primary)] hover:underline"
+        >
+          Return to Overview →
+        </button>
+      </Surface>
     </div>
   );
 };

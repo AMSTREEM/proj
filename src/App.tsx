@@ -1,5 +1,14 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Briefcase, CalendarCheck2, Command, GraduationCap, LayoutDashboard, Menu, Moon, Plus, Sun } from 'lucide-react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Briefcase,
+  CalendarCheck2,
+  Command,
+  GraduationCap,
+  LayoutDashboard,
+  Menu,
+  Plus,
+  Wallet,
+} from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { auth, googleProvider, testFirestoreConnection } from './firebase';
@@ -26,12 +35,12 @@ import {
   FinanceEntry,
   GpaScale,
   HabitItem,
+  OptionalModuleId,
   ProjectOrGoal,
   ProjectStatus,
   StudentCourse,
   TaskItem,
   TaskPriority,
-  ThemeMode,
   VaultEntry,
   VaultKind,
   WorkspaceData,
@@ -41,17 +50,29 @@ import {
   calculateFinanceSummary,
   convertCurrencyAmount,
   createBlankWorkspaceData,
+  DEFAULT_ENABLED_MODULES,
   getCurrencyMeta,
+  isModuleEnabled,
   makeSafeId,
+  normalizeEnabledModules,
   rescheduleTaskInList,
   toLocalIsoDate,
 } from './utils/osLogic';
+import {
+  LEGACY_THEME_VARIANT_STORAGE_KEY,
+  normalizeThemeVariant,
+  resolveThemePolarity,
+  THEME_VARIANT_STORAGE_KEY,
+  ThemeVariant,
+} from './utils/themeTokens';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Sidebar } from './components/Sidebar';
+import { PAGE_TRANSITION, SPRING_SNAPPY } from './utils/motionConfig';
 import { QuickCaptureModal, QuickCaptureTab } from './components/QuickCaptureModal';
 import { CommandPalette } from './components/CommandPalette';
 import { ToastBanner, ToastMessage } from './components/ToastBanner';
 import { WorkspaceDataModal } from './components/WorkspaceDataModal';
+import { ActionButton, ThemeSwitcher } from './components/DesignSystem';
 import { CommandCenterView } from './components/CommandCenterView';
 import {
   createPromotedProjectFromInbox,
@@ -61,13 +82,22 @@ import {
 } from './components/InboxAndVaultViews';
 import { ProjectsAndGoalsView } from './components/ProjectsAndGoalsView';
 import { HabitMatrixView } from './components/HabitMatrixView';
-import { StudentOsView } from './components/StudentOsView';
-import { AgencyOsView } from './components/AgencyOsView';
-import { FinanceView } from './components/FinanceView';
 import { WeeklyResetView } from './components/WeeklyResetView';
 
-const STORAGE_KEY = 'arcos_2027_workspace_v1';
-const SIDEBAR_COLLAPSED_KEY = 'arcos_2027_sidebar_collapsed_v1';
+const StudentOsView = lazy(() =>
+  import('./components/StudentOsView').then((m) => ({ default: m.StudentOsView })),
+);
+const AgencyOsView = lazy(() =>
+  import('./components/AgencyOsView').then((m) => ({ default: m.AgencyOsView })),
+);
+const FinanceView = lazy(() =>
+  import('./components/FinanceView').then((m) => ({ default: m.FinanceView })),
+);
+
+const STORAGE_KEY = 'kairos_workspace_v1';
+const LEGACY_STORAGE_KEY = 'arcos_2027_workspace_v1';
+const SIDEBAR_COLLAPSED_KEY = 'kairos_sidebar_collapsed_v1';
+const LEGACY_SIDEBAR_COLLAPSED_KEY = 'arcos_2027_sidebar_collapsed_v1';
 
 const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = {
   command: { title: 'Overview', subtitle: 'Daily execution, momentum charts, and domain balance' },
@@ -85,29 +115,60 @@ const PRIORITY_ORDER: TaskPriority[] = ['normal', 'high', 'now', 'quick'];
 
 function loadInitialLocalWorkspace(): WorkspaceData {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as WorkspaceData;
       if (parsed && Array.isArray(parsed.tasks) && Array.isArray(parsed.habits)) {
         return {
           ...parsed,
           currencyCode: parsed.currencyCode ?? 'USD',
+          enabledModules: normalizeEnabledModules(parsed.enabledModules),
         };
       }
     }
   } catch {
     // Fall back to deterministic seed
   }
-  return createSeedWorkspaceData();
+  return {
+    ...createSeedWorkspaceData(),
+    enabledModules: [...DEFAULT_ENABLED_MODULES],
+  };
+}
+
+function loadInitialThemeVariant(fallbackPolarity: 'dark' | 'light'): ThemeVariant {
+  try {
+    const stored =
+      window.localStorage.getItem(THEME_VARIANT_STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_THEME_VARIANT_STORAGE_KEY);
+    return normalizeThemeVariant(stored, fallbackPolarity);
+  } catch {
+    return normalizeThemeVariant(null, fallbackPolarity);
+  }
+}
+
+function ModuleLoadingFallback() {
+  return (
+    <div className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] rounded-md p-6 text-xs text-[var(--text-muted)] font-mono">
+      Loading module workspace...
+    </div>
+  );
 }
 
 function WorkspaceShell() {
   const [data, setData] = useState<WorkspaceData>(() => loadInitialLocalWorkspace());
+  const [themeVariant, setThemeVariant] = useState<ThemeVariant>(() =>
+    loadInitialThemeVariant(loadInitialLocalWorkspace().theme),
+  );
   const [activeView, setActiveView] = useState<WorkspaceView>('command');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
-      return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true';
+      const stored =
+        window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) ??
+        window.localStorage.getItem(LEGACY_SIDEBAR_COLLAPSED_KEY);
+      return stored === 'true';
     } catch {
       return false;
     }
@@ -126,6 +187,13 @@ function WorkspaceShell() {
   const monthPrefix = todayIso.slice(0, 7);
   const currencyCode: CurrencyCode = data.currencyCode ?? 'USD';
   const currencyMeta = getCurrencyMeta(currencyCode);
+  const enabledModules = useMemo(
+    () => normalizeEnabledModules(data.enabledModules),
+    [data.enabledModules],
+  );
+  const academicsEnabled = isModuleEnabled(enabledModules, 'academics');
+  const agencyEnabled = isModuleEnabled(enabledModules, 'agency');
+  const financeEnabled = isModuleEnabled(enabledModules, 'finance');
 
   const showToast = (text: string, onUndo?: () => void) => {
     if (toastTimerRef.current) {
@@ -137,17 +205,26 @@ function WorkspaceShell() {
     }, 5000);
   };
 
-  // Sync HTML .dark class with workspace theme
   useEffect(() => {
     const root = document.documentElement;
-    if (data.theme === 'dark') {
+    const polarity = resolveThemePolarity(themeVariant);
+    root.setAttribute('data-theme', themeVariant);
+    if (polarity === 'dark') {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
     }
+    try {
+      window.localStorage.setItem(THEME_VARIANT_STORAGE_KEY, themeVariant);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [themeVariant]);
+
+  useEffect(() => {
+    setThemeVariant((prev) => normalizeThemeVariant(prev, data.theme));
   }, [data.theme]);
 
-  // Persist sidebar rail state
   useEffect(() => {
     try {
       window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(sidebarCollapsed));
@@ -156,7 +233,6 @@ function WorkspaceShell() {
     }
   }, [sidebarCollapsed]);
 
-  // Global keyboard shortcuts: Cmd/Ctrl+K for Command Palette, Cmd/Ctrl+\ for rail toggle
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -173,7 +249,6 @@ function WorkspaceShell() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Persist locally when unauthenticated (or as instant local cache)
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -182,7 +257,6 @@ function WorkspaceShell() {
     }
   }, [data]);
 
-  // Verify Firestore connection and listen for auth state
   useEffect(() => {
     testFirestoreConnection();
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
@@ -203,6 +277,13 @@ function WorkspaceShell() {
     return unsub;
   }, []);
 
+  // Ensure activeView stays valid if an optional module is turned off
+  useEffect(() => {
+    if (activeView === 'student' && !academicsEnabled) setActiveView('command');
+    else if (activeView === 'agency' && !agencyEnabled) setActiveView('command');
+    else if (activeView === 'finance' && !financeEnabled) setActiveView('command');
+  }, [activeView, academicsEnabled, agencyEnabled, financeEnabled]);
+
   const uid = user?.uid ?? null;
 
   const handleAuthAction = async () => {
@@ -222,10 +303,13 @@ function WorkspaceShell() {
     }
   };
 
-  const handleToggleTheme = () => {
-    const nextTheme: ThemeMode = data.theme === 'dark' ? 'light' : 'dark';
-    setData((prev) => ({ ...prev, theme: nextTheme }));
-    if (uid) syncProfilePatch(uid, { theme: nextTheme });
+  const handleSelectThemeVariant = (variant: ThemeVariant) => {
+    const nextPolarity = resolveThemePolarity(variant);
+    setThemeVariant(variant);
+    if (data.theme !== nextPolarity) {
+      setData((prev) => ({ ...prev, theme: nextPolarity }));
+      if (uid) syncProfilePatch(uid, { theme: nextPolarity });
+    }
   };
 
   const handleUpdateDisplayName = (name: string) => {
@@ -234,6 +318,20 @@ function WorkspaceShell() {
     setData((prev) => ({ ...prev, displayName: clean }));
     if (uid) syncProfilePatch(uid, { displayName: clean });
     showToast(`Workspace owner updated to ${clean}`);
+  };
+
+  const handleToggleModule = (moduleId: OptionalModuleId) => {
+    const currentlyEnabled = enabledModules.includes(moduleId);
+    const nextModules = currentlyEnabled
+      ? enabledModules.filter((m) => m !== moduleId)
+      : normalizeEnabledModules([...enabledModules, moduleId]);
+
+    setData((prev) => ({ ...prev, enabledModules: nextModules }));
+    if (uid) syncProfilePatch(uid, { enabledModules: nextModules });
+
+    const label =
+      moduleId === 'academics' ? 'Academics' : moduleId === 'agency' ? 'Agency CRM' : 'Finance';
+    showToast(`${label} module ${currentlyEnabled ? 'hidden (records kept)' : 'enabled'}`);
   };
 
   const handleChangeCurrency = (nextCode: CurrencyCode) => {
@@ -686,12 +784,12 @@ function WorkspaceShell() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `arcos-2027-backup-${todayIso}.json`;
+      a.download = `kairos-backup-${todayIso}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast('Exported workspace JSON backup');
+      showToast('Exported Kairos JSON backup');
     } catch {
       showToast('Could not export backup in this browser');
     }
@@ -717,6 +815,7 @@ function WorkspaceShell() {
       theme: data.theme,
       currencyCode,
       gpaScale: data.gpaScale,
+      enabledModules,
     });
     applyFullWorkspace(blank, 'Started blank workspace');
   };
@@ -728,6 +827,7 @@ function WorkspaceShell() {
         ...sample,
         theme: data.theme,
         currencyCode,
+        enabledModules,
       },
       'Restored 2027 sample workspace',
     );
@@ -740,11 +840,26 @@ function WorkspaceShell() {
     [data.finance, monthPrefix],
   );
 
+  const mobileNavTabs: {
+    id: WorkspaceView;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    { id: 'command', label: 'Overview', icon: LayoutDashboard },
+    { id: 'habits', label: 'Habits', icon: CalendarCheck2 },
+    ...(academicsEnabled ? [{ id: 'student' as const, label: 'Academics', icon: GraduationCap }] : []),
+    ...(agencyEnabled
+      ? [{ id: 'agency' as const, label: 'Agency', icon: Briefcase }]
+      : financeEnabled
+        ? [{ id: 'finance' as const, label: 'Finance', icon: Wallet }]
+        : []),
+  ];
+
   const currentMeta = VIEW_TITLES[activeView];
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex bg-white dark:bg-[#000000] text-zinc-950 dark:text-[#FAFAFA]">
+      <div className="min-h-screen flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         <Sidebar
           activeView={activeView}
           onSelectView={setActiveView}
@@ -752,6 +867,9 @@ function WorkspaceShell() {
           onUpdateDisplayName={handleUpdateDisplayName}
           currencyCode={currencyCode}
           onChangeCurrency={handleChangeCurrency}
+          themeVariant={themeVariant}
+          onSelectThemeVariant={handleSelectThemeVariant}
+          enabledModules={enabledModules}
           inboxCount={inboxCount}
           todayPendingCount={todayPendingCount}
           monthlyBalance={financeSummary.monthlyNet}
@@ -767,101 +885,98 @@ function WorkspaceShell() {
         />
 
         <div className="flex-1 flex flex-col min-w-0">
-          {/* Sleek Pitch-Black Architectural Header */}
-          <header className="sticky top-0 z-30 h-12 flex items-center justify-between gap-2 sm:gap-3 px-4 sm:px-6 border-b border-zinc-200 dark:border-[#141416] bg-white/95 dark:bg-[#000000]/95 backdrop-blur-md">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 shrink-0">
+          <header className="sticky top-0 z-30 h-12 flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-5 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0">
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(true)}
                 aria-label="Open navigation menu"
-                className="p-1.5 -ml-1.5 rounded-[2px] text-zinc-500 hover:text-zinc-900 dark:text-[#71717A] dark:hover:text-[#FAFAFA] lg:hidden shrink-0"
+                className="p-1.5 -ml-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] lg:hidden shrink-0"
               >
                 <Menu className="h-4 w-4" />
               </button>
               <div className="flex items-baseline gap-2.5 min-w-0">
-                <h1 className="text-[13px] font-semibold tracking-[-0.025em] text-zinc-950 dark:text-[#FAFAFA] truncate">
+                <h1 className="font-display text-sm font-semibold tracking-tight text-[var(--text-primary)] truncate">
                   {currentMeta.title}
                 </h1>
-                <span className="hidden xl:inline font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-400 dark:text-[#52525B] truncate">
+                <span className="hidden xl:inline text-[11px] text-[var(--text-muted)] truncate">
                   {currentMeta.subtitle}
                 </span>
               </div>
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 justify-end max-w-xl">
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.99 }}
                 onClick={() => setCommandOpen(true)}
                 aria-label="Open command palette"
                 title="Command & Quick Capture (Cmd+K)"
-                className="sm:flex-1 sm:max-w-[280px] inline-flex items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1.5 rounded-[3px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] text-xs text-zinc-500 dark:text-[#71717A] hover:border-zinc-300 dark:hover:border-[#27272A] hover:text-zinc-900 dark:hover:text-[#FAFAFA] transition-colors whitespace-nowrap shrink-0 sm:shrink"
+                className="sm:flex-1 sm:max-w-[280px] inline-flex items-center justify-between gap-2 px-2.5 py-1.5 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 sm:shrink"
               >
                 <span className="flex items-center gap-2 min-w-0">
-                  <Command className="h-3.5 w-3.5 shrink-0 text-zinc-400 dark:text-[#52525B]" />
-                  <span className="hidden sm:inline truncate text-[11px]">Command or capture...</span>
+                  <Command className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+                  <span className="hidden sm:inline truncate text-xs">Search or command...</span>
                 </span>
-                <kbd className="font-mono text-[10px] px-1 py-0.2 rounded-[2px] border border-zinc-200 dark:border-[#27272A] text-zinc-400 dark:text-[#71717A] shrink-0">
+                <kbd className="font-mono text-[10px] px-1 py-0.5 rounded bg-[var(--bg-sunken)] border border-[var(--border-subtle)] text-[var(--text-muted)] shrink-0">
                   ⌘K
                 </kbd>
-              </button>
+              </motion.button>
 
-              <button
-                type="button"
-                onClick={() => setActiveView('finance')}
-                title="Active workspace currency"
-                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[3px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] text-[11px] font-mono font-medium text-zinc-700 dark:text-[#A1A1AA] hover:text-zinc-950 dark:hover:text-[#FAFAFA] hover:border-zinc-300 dark:hover:border-[#27272A] transition-colors whitespace-nowrap"
-              >
-                <span>{currencyMeta.code}</span>
-                <span className="text-zinc-400 dark:text-[#52525B]">{currencyMeta.symbol.trim()}</span>
-              </button>
+              {(financeEnabled || agencyEnabled) && (
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => setActiveView(financeEnabled ? 'finance' : 'agency')}
+                  title="Active workspace currency"
+                  className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-mono font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors whitespace-nowrap"
+                >
+                  <span>{currencyMeta.code}</span>
+                  <span className="text-[var(--text-muted)]">{currencyMeta.symbol.trim()}</span>
+                </motion.button>
+              )}
 
-              <button
-                type="button"
-                onClick={handleToggleTheme}
-                aria-label={data.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-                className="p-1.5 rounded-[3px] border border-zinc-200 dark:border-[#1F1F23] bg-zinc-50 dark:bg-[#09090B] text-zinc-600 dark:text-[#A1A1AA] hover:text-zinc-950 dark:hover:text-[#FAFAFA] transition-colors shrink-0"
-              >
-                {data.theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-              </button>
+              <ThemeSwitcher value={themeVariant} onChange={handleSelectThemeVariant} />
 
-              <button
-                type="button"
+              <ActionButton
+                variant="primary"
+                size="sm"
                 onClick={() => handleOpenQuickCapture('task')}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-[3px] text-[11px] font-mono uppercase tracking-[0.06em] border border-zinc-300 dark:border-[#27272A] bg-zinc-900 text-white dark:bg-[#09090B] dark:text-[#FAFAFA] hover:border-[#EF4444] dark:hover:border-[#EF4444] transition-colors whitespace-nowrap shrink-0"
               >
-                <Plus className="h-3 w-3 text-[#EF4444]" />
+                <Plus className="h-3.5 w-3.5" />
                 <span className="sm:hidden">New</span>
                 <span className="hidden sm:inline">New Entry</span>
-              </button>
+              </ActionButton>
             </div>
           </header>
 
           {syncNotice && (
-            <div className="mx-4 sm:mx-6 mt-3 px-3.5 py-2 rounded-[2px] border border-[#EF4444]/40 bg-[#EF4444]/10 text-xs text-zinc-900 dark:text-[#FAFAFA] flex items-center justify-between gap-3">
+            <div className="mx-3 sm:mx-5 mt-3 px-3.5 py-2 rounded border border-[var(--accent-primary)]/35 bg-[var(--accent-primary-soft)] text-xs text-[var(--text-primary)] flex items-center justify-between gap-3">
               <span>{syncNotice}</span>
               <button
                 type="button"
                 onClick={() => setSyncNotice(null)}
-                className="font-mono text-[10px] uppercase tracking-[0.06em] underline"
+                className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
               >
                 Dismiss
               </button>
             </div>
           )}
 
-          <main className="flex-1 px-4 sm:px-6 pt-4 pb-20 lg:py-5 max-w-[1440px] w-full mx-auto">
+          <main className="flex-1 px-3 sm:px-5 pt-3.5 pb-16 lg:py-4 max-w-[1480px] w-full mx-auto">
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeView}
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -3 }}
-                transition={{ duration: 0.12, ease: 'easeOut' }}
+                transition={PAGE_TRANSITION}
               >
                 {activeView === 'command' && (
                   <CommandCenterView
                     data={data}
                     currencyCode={currencyCode}
+                    enabledModules={enabledModules}
                     onToggleTask={handleToggleTask}
                     onCycleTaskPriority={handleCycleTaskPriority}
                     onUpdateTask={handleUpdateTask}
@@ -906,48 +1021,54 @@ function WorkspaceShell() {
                   />
                 )}
 
-                {activeView === 'student' && (
-                  <StudentOsView
-                    courses={data.courses}
-                    tasks={data.tasks}
-                    gpaScale={data.gpaScale}
-                    studyStreak={data.studyStreak}
-                    onChangeGpaScale={handleChangeGpaScale}
-                    onAddCourse={handleAddCourse}
-                    onUpdateCourseGrade={handleUpdateCourseGrade}
-                    onUpdateCourse={handleUpdateCourse}
-                    onDeleteCourse={handleDeleteCourse}
-                    onAddTask={handleAddTask}
-                    onUpdateTask={handleUpdateTask}
-                    onToggleTask={handleToggleTask}
-                    onIncrementStudyStreak={handleIncrementStudyStreak}
-                  />
+                {activeView === 'student' && academicsEnabled && (
+                  <Suspense fallback={<ModuleLoadingFallback />}>
+                    <StudentOsView
+                      courses={data.courses}
+                      tasks={data.tasks}
+                      gpaScale={data.gpaScale}
+                      studyStreak={data.studyStreak}
+                      onChangeGpaScale={handleChangeGpaScale}
+                      onAddCourse={handleAddCourse}
+                      onUpdateCourseGrade={handleUpdateCourseGrade}
+                      onUpdateCourse={handleUpdateCourse}
+                      onDeleteCourse={handleDeleteCourse}
+                      onAddTask={handleAddTask}
+                      onUpdateTask={handleUpdateTask}
+                      onToggleTask={handleToggleTask}
+                      onIncrementStudyStreak={handleIncrementStudyStreak}
+                    />
+                  </Suspense>
                 )}
 
-                {activeView === 'agency' && (
-                  <AgencyOsView
-                    clients={data.clients}
-                    tasks={data.tasks}
-                    currencyCode={currencyCode}
-                    onAddClient={handleAddClient}
-                    onUpdateClientStage={handleUpdateClientStage}
-                    onUpdateClient={handleUpdateClient}
-                    onDeleteClient={handleDeleteClient}
-                    onToggleTask={handleToggleTask}
-                    onUpdateTask={handleUpdateTask}
-                    onAddTask={handleAddTask}
-                  />
+                {activeView === 'agency' && agencyEnabled && (
+                  <Suspense fallback={<ModuleLoadingFallback />}>
+                    <AgencyOsView
+                      clients={data.clients}
+                      tasks={data.tasks}
+                      currencyCode={currencyCode}
+                      onAddClient={handleAddClient}
+                      onUpdateClientStage={handleUpdateClientStage}
+                      onUpdateClient={handleUpdateClient}
+                      onDeleteClient={handleDeleteClient}
+                      onToggleTask={handleToggleTask}
+                      onUpdateTask={handleUpdateTask}
+                      onAddTask={handleAddTask}
+                    />
+                  </Suspense>
                 )}
 
-                {activeView === 'finance' && (
-                  <FinanceView
-                    entries={data.finance}
-                    currencyCode={currencyCode}
-                    onChangeCurrency={handleChangeCurrency}
-                    onAddFinance={handleAddFinance}
-                    onUpdateFinance={handleUpdateFinance}
-                    onDeleteFinance={handleDeleteFinance}
-                  />
+                {activeView === 'finance' && financeEnabled && (
+                  <Suspense fallback={<ModuleLoadingFallback />}>
+                    <FinanceView
+                      entries={data.finance}
+                      currencyCode={currencyCode}
+                      onChangeCurrency={handleChangeCurrency}
+                      onAddFinance={handleAddFinance}
+                      onUpdateFinance={handleUpdateFinance}
+                      onDeleteFinance={handleDeleteFinance}
+                    />
+                  </Suspense>
                 )}
 
                 {activeView === 'vault' && (
@@ -964,6 +1085,7 @@ function WorkspaceShell() {
                   <WeeklyResetView
                     data={data}
                     currencyCode={currencyCode}
+                    enabledModules={enabledModules}
                     onToggleResetStep={handleToggleResetStep}
                     onClearResetSteps={handleClearResetSteps}
                     onNavigate={setActiveView}
@@ -974,53 +1096,57 @@ function WorkspaceShell() {
           </main>
         </div>
 
-        {/* Mobile Bottom Navigation Bar */}
+        {/* Flush Mobile Bottom Navigation Bar */}
         <nav
           aria-label="Mobile Bottom Navigation"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 border-t border-zinc-200 dark:border-[#141416] bg-white/95 dark:bg-[#050505]/95 backdrop-blur-md grid grid-cols-5"
+          style={{
+            gridTemplateColumns: `repeat(${mobileNavTabs.length + 1}, minmax(0, 1fr))`,
+          }}
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-13 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-sm grid overflow-hidden"
         >
-          {(
-            [
-              { id: 'command', label: 'Overview', icon: LayoutDashboard },
-              { id: 'habits', label: 'Habits', icon: CalendarCheck2 },
-              { id: 'student', label: 'Academics', icon: GraduationCap },
-              { id: 'agency', label: 'Agency', icon: Briefcase },
-            ] as { id: WorkspaceView; label: string; icon: React.ComponentType<{ className?: string }> }[]
-          ).map((item) => {
+          {mobileNavTabs.map((item) => {
             const Icon = item.icon;
             const active = activeView === item.id;
             return (
-              <button
+              <motion.button
                 key={item.id}
                 type="button"
+                whileTap={{ scale: 0.96 }}
                 onClick={() => setActiveView(item.id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 font-mono text-[10px] uppercase tracking-[0.04em] whitespace-nowrap ${
-                  active
-                    ? 'text-zinc-950 dark:text-[#FAFAFA]'
-                    : 'text-zinc-500 dark:text-[#71717A]'
+                className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium whitespace-nowrap ${
+                  active ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
                 }`}
               >
-                {active && <span className="absolute top-0 inset-x-4 h-[2px] bg-[#EF4444]" />}
-                <Icon className={`h-4 w-4 ${active ? 'text-[#EF4444]' : ''}`} />
+                {active && (
+                  <motion.span
+                    layoutId="mobile-nav-indicator"
+                    transition={SPRING_SNAPPY}
+                    aria-hidden="true"
+                    className="absolute top-0 inset-x-3 h-[2px] bg-[var(--accent-primary)]"
+                  />
+                )}
+                <Icon className={`h-4 w-4 ${active ? 'text-[var(--accent-primary)]' : ''}`} />
                 <span>{item.label}</span>
-              </button>
+              </motion.button>
             );
           })}
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.96 }}
             onClick={() => setMobileNavOpen(true)}
             aria-label="More workspace modules"
-            className="flex flex-col items-center justify-center gap-0.5 font-mono text-[10px] uppercase tracking-[0.04em] text-zinc-500 dark:text-[#71717A] whitespace-nowrap"
+            className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-[var(--text-muted)] whitespace-nowrap"
           >
             <Menu className="h-4 w-4" />
             <span>More</span>
-          </button>
+          </motion.button>
         </nav>
 
         <QuickCaptureModal
           open={quickCaptureOpen}
           initialTab={quickCaptureTab}
           currencyCode={currencyCode}
+          enabledModules={enabledModules}
           onClose={() => setQuickCaptureOpen(false)}
           onAddTask={handleAddTask}
           onAddVault={handleAddVault}
@@ -1032,13 +1158,15 @@ function WorkspaceShell() {
         <CommandPalette
           open={commandOpen}
           data={data}
-          theme={data.theme}
+          themeVariant={themeVariant}
           currencyCode={currencyCode}
+          enabledModules={enabledModules}
           onClose={() => setCommandOpen(false)}
           onNavigate={setActiveView}
           onOpenQuickCapture={handleOpenQuickCapture}
           onChangeCurrency={handleChangeCurrency}
-          onToggleTheme={handleToggleTheme}
+          onSelectThemeVariant={handleSelectThemeVariant}
+          onToggleModule={handleToggleModule}
           onToggleSidebarCollapse={() => setSidebarCollapsed((c) => !c)}
           onOpenDataModal={() => setDataModalOpen(true)}
           onExportBackup={handleExportBackup}
@@ -1047,6 +1175,8 @@ function WorkspaceShell() {
         <WorkspaceDataModal
           open={dataModalOpen}
           data={data}
+          enabledModules={enabledModules}
+          onToggleModule={handleToggleModule}
           onClose={() => setDataModalOpen(false)}
           onExportBackup={handleExportBackup}
           onImportWorkspace={handleImportWorkspace}
