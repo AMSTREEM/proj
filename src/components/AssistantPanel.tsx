@@ -51,7 +51,8 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   const sendMessage = async () => {
     const content = draft.trim();
     if (!content || loading) return;
-    if (!auth.currentUser) {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
       setError('Sign in with Google to use your private assistant.');
       return;
     }
@@ -61,7 +62,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
     setError('');
     setLoading(true);
     try {
-      const token = await auth.currentUser.getIdToken();
+      const token = await currentUser.getIdToken();
       const includeWorkspaceContext = readContextPreference();
       const response = await fetch('/api/assistant', {
         method: 'POST',
