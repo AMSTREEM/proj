@@ -6,6 +6,7 @@ import {
   getDocs,
   limit,
   query,
+  QueryDocumentSnapshot,
   startAfter,
   serverTimestamp,
   setDoc,
@@ -276,7 +277,7 @@ export async function loadOrInitializeUserWorkspace(
     const path = `users/${uid}/${subName}`;
     try {
       const records: T[] = [];
-      let cursor: (typeof import('firebase/firestore'))['QueryDocumentSnapshot'] | undefined;
+      let cursor: QueryDocumentSnapshot | undefined;
       while (true) {
         const baseQuery = query(collection(db, 'users', uid, subName), where('ownerId', '==', uid), limit(100));
         const pageQuery = cursor ? query(baseQuery, startAfter(cursor)) : baseQuery;
