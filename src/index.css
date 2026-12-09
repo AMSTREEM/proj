@@ -391,8 +391,15 @@ html[data-theme="rose"] {
   --shadow-surface: none; --shadow-floating: 0 8px 24px -8px rgba(68,42,52,.12); --shadow-popover: 0 18px 44px -12px rgba(68,42,52,.18);
   --scrollbar-thumb: #DCC8CD; --scrollbar-thumb-hover: #C6A9B3;
 }
-html[data-density="compact"] .surface-card,
-html[data-density="compact"] .surface-elevated { --oryn-density: compact; }
+html[data-density="compact"] .p-4 { padding: .75rem; }
+html[data-density="compact"] .p-5 { padding: 1rem; }
+html[data-density="compact"] .p-6 { padding: 1.25rem; }
+html[data-density="compact"] .gap-4 { gap: .75rem; }
+html[data-density="compact"] .gap-5 { gap: .875rem; }
+html[data-density="compact"] .gap-6 { gap: 1rem; }
+html[data-density="compact"] .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: .75rem; }
+html[data-density="compact"] .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: .875rem; }
+html[data-density="compact"] .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem; }
 html[data-text-size="large"] { font-size: 17px; }
 html[data-text-size="normal"] { font-size: 16px; }
 html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
