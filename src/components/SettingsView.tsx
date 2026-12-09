@@ -78,6 +78,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     document.documentElement.dataset.motion = preferences.reducedMotion ? 'reduced' : 'full';
   }, [preferences, userId, preferencesLoadedFor]);
 
+  useEffect(() => { setNameDraft(displayName); }, [displayName]);
+
   const updatePreference = (key: keyof PreferenceState, value: boolean) => {
     setPreferences((current) => ({ ...current, [key]: value }));
   };
