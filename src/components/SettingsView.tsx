@@ -8,6 +8,7 @@ type PreferenceState = {
   reducedMotion: boolean;
   compactDensity: boolean;
   largerText: boolean;
+  shareWorkspaceContext: boolean;
 };
 
 const PREFERENCE_KEY = 'oryn_preferences_v1';
@@ -15,6 +16,7 @@ const DEFAULT_PREFERENCES: PreferenceState = {
   reducedMotion: false,
   compactDensity: false,
   largerText: false,
+  shareWorkspaceContext: false,
 };
 
 interface SettingsViewProps {
@@ -157,8 +159,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       <section className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2">
         <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-[var(--accent-primary)]" /><h3 className="font-semibold">Intelligence & integrations</h3></div>
-        <p className="text-sm">AI assistant: not connected in this build.</p>
-        <p className="text-xs text-[var(--text-muted)]">The repository currently has a Gemini client dependency but no verified server-side assistant endpoint. Provider keys must be configured server-side before AI, voice commands or external integrations can be enabled safely.</p>
+        <p className="text-sm">AI assistant: server endpoint included; deployment and provider keys are still required.</p>
+        <Toggle label="Allow workspace context" description="When enabled, relevant workspace records are sent with your assistant prompts to the configured cloud AI provider. Off by default." checked={preferences.shareWorkspaceContext} onChange={(v) => updatePreference('shareWorkspaceContext', v)} />
+        <p className="text-xs text-[var(--text-muted)]">The server supports Gemini first, then Groq and OpenRouter as configured fallbacks. Provider keys remain server-side. Voice input is dictation only in this version; it does not execute workspace changes.</p>
         <p className="text-xs text-[var(--text-muted)]">Typography uses the workspace's Inter and JetBrains Mono font stack.</p>
       </section>
     </div>
