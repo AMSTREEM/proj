@@ -129,13 +129,15 @@ service cloud.firestore {
 
     function isValidClient(data, userId) {
       return data.keys().hasAll(['ownerId', 'name', 'company', 'serviceType', 'stage', 'monthlyValue', 'nextAction', 'nextActionDate', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'name', 'company', 'serviceType', 'stage', 'monthlyValue', 'nextAction', 'nextActionDate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'company', 'serviceType', 'stage', 'monthlyValue', 'nextAction', 'nextActionDate', 'originalMonthlyValue', 'originalCurrencyCode', 'createdAt', 'updatedAt'])
         && data.ownerId == userId
         && isValidBoundedString(data.name, 1, 140)
         && isValidBoundedString(data.company, 1, 140)
         && isValidBoundedString(data.serviceType, 1, 100)
         && data.stage in ['lead', 'discovery', 'proposal', 'active', 'completed']
         && data.monthlyValue is number && data.monthlyValue >= 0 && data.monthlyValue <= 1000000000
+        && (!('originalMonthlyValue' in data) || (data.originalMonthlyValue is number && data.originalMonthlyValue >= 0 && data.originalMonthlyValue <= 1000000000))
+        && (!('originalCurrencyCode' in data) || data.originalCurrencyCode in ['USD', 'NGN', 'GBP', 'EUR', 'CAD', 'GHS', 'KES', 'ZAR', 'INR', 'JPY'])
         && isValidBoundedString(data.nextAction, 0, 200)
         && isValidBoundedString(data.nextActionDate, 0, 32)
         && data.createdAt is timestamp
@@ -144,11 +146,13 @@ service cloud.firestore {
 
     function isValidFinance(data, userId) {
       return data.keys().hasAll(['ownerId', 'entryType', 'title', 'amount', 'txType', 'category', 'accountName', 'date', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'entryType', 'title', 'amount', 'txType', 'category', 'accountName', 'date', 'cadence', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'entryType', 'title', 'amount', 'txType', 'category', 'accountName', 'date', 'cadence', 'originalAmount', 'originalCurrencyCode', 'createdAt', 'updatedAt'])
         && data.ownerId == userId
         && data.entryType in ['account', 'transaction', 'subscription']
         && isValidBoundedString(data.title, 1, 160)
         && data.amount is number && data.amount >= -1000000000 && data.amount <= 1000000000
+        && (!('originalAmount' in data) || (data.originalAmount is number && data.originalAmount >= -1000000000 && data.originalAmount <= 1000000000))
+        && (!('originalCurrencyCode' in data) || data.originalCurrencyCode in ['USD', 'NGN', 'GBP', 'EUR', 'CAD', 'GHS', 'KES', 'ZAR', 'INR', 'JPY'])
         && data.txType in ['income', 'expense', 'balance']
         && isValidBoundedString(data.category, 1, 64)
         && isValidBoundedString(data.accountName, 1, 64)
