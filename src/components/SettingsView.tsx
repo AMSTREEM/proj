@@ -118,10 +118,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="flex items-center gap-2"><SlidersHorizontal className="h-4 w-4 text-[var(--accent-primary)]" /><h3 className="font-semibold">Workspace preferences</h3></div>
           <label className="block text-xs text-[var(--text-muted)]">Display name</label>
           <div className="flex gap-2"><input value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} maxLength={80} className="ui-input min-w-0 flex-1 px-3 py-2 text-sm" /><button type="button" onClick={saveName} className="px-3 py-2 text-xs border border-[var(--border-default)] hover:border-[var(--accent-primary)]">{saved ? 'Saved' : 'Save'}</button></div>
-          <label className="block text-xs text-[var(--text-muted)] pt-2">Display currency</label>
+          <label className="block text-xs text-[var(--text-muted)] pt-2">Workspace currency</label>
           <select value={currencyCode} onChange={(e) => onChangeCurrency(e.target.value as CurrencyCode)} className="ui-input w-full px-3 py-2 text-sm">
             {SUPPORTED_CURRENCIES.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.name}</option>)}
           </select>
+          <p className="text-[11px] text-[var(--text-muted)]">Existing finance and client values use embedded reference rates, not live FX. Original amounts are retained to prevent conversion drift.</p>
           <Toggle label="Compact density" description="Reduce vertical spacing across supported views." checked={preferences.compactDensity} onChange={(v) => updatePreference('compactDensity', v)} />
           <Toggle label="Larger text" description="Increase interface text size for readability." checked={preferences.largerText} onChange={(v) => updatePreference('largerText', v)} />
           <Toggle label="Reduce motion" description="Limit non-essential interface animation." checked={preferences.reducedMotion} onChange={(v) => updatePreference('reducedMotion', v)} />
