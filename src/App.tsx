@@ -1088,6 +1088,7 @@ function WorkspaceShell() {
                     onExport={handleExportBackup}
                     isSignedIn={Boolean(user)}
                     userEmail={user?.email ?? null}
+                    userId={user?.uid ?? null}
                   />
                 )}
 
