@@ -97,6 +97,10 @@ const FinanceView = lazy(() =>
 
 const STORAGE_KEY = 'kairos_workspace_v1';
 const LEGACY_STORAGE_KEY = 'arcos_2027_workspace_v1';
+
+function workspaceStorageKey(uid: string | null): string {
+  return uid ? `${STORAGE_KEY}:user:${uid}` : STORAGE_KEY;
+}
 const SIDEBAR_COLLAPSED_KEY = 'kairos_sidebar_collapsed_v1';
 const LEGACY_SIDEBAR_COLLAPSED_KEY = 'arcos_2027_sidebar_collapsed_v1';
 
@@ -253,20 +257,27 @@ function WorkspaceShell() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      window.localStorage.setItem(workspaceStorageKey(user?.uid ?? null), JSON.stringify(data));
     } catch {
       // Ignore storage quota errors
     }
-  }, [data]);
+  }, [data, user?.uid]);
 
   useEffect(() => {
     testFirestoreConnection();
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       if (nextUser) {
+        // Never seed a newly authenticated account from another account's anonymous/local workspace.
+        const isolatedFallback = createBlankWorkspaceData({
+          displayName: nextUser.displayName || 'Workspace Owner',
+          theme: 'dark',
+          currencyCode: 'USD',
+        });
+        setData(isolatedFallback);
         setIsSyncing(true);
         try {
-          const remoteData = await loadOrInitializeUserWorkspace(nextUser, loadInitialLocalWorkspace());
+          const remoteData = await loadOrInitializeUserWorkspace(nextUser, isolatedFallback);
           setData(remoteData);
           setSyncNotice(null);
         } catch (err) {
@@ -274,6 +285,9 @@ function WorkspaceShell() {
         } finally {
           setIsSyncing(false);
         }
+      } else {
+        setData(loadInitialLocalWorkspace());
+        setSyncNotice(null);
       }
     });
     return unsub;
@@ -370,44 +384,32 @@ function WorkspaceShell() {
   };
 
   const handleToggleTask = (taskId: string) => {
-    let nextStatus: TaskItem['status'] = 'done';
+    const currentTask = data.tasks.find((task) => task.id === taskId);
+    if (!currentTask) return;
+    const nextStatus: TaskItem['status'] = currentTask.status === 'done' ? 'todo' : 'done';
     setData((prev) => ({
       ...prev,
-      tasks: prev.tasks.map((t) => {
-        if (t.id !== taskId) return t;
-        nextStatus = t.status === 'done' ? 'todo' : 'done';
-        return { ...t, status: nextStatus };
-      }),
+      tasks: prev.tasks.map((task) => task.id === taskId ? { ...task, status: nextStatus } : task),
     }));
     if (uid) updateTaskStatusRemote(uid, taskId, nextStatus);
   };
 
   const handleCycleTaskPriority = (taskId: string) => {
-    let updated: TaskItem | undefined;
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) => {
-        if (t.id !== taskId) return t;
-        const nextIdx = (PRIORITY_ORDER.indexOf(t.priority) + 1) % PRIORITY_ORDER.length;
-        updated = { ...t, priority: PRIORITY_ORDER[nextIdx] };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertTaskRemote(uid, updated, false);
+    const current = data.tasks.find((task) => task.id === taskId);
+    if (!current) return;
+    const nextIdx = (PRIORITY_ORDER.indexOf(current.priority) + 1) % PRIORITY_ORDER.length;
+    const updated = { ...current, priority: PRIORITY_ORDER[nextIdx] };
+    setData((prev) => ({ ...prev, tasks: prev.tasks.map((task) => task.id === taskId ? updated : task) }));
+    if (uid) upsertTaskRemote(uid, updated, false);
   };
 
   const handleUpdateTask = (taskId: string, patch: Partial<TaskItem>) => {
-    let updated: TaskItem | undefined;
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) => {
-        if (t.id !== taskId) return t;
-        updated = { ...t, ...patch };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertTaskRemote(uid, updated, false);
-    if (updated) showToast(`Updated "${updated.title}"`);
+    const current = data.tasks.find((task) => task.id === taskId);
+    if (!current) return;
+    const updated = { ...current, ...patch };
+    setData((prev) => ({ ...prev, tasks: prev.tasks.map((task) => task.id === taskId ? updated : task) }));
+    if (uid) upsertTaskRemote(uid, updated, false);
+    showToast(`Updated "${updated.title}"`);
   };
 
   const handleRescheduleTask = (taskId: string, nextDueDate: string) => {
