@@ -11,7 +11,14 @@ type PreferenceState = {
   shareWorkspaceContext: boolean;
 };
 
-const PREFERENCE_KEY = 'oryn_preferences_v1';
+const preferenceKey = (userId: string | null) => `oryn_preferences_v1:${userId || 'local'}`;
+
+function readPreferences(userId: string | null): PreferenceState {
+  try {
+    const raw = localStorage.getItem(preferenceKey(userId));
+    return raw ? { ...DEFAULT_PREFERENCES, ...JSON.parse(raw) } : DEFAULT_PREFERENCES;
+  } catch { return DEFAULT_PREFERENCES; }
+}
 const DEFAULT_PREFERENCES: PreferenceState = {
   reducedMotion: false,
   compactDensity: false,
@@ -32,6 +39,7 @@ interface SettingsViewProps {
   onExport: () => void;
   isSignedIn: boolean;
   userEmail: string | null;
+  userId: string | null;
 }
 
 const Toggle = ({ label, description, checked, onChange }: {
@@ -50,23 +58,25 @@ const Toggle = ({ label, description, checked, onChange }: {
 export const SettingsView: React.FC<SettingsViewProps> = ({
   themeVariant, onSelectTheme, enabledModules, onToggleModule, currencyCode,
   onChangeCurrency, displayName, onUpdateDisplayName, onOpenData, onExport,
-  isSignedIn, userEmail,
+  isSignedIn, userEmail, userId,
 }) => {
-  const [preferences, setPreferences] = useState<PreferenceState>(() => {
-    try {
-      const raw = localStorage.getItem(PREFERENCE_KEY);
-      return raw ? { ...DEFAULT_PREFERENCES, ...JSON.parse(raw) } : DEFAULT_PREFERENCES;
-    } catch { return DEFAULT_PREFERENCES; }
-  });
+  const [preferences, setPreferences] = useState<PreferenceState>(() => readPreferences(userId));
+  const [preferencesLoadedFor, setPreferencesLoadedFor] = useState(userId || 'local');
   const [nameDraft, setNameDraft] = useState(displayName);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    try { localStorage.setItem(PREFERENCE_KEY, JSON.stringify(preferences)); } catch { /* storage may be unavailable */ }
+    setPreferences(readPreferences(userId));
+    setPreferencesLoadedFor(userId || 'local');
+  }, [userId]);
+
+  useEffect(() => {
+    if (preferencesLoadedFor !== (userId || 'local')) return;
+    try { localStorage.setItem(preferenceKey(userId), JSON.stringify(preferences)); } catch { /* storage may be unavailable */ }
     document.documentElement.dataset.density = preferences.compactDensity ? 'compact' : 'comfortable';
     document.documentElement.dataset.textSize = preferences.largerText ? 'large' : 'normal';
     document.documentElement.dataset.motion = preferences.reducedMotion ? 'reduced' : 'full';
-  }, [preferences]);
+  }, [preferences, userId, preferencesLoadedFor]);
 
   const updatePreference = (key: keyof PreferenceState, value: boolean) => {
     setPreferences((current) => ({ ...current, [key]: value }));
