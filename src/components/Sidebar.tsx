@@ -16,6 +16,7 @@ import {
   Pencil,
   RefreshCw,
   SlidersHorizontal,
+  Settings,
   Wallet,
   X,
 } from 'lucide-react';
@@ -109,6 +110,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'projects', label: 'Projects & Goals', icon: FolderKanban },
         { id: 'vault', label: 'Knowledge Vault', icon: BookOpen },
       ],
+    },
+    {
+      title: 'System',
+      items: [{ id: 'settings', label: 'Settings', icon: Settings }],
     },
     {
       title: 'Discipline',
