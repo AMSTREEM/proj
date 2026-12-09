@@ -14,7 +14,7 @@ const distDir = path.join(projectRoot, 'dist');
 const rateWindows = new Map<string, { startedAt: number; count: number }>();
 
 app.disable('x-powered-by');
-app.use(express.json({ limit: '128kb' }));
+app.use(express.json({ limit: '512kb' }));
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
