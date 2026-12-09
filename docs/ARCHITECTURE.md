@@ -20,8 +20,8 @@
 
 ## Known next implementation layers
 
-1. Persist assistant conversations and structured activity events in owner-scoped Firestore collections.
-2. Add confirmed, schema-validated assistant actions for tasks, study sessions, habits and project updates. Never let the model write directly to Firestore.
+1. Move the current per-account local assistant history into owner-scoped Firestore conversations and add structured activity events.
+2. Expand the current explicit task command parser into confirmed, schema-validated assistant actions for habits, courses and project updates. Never let the model write directly to Firestore.
 3. Add durable focus-session history, daily logs, reflection and review periods.
 4. Add real notification delivery only after a provider and permission model are selected.
 5. Replace embedded reference FX constants with timestamped, source-labelled live rates. Original transaction/client amounts and source currencies are now retained to prevent repeated-switch rounding drift.
