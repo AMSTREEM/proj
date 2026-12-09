@@ -579,6 +579,57 @@ export async function upsertVaultRemote(uid: string, item: VaultEntry, isCreate:
 export async function replaceWorkspaceRemote(uid: string, nextData: WorkspaceData): Promise<void> {
   const path = `users/${uid}`;
   try {
+    const subNames = ['tasks', 'habits', 'projects', 'courses', 'clients', 'finance', 'vault'] as const;
+    const desiredIds = new Map<string, Set<string>>();
+    const upsertOperations: Array<(batch: WriteBatch) => void> = [];
+
+    const registerCollection = <T extends { id: string }>(
+      subName: (typeof subNames)[number],
+      items: T[],
+      build: (item: T) => Record<string, unknown>,
+    ) => {
+      desiredIds.set(subName, new Set(items.map((item) => item.id)));
+      for (const item of items) {
+        upsertOperations.push((batch) => {
+          batch.set(doc(db, 'users', uid, subName, item.id), build(item));
+        });
+      }
+    };
+
+    registerCollection('tasks', nextData.tasks.slice(0, 80), (item) => buildTaskPayload(uid, item, true));
+    registerCollection('habits', nextData.habits.slice(0, 40), (item) => buildHabitPayload(uid, item, true));
+    registerCollection('projects', nextData.projects.slice(0, 40), (item) => buildProjectPayload(uid, item, true));
+    registerCollection('courses', nextData.courses.slice(0, 30), (item) => buildCoursePayload(uid, item, true));
+    registerCollection('clients', nextData.clients.slice(0, 40), (item) => buildClientPayload(uid, item, true));
+    registerCollection('finance', nextData.finance.slice(0, 80), (item) => buildFinancePayload(uid, item, true));
+    registerCollection('vault', nextData.vault.slice(0, 80), (item) => buildVaultPayload(uid, item, true));
+
+    // Upsert the replacement data first. Existing records are not deleted until all new writes succeed.
+    for (let index = 0; index < upsertOperations.length; index += 400) {
+      const batch = writeBatch(db);
+      upsertOperations.slice(index, index + 400).forEach((operation) => operation(batch));
+      await batch.commit();
+    }
+
+    // Remove only stale documents, paginating reads and keeping each delete batch bounded.
+    for (const subName of subNames) {
+      let cursor: QueryDocumentSnapshot | undefined;
+      while (true) {
+        const baseQuery = query(collection(db, 'users', uid, subName), where('ownerId', '==', uid), limit(400));
+        const pageQuery = cursor ? query(baseQuery, startAfter(cursor)) : baseQuery;
+        const snap = await getDocs(pageQuery);
+        if (snap.empty) break;
+        const staleDocs = snap.docs.filter((item) => !desiredIds.get(subName)?.has(item.id));
+        for (let index = 0; index < staleDocs.length; index += 400) {
+          const batch = writeBatch(db);
+          staleDocs.slice(index, index + 400).forEach((item) => batch.delete(item.ref));
+          await batch.commit();
+        }
+        if (snap.docs.length < 400) break;
+        cursor = snap.docs[snap.docs.length - 1];
+      }
+    }
+
     await updateDoc(doc(db, 'users', uid), {
       displayName: sanitizeText(nextData.displayName, 120) || 'Workspace Owner',
       theme: nextData.theme,
@@ -589,47 +640,6 @@ export async function replaceWorkspaceRemote(uid: string, nextData: WorkspaceDat
       enabledModules: normalizeEnabledModules(nextData.enabledModules),
       updatedAt: serverTimestamp(),
     });
-
-    const subNames = ['tasks', 'habits', 'projects', 'courses', 'clients', 'finance', 'vault'] as const;
-    // Firestore batches are limited to 500 writes. Delete in bounded, paginated batches.
-    for (const subName of subNames) {
-      let cursor: QueryDocumentSnapshot | undefined;
-      while (true) {
-        const baseQuery = query(collection(db, 'users', uid, subName), where('ownerId', '==', uid), limit(400));
-        const pageQuery = cursor ? query(baseQuery, startAfter(cursor)) : baseQuery;
-        const snap = await getDocs(pageQuery);
-        if (snap.empty) break;
-        const deleteBatch = writeBatch(db);
-        for (const item of snap.docs) deleteBatch.delete(item.ref);
-        await deleteBatch.commit();
-        if (snap.docs.length < 400) break;
-        cursor = snap.docs[snap.docs.length - 1];
-      }
-    }
-
-    const writeBatchOps = writeBatch(db);
-    for (const item of nextData.tasks.slice(0, 80)) {
-      writeBatchOps.set(doc(db, 'users', uid, 'tasks', item.id), buildTaskPayload(uid, item, true));
-    }
-    for (const item of nextData.habits.slice(0, 40)) {
-      writeBatchOps.set(doc(db, 'users', uid, 'habits', item.id), buildHabitPayload(uid, item, true));
-    }
-    for (const item of nextData.projects.slice(0, 40)) {
-      writeBatchOps.set(doc(db, 'users', uid, 'projects', item.id), buildProjectPayload(uid, item, true));
-    }
-    for (const item of nextData.courses.slice(0, 30)) {
-      writeBatchOps.set(doc(db, 'users', uid, 'courses', item.id), buildCoursePayload(uid, item, true));
-    }
-    for (const item of nextData.clients.slice(0, 40)) {
-      writeBatchOps.set(doc(db, 'users', uid, 'clients', item.id), buildClientPayload(uid, item, true));
-    }
-    for (const item of nextData.finance.slice(0, 80)) {
-      writeBatchOps.set(doc(db, 'users', uid, 'finance', item.id), buildFinancePayload(uid, item, true));
-    }
-    for (const item of nextData.vault.slice(0, 80)) {
-      writeBatchOps.set(doc(db, 'users', uid, 'vault', item.id), buildVaultPayload(uid, item, true));
-    }
-    await writeBatchOps.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
