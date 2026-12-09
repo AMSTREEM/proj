@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUp, Bot, Mic, MicOff, X } from 'lucide-react';
+import { ArrowUp, Bot, Mic, MicOff, Trash2, X } from 'lucide-react';
 import { auth } from '../firebase';
 import { TaskItem, WorkspaceData } from '../types/os';
 import { makeSafeId } from '../utils/osLogic';
@@ -71,6 +71,14 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
     if (!userId || historyUserId !== userId) return;
     try { localStorage.setItem(`oryn_assistant_history:${userId}`, JSON.stringify(messages.slice(-50))); } catch { /* storage may be unavailable */ }
   }, [messages, userId, historyUserId]);
+
+  const clearHistory = () => {
+    setMessages([]);
+    setError('');
+    if (userId) {
+      try { localStorage.removeItem(`oryn_assistant_history:${userId}`); } catch { /* storage may be unavailable */ }
+    }
+  };
 
   const sendMessage = async () => {
     const content = draft.trim();
@@ -206,9 +214,12 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
             <header className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="flex h-9 w-9 items-center justify-center border border-[var(--accent-primary)]/40 bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"><Bot className="h-4 w-4" /></span>
-                <div className="min-w-0"><h2 className="text-sm font-semibold">ORYN Intelligence</h2><p className="text-[11px] text-[var(--text-muted)]">{provider ? `Connected · ${provider}` : 'Private workspace assistant'}</p></div>
+                <div className="min-w-0"><h2 className="text-sm font-semibold">ORYN Intelligence</h2><p className="text-[11px] text-[var(--text-muted)]">{provider ? `Connected · ${provider}` : 'Authenticated workspace assistant'}</p></div>
               </div>
-              <button type="button" onClick={onClose} aria-label="Close assistant panel" className="p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"><X className="h-4 w-4" /></button>
+              <div className="flex items-center gap-1">
+                <button type="button" onClick={clearHistory} aria-label="Clear assistant history" title="Clear assistant history" className="p-2 text-[var(--text-muted)] hover:text-[var(--semantic-danger)]"><Trash2 className="h-4 w-4" /></button>
+                <button type="button" onClick={onClose} aria-label="Close assistant panel" className="p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"><X className="h-4 w-4" /></button>
+              </div>
             </header>
 
             <div className="border-b border-[var(--border-subtle)] px-4 py-2 text-[11px] text-[var(--text-muted)]">
