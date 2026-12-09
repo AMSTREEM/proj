@@ -21,3 +21,17 @@ jobs:
       - run: bun run lint
       - run: bun run test
       - run: bun run build
+      - name: Smoke test production server
+        run: |
+          PORT=10000 bun run start > /tmp/oryn-server.log 2>&1 &
+          SERVER_PID=$!
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:10000/health; then
+              kill "$SERVER_PID" || true
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/oryn-server.log
+          kill "$SERVER_PID" || true
+          exit 1
