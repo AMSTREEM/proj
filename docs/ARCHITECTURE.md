@@ -24,7 +24,7 @@
 2. Add confirmed, schema-validated assistant actions for tasks, study sessions, habits and project updates. Never let the model write directly to Firestore.
 3. Add durable focus-session history, daily logs, reflection and review periods.
 4. Add real notification delivery only after a provider and permission model are selected.
-5. Replace static finance conversion constants with timestamped, source-labelled FX rates and immutable original transaction currencies.
+5. Replace embedded reference FX constants with timestamped, source-labelled live rates. Original transaction/client amounts and source currencies are now retained to prevent repeated-switch rounding drift.
 6. Add automated Firestore emulator tests for account isolation, validation and replacement flows.
 7. Complete browser-level responsive/accessibility testing and visual review across all six themes.
 
