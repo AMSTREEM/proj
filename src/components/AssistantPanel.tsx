@@ -81,16 +81,16 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       date.setDate(date.getDate() + offset);
       return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     };
-    const addMatch = content.match(/^(?:\\/)?(?:add task|create task|remind me to)\\s*[:\\-]?\\s*(.+)$/i);
-    const studyMatch = content.match(/^(?:\\/)?study session\\s*[:\\-]?\\s*(.+)$/i);
-    const doneMatch = content.match(/^(?:\\/)?(?:mark done|complete task|finish task)\\s*[:\\-]?\\s*(.+)$/i);
+    const addMatch = content.match(/^(?:\/)?(?:add task|create task|remind me to)\s*[:\-]?\s*(.+)$/i);
+    const studyMatch = content.match(/^(?:\/)?study session\s*[:\-]?\s*(.+)$/i);
+    const doneMatch = content.match(/^(?:\/)?(?:mark done|complete task|finish task)\s*[:\-]?\s*(.+)$/i);
 
     if (addMatch || studyMatch) {
       const match = addMatch || studyMatch;
       let title = match?.[1]?.trim() || '';
       let dueOffset = 0;
-      if (/\\s+tomorrow$/i.test(title)) { title = title.replace(/\\s+tomorrow$/i, '').trim(); dueOffset = 1; }
-      else if (/\\s+today$/i.test(title)) title = title.replace(/\\s+today$/i, '').trim();
+      if (/\s+tomorrow$/i.test(title)) { title = title.replace(/\s+tomorrow$/i, '').trim(); dueOffset = 1; }
+      else if (/\s+today$/i.test(title)) title = title.replace(/\s+today$/i, '').trim();
       if (!title) { setError('Add a task title after the command.'); return; }
       const isStudy = Boolean(studyMatch);
       const matchedCourse = isStudy ? workspaceData.courses.find((course) => title.toLowerCase().includes(course.code.toLowerCase()) || title.toLowerCase().includes(course.name.toLowerCase())) : undefined;
