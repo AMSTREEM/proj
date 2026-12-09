@@ -83,6 +83,7 @@ import {
 import { ProjectsAndGoalsView } from './components/ProjectsAndGoalsView';
 import { HabitMatrixView } from './components/HabitMatrixView';
 import { WeeklyResetView } from './components/WeeklyResetView';
+import { SettingsView } from './components/SettingsView';
 
 const StudentOsView = lazy(() =>
   import('./components/StudentOsView').then((m) => ({ default: m.StudentOsView })),
@@ -109,6 +110,7 @@ const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = 
   finance: { title: 'Finance', subtitle: 'Account balances, cashflow, and multi-currency ledger' },
   vault: { title: 'Knowledge Vault', subtitle: 'Notes, reading log, journals, and health records' },
   reset: { title: 'Review Studio', subtitle: 'System diagrams, consistency heatmaps, and weekly audit' },
+  settings: { title: 'Settings', subtitle: 'Workspace preferences, themes, modules and data controls' },
 };
 
 const PRIORITY_ORDER: TaskPriority[] = ['normal', 'high', 'now', 'quick'];
@@ -1078,6 +1080,23 @@ function WorkspaceShell() {
                     onUpdateVault={handleUpdateVault}
                     onToggleFavorite={handleToggleFavoriteVault}
                     onDeleteVault={handleDeleteVault}
+                  />
+                )}
+
+                {activeView === 'settings' && (
+                  <SettingsView
+                    themeVariant={themeVariant}
+                    onSelectTheme={handleSelectThemeVariant}
+                    enabledModules={enabledModules}
+                    onToggleModule={handleToggleModule}
+                    currencyCode={currencyCode}
+                    onChangeCurrency={handleChangeCurrency}
+                    displayName={data.displayName}
+                    onUpdateDisplayName={handleUpdateDisplayName}
+                    onOpenData={() => setDataModalOpen(true)}
+                    onExport={handleExportBackup}
+                    isSignedIn={Boolean(user)}
+                    userEmail={user?.email ?? null}
                   />
                 )}
 
