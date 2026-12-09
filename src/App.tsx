@@ -185,6 +185,7 @@ function WorkspaceShell() {
   const [dataModalOpen, setDataModalOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const authLoadGeneration = useRef(0);
   const [user, setUser] = useState<User | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
@@ -266,6 +267,7 @@ function WorkspaceShell() {
   useEffect(() => {
     testFirestoreConnection();
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
+      const generation = ++authLoadGeneration.current;
       setUser(nextUser);
       if (nextUser) {
         // Never seed a newly authenticated account from another account's anonymous/local workspace.
@@ -278,14 +280,18 @@ function WorkspaceShell() {
         setIsSyncing(true);
         try {
           const remoteData = await loadOrInitializeUserWorkspace(nextUser, isolatedFallback);
+          if (generation !== authLoadGeneration.current) return;
           setData(remoteData);
           setSyncNotice(null);
         } catch (err) {
-          setSyncNotice(err instanceof Error ? err.message : 'Cloud sync unavailable');
+          if (generation === authLoadGeneration.current) {
+            setSyncNotice(err instanceof Error ? err.message : 'Cloud sync unavailable');
+          }
         } finally {
-          setIsSyncing(false);
+          if (generation === authLoadGeneration.current) setIsSyncing(false);
         }
       } else {
+        setIsSyncing(false);
         setData(loadInitialLocalWorkspace());
         setSyncNotice(null);
       }
