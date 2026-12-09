@@ -122,7 +122,7 @@ function buildCoursePayload(uid: string, item: StudentCourse, isCreate: boolean)
     credits: clampNumber(item.credits, 0.5, 15),
     gradePoints: clampNumber(item.gradePoints, 0, 5),
     letterGrade: sanitizeText(item.letterGrade, 12) || 'A',
-    semester: sanitizeText(item.semester, 48) || 'Spring 2027',
+    semester: sanitizeText(item.semester, 48) || `Spring ${new Date().getFullYear()}`,
     updatedAt: serverTimestamp(),
   };
   if (isCreate) base.createdAt = serverTimestamp();
@@ -319,7 +319,7 @@ export async function loadOrInitializeUserWorkspace(
       credits: Number(d.credits ?? 3),
       gradePoints: Number(d.gradePoints ?? 4.0),
       letterGrade: String(d.letterGrade ?? 'A'),
-      semester: String(d.semester ?? 'Spring 2027'),
+      semester: String(d.semester ?? `Spring ${new Date().getFullYear()}`),
     })),
     readSub<AgencyClient>('clients', (id, d) => ({
       id,
