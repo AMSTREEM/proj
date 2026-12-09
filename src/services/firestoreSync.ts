@@ -6,6 +6,7 @@ import {
   getDocs,
   limit,
   query,
+  startAfter,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -274,9 +275,17 @@ export async function loadOrInitializeUserWorkspace(
   async function readSub<T>(subName: string, mapper: (id: string, d: Record<string, unknown>) => T): Promise<T[]> {
     const path = `users/${uid}/${subName}`;
     try {
-      const q = query(collection(db, 'users', uid, subName), where('ownerId', '==', uid), limit(100));
-      const snap = await getDocs(q);
-      return snap.docs.map((d) => mapper(d.id, d.data() as Record<string, unknown>));
+      const records: T[] = [];
+      let cursor: (typeof import('firebase/firestore'))['QueryDocumentSnapshot'] | undefined;
+      while (true) {
+        const baseQuery = query(collection(db, 'users', uid, subName), where('ownerId', '==', uid), limit(100));
+        const pageQuery = cursor ? query(baseQuery, startAfter(cursor)) : baseQuery;
+        const snap = await getDocs(pageQuery);
+        records.push(...snap.docs.map((d) => mapper(d.id, d.data() as Record<string, unknown>)));
+        if (snap.docs.length < 100) break;
+        cursor = snap.docs[snap.docs.length - 1];
+      }
+      return records;
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
     }
@@ -582,15 +591,21 @@ export async function replaceWorkspaceRemote(uid: string, nextData: WorkspaceDat
     });
 
     const subNames = ['tasks', 'habits', 'projects', 'courses', 'clients', 'finance', 'vault'] as const;
-    const deleteBatch = writeBatch(db);
+    // Firestore batches are limited to 500 writes. Delete in bounded, paginated batches.
     for (const subName of subNames) {
-      const q = query(collection(db, 'users', uid, subName), where('ownerId', '==', uid), limit(150));
-      const snap = await getDocs(q);
-      for (const d of snap.docs) {
-        deleteBatch.delete(d.ref);
+      let cursor: (typeof import('firebase/firestore'))['QueryDocumentSnapshot'] | undefined;
+      while (true) {
+        const baseQuery = query(collection(db, 'users', uid, subName), where('ownerId', '==', uid), limit(400));
+        const pageQuery = cursor ? query(baseQuery, startAfter(cursor)) : baseQuery;
+        const snap = await getDocs(pageQuery);
+        if (snap.empty) break;
+        const deleteBatch = writeBatch(db);
+        for (const item of snap.docs) deleteBatch.delete(item.ref);
+        await deleteBatch.commit();
+        if (snap.docs.length < 400) break;
+        cursor = snap.docs[snap.docs.length - 1];
       }
     }
-    await deleteBatch.commit();
 
     const writeBatchOps = writeBatch(db);
     for (const item of nextData.tasks.slice(0, 80)) {
