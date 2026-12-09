@@ -90,6 +90,8 @@ export interface AgencyClient {
   serviceType: string;
   stage: ClientStage;
   monthlyValue: number;
+  originalMonthlyValue?: number;
+  originalCurrencyCode?: CurrencyCode;
   nextAction: string;
   nextActionDate: string;
 }
@@ -102,6 +104,8 @@ export interface FinanceEntry {
   entryType: FinanceEntryType;
   title: string;
   amount: number;
+  originalAmount?: number;
+  originalCurrencyCode?: CurrencyCode;
   txType: FinanceTxType;
   category: string;
   accountName: string;
