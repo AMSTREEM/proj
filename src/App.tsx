@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Menu,
   Plus,
+  Sparkles,
   Wallet,
 } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
@@ -84,6 +85,7 @@ import { ProjectsAndGoalsView } from './components/ProjectsAndGoalsView';
 import { HabitMatrixView } from './components/HabitMatrixView';
 import { WeeklyResetView } from './components/WeeklyResetView';
 import { SettingsView } from './components/SettingsView';
+import { AssistantPanel } from './components/AssistantPanel';
 
 const StudentOsView = lazy(() =>
   import('./components/StudentOsView').then((m) => ({ default: m.StudentOsView })),
@@ -183,6 +185,7 @@ function WorkspaceShell() {
   const [quickCaptureTab, setQuickCaptureTab] = useState<QuickCaptureTab>('task');
   const [commandOpen, setCommandOpen] = useState(false);
   const [dataModalOpen, setDataModalOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const authLoadGeneration = useRef(0);
@@ -951,6 +954,9 @@ function WorkspaceShell() {
                 </motion.button>
               )}
 
+              <button type="button" onClick={() => setAssistantOpen(true)} title="Open ORYN Intelligence" aria-label="Open ORYN Intelligence" className="inline-flex items-center gap-1.5 px-2 py-1.5 border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-primary)] transition-colors">
+                <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" /><span className="hidden sm:inline">Ask ORYN</span>
+              </button>
               <ThemeSwitcher value={themeVariant} onChange={handleSelectThemeVariant} />
 
               <ActionButton
@@ -1173,6 +1179,14 @@ function WorkspaceShell() {
             <span>More</span>
           </motion.button>
         </nav>
+
+        <AssistantPanel
+          open={assistantOpen}
+          onClose={() => setAssistantOpen(false)}
+          workspaceData={data}
+          isSignedIn={Boolean(user)}
+          onSignIn={handleAuthAction}
+        />
 
         <QuickCaptureModal
           open={quickCaptureOpen}
