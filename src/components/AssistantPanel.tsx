@@ -42,7 +42,7 @@ const readContextPreference = () => {
 };
 
 export const AssistantPanel: React.FC<AssistantPanelProps> = ({
-  open, onClose, workspaceData, isSignedIn, onSignIn,
+  open, onClose, workspaceData, isSignedIn, userId, onSignIn, onAddTask, onToggleTask,
 }) => {
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [historyUserId, setHistoryUserId] = useState<string | null>(null);
