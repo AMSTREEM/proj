@@ -73,12 +73,16 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       setMessages(Array.isArray(parsed) ? parsed.filter((item) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string').slice(-50) : []);
     } catch { setMessages([]); }
     setHistoryUserId(userId);
+    setProvider('');
+    setError('');
   }, [userId]);
 
   React.useEffect(() => {
     if (!userId || historyUserId !== userId) return;
     try { localStorage.setItem(`oryn_assistant_history:${userId}`, JSON.stringify(messages.slice(-50))); } catch { /* storage may be unavailable */ }
   }, [messages, userId, historyUserId]);
+
+  const visibleMessages = historyUserId === userId ? messages : [];
 
   const clearHistory = () => {
     setMessages([]);
@@ -90,7 +94,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
 
   const sendMessage = async () => {
     const content = draft.trim();
-    if (!content || loading) return;
+    if (!content || loading || historyUserId !== userId) return;
 
     const localDate = (offset: number) => {
       const date = new Date();
@@ -150,7 +154,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       setError('Sign in with Google to use the cloud assistant. Task commands still work locally.');
       return;
     }
-    const previous = messages;
+    const previous = messages.filter((item) => historyUserId === userId);
     setMessages((current) => [...current, { role: 'user', content }]);
     setDraft('');
     setError('');
@@ -238,14 +242,14 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
             </div>
 
             <div className="flex-1 space-y-3 overflow-y-auto p-4">
-              {messages.length === 0 && (
+              {visibleMessages.length === 0 && (
                 <div className="mx-auto mt-12 max-w-sm text-center space-y-3">
                   <span className="mx-auto flex h-12 w-12 items-center justify-center border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--accent-primary)]"><Bot className="h-5 w-5" /></span>
                   <h3 className="text-base font-semibold">Think clearly. Act deliberately.</h3>
                   <p className="text-xs leading-5 text-[var(--text-muted)]">Ask for help planning your day or reviewing your progress. You can also use commands: “add task: …”, “study session: …”, or “mark done: …”.</p>
                 </div>
               )}
-              {messages.map((message, index) => (
+              {visibleMessages.map((message, index) => (
                 <div key={index} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   <div className={`max-w-[88%] whitespace-pre-wrap px-3.5 py-3 text-sm leading-6 ${message.role === 'user' ? 'bg-[var(--accent-primary-soft)] border border-[var(--accent-primary)]/25 text-[var(--text-primary)]' : 'bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]'}`}>{message.content}</div>
                 </div>
