@@ -1,6 +1,6 @@
 import { ThemeMode } from '../types/os';
 
-export type ThemeVariant = 'blackout' | 'knightfall' | 'porcelain' | 'graphite';
+export type ThemeVariant = 'blackout' | 'knightfall' | 'porcelain' | 'graphite' | 'nocturne' | 'rose';
 
 export interface ThemePreset {
   id: ThemeVariant;
@@ -67,6 +67,22 @@ export const THEME_PRESETS: ThemePreset[] = [
       accent: '#3B82F6',
     },
   },
+  {
+    id: 'nocturne',
+    label: 'Nocturne',
+    shortLabel: 'Nocturne',
+    polarity: 'dark',
+    description: 'Deep plum, muted berry, charcoal and restrained rose accents.',
+    swatches: { canvas: '#100D13', surface: '#19131D', accent: '#A45B78' },
+  },
+  {
+    id: 'rose',
+    label: 'Rosé',
+    shortLabel: 'Rosé',
+    polarity: 'light',
+    description: 'Blush, warm ivory, dusty rose and muted mauve with a quiet editorial finish.',
+    swatches: { canvas: '#F7F0EF', surface: '#FFFAF8', accent: '#A65F79' },
+  },
 ];
 
 export function isThemeVariant(value: unknown): value is ThemeVariant {
@@ -74,12 +90,14 @@ export function isThemeVariant(value: unknown): value is ThemeVariant {
     value === 'blackout' ||
     value === 'knightfall' ||
     value === 'porcelain' ||
-    value === 'graphite'
+    value === 'graphite' ||
+    value === 'nocturne' ||
+    value === 'rose'
   );
 }
 
 export function resolveThemePolarity(variant: ThemeVariant): ThemeMode {
-  return variant === 'porcelain' ? 'light' : 'dark';
+  return variant === 'porcelain' || variant === 'rose' ? 'light' : 'dark';
 }
 
 export function getThemePreset(variant: ThemeVariant): ThemePreset {
