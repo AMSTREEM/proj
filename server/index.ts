@@ -177,12 +177,15 @@ app.post('/api/assistant', async (req, res) => {
     const message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 4000) : '';
     if (!message) return res.status(400).json({ error: 'Enter a message first.' });
 
-    const rawHistory = Array.isArray(req.body?.history) ? req.body.history.slice(-8) : [];
-    const history: ChatMessage[] = rawHistory
-      .filter((item: unknown): item is { role: string; content: string } =>
-        Boolean(item && typeof item === 'object' && 'role' in item && 'content' in item))
-      .filter((item) => (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string')
-      .map((item) => ({ role: item.role as ChatMessage['role'], content: item.content.slice(0, 3000) }));
+    const rawHistory: unknown[] = Array.isArray(req.body?.history)
+      ? (req.body.history.slice(-8) as unknown[])
+      : [];
+    const history: ChatMessage[] = rawHistory.flatMap((value): ChatMessage[] => {
+      if (!value || typeof value !== 'object' || !('role' in value) || !('content' in value)) return [];
+      const item = value as { role: unknown; content: unknown };
+      if ((item.role !== 'user' && item.role !== 'assistant') || typeof item.content !== 'string') return [];
+      return [{ role: item.role, content: item.content.slice(0, 3000) }];
+    });
 
     const workspaceContext = req.body?.includeWorkspaceContext === true &&
       req.body?.workspaceContext && typeof req.body.workspaceContext === 'object'
