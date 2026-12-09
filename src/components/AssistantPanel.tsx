@@ -2,7 +2,8 @@ import React, { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowUp, Bot, Mic, MicOff, X } from 'lucide-react';
 import { auth } from '../firebase';
-import { WorkspaceData } from '../types/os';
+import { TaskItem, WorkspaceData } from '../types/os';
+import { makeSafeId } from '../utils/osLogic';
 
 type AssistantMessage = { role: 'user' | 'assistant'; content: string };
 type SpeechResult = { transcript: string };
@@ -27,7 +28,10 @@ interface AssistantPanelProps {
   onClose: () => void;
   workspaceData: WorkspaceData;
   isSignedIn: boolean;
+  userId: string | null;
   onSignIn: () => void;
+  onAddTask: (task: TaskItem) => void;
+  onToggleTask: (taskId: string) => void;
 }
 
 const readContextPreference = () => {
@@ -41,6 +45,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   open, onClose, workspaceData, isSignedIn, onSignIn,
 }) => {
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
+  const [historyUserId, setHistoryUserId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -48,12 +53,85 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
+  React.useEffect(() => {
+    if (!userId) {
+      setMessages([]);
+      setHistoryUserId(null);
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(`oryn_assistant_history:${userId}`);
+      const parsed = raw ? JSON.parse(raw) : [];
+      setMessages(Array.isArray(parsed) ? parsed.filter((item) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string').slice(-50) : []);
+    } catch { setMessages([]); }
+    setHistoryUserId(userId);
+  }, [userId]);
+
+  React.useEffect(() => {
+    if (!userId || historyUserId !== userId) return;
+    try { localStorage.setItem(`oryn_assistant_history:${userId}`, JSON.stringify(messages.slice(-50))); } catch { /* storage may be unavailable */ }
+  }, [messages, userId, historyUserId]);
+
   const sendMessage = async () => {
     const content = draft.trim();
     if (!content || loading) return;
+
+    const localDate = (offset: number) => {
+      const date = new Date();
+      date.setDate(date.getDate() + offset);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    };
+    const addMatch = content.match(/^(?:\\/)?(?:add task|create task|remind me to)\\s*[:\\-]?\\s*(.+)$/i);
+    const studyMatch = content.match(/^(?:\\/)?study session\\s*[:\\-]?\\s*(.+)$/i);
+    const doneMatch = content.match(/^(?:\\/)?(?:mark done|complete task|finish task)\\s*[:\\-]?\\s*(.+)$/i);
+
+    if (addMatch || studyMatch) {
+      const match = addMatch || studyMatch;
+      let title = match?.[1]?.trim() || '';
+      let dueOffset = 0;
+      if (/\\s+tomorrow$/i.test(title)) { title = title.replace(/\\s+tomorrow$/i, '').trim(); dueOffset = 1; }
+      else if (/\\s+today$/i.test(title)) title = title.replace(/\\s+today$/i, '').trim();
+      if (!title) { setError('Add a task title after the command.'); return; }
+      const isStudy = Boolean(studyMatch);
+      const matchedCourse = isStudy ? workspaceData.courses.find((course) => title.toLowerCase().includes(course.code.toLowerCase()) || title.toLowerCase().includes(course.name.toLowerCase())) : undefined;
+      const task: TaskItem = {
+        id: makeSafeId('task'),
+        title: title.slice(0, 160),
+        domain: isStudy ? 'student' : 'life',
+        status: 'todo',
+        priority: 'normal',
+        dueDate: localDate(dueOffset),
+        areaId: isStudy ? 'studies' : 'personal_dev',
+        ...(matchedCourse ? { courseId: matchedCourse.id } : {}),
+        isExam: false,
+      };
+      onAddTask(task);
+      setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Added task: “${task.title}” · due ${task.dueDate}.` }]);
+      setDraft('');
+      setError('');
+      return;
+    }
+
+    if (doneMatch) {
+      const query = doneMatch[1].trim().toLowerCase();
+      const matches = workspaceData.tasks.filter((task) => task.status !== 'done' && task.title.toLowerCase().includes(query));
+      if (matches.length === 1) {
+        onToggleTask(matches[0].id);
+        setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Marked “${matches[0].title}” as complete.` }]);
+      } else {
+        const reply = matches.length > 1
+          ? `I found multiple matching tasks: ${matches.slice(0, 5).map((task) => task.title).join('; ')}. Use a more specific title.`
+          : 'I could not find an unfinished task with that title.';
+        setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: reply }]);
+      }
+      setDraft('');
+      setError('');
+      return;
+    }
+
     const currentUser = auth.currentUser;
     if (!currentUser) {
-      setError('Sign in with Google to use your private assistant.');
+      setError('Sign in with Google to use the cloud assistant. Task commands still work locally.');
       return;
     }
     const previous = messages;
@@ -145,7 +223,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                 <div className="mx-auto mt-12 max-w-sm text-center space-y-3">
                   <span className="mx-auto flex h-12 w-12 items-center justify-center border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--accent-primary)]"><Bot className="h-5 w-5" /></span>
                   <h3 className="text-base font-semibold">Think clearly. Act deliberately.</h3>
-                  <p className="text-xs leading-5 text-[var(--text-muted)]">Ask for help planning your day, reviewing a project, understanding your progress or thinking through a decision. The assistant cannot make changes to your records yet.</p>
+                  <p className="text-xs leading-5 text-[var(--text-muted)]">Ask for help planning your day or reviewing your progress. You can also use commands: “add task: …”, “study session: …”, or “mark done: …”.</p>
                 </div>
               )}
               {messages.map((message, index) => (
@@ -171,7 +249,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                     className={`mb-1 p-2 ${listening ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>{listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}</button>
                   <button type="submit" disabled={!draft.trim() || loading} aria-label="Send message" className="mb-1 bg-[var(--accent-primary)] p-2 text-[var(--text-on-accent)] disabled:opacity-40"><ArrowUp className="h-4 w-4" /></button>
                 </div>
-                <p className="mt-2 text-[10px] text-[var(--text-muted)]">Voice input is dictation only. ORYN does not execute workspace changes in this version.</p>
+                <p className="mt-2 text-[10px] text-[var(--text-muted)]">Dictated task commands can create or complete tasks after you submit them. Other voice requests are sent as chat.</p>
               </form>
             )}
           </motion.aside>
