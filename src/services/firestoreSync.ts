@@ -13,12 +13,13 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import type { QueryDocumentSnapshot } from 'firebase/firestore';
+import type { QueryDocumentSnapshot, WriteBatch } from 'firebase/firestore';
 import { User } from 'firebase/auth';
 import { db } from '../firebase';
 import {
   AgencyClient,
   FinanceEntry,
+  CurrencyCode,
   HabitItem,
   ProjectOrGoal,
   StudentCourse,
@@ -136,6 +137,8 @@ function buildClientPayload(uid: string, item: AgencyClient, isCreate: boolean) 
     serviceType: sanitizeText(item.serviceType, 100) || 'Retainer',
     stage: item.stage,
     monthlyValue: clampNumber(item.monthlyValue, 0, 1000000000),
+    ...(item.originalMonthlyValue !== undefined ? { originalMonthlyValue: clampNumber(item.originalMonthlyValue, 0, 1000000000) } : {}),
+    ...(item.originalCurrencyCode ? { originalCurrencyCode: item.originalCurrencyCode } : {}),
     nextAction: sanitizeText(item.nextAction, 200),
     nextActionDate: sanitizeText(item.nextActionDate, 32),
     updatedAt: serverTimestamp(),
@@ -150,6 +153,8 @@ function buildFinancePayload(uid: string, item: FinanceEntry, isCreate: boolean)
     entryType: item.entryType,
     title: sanitizeText(item.title, 160) || 'Entry',
     amount: clampNumber(item.amount, -1000000000, 1000000000),
+    ...(item.originalAmount !== undefined ? { originalAmount: clampNumber(item.originalAmount, -1000000000, 1000000000) } : {}),
+    ...(item.originalCurrencyCode ? { originalCurrencyCode: item.originalCurrencyCode } : {}),
     txType: item.txType,
     category: sanitizeText(item.category, 64) || 'General',
     accountName: sanitizeText(item.accountName, 64) || 'Main',
@@ -321,6 +326,8 @@ export async function loadOrInitializeUserWorkspace(
       serviceType: String(d.serviceType ?? ''),
       stage: (d.stage as AgencyClient['stage']) ?? 'lead',
       monthlyValue: Number(d.monthlyValue ?? 0),
+      originalMonthlyValue: typeof d.originalMonthlyValue === 'number' ? d.originalMonthlyValue : undefined,
+      originalCurrencyCode: d.originalCurrencyCode as CurrencyCode | undefined,
       nextAction: String(d.nextAction ?? ''),
       nextActionDate: String(d.nextActionDate ?? ''),
     })),
@@ -329,6 +336,8 @@ export async function loadOrInitializeUserWorkspace(
       entryType: (d.entryType as FinanceEntry['entryType']) ?? 'transaction',
       title: String(d.title ?? ''),
       amount: Number(d.amount ?? 0),
+      originalAmount: typeof d.originalAmount === 'number' ? d.originalAmount : undefined,
+      originalCurrencyCode: d.originalCurrencyCode as CurrencyCode | undefined,
       txType: (d.txType as FinanceEntry['txType']) ?? 'expense',
       category: String(d.category ?? 'General'),
       accountName: String(d.accountName ?? 'Main'),
@@ -406,24 +415,36 @@ export async function syncCurrencyChangeRemote(
 ): Promise<void> {
   const path = `users/${uid}`;
   try {
-    const batch = writeBatch(db);
-    batch.update(doc(db, 'users', uid), {
+    const profileBatch = writeBatch(db);
+    profileBatch.update(doc(db, 'users', uid), {
       currencyCode: sanitizeText(currencyCode, 8),
       updatedAt: serverTimestamp(),
     });
+    await profileBatch.commit();
+
+    // Keep every write batch below Firestore's 500-operation limit.
+    const operations: Array<(batch: WriteBatch) => void> = [];
     for (const entry of finance) {
-      batch.update(doc(db, 'users', uid, 'finance', entry.id), {
+      operations.push((batch) => batch.update(doc(db, 'users', uid, 'finance', entry.id), {
         amount: clampNumber(entry.amount, -1000000000, 1000000000),
+        originalAmount: clampNumber(entry.originalAmount ?? entry.amount, -1000000000, 1000000000),
+        originalCurrencyCode: entry.originalCurrencyCode ?? (currencyCode as CurrencyCode),
         updatedAt: serverTimestamp(),
-      });
+      }));
     }
     for (const client of clients) {
-      batch.update(doc(db, 'users', uid, 'clients', client.id), {
+      operations.push((batch) => batch.update(doc(db, 'users', uid, 'clients', client.id), {
         monthlyValue: clampNumber(client.monthlyValue, 0, 1000000000),
+        originalMonthlyValue: clampNumber(client.originalMonthlyValue ?? client.monthlyValue, 0, 1000000000),
+        originalCurrencyCode: client.originalCurrencyCode ?? (currencyCode as CurrencyCode),
         updatedAt: serverTimestamp(),
-      });
+      }));
     }
-    await batch.commit();
+    for (let index = 0; index < operations.length; index += 400) {
+      const batch = writeBatch(db);
+      operations.slice(index, index + 400).forEach((operation) => operation(batch));
+      await batch.commit();
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
