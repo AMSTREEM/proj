@@ -411,12 +411,16 @@ test('computeStreakSegments links consecutive completed days and computeCourseRi
   assert.equal(Math.round(ring[1].endAngleDeg), 360);
 });
 
-test('themeTokens exposes 4 distinct theme variants and preserves Firestore dark/light polarity compatibility', () => {
-  assert.equal(THEME_PRESETS.length, 4);
+test('themeTokens exposes six themes including Nocturne and Rosé with correct polarity', () => {
+  assert.equal(THEME_PRESETS.length, 6);
   assert.equal(resolveThemePolarity('blackout'), 'dark');
   assert.equal(resolveThemePolarity('knightfall'), 'dark');
   assert.equal(resolveThemePolarity('graphite'), 'dark');
   assert.equal(resolveThemePolarity('porcelain'), 'light');
+  assert.equal(resolveThemePolarity('nocturne'), 'dark');
+  assert.equal(resolveThemePolarity('rose'), 'light');
+  assert.equal(normalizeThemeVariant('nocturne', 'dark'), 'nocturne');
+  assert.equal(normalizeThemeVariant('rose', 'light'), 'rose');
   assert.equal(normalizeThemeVariant('graphite', 'dark'), 'graphite');
   assert.equal(normalizeThemeVariant('graphite', 'light'), 'porcelain');
   assert.equal(normalizeThemeVariant('blackout', 'dark'), 'blackout');
