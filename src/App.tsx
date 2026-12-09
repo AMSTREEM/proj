@@ -247,6 +247,11 @@ function WorkspaceShell() {
         setCommandOpen((prev) => !prev);
         return;
       }
+      if ((e.metaKey || e.ctrlKey) && e.key === ',') {
+        e.preventDefault();
+        setActiveView('settings');
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
         e.preventDefault();
         setSidebarCollapsed((prev) => !prev);
