@@ -32,6 +32,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
 }) => {
   const [filterKind, setFilterKind] = useState<'all' | ProjectKind>('all');
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const currentYear = new Date().getFullYear();
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editQuarter, setEditQuarter] = useState<ProjectQuarter>('Q1');
@@ -48,7 +49,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      setErrorMsg('Enter a title for the project or 2027 goal.');
+      setErrorMsg('Enter a title for the project or annual goal.');
       return;
     }
     setErrorMsg('');
@@ -61,7 +62,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
       quarter,
       status: 'in_progress',
       actionSteps: firstStep.trim() ? [firstStep.trim()] : ['Define initial actionable milestone'],
-      dueDate: '2027-06-30',
+      dueDate: `${currentYear}-06-30`,
     });
     setTitle('');
     setFirstStep('');
@@ -73,11 +74,11 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* 2027 Strategic Pillars — Flush 1px Hairline Strip */}
+      {/* Strategic Pillars — Flush 1px Hairline Strip */}
       <Surface aria-label="2027 Strategic Pillars" padding="none" className="overflow-hidden">
         <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
           <SectionHeader
-            title="2027 Strategic Pillars"
+            title={`${currentYear} Strategic Pillars`}
             subtitle="Core focus across Agency, Academics, and Personal Discipline"
           />
         </div>
@@ -98,10 +99,10 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
         </div>
       </Surface>
 
-      {/* Quarterly 2027 Roadmap */}
+      {/* Quarterly Roadmap */}
       <Surface padding="none" className="overflow-hidden">
         <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
-          <SectionHeader title="2027 Quarterly Roadmap" subtitle="Milestone pacing from Q1 through Q4" />
+          <SectionHeader title={`${currentYear} Quarterly Roadmap`} subtitle="Milestone pacing from Q1 through Q4" />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
           {quarters.map((q) => {
@@ -110,7 +111,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               <div key={q} className="p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="font-display text-xs font-semibold text-[var(--text-primary)]">
-                    {q} 2027
+                    {q} {currentYear}
                   </span>
                   <span className="px-1.5 py-0.5 rounded bg-[var(--bg-sunken)] border border-[var(--border-subtle)] font-mono text-[10.5px] tabular-nums text-[var(--text-secondary)]">
                     {qItems.length}
@@ -200,10 +201,10 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               onChange={(e) => setQuarter(e.target.value as ProjectQuarter)}
               className="ui-input md:col-span-2 px-2.5 py-1.5 text-xs"
             >
-              <option value="Q1">Q1 2027</option>
-              <option value="Q2">Q2 2027</option>
-              <option value="Q3">Q3 2027</option>
-              <option value="Q4">Q4 2027</option>
+              <option value="Q1">Q1 {currentYear}</option>
+              <option value="Q2">Q2 {currentYear}</option>
+              <option value="Q3">Q3 {currentYear}</option>
+              <option value="Q4">Q4 {currentYear}</option>
             </select>
             <select
               aria-label="Project life area"
@@ -245,7 +246,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
           <div className="p-4">
             <EmptyState
               title="No matching goals or projects"
-              description="Create a new project or goal above to map out your 2027 milestones."
+              description="Create a new project or goal above to map out your milestones."
             />
           </div>
         ) : (
