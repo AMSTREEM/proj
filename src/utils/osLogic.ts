@@ -417,6 +417,60 @@ export function calculateAgencyMetrics(clients: AgencyClient[]): AgencyMetricsSu
   };
 }
 
+export interface AreaExecutionSummary {
+  goals: number;
+  projects: number;
+  openTasks: number;
+  totalTasks: number;
+  completedTasks: number;
+  trackedUnits: number;
+  completedUnits: number;
+  completionRate: number | null;
+}
+
+/** Measures recorded execution only; areas without recorded work remain unscored. */
+export function calculateAreaExecutionSummary(
+  areaId: string,
+  projects: ProjectOrGoal[],
+  tasks: TaskItem[],
+): AreaExecutionSummary {
+  const areaProjects = projects.filter((project) => project.areaId === areaId);
+  const goals = areaProjects.filter((project) => project.kind === 'goal' || project.kind === 'milestone').length;
+  const projectCount = areaProjects.filter((project) => project.kind === 'project').length;
+  const areaTasks = tasks.filter((task) => task.areaId === areaId);
+  const projectIds = new Set(areaProjects.map((project) => project.id));
+  const standaloneTasks = areaTasks.filter((task) => !task.projectId || !projectIds.has(task.projectId));
+  let trackedUnits = standaloneTasks.length;
+  let completedUnits = standaloneTasks.filter((task) => task.status === 'done').length;
+
+  for (const project of areaProjects) {
+    const linkedTasks = areaTasks.filter((task) => task.projectId === project.id);
+    const stepIds = getProjectActionStepIds(project);
+    const units = linkedTasks.length + stepIds.length;
+    if (units === 0 && project.status === 'completed') {
+      trackedUnits += 1;
+      completedUnits += 1;
+      continue;
+    }
+    trackedUnits += units;
+    completedUnits += project.status === 'completed'
+      ? units
+      : linkedTasks.filter((task) => task.status === 'done').length +
+        stepIds.filter((id) => project.completedActionStepIds?.includes(id)).length;
+  }
+
+  return {
+    goals,
+    projects: projectCount,
+    openTasks: areaTasks.filter((task) => task.status !== 'done').length,
+    totalTasks: areaTasks.length,
+    completedTasks: areaTasks.filter((task) => task.status === 'done').length,
+    trackedUnits,
+    completedUnits,
+    completionRate: trackedUnits > 0 ? Math.round((completedUnits / trackedUnits) * 100) : null,
+  };
+}
+
 export function calculateAreaSummary(
   areaId: string,
   projects: ProjectOrGoal[],
