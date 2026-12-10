@@ -13,6 +13,7 @@ import {
   Dumbbell,
   Inbox,
   LayoutDashboard,
+  MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
