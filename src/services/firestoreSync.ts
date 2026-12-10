@@ -218,6 +218,7 @@ export async function loadOrInitializeUserWorkspace(
         weeklyResetDoneIds: localFallback.weeklyResetDoneIds.slice(0, SCHEMA_LIMITS.weeklyResetMax),
         lifeRatings: {},
         enabledModules: normalizeEnabledModules(localFallback.enabledModules),
+        customAreas: [],
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -385,6 +386,18 @@ export async function loadOrInitializeUserWorkspace(
         )) as Record<string, number>
       : {},
     enabledModules: normalizeEnabledModules(profileData?.enabledModules ?? localFallback.enabledModules),
+    customAreas: Array.isArray(profileData?.customAreas)
+      ? profileData.customAreas.filter((area): area is import('../types/os').LifeArea => {
+          if (!area || typeof area !== 'object') return false;
+          const item = area as Record<string, unknown>;
+          return typeof item.id === 'string' && /^custom_[a-zA-Z0-9_-]{1,56}$/.test(item.id)
+            && typeof item.name === 'string' && item.name.trim().length > 0 && item.name.length <= 64
+            && ['life', 'student', 'agency'].includes(String(item.domain))
+            && typeof item.description === 'string' && item.description.length <= 240
+            && Array.isArray(item.subfolders) && item.subfolders.length <= 12
+            && item.subfolders.every((folder) => typeof folder === 'string' && folder.length <= 64);
+        }).slice(0, 20)
+      : [],
     tasks,
     habits,
     projects,
@@ -400,7 +413,7 @@ export async function syncProfilePatch(
   patch: Partial<
     Pick<
       WorkspaceData,
-      'displayName' | 'theme' | 'currencyCode' | 'gpaScale' | 'studyStreak' | 'weeklyResetDoneIds' | 'lifeRatings' | 'enabledModules'
+      'displayName' | 'theme' | 'currencyCode' | 'gpaScale' | 'studyStreak' | 'weeklyResetDoneIds' | 'lifeRatings' | 'enabledModules' | 'customAreas'
     >
   >,
 ): Promise<void> {
@@ -423,6 +436,15 @@ export async function syncProfilePatch(
     }
     if (patch.enabledModules !== undefined) {
       cleanPatch.enabledModules = normalizeEnabledModules(patch.enabledModules);
+    }
+    if (patch.customAreas !== undefined) {
+      cleanPatch.customAreas = patch.customAreas.slice(0, 20).map((area) => ({
+        id: sanitizeText(area.id, 64),
+        name: sanitizeText(area.name, 64),
+        domain: area.domain,
+        description: sanitizeText(area.description, 240),
+        subfolders: area.subfolders.slice(0, 12).map((folder) => sanitizeText(folder, 64)).filter(Boolean),
+      }));
     }
     await updateDoc(doc(db, 'users', uid), cleanPatch);
   } catch (error) {
@@ -662,6 +684,11 @@ export async function replaceWorkspaceRemote(uid: string, nextData: WorkspaceDat
       studyStreak: clampNumber(nextData.studyStreak, 0, 5000),
       weeklyResetDoneIds: nextData.weeklyResetDoneIds.slice(0, SCHEMA_LIMITS.weeklyResetMax),
       enabledModules: normalizeEnabledModules(nextData.enabledModules),
+      customAreas: (nextData.customAreas ?? []).slice(0, 20).map((area) => ({
+        id: sanitizeText(area.id, 64), name: sanitizeText(area.name, 64), domain: area.domain,
+        description: sanitizeText(area.description, 240),
+        subfolders: area.subfolders.slice(0, 12).map((folder) => sanitizeText(folder, 64)).filter(Boolean),
+      })),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
