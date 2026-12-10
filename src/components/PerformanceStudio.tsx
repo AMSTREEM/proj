@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowUpRight, CalendarDays, ChevronRight, Crosshair } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, Crosshair } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { OptionalModuleId, WorkspaceData, WorkspaceView } from '../types/os';
 import { addDaysIso, toLocalIsoDate } from '../utils/osLogic';
-import { ActionButton, SectionHeader } from './DesignSystem';
+import { SectionHeader } from './DesignSystem';
 import { LIFE_AREAS } from '../data/seedData';
 
 type Scope = 'all' | 'life' | 'student' | 'agency';
@@ -80,8 +80,6 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
   const taskPoints = series.map((point, index) => `${xAt(index)},${yAt(point.tasksDone)}`).join(' ');
   const habitPoints = series.map((point, index) => `${xAt(index)},${yAt(point.habitsLogged)}`).join(' ');
   const selected = series.find((point) => point.iso === selectedIso) ?? series[series.length - 1];
-  const selectedTasks = scopedTasks.filter((task) => task.dueDate === selected.iso);
-  const selectedHabits = data.habits.filter((habit) => habit.polarity === 'good' && habit.completedDates.includes(selected.iso));
   const statusRows = [
     { label: 'Completed', count: scopedTasks.filter((task) => task.status === 'done').length, color: 'var(--semantic-success)' },
     { label: 'In progress', count: scopedTasks.filter((task) => task.status === 'doing').length, color: 'var(--accent-primary)' },
@@ -198,27 +196,7 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
           <div className="mt-1 flex justify-between font-mono text-[9px] text-[var(--text-muted)]">
             <span>{series[0]?.label}</span><span>{series[Math.floor(series.length / 2)]?.label}</span><span>{series[series.length - 1]?.label}</span>
           </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
-            <div>
-              <p className="text-xs font-semibold text-[var(--text-primary)]">{compactDate(selected.iso)} · Daily breakdown</p>
-              <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">{selected.tasksDone}/{selected.tasksDue} scheduled tasks currently marked done · {selected.habitsLogged} habit check-offs</p>
-            </div>
-            <ActionButton size="xs" variant="ghost" onClick={() => onNavigate('habits')}>Open habit matrix <ChevronRight className="h-3 w-3" /></ActionButton>
-          </div>
-          <AnimatePresence mode="wait">
-            <motion.div key={selected.iso} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3 }} transition={{ duration: 0.16 }} className="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-2">
-              <div className="min-w-0 space-y-1">
-                <p className="ui-section-label">Tasks due</p>
-                {selectedTasks.length === 0 ? <p className="text-[11px] text-[var(--text-muted)]">No scheduled tasks.</p> : selectedTasks.slice(0, 4).map((task) => <p key={task.id} className="truncate text-[11px] text-[var(--text-secondary)]"><span className={task.status === 'done' ? 'text-[var(--semantic-success)]' : 'text-[var(--text-muted)]'}>● </span>{task.title}</p>)}
-                {selectedTasks.length > 4 && <p className="text-[10px] text-[var(--text-muted)]">+{selectedTasks.length - 4} more</p>}
-              </div>
-              <div className="min-w-0 space-y-1">
-                <p className="ui-section-label">Habit check-offs</p>
-                {selectedHabits.length === 0 ? <p className="text-[11px] text-[var(--text-muted)]">No check-offs recorded. This does not indicate why.</p> : selectedHabits.slice(0, 4).map((habit) => <p key={habit.id} className="truncate text-[11px] text-[var(--text-secondary)]">✓ {habit.title}</p>)}
-                {selectedHabits.length > 4 && <p className="text-[10px] text-[var(--text-muted)]">+{selectedHabits.length - 4} more</p>}
-              </div>
-            </motion.div>
-          </AnimatePresence>
+
         </div>
 
         <div className="space-y-5 p-4">
