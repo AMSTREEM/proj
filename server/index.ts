@@ -164,14 +164,22 @@ function parseStructuredAssistantResponse(raw: string): StructuredAssistantRespo
   const parsed = JSON.parse(raw) as { reply?: unknown; action?: unknown };
   if (!parsed || typeof parsed.reply !== 'string') throw new Error('AI returned an invalid structured response');
   let action: StructuredAssistantResponse['action'] = null;
-  if (parsed.action && typeof parsed.action === 'object' && !Array.isArray(parsed.action)) {
-    const candidate = parsed.action as { type?: unknown; payload?: unknown };
-    const allowedActions = new Set(['create_task','update_task','complete_task','delete_task','create_habit','update_habit','log_habit','delete_habit','create_project','update_project','delete_project','create_course','update_course','delete_course','create_client','update_client','delete_client','create_finance','update_finance','delete_finance','create_vault','update_vault','delete_vault','set_display_name','set_currency','set_theme','toggle_module']);
-    if (typeof candidate.type === 'string' && allowedActions.has(candidate.type) && candidate.payload && typeof candidate.payload === 'object' && !Array.isArray(candidate.payload)) {
-      action = { type: candidate.type, payload: candidate.payload as Record<string, unknown> };
+  let invalidAction = false;
+  if (parsed.action !== null && parsed.action !== undefined) {
+    if (typeof parsed.action === 'object' && !Array.isArray(parsed.action)) {
+      const candidate = parsed.action as { type?: unknown; payload?: unknown };
+      const allowedActions = new Set(['create_task','update_task','complete_task','delete_task','create_habit','update_habit','log_habit','delete_habit','create_project','update_project','delete_project','create_course','update_course','delete_course','create_client','update_client','delete_client','create_finance','update_finance','delete_finance','create_vault','update_vault','delete_vault','set_display_name','set_currency','set_theme','toggle_module']);
+      if (typeof candidate.type === 'string' && allowedActions.has(candidate.type) && candidate.payload && typeof candidate.payload === 'object' && !Array.isArray(candidate.payload)) {
+        action = { type: candidate.type, payload: candidate.payload as Record<string, unknown> };
+      } else {
+        invalidAction = true;
+      }
+    } else {
+      invalidAction = true;
     }
   }
-  return { reply: parsed.reply.slice(0, 6000), action };
+  const reply = invalidAction ? parsed.reply.slice(0, 5500) + '\\n\\nI could not safely prepare that workspace change. No changes were made.' : parsed.reply.slice(0, 6000);
+  return { reply, action };
 }
 
 async function generateAssistantResponse(system: string, history: ChatMessage[], message: string) {
