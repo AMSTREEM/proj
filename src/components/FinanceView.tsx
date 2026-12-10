@@ -466,11 +466,6 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       {/* Flush 1px Hairline Split: Transactions & Subscriptions */}
       <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
         <div className="lg:col-span-8 p-4 space-y-3">
-          <SectionHeader
-            title="Transaction Ledger"
-            subtitle="Click any description to edit inline"
-            icon={<Receipt className="h-4 w-4 text-[var(--domain-finance)]" />}
-          />
           <div className="flex flex-col gap-2">
             <SectionHeader title="Transaction Activity" subtitle="Search and inspect recorded cash movement. Select a row description to edit." icon={<Receipt className="h-4 w-4 text-[var(--domain-finance)]" />} />
             <div className="flex flex-wrap gap-2">
