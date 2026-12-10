@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Flame, Pencil, Plus, Search, SlidersHorizontal, Sparkles, Target, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HabitItem, HabitPolarity } from '../types/os';
-import { addDaysIso, computeHabitStreak, makeSafeId, toLocalIsoDate } from '../utils/osLogic';
+import { addDaysIso, calculateHabitWeeklyInsight, computeHabitStreak, getWeekDaysIso, makeSafeId, toLocalIsoDate } from '../utils/osLogic';
 import { ActionButton, SectionHeader } from './DesignSystem';
 
 type Range = 7 | 14 | 30 | 60 | 90;
@@ -17,6 +17,7 @@ interface HabitMatrixViewProps {
 }
 
 const CATEGORY_OPTIONS = ['Deen', 'Health', 'Fitness', 'Study', 'Productivity', 'Sleep', 'Career', 'Personal'];
+const WEEKDAYS = [{ value: 1, label: 'M' }, { value: 2, label: 'T' }, { value: 3, label: 'W' }, { value: 4, label: 'T' }, { value: 5, label: 'F' }, { value: 6, label: 'S' }, { value: 0, label: 'S' }];
 
 const dateLabel = (iso: string, options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }) =>
   new Date(iso + 'T12:00:00').toLocaleDateString('en', options);
@@ -47,6 +48,8 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
   const [newPolarity, setNewPolarity] = useState<HabitPolarity>('good');
   const [newTarget, setNewTarget] = useState(25);
   const [editTarget, setEditTarget] = useState(25);
+  const [newScheduleDays, setNewScheduleDays] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [editScheduleDays, setEditScheduleDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [formError, setFormError] = useState('');
 
   const days = useMemo(() => Array.from({ length: range }, (_, index) => addDaysIso(todayIso, index - range + 1)), [range, todayIso]);
@@ -68,6 +71,8 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
   const bestCurrentStreak = Math.max(0, ...goodHabits.map((habit) => computeHabitStreak(habit.completedDates, todayIso)));
   const todayGood = goodHabits.filter((habit) => habit.completedDates.includes(todayIso)).length;
   const todaySlips = badHabits.filter((habit) => habit.completedDates.includes(todayIso)).length;
+  const currentWeekDays = getWeekDaysIso(todayIso).map((day) => day.iso);
+  const weeklyInsight = calculateHabitWeeklyInsight(habits, currentWeekDays, todayIso);
 
   const activity = days.map((iso) => ({
     iso,
@@ -106,6 +111,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
       polarity: newPolarity,
       targetDaysPerMonth: Math.min(31, Math.max(1, newTarget)),
       completedDates: [],
+      ...(newPolarity === 'good' ? { scheduleDays: [...newScheduleDays], trackingStartDate: todayIso, missedDates: [] } : {}),
     });
     setNewTitle('');
     setNewTarget(newPolarity === 'good' ? 25 : 5);
@@ -115,11 +121,21 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
 
   const saveEdit = (habit: HabitItem) => {
     const clean = editTitle.trim();
-    if (clean) onUpdateHabit(habit.id, { title: clean.slice(0, 100), category: editCategory, targetDaysPerMonth: Math.min(31, Math.max(1, editTarget)) });
+    if (clean) onUpdateHabit(habit.id, { title: clean.slice(0, 100), category: editCategory, targetDaysPerMonth: Math.min(31, Math.max(1, editTarget)), ...(habit.polarity === 'good' ? { scheduleDays: [...editScheduleDays], trackingStartDate: habit.trackingStartDate ?? todayIso } : {}) });
     setEditingHabitId(null);
   };
 
   const toggleLog = (habit: HabitItem, iso: string) => onToggleHabitDate(habit.id, iso);
+  const setHabitOutcome = (habit: HabitItem, iso: string, outcome: 'completed' | 'missed') => {
+    const completedDates = (habit.completedDates ?? []).filter((date) => date !== iso);
+    const missedDates = (habit.missedDates ?? []).filter((date) => date !== iso);
+    if (outcome === 'completed') completedDates.push(iso);
+    else missedDates.push(iso);
+    onUpdateHabit(habit.id, { completedDates, missedDates });
+  };
+  const toggleScheduleDay = (daysValue: number[], day: number, setter: (days: number[]) => void) => {
+    setter(daysValue.includes(day) ? daysValue.filter((value) => value !== day) : [...daysValue, day].sort((a, b) => a - b));
+  };
   const chartMax = Math.max(1, ...activity.flatMap((point) => [point.good, point.slips]));
   const chartWidth = 720;
   const chartHeight = 132;
@@ -154,6 +170,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                 <option value="good">Build / reinforce</option><option value="bad">Reduce / avoid</option>
               </select>
               <label className="flex items-center gap-2 border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 text-[10px] text-[var(--text-muted)]">Target <input type="number" min={1} max={31} value={newTarget} onChange={(event) => setNewTarget(Math.min(31, Math.max(1, Number(event.target.value) || 1)))} aria-label="Monthly target days" className="ui-input w-10 bg-transparent text-right font-mono text-xs text-[var(--text-primary)]" /> / mo</label>
+              {newPolarity === 'good' && <div className="flex items-center gap-1 border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1"><span className="mr-1 text-[10px] text-[var(--text-muted)]">Days</span>{WEEKDAYS.map((day, index) => <button key={day.value} type="button" onClick={() => toggleScheduleDay(newScheduleDays, day.value, setNewScheduleDays)} aria-pressed={newScheduleDays.includes(day.value)} title={['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][day.value]} className={`h-6 w-6 text-[10px] font-medium ${newScheduleDays.includes(day.value) ? 'bg-[var(--accent-primary)] text-white' : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)]'}`}>{day.label}</button>)}</div>}
               <ActionButton type="submit" variant="primary"><Check className="h-3.5 w-3.5" /> Create</ActionButton>
             </div>
             {formError && <p role="alert" className="mt-2 text-xs text-[var(--semantic-danger)]">{formError}</p>}
@@ -175,9 +192,20 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
           <div className="flex items-center gap-2"><span className="font-mono text-xs text-[var(--text-muted)]">{todayGood} / {goodHabits.length} build habits</span><div className="h-1.5 w-20 overflow-hidden bg-[var(--bg-sunken)]"><motion.div initial={false} animate={{ width: (goodHabits.length ? todayGood / goodHabits.length * 100 : 0) + '%' }} className="h-full bg-[var(--semantic-success)]" /></div></div>
         </div>
         {habits.length === 0 ? <div className="flex flex-col items-center px-5 py-9 text-center"><div className="mb-3 flex h-10 w-10 items-center justify-center border border-[var(--border-default)] bg-[var(--bg-sunken)]"><Target className="h-4 w-4 text-[var(--accent-primary)]" /></div><p className="text-sm font-medium text-[var(--text-primary)]">Start with one repeatable action</p><p className="mt-1 max-w-sm text-xs text-[var(--text-muted)]">Create a habit you want to build or a behaviour you want to reduce. Your history starts when you log it.</p><ActionButton className="mt-3" size="sm" variant="primary" onClick={() => setShowCreate(true)}><Plus className="h-3.5 w-3.5" /> Create first habit</ActionButton></div> : <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] md:grid-cols-2 md:divide-x md:divide-y-0">
-          <div className="divide-y divide-[var(--border-subtle)]">{goodHabits.length === 0 ? <p className="p-4 text-xs text-[var(--text-muted)]">No build habits yet.</p> : goodHabits.map((habit) => { const done = habit.completedDates.includes(todayIso); const streak = computeHabitStreak(habit.completedDates, todayIso); return <div key={habit.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[var(--bg-hover)]"><button type="button" onClick={() => onToggleHabitDate(habit.id, todayIso)} aria-pressed={done} aria-label={done ? "Undo " + habit.title : "Complete " + habit.title} className={"flex h-7 w-7 shrink-0 items-center justify-center border transition-all " + (done ? "border-[var(--semantic-success)] bg-[var(--semantic-success)] text-white" : "border-[var(--border-strong)] bg-[var(--bg-sunken)] text-transparent hover:border-[var(--semantic-success)]")}><Check className="h-3.5 w-3.5" /></button><button type="button" onClick={() => setSelectedHabitId(habit.id)} className="min-w-0 flex-1 text-left"><span className="block truncate text-xs font-medium text-[var(--text-primary)]">{habit.title}</span><span className="mt-0.5 block text-[10px] text-[var(--text-muted)]">{habit.category} · {habit.targetDaysPerMonth}× / month</span></button><span className="flex shrink-0 items-center gap-1 text-[10px] text-[var(--text-muted)]"><Flame className="h-3 w-3" />{streak}d</span></div>; })}</div>
+          <div className="divide-y divide-[var(--border-subtle)]">{goodHabits.length === 0 ? <p className="p-4 text-xs text-[var(--text-muted)]">No build habits yet.</p> : goodHabits.map((habit) => { const done = habit.completedDates.includes(todayIso); const streak = computeHabitStreak(habit.completedDates, todayIso); return <div key={habit.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[var(--bg-hover)]"><div className="flex shrink-0 items-center gap-1"><button type="button" onClick={() => setHabitOutcome(habit, todayIso, 'completed')} aria-pressed={done} aria-label={done ? "Completed " + habit.title : "Mark " + habit.title + " completed"} className={"flex h-7 w-7 items-center justify-center border transition-all " + (done ? "border-[var(--semantic-success)] bg-[var(--semantic-success)] text-white" : "border-[var(--border-strong)] bg-[var(--bg-sunken)] text-transparent hover:border-[var(--semantic-success)]")}><Check className="h-3.5 w-3.5" /></button><button type="button" onClick={() => setHabitOutcome(habit, todayIso, 'missed')} aria-pressed={(habit.missedDates ?? []).includes(todayIso)} aria-label={"Mark " + habit.title + " missed"} title="Explicitly mark as missed" className={"h-7 border px-1.5 text-[9px] " + ((habit.missedDates ?? []).includes(todayIso) ? "border-[var(--semantic-danger)] bg-[var(--semantic-danger)] text-white" : "border-[var(--border-default)] text-[var(--text-muted)] hover:border-[var(--semantic-danger)]")}>Missed</button></div><button type="button" onClick={() => setSelectedHabitId(habit.id)} className="min-w-0 flex-1 text-left"><span className="block truncate text-xs font-medium text-[var(--text-primary)]">{habit.title}</span><span className="mt-0.5 block text-[10px] text-[var(--text-muted)]">{habit.category} · {habit.targetDaysPerMonth}× / month</span></button><span className="flex shrink-0 items-center gap-1 text-[10px] text-[var(--text-muted)]"><Flame className="h-3 w-3" />{streak}d</span></div>; })}</div>
           <div className="divide-y divide-[var(--border-subtle)]">{badHabits.length === 0 ? <p className="p-4 text-xs text-[var(--text-muted)]">No reduce / avoid habits yet.</p> : badHabits.map((habit) => { const logged = habit.completedDates.includes(todayIso); const last = [...habit.completedDates].filter((iso) => iso <= todayIso).sort().slice(-1)[0]; const clear = last ? daysBetween(last, todayIso) : null; return <div key={habit.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[var(--bg-hover)]"><button type="button" onClick={() => onToggleHabitDate(habit.id, todayIso)} aria-pressed={logged} aria-label={logged ? "Remove slip record for " + habit.title : "Record slip for " + habit.title} className={"flex h-7 w-7 shrink-0 items-center justify-center border text-xs transition-all " + (logged ? "border-[var(--semantic-danger)] bg-[var(--semantic-danger)] text-white" : "border-[var(--border-strong)] bg-[var(--bg-sunken)] text-[var(--text-muted)] hover:border-[var(--semantic-danger)]")}>{logged ? "!" : "·"}</button><button type="button" onClick={() => setSelectedHabitId(habit.id)} className="min-w-0 flex-1 text-left"><span className="block truncate text-xs font-medium text-[var(--text-primary)]">{habit.title}</span><span className="mt-0.5 block text-[10px] text-[var(--text-muted)]">{habit.category} · {logged ? "Slip recorded today" : "No slip recorded today"}</span></button><span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">{clear === null ? "—" : clear + "d clear"}</span></div>; })}</div>
         </div>}
+      </section>
+
+      <section className="border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
+          <div><p className="ui-section-label">Schedule intelligence</p><h2 className="mt-1 text-sm font-semibold text-[var(--text-primary)]">This week’s consistency</h2><p className="mt-0.5 text-[10px] text-[var(--text-muted)]">Only scheduled sessions with an explicit outcome are included in the rate.</p></div>
+          <div className="text-right"><p className="font-mono text-xl text-[var(--text-primary)]">{weeklyInsight.completionRate === null ? '—' : weeklyInsight.completionRate + '%'}</p><p className="text-[10px] text-[var(--text-muted)]">{weeklyInsight.classified} classified / {weeklyInsight.scheduled} scheduled</p></div>
+        </div>
+        {weeklyInsight.scheduled === 0 ? <p className="px-4 py-5 text-xs text-[var(--text-muted)]">Set a weekly schedule on a build habit to begin tracking planned sessions. Existing history is not backfilled.</p> : <div className="grid grid-cols-7 divide-x divide-[var(--border-subtle)]">
+          {weeklyInsight.byDay.map((day) => <div key={day.day} className="min-w-0 px-1 py-3 text-center"><p className="text-[10px] text-[var(--text-muted)]">{day.day}</p><div className="mx-auto mt-2 flex h-12 max-w-8 flex-col justify-end overflow-hidden bg-[var(--bg-sunken)]"><div className="w-full bg-[var(--semantic-success)]" style={{ height: (day.scheduled ? day.completed / day.scheduled * 100 : 0) + '%' }} /><div className="w-full bg-[var(--semantic-danger)]" style={{ height: (day.scheduled ? day.missed / day.scheduled * 100 : 0) + '%' }} /></div><p className="mt-1 font-mono text-[10px] text-[var(--text-secondary)]">{day.completed}/{day.scheduled}</p><p className="text-[9px] text-[var(--text-muted)]">{day.unknown ? day.unknown + ' unknown' : day.missed ? day.missed + ' missed' : 'classified'}</p></div>)}
+        </div>}
+        {weeklyInsight.scheduled > 0 && <div className="flex flex-wrap gap-4 border-t border-[var(--border-subtle)] px-4 py-2 text-[10px] text-[var(--text-muted)]"><span className="text-[var(--semantic-success)]">{weeklyInsight.completed} completed</span><span className="text-[var(--semantic-danger)]">{weeklyInsight.missed} explicitly missed</span><span>{weeklyInsight.scheduled - weeklyInsight.classified} unknown — excluded</span></div>}
       </section>
 
       <section className="grid grid-cols-1 border border-[var(--border-subtle)] bg-[var(--bg-surface)] xl:grid-cols-[minmax(0,1.65fr)_minmax(250px,0.75fr)]">
@@ -233,10 +261,10 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                 const logsInRange = inRange(habit).length;
                 return <tr key={habit.id} className={`group transition-colors ${selected ? 'bg-[var(--accent-primary-soft)]/35' : 'hover:bg-[var(--bg-hover)]'}`}>
                   <td className="sticky left-0 z-10 bg-[var(--bg-surface)] px-3 py-2.5">
-                    {isEditing ? <div className="flex min-w-[190px] items-center gap-1"><input autoFocus value={editTitle} onChange={(event) => setEditTitle(event.target.value)} aria-label="Edit habit name" onKeyDown={(event) => { if (event.key === 'Enter') saveEdit(habit); if (event.key === 'Escape') setEditingHabitId(null); }} className="ui-input min-w-0 flex-1 border border-[var(--border-default)] bg-[var(--bg-elevated)] px-1.5 py-1 text-xs" /><select value={editCategory} onChange={(event) => setEditCategory(event.target.value)} aria-label="Edit category" className="ui-input max-w-[92px] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-1 py-1 text-[10px]">{Array.from(new Set([...CATEGORY_OPTIONS, habit.category])).map((category) => <option key={category}>{category}</option>)}</select><input type="number" min={1} max={31} value={editTarget} onChange={(event) => setEditTarget(Math.min(31, Math.max(1, Number(event.target.value) || 1)))} aria-label="Monthly target days" className="ui-input w-12 border border-[var(--border-default)] bg-[var(--bg-elevated)] px-1 py-1 text-[10px]" /><button type="button" onClick={() => saveEdit(habit)} aria-label="Save habit" className="text-[var(--semantic-success)]"><Check className="h-3 w-3" /></button><button type="button" onClick={() => setEditingHabitId(null)} aria-label="Cancel edit" className="text-[var(--text-muted)]"><X className="h-3 w-3" /></button></div> : <div className="flex min-w-[200px] items-center gap-2">
+                    {isEditing ? <div className="flex min-w-[190px] items-center gap-1"><input autoFocus value={editTitle} onChange={(event) => setEditTitle(event.target.value)} aria-label="Edit habit name" onKeyDown={(event) => { if (event.key === 'Enter') saveEdit(habit); if (event.key === 'Escape') setEditingHabitId(null); }} className="ui-input min-w-0 flex-1 border border-[var(--border-default)] bg-[var(--bg-elevated)] px-1.5 py-1 text-xs" /><select value={editCategory} onChange={(event) => setEditCategory(event.target.value)} aria-label="Edit category" className="ui-input max-w-[92px] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-1 py-1 text-[10px]">{Array.from(new Set([...CATEGORY_OPTIONS, habit.category])).map((category) => <option key={category}>{category}</option>)}</select><input type="number" min={1} max={31} value={editTarget} onChange={(event) => setEditTarget(Math.min(31, Math.max(1, Number(event.target.value) || 1)))} aria-label="Monthly target days" className="ui-input w-12 border border-[var(--border-default)] bg-[var(--bg-elevated)] px-1 py-1 text-[10px]" />{habit.polarity === 'good' && <select multiple value={editScheduleDays.map(String)} onChange={(event) => setEditScheduleDays(Array.from(event.target.selectedOptions).map((option) => Number(option.value)))} aria-label="Scheduled weekdays (hold Ctrl or Command to select multiple)" title="Hold Ctrl or Command to select multiple weekdays" className="ui-input h-8 max-w-[90px] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-1 text-[9px]">{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day, index) => <option key={day} value={index}>{day}</option>)}</select>}<button type="button" onClick={() => saveEdit(habit)} aria-label="Save habit" className="text-[var(--semantic-success)]"><Check className="h-3 w-3" /></button><button type="button" onClick={() => setEditingHabitId(null)} aria-label="Cancel edit" className="text-[var(--text-muted)]"><X className="h-3 w-3" /></button></div> : <div className="flex min-w-[200px] items-center gap-2">
                       <span className={`h-2 w-2 shrink-0 ${habit.polarity === 'good' ? 'bg-[var(--semantic-success)]' : 'bg-[var(--semantic-danger)]'}`} />
                       <button type="button" onClick={() => setSelectedHabitId(habit.id)} className="min-w-0 text-left"><span className={`block truncate text-xs font-medium ${selected ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>{habit.title}</span><span className="block text-[10px] text-[var(--text-muted)]">{habit.category} · {habit.polarity === 'good' ? 'Build' : 'Reduce'}</span></button>
-                      <div className="ml-auto flex w-12 shrink-0 items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"><button type="button" onClick={() => { setEditingHabitId(habit.id); setEditTitle(habit.title); setEditCategory(habit.category); setEditTarget(habit.targetDaysPerMonth); }} aria-label={`Edit ${habit.title}`} className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"><Pencil className="h-3 w-3" /></button><button type="button" onClick={() => onDeleteHabit(habit.id)} aria-label={`Delete ${habit.title}`} className="p-1 text-[var(--text-muted)] hover:text-[var(--semantic-danger)]"><Trash2 className="h-3 w-3" /></button></div>
+                      <div className="ml-auto flex w-12 shrink-0 items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"><button type="button" onClick={() => { setEditingHabitId(habit.id); setEditTitle(habit.title); setEditCategory(habit.category); setEditTarget(habit.targetDaysPerMonth); setEditScheduleDays(habit.scheduleDays ?? [1, 2, 3, 4, 5]); }} aria-label={`Edit ${habit.title}`} className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"><Pencil className="h-3 w-3" /></button><button type="button" onClick={() => onDeleteHabit(habit.id)} aria-label={`Delete ${habit.title}`} className="p-1 text-[var(--text-muted)] hover:text-[var(--semantic-danger)]"><Trash2 className="h-3 w-3" /></button></div>
                     </div>}
                   </td>
                   <td className="px-2 py-2 text-right font-mono text-[10px] tabular-nums text-[var(--text-secondary)]">{habit.polarity === 'good' ? `${streak}d streak` : lastSlip ? `${daysBetween(lastSlip, todayIso)}d clear` : 'No slips'}</td>
@@ -279,7 +307,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
         </motion.section>}
       </AnimatePresence>
 
-      <p className="flex items-start gap-2 px-1 text-[10px] leading-relaxed text-[var(--text-muted)]"><Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-[var(--accent-primary)]" />Interpretation note: current records contain dated check-offs and slip logs only. ORYN does not infer missed sessions, effort, or causes from an empty cell. Habit schedules, start dates and partial completion need richer records before those analyses can be reliable.</p>
+      <p className="flex items-start gap-2 px-1 text-[10px] leading-relaxed text-[var(--text-muted)]"><Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-[var(--accent-primary)]" />Interpretation note: current records contain dated check-offs and slip logs only. ORYN does not infer missed sessions, effort, or causes from an empty cell. Schedule-based insights begin from the day a schedule is configured. Unknown days remain unknown; mark a session completed or explicitly missed to include it in consistency analysis.</p>
     </div>
   );
 };
