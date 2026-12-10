@@ -125,7 +125,6 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
     };
     return LIFE_AREAS.slice(0, 6).map((area) => {
       const areaTasks = data.tasks.filter((t) => t.areaId === area.id);
-      const areaProjects = data.projects.filter((p) => p.areaId === area.id);
       const doneRatio =
         areaTasks.length === 0
           ? 0
