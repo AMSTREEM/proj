@@ -15,6 +15,7 @@ import {
   Area,
   AreaChart,
   Bar,
+  Cell,
   CartesianGrid,
   ComposedChart,
   Line,
