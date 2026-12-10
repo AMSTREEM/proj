@@ -1248,6 +1248,8 @@ function WorkspaceShell() {
           onSignIn={handleAuthAction}
           onAddTask={handleAddTask}
           onToggleTask={handleToggleTask}
+          onUpdateTask={handleUpdateTask}
+          onDeleteTask={handleDeleteTask}
         />
 
         <QuickCaptureModal
