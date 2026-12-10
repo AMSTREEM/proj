@@ -83,6 +83,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
@@ -96,7 +98,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -125,7 +127,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       window.removeEventListener('keydown', handleDialogKeyDown);
       if (previouslyFocusedRef.current?.isConnected) previouslyFocusedRef.current.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   const allItems = useMemo<CommandItem[]>(() => {
     const navItems: CommandItem[] = [
