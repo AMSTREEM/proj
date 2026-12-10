@@ -399,6 +399,12 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
       </div>
 
       {/* Seamless 1px Hairline KPI Strip */}
+      <details className="group rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-[var(--text-primary)] marker:hidden">
+          <span>Explore your progress</span>
+          <span className="text-xs text-[var(--text-muted)] transition-transform group-open:rotate-180">⌄</span>
+        </summary>
+        <div className="space-y-3 border-t border-[var(--border-subtle)] p-3">
       <section
         aria-label="Daily Progress"
         className={`grid ${kpiGridCols} border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)] overflow-hidden`}
@@ -485,13 +491,6 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
           </button>
         )}
       </section>
-
-      <details className="group rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-[var(--text-primary)] marker:hidden">
-          <span>Explore your progress</span>
-          <span className="text-xs text-[var(--text-muted)] transition-transform group-open:rotate-180">⌄</span>
-        </summary>
-        <div className="border-t border-[var(--border-subtle)] p-3">
           <PerformanceStudio data={data} enabledModules={enabledModules} onNavigate={onNavigate} />
         </div>
       </details>
@@ -822,7 +821,16 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             </div>
 
             {dailyTab === 'habits' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              goodHabits.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-[var(--border-default)] px-4 py-5 text-center">
+                  <p className="text-sm font-medium text-[var(--text-primary)]">Make one small promise to yourself.</p>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">Choose a simple habit you can return to, even on an ordinary day.</p>
+                  <button type="button" onClick={() => onNavigate('habits')} className="mt-3 text-xs font-medium text-[var(--accent-primary)] hover:underline">
+                    Choose a habit
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {goodHabits.map((habit: HabitItem) => {
                   const checkedToday = habit.completedDates.includes(todayIso);
                   return (
@@ -889,7 +897,9 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                     </motion.button>
                   );
                 })}
-              </div>
+
+                </div>
+              )
             )}
 
             {dailyTab === 'journal' && (
