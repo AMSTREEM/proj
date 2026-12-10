@@ -210,11 +210,13 @@ export const VaultView: React.FC<VaultViewProps> = ({
   const [editTopic, setEditTopic] = useState('');
   const [editBody, setEditBody] = useState('');
   const [editUrl, setEditUrl] = useState('');
+  const [editAreaId, setEditAreaId] = useState('knowledge');
   const [newKind, setNewKind] = useState<VaultKind>('note');
   const [newTitle, setNewTitle] = useState('');
   const [newTopic, setNewTopic] = useState('');
   const [newBody, setNewBody] = useState('');
   const [newUrl, setNewUrl] = useState('');
+  const [newAreaId, setNewAreaId] = useState('knowledge');
   const [errorMsg, setErrorMsg] = useState('');
 
   const filtered = useMemo(() => {
@@ -247,7 +249,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
       body: newBody.trim(),
       topic: newTopic.trim() || 'General',
       url: newUrl.trim() || undefined,
-      areaId: newKind === 'health' ? 'health_fitness' : 'knowledge',
+      areaId: newAreaId,
       favorite: false,
       status: 'active',
       createdDate: toLocalIsoDate(),
@@ -256,6 +258,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
     setNewTopic('');
     setNewBody('');
     setNewUrl('');
+    setNewAreaId('knowledge');
     setShowAddVault(false);
   };
 
@@ -332,6 +335,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 placeholder="Title..."
                 className="ui-input md:col-span-2 px-2.5 py-1.5 text-xs"
               />
+              <select aria-label="Knowledge entry life area" value={newAreaId} onChange={(e) => setNewAreaId(e.target.value)} className="ui-input px-2.5 py-1.5 text-xs">{LIFE_AREAS.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</select>
               <input
                 type="text"
                 aria-label="Entry topic"
@@ -401,6 +405,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                         topic: editTopic.trim() || 'General',
                         body: editBody.trim(),
                         url: editUrl.trim() || undefined,
+                        areaId: editAreaId,
                       });
                       setEditingId(null);
                     }}
@@ -425,6 +430,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                       </button>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <select aria-label="Edit knowledge life area" value={editAreaId} onChange={(e) => setEditAreaId(e.target.value)} className="ui-input px-2.5 py-1.5 text-xs">{LIFE_AREAS.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</select>
                       <input
                         type="text"
                         aria-label="Edit vault topic"
@@ -468,7 +474,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-[11px] font-medium text-[var(--text-muted)] capitalize">
-                        {entry.kind === 'book' ? 'Reading Log' : entry.kind} · {entry.topic || 'General'}{entry.status === 'archived' ? ' · Archived' : ''}
+                        {entry.kind === 'book' ? 'Reading Log' : entry.kind} · {LIFE_AREAS.find((area) => area.id === entry.areaId)?.name ?? 'Unassigned'} · {entry.topic || 'General'}{entry.status === 'archived' ? ' · Archived' : ''}
                       </p>
                       <h3 className="font-display text-sm font-semibold text-[var(--text-primary)] mt-0.5">
                         {entry.title}
@@ -491,6 +497,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                           setEditTopic(entry.topic);
                           setEditBody(entry.body);
                           setEditUrl(entry.url ?? '');
+                          setEditAreaId(entry.areaId ?? 'knowledge');
                         }}
                         aria-label={`Edit ${entry.title}`}
                         className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
