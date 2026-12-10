@@ -90,9 +90,14 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
   const [monthlyValue, setMonthlyValue] = useState('1500');
 
   const titleInputRef = React.useRef<HTMLInputElement>(null);
+  const dialogContentRef = React.useRef<HTMLDivElement>(null);
+  const previouslyFocusedRef = React.useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (open) {
+      previouslyFocusedRef.current = document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
       const tabAllowed = availableTabs.some((t) => t.id === initialTab);
       setTab(tabAllowed ? initialTab : 'task');
       setDomain((prev) => {
@@ -110,11 +115,35 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
         onClose();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const focusable = Array.from(
+        dialogContentRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((element) => element.getAttribute('aria-hidden') !== 'true');
+      if (focusable.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (previouslyFocusedRef.current?.isConnected) previouslyFocusedRef.current.focus();
+    };
   }, [open, onClose]);
 
   const resetAndClose = () => {
@@ -235,6 +264,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
           aria-labelledby="quick-capture-title"
         >
           <motion.div
+            ref={dialogContentRef}
             initial={{ opacity: 0, scale: 0.98, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 6 }}
