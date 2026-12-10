@@ -173,22 +173,14 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   );
 
   const accounts = entries.filter((e) => e.entryType === 'account');
-  const transactions = entries.filter((e) => e.entryType === 'transaction');
-  const subscriptions = entries.filter((e) => e.entryType === 'subscription');
-  const visibleTransactions = transactions.filter((tx) => {
-    if (transactionFilter !== 'all' && tx.txType !== transactionFilter) return false;
-    const q = transactionSearch.trim().toLowerCase();
-    return !q || (tx.title + ' ' + tx.category + ' ' + tx.accountName).toLowerCase().includes(q);
-  });
-
   const [showRecordForm, setShowRecordForm] = useState(false);
   const [entryType, setEntryType] = useState<FinanceEntryType>('transaction');
   const [txType, setTxType] = useState<FinanceTxType>('expense');
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('Operations');
-  const [accountName] = useState(accounts[0]?.accountName ?? 'Main Checking');
-  const [date] = useState(todayIso);
+  const [accountName, setAccountName] = useState(accounts[0]?.accountName ?? 'Main Checking');
+  const [date, setDate] = useState(todayIso);
   const [err, setErr] = useState('');
   const [transactionSearch, setTransactionSearch] = useState('');
   const [transactionFilter, setTransactionFilter] = useState<'all' | 'income' | 'expense'>('all');
@@ -198,6 +190,14 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [editCategory, setEditCategory] = useState('');
   const [editAmount, setEditAmount] = useState('');
   const [editDate, setEditDate] = useState(todayIso);
+  const transactions = entries.filter((e) => e.entryType === 'transaction');
+  const subscriptions = entries.filter((e) => e.entryType === 'subscription');
+  const visibleTransactions = transactions.filter((tx) => {
+    if (transactionFilter !== 'all' && tx.txType !== transactionFilter) return false;
+    const q = transactionSearch.trim().toLowerCase();
+    return !q || (tx.title + ' ' + tx.category + ' ' + tx.accountName).toLowerCase().includes(q);
+  });
+
 
   const beginEditEntry = (entry: FinanceEntry) => {
     setEditingEntryId(entry.id);
@@ -244,6 +244,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     });
     setTitle('');
     setAmount('');
+    setDate(todayIso);
     setShowRecordForm(false);
   };
 
@@ -346,6 +347,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 placeholder="Category"
                 className="ui-input px-2.5 py-1.5 text-xs"
               />
+              <input type="text" aria-label="Account or cash source" value={accountName} onChange={(e) => setAccountName(e.target.value)} placeholder="Account / cash source" className="ui-input px-2.5 py-1.5 text-xs" />
+              <input type="date" aria-label="Transaction date" value={date} onChange={(e) => setDate(e.target.value)} className="ui-input px-2.5 py-1.5 text-xs font-mono" />
               <ActionButton type="submit" variant="primary" size="sm">
                 <Plus className="h-3.5 w-3.5" />
                 <span>Save Entry</span>
