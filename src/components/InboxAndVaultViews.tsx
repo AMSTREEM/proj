@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpRight, BookMarked, Inbox, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, BookMarked, Inbox, Pencil, Plus, Search, Star, Trash2, X } from 'lucide-react';
 import { LIFE_AREAS } from '../data/seedData';
 import { ProjectOrGoal, TaskItem, VaultEntry, VaultKind } from '../types/os';
 import { makeSafeId, toLocalIsoDate } from '../utils/osLogic';
@@ -30,8 +30,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
   const [topic, setTopic] = useState('Agency');
   const [areaId, setAreaId] = useState('business_agency');
   const [errorMsg, setErrorMsg] = useState('');
+  const [inboxSearch, setInboxSearch] = useState('');
 
   const inboxItems = entries.filter((e) => e.kind === 'inbox');
+  const visibleInboxItems = inboxItems.filter((entry) => !inboxSearch.trim() || (entry.title + ' ' + entry.body + ' ' + entry.topic).toLowerCase().includes(inboxSearch.trim().toLowerCase()));
 
   const handleCapture = (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,6 +124,11 @@ export const InboxView: React.FC<InboxViewProps> = ({
           subtitle="Promote entries into active tasks, quarterly projects, or your Knowledge Vault"
         />
 
+        <label className="relative block w-full sm:max-w-xs">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+          <input type="search" aria-label="Search inbox items" value={inboxSearch} onChange={(e) => setInboxSearch(e.target.value)} placeholder="Find something to process…" className="ui-input w-full pl-8 pr-3 py-1.5 text-xs" />
+        </label>
+
         {inboxItems.length === 0 ? (
           <EmptyState
             icon={<Inbox className="h-4 w-4" />}
@@ -131,7 +138,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
         ) : (
           <ul className="divide-y divide-[var(--border-subtle)]">
             <AnimatePresence initial={false}>
-              {inboxItems.map((item) => (
+              {visibleInboxItems.map((item) => (
                 <motion.li
                   key={item.id}
                   layout
