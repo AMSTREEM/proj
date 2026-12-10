@@ -7,6 +7,7 @@ import {
   calculateFinanceSummary,
   calculateGPA,
   calculateHabitStats,
+  calculateHabitWeeklyInsight,
   calculateProjectProgress,
   computeCourseRingSegments,
   computeHabitStreak,
@@ -118,6 +119,60 @@ test('computeHabitStreak and calculateHabitStats calculate streak and category r
   assert.equal(stats.overallPercent, 100);
   assert.equal(stats.bestStreak, 3);
   assert.equal(stats.byCategory[0]?.percent, 100);
+});
+
+test('calculateHabitWeeklyInsight measures only explicitly classified scheduled sessions', () => {
+  const habits: HabitItem[] = [
+    {
+      id: 'scheduled',
+      title: 'Train',
+      category: 'Fitness',
+      polarity: 'good',
+      targetDaysPerMonth: 20,
+      completedDates: ['2026-12-07'],
+      missedDates: ['2026-12-09'],
+      scheduleDays: [1, 3, 5],
+      trackingStartDate: '2026-12-07',
+    },
+    {
+      id: 'legacy',
+      title: 'Legacy habit',
+      category: 'Study',
+      polarity: 'good',
+      targetDaysPerMonth: 20,
+      completedDates: ['2026-12-07'],
+    },
+  ];
+  const insight = calculateHabitWeeklyInsight(
+    habits,
+    ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'],
+    '2026-12-10',
+  );
+  assert.equal(insight.scheduled, 3);
+  assert.equal(insight.classified, 2);
+  assert.equal(insight.completed, 1);
+  assert.equal(insight.missed, 1);
+  assert.equal(insight.completionRate, 50);
+  assert.equal(insight.byDay[1].unknown, 0);
+  assert.equal(insight.byDay[3].unknown, 0);
+  assert.equal(insight.byDay[5].unknown, 1);
+});
+
+test('calculateHabitWeeklyInsight excludes unknown history and future sessions from rate', () => {
+  const habits: HabitItem[] = [{
+    id: 'h1',
+    title: 'Read',
+    category: 'Study',
+    polarity: 'good',
+    targetDaysPerMonth: 20,
+    completedDates: [],
+    scheduleDays: [1, 2, 3, 4, 5],
+    trackingStartDate: '2026-12-08',
+  }];
+  const insight = calculateHabitWeeklyInsight(habits, ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'], '2026-12-10');
+  assert.equal(insight.scheduled, 3);
+  assert.equal(insight.classified, 0);
+  assert.equal(insight.completionRate, null);
 });
 
 test('calculateGPA computes weighted credit average and honors standing', () => {
