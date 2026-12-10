@@ -33,6 +33,8 @@ interface AssistantPanelProps {
   onSignIn: () => void;
   onAddTask: (task: TaskItem) => void;
   onToggleTask: (taskId: string) => void;
+  onUpdateTask: (taskId: string, patch: Partial<TaskItem>) => void;
+  onDeleteTask: (taskId: string) => void;
 }
 
 
@@ -163,7 +165,7 @@ const readContextPreference = (userId: string | null) => {
 };
 
 export const AssistantPanel: React.FC<AssistantPanelProps> = ({
-  open, onClose, workspaceData, isSignedIn, userId, onSignIn, onAddTask, onToggleTask,
+  open, onClose, workspaceData, isSignedIn, userId, onSignIn, onAddTask, onToggleTask, onUpdateTask, onDeleteTask,
 }) => {
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [historyUserId, setHistoryUserId] = useState<string | null>(null);
@@ -248,6 +250,47 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       };
       onAddTask(task);
       setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Added task: “${task.title}” · due ${task.dueDate}.` }]);
+      setDraft('');
+      setError('');
+      return;
+    }
+
+    const renameMatch = content.match(/^(?:\\/)?(?:rename|retitle) task\\s*[:\\-]?\\s*(.+?)\\s+(?:to|->)\\s+(.+)$/i);
+    const rescheduleMatch = content.match(/^(?:\\/)?(?:reschedule|move) task\\s*[:\\-]?\\s*(.+?)\\s+(?:to|for)\\s+(\\d{4}-\\d{2}-\\d{2})$/i);
+    const priorityMatch = content.match(/^(?:\\/)?(?:set|change) task priority\\s*[:\\-]?\\s*(.+?)\\s+to\\s+(now|high|normal|quick)$/i);
+    const deleteMatch = content.match(/^(?:\\/)?(?:delete|remove) task\\s*[:\\-]?\\s*(.+)$/i);
+
+    if (renameMatch || rescheduleMatch || priorityMatch || deleteMatch) {
+      const query = (renameMatch?.[1] || rescheduleMatch?.[1] || priorityMatch?.[1] || deleteMatch?.[1] || '').trim().toLowerCase();
+      const matches = workspaceData.tasks.filter((task) => task.title.toLowerCase().includes(query));
+      if (matches.length !== 1) {
+        const reply = matches.length > 1
+          ? `I found multiple matching tasks: ${matches.slice(0, 5).map((task) => task.title).join('; ')}. Use a more specific title.`
+          : 'I could not find a task with that title.';
+        setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: reply }]);
+      } else {
+        const task = matches[0];
+        if (deleteMatch) {
+          if (!window.confirm(`Delete the task “${task.title}”? This cannot be undone from ORYN.`)) {
+            setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: 'Deletion cancelled. The task was not changed.' }]);
+          } else {
+            onDeleteTask(task.id);
+            setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Deleted task: “${task.title}”.` }]);
+          }
+        } else if (renameMatch) {
+          const title = renameMatch[2].trim().slice(0, 160);
+          if (!title) { setError('Enter a new task title.'); return; }
+          onUpdateTask(task.id, { title });
+          setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Renamed “${task.title}” to “${title}”.` }]);
+        } else if (rescheduleMatch) {
+          onUpdateTask(task.id, { dueDate: rescheduleMatch[2] });
+          setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Rescheduled “${task.title}” to ${rescheduleMatch[2]}.` }]);
+        } else if (priorityMatch) {
+          const priority = priorityMatch[2].toLowerCase() as TaskItem['priority'];
+          onUpdateTask(task.id, { priority });
+          setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Set “${task.title}” priority to ${priority}.` }]);
+        }
+      }
       setDraft('');
       setError('');
       return;
