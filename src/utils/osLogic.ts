@@ -842,6 +842,110 @@ export function calculateHabitWeeklyInsight(
   };
 }
 
+export interface HabitBehaviorRecord {
+  habitId: string;
+  title: string;
+  category: string;
+  completed: number;
+  missed: number;
+  unknown: number;
+  classified: number;
+  completionRate: number | null;
+  recentRate: number | null;
+  previousRate: number | null;
+  trendDelta: number | null;
+}
+
+export interface HabitBehaviorInsights {
+  records: HabitBehaviorRecord[];
+  mostConsistent: HabitBehaviorRecord | null;
+  needsAttention: HabitBehaviorRecord | null;
+  improving: HabitBehaviorRecord | null;
+  declining: HabitBehaviorRecord | null;
+  sampleDays: number;
+}
+
+/**
+ * Compares each scheduled build habit over a rolling window. Only explicit
+ * completed/missed outcomes count; unknown sessions are reported separately.
+ * Trend comparisons require at least two classified sessions in each half.
+ */
+export function calculateHabitBehaviorInsights(
+  habits: HabitItem[],
+  anchorIso: string,
+  sampleDays = 28,
+): HabitBehaviorInsights {
+  const safeDays = Math.max(2, Math.min(180, Math.floor(sampleDays)));
+  const midpoint = Math.floor(safeDays / 2);
+  const records: HabitBehaviorRecord[] = [];
+
+  for (const habit of habits) {
+    if (habit.polarity !== 'good' || !habit.scheduleDays?.length || !habit.trackingStartDate) continue;
+    const completedDates = new Set(habit.completedDates ?? []);
+    const missedDates = new Set(habit.missedDates ?? []);
+    let completed = 0;
+    let missed = 0;
+    let unknown = 0;
+    let recentCompleted = 0;
+    let recentMissed = 0;
+    let previousCompleted = 0;
+    let previousMissed = 0;
+
+    for (let offset = safeDays - 1; offset >= 0; offset -= 1) {
+      const date = addDaysIso(anchorIso, -offset);
+      if (date < habit.trackingStartDate) continue;
+      const weekday = new Date(date + 'T12:00:00').getDay();
+      if (!habit.scheduleDays.includes(weekday)) continue;
+      const isRecent = offset < midpoint;
+      if (completedDates.has(date)) {
+        completed += 1;
+        if (isRecent) recentCompleted += 1;
+        else previousCompleted += 1;
+      } else if (missedDates.has(date)) {
+        missed += 1;
+        if (isRecent) recentMissed += 1;
+        else previousMissed += 1;
+      } else {
+        unknown += 1;
+      }
+    }
+
+    const classified = completed + missed;
+    const recentClassified = recentCompleted + recentMissed;
+    const previousClassified = previousCompleted + previousMissed;
+    const recentRate = recentClassified >= 2 ? Math.round((recentCompleted / recentClassified) * 100) : null;
+    const previousRate = previousClassified >= 2 ? Math.round((previousCompleted / previousClassified) * 100) : null;
+    records.push({
+      habitId: habit.id,
+      title: habit.title,
+      category: habit.category,
+      completed,
+      missed,
+      unknown,
+      classified,
+      completionRate: classified === 0 ? null : Math.round((completed / classified) * 100),
+      recentRate,
+      previousRate,
+      trendDelta: recentRate === null || previousRate === null ? null : recentRate - previousRate,
+    });
+  }
+
+  const ranked = records.filter((record) => record.classified >= 3 && record.completionRate !== null);
+  const byRate = [...ranked].sort((a, b) => (b.completionRate ?? 0) - (a.completionRate ?? 0));
+  const trends = ranked.filter((record) => record.trendDelta !== null);
+  const improving = [...trends].filter((record) => (record.trendDelta ?? 0) > 0).sort((a, b) => (b.trendDelta ?? 0) - (a.trendDelta ?? 0))[0] ?? null;
+  const declining = [...trends].filter((record) => (record.trendDelta ?? 0) < 0).sort((a, b) => (a.trendDelta ?? 0) - (b.trendDelta ?? 0))[0] ?? null;
+
+  return {
+    records: records.sort((a, b) => (b.classified - a.classified) || a.title.localeCompare(b.title)),
+    mostConsistent: byRate[0] ?? null,
+    needsAttention: byRate.length ? byRate[byRate.length - 1] : null,
+    improving,
+    declining,
+    sampleDays: safeDays,
+  };
+}
+
 export interface HabitStreakCell {
   iso: string;
   done: boolean;
