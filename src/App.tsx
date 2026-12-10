@@ -288,7 +288,7 @@ function WorkspaceShell() {
         setMobileNavOpen(false);
         return;
       }
-      if (e.key === '\\\\' && !e.shiftKey) {
+      if (e.key === '\\' && !e.shiftKey) {
         if (quickCaptureOpen || commandOpen || dataModalOpen || assistantOpen) return;
         e.preventDefault();
         setSidebarCollapsed((prev) => !prev);
