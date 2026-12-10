@@ -1323,15 +1323,25 @@ export default function App() {
       if (!entries.length || entries.some(([key, value]) => !allowed.includes(key) || !validate(key, value))) return null;
       return Object.fromEntries(entries);
     };
-    const titlePatch = (key: string, value: unknown) => ['title', 'name', 'code', 'company', 'instructor', 'schedule', 'semester', 'category', 'topic', 'body', 'url', 'areaId', 'accountName', 'serviceType', 'nextAction', 'letterGrade', 'kind', 'domain', 'priority', 'status', 'stage', 'txType', 'entryType', 'polarity', 'quarter', 'date', 'dueDate', 'nextActionDate', 'createdDate', 'contactEmail', 'contactPhone', 'contactOrganization', 'contactRole', 'contactLastContacted', 'contactFollowUpDate'].includes(key)
-        ? optionalText(value, 4000)
-        : key === 'favorite' || key === 'isExam'
-          ? typeof value === 'boolean'
-          : key === 'amount' || key === 'monthlyValue' || key === 'credits' || key === 'gradePoints' || key === 'targetDaysPerMonth'
-            ? numeric(value, 0, 1000000000)
-            : key === 'actionSteps' || key === 'contactTags' || key === 'completedActionStepIds' || key === 'actionStepIds' || key === 'completedDates' || key === 'missedDates' || key === 'scheduleDays'
-              ? Array.isArray(value) && value.length <= 500
-              : false;
+    const validPatchValue = (key: string, value: unknown): boolean => {
+      if (key === 'favorite' || key === 'isExam') return typeof value === 'boolean';
+      if (['amount','monthlyValue','credits','gradePoints','targetDaysPerMonth'].includes(key)) return numeric(value, 0, 1000000000);
+      if (key === 'dueDate' || key === 'nextActionDate' || key === 'date' || key === 'createdDate') return validDate(value);
+      if (key === 'trackingStartDate' || key === 'contactLastContacted' || key === 'contactFollowUpDate') return value === '' || value === null || value === undefined || validDate(value);
+      if (key === 'domain') return ['life','student','agency'].includes(String(value));
+      if (key === 'priority') return ['now','high','normal','quick'].includes(String(value));
+      if (key === 'status') return ['todo','doing','done','not_started','in_progress','on_hold','completed','to_review','active','archived'].includes(String(value));
+      if (key === 'kind') return ['project','goal','milestone','inbox','note','resource','idea','book','journal','health','contact'].includes(String(value));
+      if (key === 'polarity') return value === 'good' || value === 'bad';
+      if (key === 'quarter') return ['Q1','Q2','Q3','Q4','2027'].includes(String(value));
+      if (key === 'stage') return ['lead','discovery','proposal','active','completed'].includes(String(value));
+      if (key === 'entryType') return ['account','transaction','subscription'].includes(String(value));
+      if (key === 'txType') return ['income','expense','balance'].includes(String(value));
+      if (key === 'scheduleDays') return Array.isArray(value) && value.length <= 7 && value.every((v) => Number.isInteger(v) && Number(v) >= 0 && Number(v) <= 6);
+      if (key === 'completedDates' || key === 'missedDates') return Array.isArray(value) && value.length <= 500 && value.every(validDate);
+      if (key === 'actionSteps' || key === 'contactTags' || key === 'completedActionStepIds' || key === 'actionStepIds') return Array.isArray(value) && value.length <= 100 && value.every((v) => typeof v === 'string' && v.length <= 180);
+      return optionalText(value, key === 'body' ? 4000 : 500);
+    };
     const getItem = <T extends { id: string }>(items: T[]) => items.find((item) => item.id === id);
     const noMatch = (kind: string) => ({ ok: false, message: 'I could not find that ' + kind + ' in your workspace. No changes were made.' });
     const invalid = () => ({ ok: false, message: 'I could not safely apply that change because required fields were missing or invalid. No changes were made.' });
@@ -1348,7 +1358,7 @@ export default function App() {
       }
       case 'update_task': {
         const current = getItem(data.tasks);
-        const patch = patchFor(['title', 'domain', 'status', 'priority', 'dueDate', 'areaId', 'projectId', 'courseId', 'clientId', 'isExam'], titlePatch);
+        const patch = patchFor(['title', 'domain', 'status', 'priority', 'dueDate', 'areaId', 'projectId', 'courseId', 'clientId', 'isExam'], validPatchValue);
         if (!current) return noMatch('task');
         if (!patch) return invalid();
         handleUpdateTask(id, patch as Partial<TaskItem>);
@@ -1376,7 +1386,7 @@ export default function App() {
       }
       case 'update_habit': {
         const current = getItem(data.habits);
-        const patch = patchFor(['title', 'category', 'polarity', 'targetDaysPerMonth', 'scheduleDays', 'trackingStartDate', 'missedDates', 'completedDates'], titlePatch);
+        const patch = patchFor(['title', 'category', 'polarity', 'targetDaysPerMonth', 'scheduleDays', 'trackingStartDate', 'missedDates', 'completedDates'], validPatchValue);
         if (!current) return noMatch('habit');
         if (!patch) return invalid();
         handleUpdateHabit(id, patch as Partial<HabitItem>);
@@ -1404,7 +1414,7 @@ export default function App() {
       }
       case 'update_project': {
         const current = getItem(data.projects);
-        const patch = patchFor(['kind','title','purpose','successCriteria','domain','areaId','quarter','status','actionSteps','actionStepIds','completedActionStepIds','dueDate'], titlePatch);
+        const patch = patchFor(['kind','title','purpose','successCriteria','domain','areaId','quarter','status','actionSteps','actionStepIds','completedActionStepIds','dueDate'], validPatchValue);
         if (!current) return noMatch('project');
         if (!patch) return invalid();
         handleUpdateProject(id, patch as Partial<ProjectOrGoal>);
@@ -1425,7 +1435,7 @@ export default function App() {
       }
       case 'update_course': {
         const current = getItem(data.courses);
-        const patch = patchFor(['code','name','instructor','schedule','credits','gradePoints','letterGrade','semester'], titlePatch);
+        const patch = patchFor(['code','name','instructor','schedule','credits','gradePoints','letterGrade','semester'], validPatchValue);
         if (!current) return noMatch('course');
         if (!patch) return invalid();
         handleUpdateCourse(id, patch as Partial<StudentCourse>);
@@ -1446,7 +1456,7 @@ export default function App() {
       }
       case 'update_client': {
         const current = getItem(data.clients);
-        const patch = patchFor(['name','company','serviceType','stage','monthlyValue','nextAction','nextActionDate'], titlePatch);
+        const patch = patchFor(['name','company','serviceType','stage','monthlyValue','nextAction','nextActionDate'], validPatchValue);
         if (!current) return noMatch('client');
         if (!patch) return invalid();
         handleUpdateClient(id, patch as Partial<AgencyClient>);
@@ -1468,7 +1478,7 @@ export default function App() {
       }
       case 'update_finance': {
         const current = getItem(data.finance);
-        const patch = patchFor(['entryType','title','amount','txType','category','accountName','date','cadence'], titlePatch);
+        const patch = patchFor(['entryType','title','amount','txType','category','accountName','date','cadence'], validPatchValue);
         if (!current) return noMatch('financial entry');
         if (!patch) return invalid();
         if (!confirm('Apply this financial change to "' + current.title + '"?')) return { ok: false, message: 'Financial change cancelled. The record is unchanged.' };
@@ -1490,7 +1500,7 @@ export default function App() {
       }
       case 'update_vault': {
         const current = getItem(data.vault);
-        const patch = patchFor(['kind','title','body','topic','url','areaId','favorite','status','createdDate','contactEmail','contactPhone','contactOrganization','contactRole','contactLastContacted','contactFollowUpDate','contactTags'], titlePatch);
+        const patch = patchFor(['kind','title','body','topic','url','areaId','favorite','status','createdDate','contactEmail','contactPhone','contactOrganization','contactRole','contactLastContacted','contactFollowUpDate','contactTags'], validPatchValue);
         if (!current) return noMatch('vault entry');
         if (!patch) return invalid();
         handleUpdateVault(id, patch as Partial<VaultEntry>);
