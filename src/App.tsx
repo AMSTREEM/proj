@@ -1022,6 +1022,7 @@ function WorkspaceShell() {
                   <ProjectsAndGoalsView
                     projects={data.projects}
                     tasks={data.tasks}
+                    habits={data.habits}
                     vault={data.vault}
                     onAddProject={handleAddProject}
                     onUpdateProjectStatus={handleUpdateProjectStatus}
