@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Flame, Pencil, Plus, Search, SlidersHorizontal, Sparkles, Target, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HabitItem, HabitPolarity } from '../types/os';
-import { addDaysIso, calculateHabitWeeklyInsight, computeHabitStreak, getWeekDaysIso, makeSafeId, toLocalIsoDate } from '../utils/osLogic';
+import { addDaysIso, calculateHabitBehaviorInsights, calculateHabitWeeklyInsight, computeHabitStreak, getWeekDaysIso, makeSafeId, toLocalIsoDate } from '../utils/osLogic';
 import { ActionButton, SectionHeader } from './DesignSystem';
 
 type Range = 7 | 14 | 30 | 60 | 90;
@@ -73,6 +73,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
   const todaySlips = badHabits.filter((habit) => habit.completedDates.includes(todayIso)).length;
   const currentWeekDays = getWeekDaysIso(todayIso).map((day) => day.iso);
   const weeklyInsight = calculateHabitWeeklyInsight(habits, currentWeekDays, todayIso);
+  const behaviorInsights = calculateHabitBehaviorInsights(habits, todayIso, 28);
 
   const activity = days.map((iso) => ({
     iso,
@@ -209,6 +210,34 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
           {weeklyInsight.byDay.map((day) => <div key={day.day} className="min-w-0 px-1 py-3 text-center"><p className="text-[10px] text-[var(--text-muted)]">{day.day}</p><div className="mx-auto mt-2 flex h-12 max-w-8 flex-col justify-end overflow-hidden bg-[var(--bg-sunken)]"><div className="w-full bg-[var(--semantic-success)]" style={{ height: (day.scheduled ? day.completed / day.scheduled * 100 : 0) + '%' }} /><div className="w-full bg-[var(--semantic-danger)]" style={{ height: (day.scheduled ? day.missed / day.scheduled * 100 : 0) + '%' }} /></div><p className="mt-1 font-mono text-[10px] text-[var(--text-secondary)]">{day.completed}/{day.scheduled}</p><p className="text-[9px] text-[var(--text-muted)]">{day.unknown ? day.unknown + ' unknown' : day.missed ? day.missed + ' missed' : 'classified'}</p></div>)}
         </div>}
         {weeklyInsight.scheduled > 0 && <div className="flex flex-wrap gap-4 border-t border-[var(--border-subtle)] px-4 py-2 text-[10px] text-[var(--text-muted)]"><span className="text-[var(--semantic-success)]">{weeklyInsight.completed} completed</span><span className="text-[var(--semantic-danger)]">{weeklyInsight.missed} explicitly missed</span><span>{weeklyInsight.scheduled - weeklyInsight.classified} unknown — excluded</span></div>}
+      </section>
+
+      <section className="border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
+          <div><p className="ui-section-label">Behavioural signals</p><h2 className="mt-1 text-sm font-semibold text-[var(--text-primary)]">What your patterns are showing</h2><p className="mt-0.5 text-[10px] text-[var(--text-muted)]">Rolling 28-day view · scheduled build habits · explicit outcomes only.</p></div>
+          <span className="font-mono text-[10px] text-[var(--text-muted)]">{behaviorInsights.records.length} scheduled habits analysed</span>
+        </div>
+        {behaviorInsights.records.length === 0 ? <p className="px-4 py-5 text-xs text-[var(--text-muted)]">Configure a weekly schedule on a build habit to start seeing behavioural patterns.</p> : <>
+          <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+            <div className="p-3">
+              <p className="ui-section-label">Most consistent</p>
+              {behaviorInsights.mostConsistent ? <><div className="mt-1 flex items-baseline justify-between gap-2"><p className="truncate text-sm font-medium text-[var(--text-primary)]">{behaviorInsights.mostConsistent.title}</p><p className="font-mono text-lg text-[var(--semantic-success)]">{behaviorInsights.mostConsistent.completionRate}%</p></div><p className="text-[10px] text-[var(--text-muted)]">{behaviorInsights.mostConsistent.completed} completed · {behaviorInsights.mostConsistent.missed} missed · {behaviorInsights.mostConsistent.classified} classified</p></> : <p className="mt-2 text-xs text-[var(--text-muted)]">Not enough classified sessions yet. At least 3 are needed.</p>}
+            </div>
+            <div className="p-3">
+              <p className="ui-section-label">Needs attention</p>
+              {behaviorInsights.needsAttention ? <><div className="mt-1 flex items-baseline justify-between gap-2"><p className="truncate text-sm font-medium text-[var(--text-primary)]">{behaviorInsights.needsAttention.title}</p><p className="font-mono text-lg text-[var(--semantic-danger)]">{behaviorInsights.needsAttention.completionRate}%</p></div><p className="text-[10px] text-[var(--text-muted)]">{behaviorInsights.needsAttention.completed} completed · {behaviorInsights.needsAttention.missed} missed · {behaviorInsights.needsAttention.classified} classified</p></> : <p className="mt-2 text-xs text-[var(--text-muted)]">Not enough classified sessions yet. At least 3 are needed.</p>}
+            </div>
+          </div>
+          <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+            <div className="flex items-center justify-between gap-3 px-3 py-2.5"><div className="min-w-0"><p className="ui-section-label">Improving</p><p className="truncate text-xs text-[var(--text-primary)]">{behaviorInsights.improving?.title ?? 'No confirmed upward trend'}</p></div>{behaviorInsights.improving && <span className="font-mono text-xs text-[var(--semantic-success)]">+{behaviorInsights.improving.trendDelta} pts</span>}</div>
+            <div className="flex items-center justify-between gap-3 px-3 py-2.5"><div className="min-w-0"><p className="ui-section-label">Declining</p><p className="truncate text-xs text-[var(--text-primary)]">{behaviorInsights.declining?.title ?? 'No confirmed downward trend'}</p></div>{behaviorInsights.declining && <span className="font-mono text-xs text-[var(--semantic-danger)]">{behaviorInsights.declining.trendDelta} pts</span>}</div>
+          </div>
+          <div className="border-t border-[var(--border-subtle)]">
+            <div className="grid grid-cols-[minmax(0,1fr)_48px_70px_68px] gap-2 px-3 py-2 text-[9px] uppercase tracking-wider text-[var(--text-muted)]"><span>Habit</span><span className="text-right">Rate</span><span className="text-right">Trend</span><span className="text-right">Unknown</span></div>
+            {behaviorInsights.records.map((record) => <div key={record.habitId} className="grid grid-cols-[minmax(0,1fr)_48px_70px_68px] items-center gap-2 border-t border-[var(--border-subtle)] px-3 py-2"><div className="min-w-0"><p className="truncate text-xs text-[var(--text-primary)]">{record.title}</p><p className="text-[9px] text-[var(--text-muted)]">{record.category} · {record.classified} classified</p></div><span className="text-right font-mono text-xs text-[var(--text-primary)]">{record.completionRate === null ? '—' : record.completionRate + '%'}</span><span className={"text-right font-mono text-[10px] " + (record.trendDelta === null ? "text-[var(--text-muted)]" : record.trendDelta > 0 ? "text-[var(--semantic-success)]" : record.trendDelta < 0 ? "text-[var(--semantic-danger)]" : "text-[var(--text-muted)]")}>{record.trendDelta === null ? '—' : (record.trendDelta > 0 ? '+' : '') + record.trendDelta + ' pts'}</span><span className="text-right font-mono text-[10px] text-[var(--text-muted)]">{record.unknown}</span></div>)}
+          </div>
+          <p className="border-t border-[var(--border-subtle)] px-3 py-2 text-[9px] text-[var(--text-muted)]">Trend compares the latest 14 days with the previous 14 days. Each period needs at least 2 classified sessions; overall rankings need at least 3. Unknown sessions are excluded from rates.</p>
+        </>}
       </section>
 
       <section className="grid grid-cols-1 border border-[var(--border-subtle)] bg-[var(--bg-surface)] xl:grid-cols-[minmax(0,1.65fr)_minmax(250px,0.75fr)]">
