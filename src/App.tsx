@@ -13,7 +13,7 @@ import {
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { auth, googleProvider, testFirestoreConnection } from './firebase';
-import { createSeedWorkspaceData } from './data/seedData';
+import { createSeedWorkspaceData, LIFE_AREAS } from './data/seedData';
 import {
   deleteSubDocRemote,
   loadOrInitializeUserWorkspace,
@@ -213,6 +213,7 @@ function WorkspaceShell() {
   const todayIso = toLocalIsoDate();
   const monthPrefix = todayIso.slice(0, 7);
   const currencyCode: CurrencyCode = data.currencyCode ?? 'USD';
+  const lifeAreas = useMemo(() => [...LIFE_AREAS, ...(data.customAreas ?? [])], [data.customAreas]);
   const currencyMeta = getCurrencyMeta(currencyCode);
   const enabledModules = useMemo(
     () => normalizeEnabledModules(data.enabledModules),
@@ -1030,6 +1031,7 @@ function WorkspaceShell() {
                 {activeView === 'inbox' && (
                   <InboxView
                     entries={data.vault}
+                    areas={lifeAreas}
                     onAddVault={handleAddVault}
                     onPromoteToTask={handlePromoteToTask}
                     onPromoteToProject={handlePromoteToProject}
@@ -1057,6 +1059,7 @@ function WorkspaceShell() {
                 {activeView === 'habits' && (
                   <HabitMatrixView
                     habits={data.habits}
+                    areas={lifeAreas}
                     onToggleHabitDate={handleToggleHabitDate}
                     onAddHabit={handleAddHabit}
                     onUpdateHabit={handleUpdateHabit}
@@ -1117,6 +1120,7 @@ function WorkspaceShell() {
                 {activeView === 'vault' && (
                   <VaultView
                     entries={data.vault}
+                    areas={lifeAreas}
                     onAddVault={handleAddVault}
                     onUpdateVault={handleUpdateVault}
                     onToggleFavorite={handleToggleFavoriteVault}
@@ -1220,6 +1224,7 @@ function WorkspaceShell() {
           initialTab={quickCaptureTab}
           currencyCode={currencyCode}
           enabledModules={enabledModules}
+          areas={lifeAreas}
           onClose={() => setQuickCaptureOpen(false)}
           onAddTask={handleAddTask}
           onAddVault={handleAddVault}
