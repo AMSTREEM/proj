@@ -215,6 +215,7 @@ export async function loadOrInitializeUserWorkspace(
         gpaScale: localFallback.gpaScale,
         studyStreak: clampNumber(localFallback.studyStreak, 0, 5000),
         weeklyResetDoneIds: localFallback.weeklyResetDoneIds.slice(0, SCHEMA_LIMITS.weeklyResetMax),
+        lifeRatings: {},
         enabledModules: normalizeEnabledModules(localFallback.enabledModules),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -375,6 +376,12 @@ export async function loadOrInitializeUserWorkspace(
     weeklyResetDoneIds: Array.isArray(profileData?.weeklyResetDoneIds)
       ? (profileData?.weeklyResetDoneIds as string[])
       : [],
+    lifeRatings: profileData?.lifeRatings && typeof profileData.lifeRatings === 'object'
+      ? Object.fromEntries(Object.entries(profileData.lifeRatings as Record<string, unknown>).filter(([key, value]) =>
+          ['personal_dev', 'business_agency', 'studies', 'health_fitness', 'finances', 'relationships', 'environment', 'knowledge'].includes(key)
+          && typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 10,
+        )) as Record<string, number>
+      : {},
     enabledModules: normalizeEnabledModules(profileData?.enabledModules ?? localFallback.enabledModules),
     tasks,
     habits,
@@ -391,7 +398,7 @@ export async function syncProfilePatch(
   patch: Partial<
     Pick<
       WorkspaceData,
-      'displayName' | 'theme' | 'currencyCode' | 'gpaScale' | 'studyStreak' | 'weeklyResetDoneIds' | 'enabledModules'
+      'displayName' | 'theme' | 'currencyCode' | 'gpaScale' | 'studyStreak' | 'weeklyResetDoneIds' | 'lifeRatings' | 'enabledModules'
     >
   >,
 ): Promise<void> {
@@ -405,6 +412,12 @@ export async function syncProfilePatch(
     if (patch.studyStreak !== undefined) cleanPatch.studyStreak = clampNumber(patch.studyStreak, 0, 5000);
     if (patch.weeklyResetDoneIds !== undefined) {
       cleanPatch.weeklyResetDoneIds = patch.weeklyResetDoneIds.slice(0, SCHEMA_LIMITS.weeklyResetMax);
+    }
+    if (patch.lifeRatings !== undefined) {
+      const allowedAreas = ['personal_dev', 'business_agency', 'studies', 'health_fitness', 'finances', 'relationships', 'environment', 'knowledge'];
+      cleanPatch.lifeRatings = Object.fromEntries(Object.entries(patch.lifeRatings).filter(([key, value]) =>
+        allowedAreas.includes(key) && Number.isInteger(value) && value >= 1 && value <= 10,
+      ));
     }
     if (patch.enabledModules !== undefined) {
       cleanPatch.enabledModules = normalizeEnabledModules(patch.enabledModules);
