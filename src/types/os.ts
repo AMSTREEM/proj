@@ -67,6 +67,10 @@ export interface ProjectOrGoal {
   id: string;
   kind: ProjectKind;
   title: string;
+  /** Why this goal matters; optional for existing records. */
+  purpose?: string;
+  /** Observable outcome that defines success; optional for existing records. */
+  successCriteria?: string;
   domain: DomainType;
   areaId: string;
   quarter: ProjectQuarter;
