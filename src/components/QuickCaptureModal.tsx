@@ -92,6 +92,8 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
   const titleInputRef = React.useRef<HTMLInputElement>(null);
   const dialogContentRef = React.useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = React.useRef<HTMLElement | null>(null);
+  const onCloseRef = React.useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (open) {
@@ -116,7 +118,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== 'Tab') return;
@@ -144,7 +146,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
       window.removeEventListener('keydown', onKey);
       if (previouslyFocusedRef.current?.isConnected) previouslyFocusedRef.current.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   const resetAndClose = () => {
     setTitle('');
