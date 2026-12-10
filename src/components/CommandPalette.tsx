@@ -81,14 +81,51 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const agencyEnabled = isModuleEnabled(enabledModules, 'agency');
   const financeEnabled = isModuleEnabled(enabledModules, 'finance');
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
-    if (open) {
-      setQuery('');
-      setSelectedIndex(0);
-      const timer = window.setTimeout(() => inputRef.current?.focus(), 20);
-      return () => window.clearTimeout(timer);
-    }
-  }, [open]);
+    if (!open) return;
+    previouslyFocusedRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    setQuery('');
+    setSelectedIndex(0);
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 20);
+    const handleDialogKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((element) => element.getAttribute('aria-hidden') !== 'true');
+      if (!focusable.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', handleDialogKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', handleDialogKeyDown);
+      if (previouslyFocusedRef.current?.isConnected) previouslyFocusedRef.current.focus();
+    };
+  }, [open, onClose]);
 
   const allItems = useMemo<CommandItem[]>(() => {
     const navItems: CommandItem[] = [
@@ -473,6 +510,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           aria-label="ORYN Command Palette"
         >
           <motion.div
+            ref={dialogRef}
             initial={{ opacity: 0, scale: 0.98, y: -6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: -4 }}
