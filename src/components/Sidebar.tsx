@@ -13,7 +13,8 @@ import {
   Dumbbell,
   Inbox,
   LayoutDashboard,
-  MoreHorizontal,
+  ChevronDown,
+  FolderKanban,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
@@ -138,7 +139,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }, [mobileOpen]);
   const visuallyCollapsed = collapsed && !hoverExpanded;
   const currencyMeta = getCurrencyMeta(currencyCode);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(true);
 
   useEffect(() => {
     if (['vault', 'contacts', 'reset', 'settings', 'student', 'agency', 'finance'].includes(activeView)) {
@@ -198,7 +199,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const sections: { title: string; items: NavItem[] }[] = [
     {
-      title: 'Today',
+      title: 'TODAY',
       items: [
         { id: 'command', label: 'Overview', icon: LayoutDashboard, count: todayPendingCount },
         { id: 'habits', label: 'Habits', icon: CheckSquare },
@@ -207,7 +208,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ],
     },
     {
-      title: 'Organize',
+      title: 'WORKSPACE',
       items: [
         { id: 'inbox', label: 'Inbox', icon: Inbox, count: inboxCount },
         { id: 'projects', label: 'Projects & Goals', icon: FolderKanban },
@@ -259,7 +260,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         role={mobileOpen ? 'dialog' : undefined}
         aria-modal={mobileOpen ? true : undefined}
         aria-label={mobileOpen ? 'Mobile workspace navigation' : 'Workspace navigation rail'}
-        className={`fixed inset-y-0 left-0 z-50 w-[280px] max-w-[86vw] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sunken)] transition-[width,transform] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] lg:sticky lg:top-0 lg:h-screen ${
+        className={`oryn-sidebar fixed inset-y-0 left-0 z-50 w-[280px] max-w-[86vw] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sunken)] transition-[width,transform] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] lg:sticky lg:top-0 lg:h-screen ${
           visuallyCollapsed ? 'lg:w-[56px]' : 'lg:w-[250px]'
         } lg:max-w-none lg:shrink-0 lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
@@ -267,7 +268,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       >
         {/* Brand + Owner Header */}
         <div
-          className={`h-12 flex items-center justify-between border-b border-[var(--border-subtle)] shrink-0 ${
+          className={`oryn-sidebar-brand h-[68px] flex items-center justify-between border-b border-[var(--border-subtle)] shrink-0 ${
             visuallyCollapsed ? 'lg:px-2 px-3' : 'px-3'
           }`}
         >
@@ -280,14 +281,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
               visuallyCollapsed ? 'lg:mx-auto' : ''
             }`}
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-[var(--border-default)] bg-[var(--bg-surface)] font-mono text-xs font-bold text-[var(--accent-primary)]">
-              K
+            <span className="oryn-brand-mark flex h-9 w-9 shrink-0 items-center justify-center rounded border border-[var(--border-default)] bg-[var(--bg-surface)] font-display text-lg font-semibold text-[var(--accent-primary)]">
+              O
             </span>
             <div className={`min-w-0 ${visuallyCollapsed ? 'lg:hidden' : ''}`}>
-              <span className="block font-display text-[13px] font-semibold tracking-tight text-[var(--text-primary)] whitespace-nowrap">
+              <span className="block font-display text-[15px] font-semibold tracking-[0.18em] text-[var(--text-primary)] whitespace-nowrap">
                 ORYN
               </span>
-              <span className="block text-[10px] text-[var(--text-muted)] truncate leading-tight">
+              <span className="block text-[9px] uppercase tracking-[0.16em] text-[var(--text-muted)] truncate leading-tight mt-0.5">
                 {displayName}
               </span>
             </div>
@@ -369,11 +370,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Navigation Links */}
         <nav
           aria-label="Workspace Navigation"
-          className={`flex-1 overflow-y-auto py-3 space-y-4 ${visuallyCollapsed ? 'lg:px-1.5 px-2' : 'px-2'}`}
+          className={`oryn-sidebar-nav flex-1 overflow-y-auto py-4 space-y-5 ${visuallyCollapsed ? 'lg:px-1.5 px-2' : 'px-2'}`}
         >
           {sections.map((section) => (
             <div key={section.title} className="space-y-0.5">
-              <p className={`px-2.5 pb-1 ui-section-label ${visuallyCollapsed ? 'lg:hidden' : ''}`}>{section.title}</p>
+              <p className={`oryn-nav-heading px-2.5 pb-2 ${visuallyCollapsed ? 'lg:hidden' : ''}`}>{section.title}</p>
               {section.items.map(renderNavItem)}
             </div>
           ))}
@@ -386,10 +387,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors ${visuallyCollapsed ? 'lg:justify-center lg:px-0' : 'justify-between'}`}
               >
                 <span className="flex items-center gap-2.5">
-                  <MoreHorizontal className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                  <span className={visuallyCollapsed ? 'lg:hidden' : ''}>More</span>
+                  <FolderKanban className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                  <span className={visuallyCollapsed ? 'lg:hidden' : ''}>Library &amp; systems</span>
                 </span>
-                <span className={visuallyCollapsed ? 'lg:hidden' : 'text-[var(--text-muted)]'}>{moreOpen ? '−' : '+'}</span>
+                <span className={visuallyCollapsed ? 'lg:hidden' : 'text-[var(--text-muted)]'}>{moreOpen ? <ChevronDown className="h-3.5 w-3.5" /> : '＋'}</span>
               </button>
             </Tooltip>
             <AnimatePresence initial={false}>
@@ -416,7 +417,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           {(financeEnabled || academicsEnabled) && (
             <div
-              className={`rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 space-y-1 text-xs ${
+              className={`oryn-sidebar-metrics px-2.5 py-2 space-y-1.5 text-xs ${
                 visuallyCollapsed ? 'lg:hidden' : ''
               }`}
             >
