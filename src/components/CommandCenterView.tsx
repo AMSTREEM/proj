@@ -92,6 +92,15 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
   onNavigate,
   onOpenQuickCapture,
 }) => {
+  const isFirstRun =
+    data.tasks.length === 0 &&
+    data.habits.length === 0 &&
+    data.projects.length === 0 &&
+    data.vault.length === 0 &&
+    data.courses.length === 0 &&
+    data.clients.length === 0 &&
+    data.finance.length === 0;
+
   const todayIso = toLocalIsoDate();
   const tomorrowIso = addDaysIso(todayIso, 1);
   const monthPrefix = todayIso.slice(0, 7);
@@ -326,6 +335,51 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
 
   return (
     <div className="space-y-3.5">
+      {isFirstRun ? (
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: EASE_SETTLE }}
+          className="relative overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 sm:p-9"
+        >
+          <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[var(--accent-primary)]/8 blur-3xl" />
+          <div className="relative max-w-2xl space-y-5">
+            <p className="ui-section-label">A place to begin</p>
+            <div className="space-y-2">
+              <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--text-primary)]">
+                Start where you are.
+              </h2>
+              <p className="max-w-xl text-sm sm:text-base leading-relaxed text-[var(--text-secondary)]">
+                You do not need to organise your whole life today. Choose one thing that would make
+                today a little better. ORYN will help you build from there.
+              </p>
+            </div>
+            <form onSubmit={handleInlineAddTask} className="flex flex-col sm:flex-row gap-2 max-w-xl">
+              <input
+                autoFocus
+                type="text"
+                aria-label="Your first step"
+                value={inlineTaskTitle}
+                onChange={(e) => setInlineTaskTitle(e.target.value)}
+                placeholder="What is one thing you want to do?"
+                className="ui-input min-w-0 flex-1 px-3.5 py-3 text-sm"
+              />
+              <ActionButton type="submit" variant="primary" size="md" disabled={!inlineTaskTitle.trim()}>
+                Add my first step <ArrowUpRight className="h-4 w-4" />
+              </ActionButton>
+            </form>
+            <button
+              type="button"
+              onClick={() => onOpenQuickCapture('task')}
+              className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+            >
+              Or capture something to return to later
+            </button>
+          </div>
+        </motion.section>
+      ) : (
+        <>
+
       {/* Compact Masthead */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 pb-1">
         <div>
@@ -333,18 +387,24 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             {formattedToday}
           </h2>
           <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-            {data.displayName} · Unified command across {activeScopeNames.join(', ')}
+            Keep today simple. Start with what matters most.
           </p>
         </div>
         <ActionButton variant="secondary" size="sm" onClick={() => onNavigate('reset')}>
           <span className="font-mono text-[11px] tabular-nums">
-            Weekly Audit ({data.weeklyResetDoneIds.length}/6)
+            Weekly reflection
           </span>
           <ArrowUpRight className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
         </ActionButton>
       </div>
 
       {/* Seamless 1px Hairline KPI Strip */}
+      <details className="group rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-[var(--text-primary)] marker:hidden">
+          <span>Explore your progress</span>
+          <span className="text-xs text-[var(--text-muted)] transition-transform group-open:rotate-180">⌄</span>
+        </summary>
+        <div className="space-y-3 border-t border-[var(--border-subtle)] p-3">
       <section
         aria-label="Daily Progress"
         className={`grid ${kpiGridCols} border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)] overflow-hidden`}
@@ -431,8 +491,9 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
           </button>
         )}
       </section>
-
-      <PerformanceStudio data={data} enabledModules={enabledModules} onNavigate={onNavigate} />
+          <PerformanceStudio data={data} enabledModules={enabledModules} onNavigate={onNavigate} />
+        </div>
+      </details>
 
       {/* Main 2-Column Structural Execution Grid */}
       <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
@@ -760,7 +821,16 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             </div>
 
             {dailyTab === 'habits' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              goodHabits.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-[var(--border-default)] px-4 py-5 text-center">
+                  <p className="text-sm font-medium text-[var(--text-primary)]">Make one small promise to yourself.</p>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">Choose a simple habit you can return to, even on an ordinary day.</p>
+                  <button type="button" onClick={() => onNavigate('habits')} className="mt-3 text-xs font-medium text-[var(--accent-primary)] hover:underline">
+                    Choose a habit
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {goodHabits.map((habit: HabitItem) => {
                   const checkedToday = habit.completedDates.includes(todayIso);
                   return (
@@ -827,7 +897,9 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                     </motion.button>
                   );
                 })}
-              </div>
+
+                </div>
+              )
             )}
 
             {dailyTab === 'journal' && (
@@ -944,6 +1016,12 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
         </div>
       </div>
 
+      <details className="group rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-[var(--text-primary)] marker:hidden">
+          <span>Plan your week and explore life areas</span>
+          <span className="text-xs text-[var(--text-muted)] transition-transform group-open:rotate-180">⌄</span>
+        </summary>
+        <div className="space-y-3 border-t border-[var(--border-subtle)] p-3">
       {/* Weekly Schedule Grid (7-Column Drag & Drop) */}
       <Surface aria-label="This Week Schedule" padding="none" className="overflow-hidden">
         <div className="px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 space-y-3">
@@ -1169,6 +1247,10 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
           </div>
         </div>
       </Surface>
+        </div>
+      </details>
+        </>
+      )}
     </div>
   );
 };

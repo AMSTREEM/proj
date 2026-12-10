@@ -75,7 +75,7 @@ import { QuickCaptureModal, QuickCaptureTab } from './components/QuickCaptureMod
 import { CommandPalette } from './components/CommandPalette';
 import { ToastBanner, ToastMessage } from './components/ToastBanner';
 import { WorkspaceDataModal } from './components/WorkspaceDataModal';
-import { ActionButton, ThemeSwitcher } from './components/DesignSystem';
+import { ActionButton } from './components/DesignSystem';
 import { CommandCenterView } from './components/CommandCenterView';
 import {
   createPromotedProjectFromInbox,
@@ -112,10 +112,10 @@ const SIDEBAR_COLLAPSED_KEY = 'kairos_sidebar_collapsed_v2';
 const LEGACY_SIDEBAR_COLLAPSED_KEY = 'arcos_2027_sidebar_collapsed_v1';
 
 const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = {
-  command: { title: 'Overview', subtitle: 'Daily execution, momentum charts, and domain balance' },
-  inbox: { title: 'Inbox', subtitle: 'Capture and route incoming notes, ideas, and tasks' },
-  projects: { title: 'Projects & Goals', subtitle: 'Long-range planning and actionable deliverables' },
-  habits: { title: 'Habit Matrix', subtitle: 'Monthly consistency and daily discipline log' },
+  command: { title: 'Overview', subtitle: 'A clear next step, with room to grow' },
+  inbox: { title: 'Inbox', subtitle: 'Keep ideas and loose ends somewhere safe' },
+  projects: { title: 'Projects & Goals', subtitle: 'Turn what matters into manageable next steps' },
+  habits: { title: 'Habits', subtitle: 'Build consistency one day at a time' },
   health: { title: 'Gym', subtitle: 'Your training programme, workout logs and strength progress' },
   calendar: { title: 'Calendar', subtitle: 'Your week at a glance — workouts, tasks and commitments' },
   contacts: { title: 'Personal CRM', subtitle: 'People, context, meaningful follow-ups and relationship continuity' },
@@ -123,7 +123,7 @@ const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = 
   agency: { title: 'Agency CRM', subtitle: 'Client pipeline, retainers, and deliverables' },
   finance: { title: 'Finance', subtitle: 'Account balances, cashflow, and multi-currency ledger' },
   vault: { title: 'Knowledge Vault', subtitle: 'Notes, reading log, journals, and health records' },
-  reset: { title: 'Review Studio', subtitle: 'System diagrams, consistency heatmaps, and weekly audit' },
+  reset: { title: 'Review Studio', subtitle: 'Reflect on what worked and choose what comes next' },
   settings: { title: 'Settings', subtitle: 'Workspace preferences, themes, modules and data controls' },
 };
 
@@ -145,19 +145,24 @@ function loadInitialLocalWorkspace(): WorkspaceData {
       }
     }
   } catch {
-    // Fall back to deterministic seed
+    // Fall back to a clean workspace without invented activity
   }
-  return {
-    ...createSeedWorkspaceData(),
-    enabledModules: [...DEFAULT_ENABLED_MODULES],
-  };
+  // A first-time workspace starts empty. Never present sample activity as if it
+  // belonged to the user; the welcome experience helps them add one real step.
+  return createBlankWorkspaceData({
+    displayName: 'Workspace Owner',
+    theme: 'dark',
+    currencyCode: 'USD',
+    enabledModules: DEFAULT_ENABLED_MODULES,
+  });
 }
 
 function loadInitialThemeVariant(fallbackPolarity: 'dark' | 'light'): ThemeVariant {
   try {
     const stored =
       window.localStorage.getItem(THEME_VARIANT_STORAGE_KEY) ??
-      window.localStorage.getItem(LEGACY_THEME_VARIANT_STORAGE_KEY);
+      window.localStorage.getItem(LEGACY_THEME_VARIANT_STORAGE_KEY) ??
+      window.localStorage.getItem('arcos_2027_theme_variant_v1');
     return normalizeThemeVariant(stored, fallbackPolarity);
   } catch {
     return normalizeThemeVariant(null, fallbackPolarity);
@@ -895,8 +900,6 @@ function WorkspaceShell() {
           onUpdateDisplayName={handleUpdateDisplayName}
           currencyCode={currencyCode}
           onChangeCurrency={handleChangeCurrency}
-          themeVariant={themeVariant}
-          onSelectThemeVariant={handleSelectThemeVariant}
           enabledModules={enabledModules}
           inboxCount={inboxCount}
           todayPendingCount={todayPendingCount}
@@ -967,7 +970,6 @@ function WorkspaceShell() {
               <button type="button" onClick={() => setAssistantOpen(true)} title="Open ORYN Intelligence" aria-label="Open ORYN Intelligence" className="inline-flex items-center gap-1.5 px-2 py-1.5 border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-primary)] transition-colors">
                 <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" /><span className="hidden sm:inline">Ask ORYN</span>
               </button>
-              <ThemeSwitcher value={themeVariant} onChange={handleSelectThemeVariant} />
 
               <ActionButton
                 variant="primary"
