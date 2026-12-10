@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Pencil, Plus, Trash2, X } from 'lucide-react';
-import { LIFE_AREAS, VISION_BOARD_CARDS } from '../data/seedData';
+import { CheckCircle2, FolderKanban, Pencil, Plus, ScrollText, Trash2, X } from 'lucide-react';
+import { LIFE_AREAS } from '../data/seedData';
 import {
   DomainType,
   ProjectKind,
@@ -8,6 +8,7 @@ import {
   ProjectQuarter,
   ProjectStatus,
   TaskItem,
+  VaultEntry,
 } from '../types/os';
 import { calculateProjectProgress, makeSafeId } from '../utils/osLogic';
 import { CollapsiblePanel, MotionProgressBar, SegmentedControl } from './MotionPrimitives';
@@ -16,6 +17,7 @@ import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem
 interface ProjectsAndGoalsViewProps {
   projects: ProjectOrGoal[];
   tasks: TaskItem[];
+  vault: VaultEntry[];
   onAddProject: (project: ProjectOrGoal) => void;
   onUpdateProjectStatus: (projectId: string, status: ProjectStatus) => void;
   onUpdateProject: (projectId: string, patch: Partial<ProjectOrGoal>) => void;
@@ -25,12 +27,14 @@ interface ProjectsAndGoalsViewProps {
 export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   projects,
   tasks,
+  vault,
   onAddProject,
   onUpdateProjectStatus,
   onUpdateProject,
   onDeleteProject,
 }) => {
   const [filterKind, setFilterKind] = useState<'all' | ProjectKind>('all');
+  const [selectedAreaId, setSelectedAreaId] = useState<string>('all');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const currentYear = new Date().getFullYear();
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
@@ -70,33 +74,46 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   };
 
   const quarters: ProjectQuarter[] = ['Q1', 'Q2', 'Q3', 'Q4'];
-  const visible = projects.filter((p) => (filterKind === 'all' ? true : p.kind === filterKind));
+  const visible = projects.filter((p) => (filterKind === 'all' ? true : p.kind === filterKind) && (selectedAreaId === 'all' || p.areaId === selectedAreaId));
 
   return (
     <div className="space-y-4">
-      {/* Strategic Pillars — Flush 1px Hairline Strip */}
-      <Surface aria-label="Strategic Pillars" padding="none" className="overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
-          <SectionHeader
-            title={`${currentYear} Strategic Pillars`}
-            subtitle="Core focus across Agency, Academics, and Personal Discipline"
-          />
+      {/* Areas are persistent responsibilities; counts come from linked workspace records. */}
+      <Surface aria-label="Areas of responsibility" padding="none" className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3">
+          <SectionHeader title="Areas of Responsibility" subtitle="Ongoing parts of life to maintain — not projects with an end date." />
+          <button type="button" onClick={() => setSelectedAreaId('all')} className={`text-xs px-2.5 py-1.5 border transition-colors ${selectedAreaId === 'all' ? 'border-[var(--accent-primary)] text-[var(--text-primary)] bg-[var(--bg-hover)]' : 'border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>All areas</button>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)]">
-          {VISION_BOARD_CARDS.map((card, index) => (
-            <div key={card.id} className="p-3.5 space-y-1">
-              <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                <span>{card.subtitle}</span>
-                <span className="font-mono font-semibold tabular-nums text-[var(--accent-primary)]">
-                  0{index + 1}
-                </span>
-              </div>
-              <h3 className="font-display text-sm font-semibold text-[var(--text-primary)]">
-                {card.title}
-              </h3>
-            </div>
-          ))}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+          {LIFE_AREAS.map((area) => {
+            const areaProjects = projects.filter((item) => item.areaId === area.id);
+            const openTasks = tasks.filter((item) => item.areaId === area.id && item.status !== 'done');
+            const areaResources = vault.filter((item) => item.areaId === area.id && item.status !== 'archived');
+            const activeProjects = areaProjects.filter((item) => item.kind === 'project' && item.status !== 'completed').length;
+            const isSelected = selectedAreaId === area.id;
+            return (
+              <button key={area.id} type="button" aria-pressed={isSelected} onClick={() => setSelectedAreaId(isSelected ? 'all' : area.id)} className={`min-w-0 p-3.5 text-left transition-colors hover:bg-[var(--bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)] ${isSelected ? 'bg-[var(--bg-hover)] ring-1 ring-inset ring-[var(--accent-primary)]' : ''}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-[13px] font-semibold text-[var(--text-primary)]">{area.name}</span>
+                  <span className="font-mono text-[10px] text-[var(--text-muted)]">{area.domain.toUpperCase()}</span>
+                </div>
+                <p className="mt-1.5 min-h-9 text-[11px] leading-relaxed text-[var(--text-muted)]">{area.description}</p>
+                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[var(--border-subtle)] pt-2.5">
+                  <span className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)]"><FolderKanban className="h-3 w-3" />{activeProjects}</span>
+                  <span className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)]"><CheckCircle2 className="h-3 w-3" />{openTasks.length}</span>
+                  <span className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)]"><ScrollText className="h-3 w-3" />{areaResources.length}</span>
+                </div>
+                <span className="mt-2 block text-[10px] text-[var(--text-muted)]">Projects · Open tasks · Resources</span>
+              </button>
+            );
+          })}
         </div>
+        {selectedAreaId !== 'all' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-4 py-2.5">
+            <p className="text-xs text-[var(--text-secondary)]">Showing projects and goals for <strong>{LIFE_AREAS.find((area) => area.id === selectedAreaId)?.name}</strong>.</p>
+            <button type="button" onClick={() => setSelectedAreaId('all')} className="text-xs text-[var(--accent-primary)] hover:underline">Clear area filter</button>
+          </div>
+        )}
       </Surface>
 
       {/* Quarterly Roadmap */}
@@ -145,7 +162,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
       {/* Active Projects & Actionable Steps */}
       <Surface padding="none" className="overflow-hidden">
         <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex flex-wrap items-center justify-between gap-2.5">
-          <SectionHeader title="Projects & Actionable Steps" />
+          <SectionHeader title={selectedAreaId === 'all' ? 'Projects & Actionable Steps' : `${LIFE_AREAS.find((area) => area.id === selectedAreaId)?.name ?? 'Area'} · Projects`} />
           <div className="flex flex-wrap items-center gap-2">
             <SegmentedControl<'all' | ProjectKind>
               layoutId="proj-kind-filter"
