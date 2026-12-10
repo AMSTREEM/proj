@@ -51,7 +51,7 @@ service cloud.firestore {
     // Entity validation blueprints
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['ownerId', 'displayName', 'theme', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'email', 'displayName', 'theme', 'currencyCode', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'lifeRatings', 'enabledModules', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'displayName', 'theme', 'currencyCode', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'lifeRatings', 'enabledModules', 'customAreas', 'createdAt', 'updatedAt'])
         && data.ownerId == userId
         && isValidOptionalString(data, 'email', 200)
         && isValidOptionalString(data, 'currencyCode', 8)
@@ -60,6 +60,331 @@ service cloud.firestore {
         && data.gpaScale in ['4.0', '5.0_ph']
         && data.studyStreak is number && data.studyStreak >= 0 && data.studyStreak <= 5000
         && isValidStringList(data.weeklyResetDoneIds, 20)
+        && (!('customAreas' in data) || (
+          data.customAreas is list
+          && data.customAreas.size() <= 20
+          && data.customAreas.toSet().size() == data.customAreas.size()
+          && data.customAreas.all(area,
+            area is map
+            && area.keys().hasAll(['id', 'name', 'domain', 'description', 'subfolders'])
+            && area.keys().hasOnly(['id', 'name', 'domain', 'description', 'subfolders'])
+            && area.id is string && area.id.matches('^custom_[A-Za-z0-9_-]{1,56} || (
+          data.lifeRatings is map
+          && data.lifeRatings.size() <= 8
+          && data.lifeRatings.keys().hasOnly(['personal_dev', 'business_agency', 'studies', 'health_fitness', 'finances', 'relationships', 'environment', 'knowledge'])
+          && (!('personal_dev' in data.lifeRatings) || (data.lifeRatings.personal_dev is int && data.lifeRatings.personal_dev >= 1 && data.lifeRatings.personal_dev <= 10))
+          && (!('business_agency' in data.lifeRatings) || (data.lifeRatings.business_agency is int && data.lifeRatings.business_agency >= 1 && data.lifeRatings.business_agency <= 10))
+          && (!('studies' in data.lifeRatings) || (data.lifeRatings.studies is int && data.lifeRatings.studies >= 1 && data.lifeRatings.studies <= 10))
+          && (!('health_fitness' in data.lifeRatings) || (data.lifeRatings.health_fitness is int && data.lifeRatings.health_fitness >= 1 && data.lifeRatings.health_fitness <= 10))
+          && (!('finances' in data.lifeRatings) || (data.lifeRatings.finances is int && data.lifeRatings.finances >= 1 && data.lifeRatings.finances <= 10))
+          && (!('relationships' in data.lifeRatings) || (data.lifeRatings.relationships is int && data.lifeRatings.relationships >= 1 && data.lifeRatings.relationships <= 10))
+          && (!('environment' in data.lifeRatings) || (data.lifeRatings.environment is int && data.lifeRatings.environment >= 1 && data.lifeRatings.environment <= 10))
+          && (!('knowledge' in data.lifeRatings) || (data.lifeRatings.knowledge is int && data.lifeRatings.knowledge >= 1 && data.lifeRatings.knowledge <= 10))
+        ))
+        && (!('enabledModules' in data) || isValidStringList(data.enabledModules, 6))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'domain', 'status', 'priority', 'dueDate', 'areaId', 'isExam', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'domain', 'status', 'priority', 'dueDate', 'areaId', 'projectId', 'courseId', 'clientId', 'isExam', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidBoundedString(data.title, 1, 200)
+        && data.domain in ['life', 'student', 'agency']
+        && data.status in ['todo', 'doing', 'done']
+        && data.priority in ['now', 'high', 'normal', 'quick']
+        && isValidBoundedString(data.dueDate, 0, 32)
+        && isValidBoundedString(data.areaId, 1, 64)
+        && isValidOptionalString(data, 'projectId', 128)
+        && isValidOptionalString(data, 'courseId', 128)
+        && isValidOptionalString(data, 'clientId', 128)
+        && data.isExam is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHabit(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'category', 'areaId', 'polarity', 'targetDaysPerMonth', 'completedDates', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'category', 'areaId', 'polarity', 'targetDaysPerMonth', 'completedDates', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidBoundedString(data.title, 1, 140)
+        && isValidBoundedString(data.category, 1, 48)
+        && isValidBoundedString(data.areaId, 1, 64)
+        && data.polarity in ['good', 'bad']
+        && data.targetDaysPerMonth is number && data.targetDaysPerMonth >= 1 && data.targetDaysPerMonth <= 31
+        && isValidStringList(data.completedDates, 62)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data, userId) {
+      return data.keys().hasAll(['ownerId', 'kind', 'title', 'domain', 'areaId', 'quarter', 'status', 'actionSteps', 'dueDate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'kind', 'title', 'domain', 'areaId', 'quarter', 'status', 'actionSteps', 'dueDate', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && data.kind in ['project', 'goal', 'milestone']
+        && isValidBoundedString(data.title, 1, 180)
+        && data.domain in ['life', 'student', 'agency']
+        && isValidBoundedString(data.areaId, 1, 64)
+        && data.quarter in ['Q1', 'Q2', 'Q3', 'Q4', '2027']
+        && data.status in ['not_started', 'in_progress', 'on_hold', 'completed']
+        && isValidStringList(data.actionSteps, 15)
+        && isValidBoundedString(data.dueDate, 0, 32)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCourse(data, userId) {
+      return data.keys().hasAll(['ownerId', 'code', 'name', 'instructor', 'schedule', 'credits', 'gradePoints', 'letterGrade', 'semester', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'code', 'name', 'instructor', 'schedule', 'credits', 'gradePoints', 'letterGrade', 'semester', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidBoundedString(data.code, 1, 32)
+        && isValidBoundedString(data.name, 1, 160)
+        && isValidBoundedString(data.instructor, 0, 120)
+        && isValidBoundedString(data.schedule, 0, 120)
+        && data.credits is number && data.credits >= 0.5 && data.credits <= 15
+        && data.gradePoints is number && data.gradePoints >= 0 && data.gradePoints <= 5
+        && isValidBoundedString(data.letterGrade, 1, 12)
+        && isValidBoundedString(data.semester, 1, 48)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClient(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'company', 'serviceType', 'stage', 'monthlyValue', 'nextAction', 'nextActionDate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'company', 'serviceType', 'stage', 'monthlyValue', 'nextAction', 'nextActionDate', 'originalMonthlyValue', 'originalCurrencyCode', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidBoundedString(data.name, 1, 140)
+        && isValidBoundedString(data.company, 1, 140)
+        && isValidBoundedString(data.serviceType, 1, 100)
+        && data.stage in ['lead', 'discovery', 'proposal', 'active', 'completed']
+        && data.monthlyValue is number && data.monthlyValue >= 0 && data.monthlyValue <= 1000000000
+        && (!('originalMonthlyValue' in data) || (data.originalMonthlyValue is number && data.originalMonthlyValue >= 0 && data.originalMonthlyValue <= 1000000000))
+        && (!('originalCurrencyCode' in data) || data.originalCurrencyCode in ['USD', 'NGN', 'GBP', 'EUR', 'CAD', 'GHS', 'KES', 'ZAR', 'INR', 'JPY'])
+        && isValidBoundedString(data.nextAction, 0, 200)
+        && isValidBoundedString(data.nextActionDate, 0, 32)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFinance(data, userId) {
+      return data.keys().hasAll(['ownerId', 'entryType', 'title', 'amount', 'txType', 'category', 'accountName', 'date', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'entryType', 'title', 'amount', 'txType', 'category', 'accountName', 'date', 'cadence', 'originalAmount', 'originalCurrencyCode', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && data.entryType in ['account', 'transaction', 'subscription']
+        && isValidBoundedString(data.title, 1, 160)
+        && data.amount is number && data.amount >= -1000000000 && data.amount <= 1000000000
+        && (!('originalAmount' in data) || (data.originalAmount is number && data.originalAmount >= -1000000000 && data.originalAmount <= 1000000000))
+        && (!('originalCurrencyCode' in data) || data.originalCurrencyCode in ['USD', 'NGN', 'GBP', 'EUR', 'CAD', 'GHS', 'KES', 'ZAR', 'INR', 'JPY'])
+        && data.txType in ['income', 'expense', 'balance']
+        && isValidBoundedString(data.category, 1, 64)
+        && isValidBoundedString(data.accountName, 1, 64)
+        && isValidBoundedString(data.date, 0, 32)
+        && isValidOptionalString(data, 'cadence', 32)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVault(data, userId) {
+      return data.keys().hasAll(['ownerId', 'kind', 'title', 'body', 'topic', 'areaId', 'favorite', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'kind', 'title', 'body', 'topic', 'url', 'areaId', 'favorite', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && data.kind in ['inbox', 'note', 'resource', 'idea', 'book', 'journal', 'health']
+        && isValidBoundedString(data.title, 1, 180)
+        && isValidBoundedString(data.body, 0, 4000)
+        && isValidBoundedString(data.topic, 0, 64)
+        && isValidOptionalString(data, 'url', 500)
+        && isValidBoundedString(data.areaId, 1, 64)
+        && data.favorite is bool
+        && data.status in ['to_review', 'active', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // User profile & private preferences (PII strictly owner-only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwnerRead(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'theme', 'currencyCode', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'lifeRatings', 'enabledModules', 'updatedAt']);
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      // Subcollection: Tasks
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwnerRead(userId);
+        allow list: if isValidId(userId) && isOwnerRead(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(taskId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidTask(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(taskId)
+          && isVerifiedOwner(userId)
+          && isValidTask(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'domain', 'status', 'priority', 'dueDate', 'areaId', 'projectId', 'courseId', 'clientId', 'isExam', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(taskId) && isVerifiedOwner(userId);
+      }
+
+      // Subcollection: Habits
+      match /habits/{habitId} {
+        allow get: if isValidId(userId) && isValidId(habitId) && isOwnerRead(userId);
+        allow list: if isValidId(userId) && isOwnerRead(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(habitId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidHabit(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(habitId)
+          && isVerifiedOwner(userId)
+          && isValidHabit(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['completedDates', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'polarity', 'targetDaysPerMonth', 'completedDates', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(habitId) && isVerifiedOwner(userId);
+      }
+
+      // Subcollection: Projects & Goals
+      match /projects/{projectId} {
+        allow get: if isValidId(userId) && isValidId(projectId) && isOwnerRead(userId);
+        allow list: if isValidId(userId) && isOwnerRead(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(projectId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidProject(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(projectId)
+          && isVerifiedOwner(userId)
+          && isValidProject(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'kind', 'domain', 'areaId', 'quarter', 'status', 'actionSteps', 'dueDate', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(projectId) && isVerifiedOwner(userId);
+      }
+
+      // Subcollection: Student Courses
+      match /courses/{courseId} {
+        allow get: if isValidId(userId) && isValidId(courseId) && isOwnerRead(userId);
+        allow list: if isValidId(userId) && isOwnerRead(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(courseId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidCourse(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(courseId)
+          && isVerifiedOwner(userId)
+          && isValidCourse(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'name', 'instructor', 'schedule', 'credits', 'gradePoints', 'letterGrade', 'semester', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(courseId) && isVerifiedOwner(userId);
+      }
+
+      // Subcollection: Agency Clients
+      match /clients/{clientId} {
+        allow get: if isValidId(userId) && isValidId(clientId) && isOwnerRead(userId);
+        allow list: if isValidId(userId) && isOwnerRead(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(clientId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidClient(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(clientId)
+          && isVerifiedOwner(userId)
+          && isValidClient(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'company', 'serviceType', 'stage', 'monthlyValue', 'nextAction', 'nextActionDate', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(clientId) && isVerifiedOwner(userId);
+      }
+
+      // Subcollection: Finance Entries
+      match /finance/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwnerRead(userId);
+        allow list: if isValidId(userId) && isOwnerRead(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(entryId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidFinance(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(entryId)
+          && isVerifiedOwner(userId)
+          && isValidFinance(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'amount', 'txType', 'category', 'accountName', 'date', 'cadence', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(entryId) && isVerifiedOwner(userId);
+      }
+
+      // Subcollection: Knowledge Vault, Inbox, Journals & Health Logs
+      match /vault/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwnerRead(userId);
+        allow list: if isValidId(userId) && isOwnerRead(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(noteId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidVault(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(noteId)
+          && isVerifiedOwner(userId)
+          && isValidVault(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['favorite', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'title', 'body', 'topic', 'url', 'areaId', 'favorite', 'status', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(noteId) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}
+)
+            && isValidBoundedString(area.name, 1, 64)
+            && area.domain in ['life', 'student', 'agency']
+            && area.description is string && area.description.size() <= 240
+            && area.subfolders is list && area.subfolders.size() <= 12
+            && area.subfolders.all(folder, folder is string && folder.size() <= 64)
+          )
+        ))
         && (!('lifeRatings' in data) || (
           data.lifeRatings is map
           && data.lifeRatings.size() <= 8
