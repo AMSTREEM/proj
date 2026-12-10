@@ -48,6 +48,7 @@ export interface HabitItem {
   id: string;
   title: string;
   category: string;
+  areaId: string;
   polarity: HabitPolarity;
   targetDaysPerMonth: number;
   completedDates: string[]; // YYYY-MM-DD[]
