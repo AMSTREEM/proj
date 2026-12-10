@@ -15,7 +15,6 @@ import {
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { auth, googleProvider, testFirestoreConnection } from './firebase';
-import { createSeedWorkspaceData } from './data/seedData';
 import {
   deleteSubDocRemote,
   loadOrInitializeUserWorkspace,
@@ -147,10 +146,14 @@ function loadInitialLocalWorkspace(): WorkspaceData {
   } catch {
     // Fall back to deterministic seed
   }
-  return {
-    ...createSeedWorkspaceData(),
-    enabledModules: [...DEFAULT_ENABLED_MODULES],
-  };
+  // A first-time workspace starts empty. Never present sample activity as if it
+  // belonged to the user; the welcome experience helps them add one real step.
+  return createBlankWorkspaceData({
+    displayName: 'Workspace Owner',
+    theme: 'dark',
+    currencyCode: 'USD',
+    enabledModules: DEFAULT_ENABLED_MODULES,
+  });
 }
 
 function loadInitialThemeVariant(fallbackPolarity: 'dark' | 'light'): ThemeVariant {
