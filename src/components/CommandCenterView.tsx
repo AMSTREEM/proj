@@ -353,7 +353,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
   });
 
   return (
-    <div className="space-y-3.5">
+    <div className="oryn-module oryn-module--today space-y-3.5">
       {isFirstRun ? (
         <motion.section
           initial={{ opacity: 0, y: 12 }}
