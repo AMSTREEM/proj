@@ -66,10 +66,9 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
   return (
     <div className="space-y-5">
       <SectionHeader
-        eyebrow="RELATIONSHIPS / DIRECTORY"
         title="Personal CRM"
-        description="Keep the context that helps you show up for people. Follow-ups are explicit; no interaction history is invented."
-        action={<ActionButton onClick={() => setShowForm((value) => !value)}><Plus className="h-3.5 w-3.5" /> Add person</ActionButton>}
+        subtitle="RELATIONSHIPS / DIRECTORY · Keep the context that helps you show up for people. Follow-ups are explicit; no interaction history is invented."
+        rightSlot={<ActionButton variant="primary" onClick={() => setShowForm((value) => !value)}><Plus className="h-3.5 w-3.5" /> Add person</ActionButton>}
       />
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
         <Surface className="p-3"><p className="ui-section-label">People tracked</p><p className="mt-2 font-mono text-2xl">{contacts.length}</p></Surface>
