@@ -17,11 +17,14 @@ export type WorkspaceView =
   | 'inbox'
   | 'projects'
   | 'habits'
+  | 'health'
+  | 'contacts'
   | 'student'
   | 'agency'
   | 'finance'
   | 'vault'
-  | 'reset';
+  | 'reset'
+  | 'settings';
 
 export type DomainType = 'life' | 'student' | 'agency';
 export type TaskStatus = 'todo' | 'doing' | 'done';
@@ -50,6 +53,12 @@ export interface HabitItem {
   polarity: HabitPolarity;
   targetDaysPerMonth: number;
   completedDates: string[]; // YYYY-MM-DD[]
+  /** Optional weekly schedule (0=Sun..6=Sat); absent means legacy/unconfigured. */
+  scheduleDays?: number[];
+  /** First day schedule-based tracking is active; prevents backfilling unknown history. */
+  trackingStartDate?: string;
+  /** Explicitly classified missed sessions; empty dates remain unknown. */
+  missedDates?: string[];
 }
 
 export type ProjectKind = 'project' | 'goal' | 'milestone';
@@ -60,11 +69,19 @@ export interface ProjectOrGoal {
   id: string;
   kind: ProjectKind;
   title: string;
+  /** Why this goal matters; optional for existing records. */
+  purpose?: string;
+  /** Observable outcome that defines success; optional for existing records. */
+  successCriteria?: string;
   domain: DomainType;
   areaId: string;
   quarter: ProjectQuarter;
   status: ProjectStatus;
   actionSteps: string[];
+  /** Stable IDs aligned with actionSteps; optional for legacy records. */
+  actionStepIds?: string[];
+  /** IDs of action steps explicitly marked complete. */
+  completedActionStepIds?: string[];
   dueDate: string;
 }
 
@@ -89,6 +106,8 @@ export interface AgencyClient {
   serviceType: string;
   stage: ClientStage;
   monthlyValue: number;
+  originalMonthlyValue?: number;
+  originalCurrencyCode?: CurrencyCode;
   nextAction: string;
   nextActionDate: string;
 }
@@ -101,6 +120,8 @@ export interface FinanceEntry {
   entryType: FinanceEntryType;
   title: string;
   amount: number;
+  originalAmount?: number;
+  originalCurrencyCode?: CurrencyCode;
   txType: FinanceTxType;
   category: string;
   accountName: string;
@@ -108,7 +129,7 @@ export interface FinanceEntry {
   cadence?: string;
 }
 
-export type VaultKind = 'inbox' | 'note' | 'resource' | 'idea' | 'book' | 'journal' | 'health';
+export type VaultKind = 'inbox' | 'note' | 'resource' | 'idea' | 'book' | 'journal' | 'health' | 'contact';
 export type VaultStatus = 'to_review' | 'active' | 'archived';
 
 export interface VaultEntry {
@@ -122,6 +143,14 @@ export interface VaultEntry {
   favorite: boolean;
   status: VaultStatus;
   createdDate: string;
+  /** Structured relationship details; populated only for contact records. */
+  contactEmail?: string;
+  contactPhone?: string;
+  contactOrganization?: string;
+  contactRole?: string;
+  contactLastContacted?: string;
+  contactFollowUpDate?: string;
+  contactTags?: string[];
 }
 
 export interface LifeArea {

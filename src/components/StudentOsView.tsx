@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, Check, GraduationCap, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { BookOpen, Check, GraduationCap, Pencil, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { GpaScale, StudentCourse, TaskItem } from '../types/os';
 import {
@@ -85,10 +85,24 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
     [courses, gpaScale],
   );
   const [hoveredCourseId, setHoveredCourseId] = useState<string | null>(null);
+  const [assignmentSearch, setAssignmentSearch] = useState('');
+  const [assignmentScope, setAssignmentScope] = useState<'open' | 'all' | 'done'>('open');
 
   const studentTasks = tasks.filter((t) => t.domain === 'student');
-  const exams = studentTasks.filter((t) => t.isExam);
+  const exams = studentTasks.filter((t) => t.isExam && t.status !== 'done').sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const assignments = studentTasks.filter((t) => !t.isExam);
+  const openStudentTasks = studentTasks.filter((task) => task.status !== 'done');
+  const overdueStudentTasks = openStudentTasks.filter((task) => task.dueDate < todayIso);
+  const dueSoonStudentTasks = openStudentTasks.filter((task) => task.dueDate >= todayIso && task.dueDate <= new Date(new Date(`${todayIso}T00:00:00`).getTime() + 7 * 86400000).toISOString().slice(0, 10));
+  const inProgressStudentTasks = openStudentTasks.filter((task) => task.status === 'doing');
+  const upcomingStudentTasks = [...openStudentTasks].sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 5);
+  const visibleAssignments = assignments.filter((task) => {
+    if (assignmentScope === 'open' && task.status === 'done') return false;
+    if (assignmentScope === 'done' && task.status !== 'done') return false;
+    const q = assignmentSearch.trim().toLowerCase();
+    const course = courses.find((item) => item.id === task.courseId);
+    return !q || (task.title + ' ' + (course?.code ?? '') + ' ' + (course?.name ?? '')).toLowerCase().includes(q);
+  });
 
   const [showCourseForm, setShowCourseForm] = useState(false);
   const [code, setCode] = useState('');
@@ -173,7 +187,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
       credits: Math.max(0.5, Number(credits) || 3),
       gradePoints: pts,
       letterGrade: pts >= 3.9 ? 'A' : pts >= 3.6 ? 'A-' : pts >= 3.2 ? 'B+' : 'B',
-      semester: 'Spring 2027',
+      semester: `Spring ${new Date().getFullYear()}`,
     });
     setCode('');
     setName('');
@@ -431,11 +445,81 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
         </div>
       </div>
 
+      {/* Evidence-based academic workload */}
+      <Surface className="space-y-3.5">
+        <SectionHeader
+          title="Academic workload"
+          subtitle="A live view of recorded coursework and deadlines — no estimated grades or invented study hours."
+        />
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-2">
+          <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-3">
+            <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Open work</p>
+            <p className="mt-1 font-mono text-2xl tabular-nums text-[var(--text-primary)]">{openStudentTasks.length}</p>
+            <p className="text-[11px] text-[var(--text-muted)]">Across assignments and exams</p>
+          </div>
+          <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-3">
+            <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Overdue</p>
+            <p className="mt-1 font-mono text-2xl tabular-nums text-[var(--semantic-danger)]">{overdueStudentTasks.length}</p>
+            <p className="text-[11px] text-[var(--text-muted)]">Open items past their due date</p>
+          </div>
+          <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-3">
+            <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Due in 7 days</p>
+            <p className="mt-1 font-mono text-2xl tabular-nums text-[var(--text-primary)]">{dueSoonStudentTasks.length}</p>
+            <p className="text-[11px] text-[var(--text-muted)]">Including today</p>
+          </div>
+          <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-3">
+            <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">In progress</p>
+            <p className="mt-1 font-mono text-2xl tabular-nums text-[var(--text-primary)]">{inProgressStudentTasks.length}</p>
+            <p className="text-[11px] text-[var(--text-muted)]">Explicitly marked as underway</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.8fr)] gap-4">
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h3 className="text-xs font-semibold text-[var(--text-primary)]">Next deadlines</h3>
+              <span className="text-[10px] font-mono text-[var(--text-muted)]">EARLIEST FIRST</span>
+            </div>
+            {upcomingStudentTasks.length === 0 ? (
+              <p className="rounded-md border border-dashed border-[var(--border-subtle)] p-4 text-xs text-[var(--text-muted)]">No open academic deadlines. Add coursework when it is assigned.</p>
+            ) : (
+              <ul className="divide-y divide-[var(--border-subtle)]">
+                {upcomingStudentTasks.map((task) => {
+                  const course = courses.find((item) => item.id === task.courseId);
+                  const overdue = task.dueDate < todayIso;
+                  return (
+                    <li key={task.id} className="flex items-center justify-between gap-3 py-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium text-[var(--text-primary)]">{task.title}</p>
+                        <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">{course?.code ?? 'Unassigned course'} · {task.isExam ? 'Exam' : 'Coursework'} · {task.status === 'doing' ? 'In progress' : 'To do'}</p>
+                      </div>
+                      <span className={`shrink-0 font-mono text-[10px] tabular-nums ${overdue ? 'text-[var(--semantic-danger)]' : 'text-[var(--text-secondary)]'}`}>
+                        {overdue ? 'OVERDUE · ' : ''}{task.dueDate}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+          <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-3">
+            <h3 className="text-xs font-semibold text-[var(--text-primary)]">Attention required</h3>
+            {overdueStudentTasks.length === 0 ? (
+              <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">No overdue academic work is recorded. Keep due dates current to make this signal useful.</p>
+            ) : (
+              <>
+                <p className="mt-2 font-mono text-2xl tabular-nums text-[var(--semantic-danger)]">{overdueStudentTasks.length} <span className="text-xs font-sans text-[var(--text-secondary)]">overdue item{overdueStudentTasks.length === 1 ? '' : 's'}</span></p>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">Review these deadlines and either complete the work or update its due date. ORYN does not silently reschedule academic commitments.</p>
+              </>
+            )}
+          </div>
+        </div>
+      </Surface>
+
       {/* Semester Courses Table */}
       <Surface className="space-y-3.5">
         <SectionHeader
           title="Enrolled Courses"
-          subtitle="Hover any row or adjust grades to simulate semester GPA impact"
+          subtitle="Track course details, credit weight and recorded grade impact"
           icon={<BookOpen className="h-4 w-4 text-[var(--domain-student)]" />}
           rightSlot={
             <ActionButton
@@ -584,6 +668,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                               {c.name}
                             </p>
                             <p className="text-[11px] text-[var(--text-muted)]">{c.instructor}</p>
+                            <p className="text-[10px] text-[var(--text-muted)]">{studentTasks.filter((task) => task.courseId === c.id && task.status !== 'done').length} open · {studentTasks.filter((task) => task.courseId === c.id && task.status === 'done').length} completed</p>
                           </button>
                         )}
                       </td>
@@ -689,8 +774,12 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
       <Surface className="space-y-3.5">
         <SectionHeader
           title="Assignments & Deliverables"
-          subtitle="Coursework, labs, and exam prep milestones"
+          subtitle="Keep coursework moving with a focused queue of the next academic actions."
         />
+        <div className="flex flex-wrap gap-2">
+          <label className="relative min-w-[180px] flex-1"><Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" /><input type="search" aria-label="Search assignments" value={assignmentSearch} onChange={(e) => setAssignmentSearch(e.target.value)} placeholder="Search coursework…" className="ui-input w-full pl-8 pr-2.5 py-1.5 text-xs" /></label>
+          <select aria-label="Assignment status filter" value={assignmentScope} onChange={(e) => setAssignmentScope(e.target.value as 'open' | 'all' | 'done')} className="ui-input px-2.5 py-1.5 text-xs"><option value="open">Open items</option><option value="all">All items</option><option value="done">Completed</option></select>
+        </div>
         <form onSubmit={handleCreateStudentTask} className="flex flex-wrap items-center gap-2">
           <input
             type="text"
@@ -739,9 +828,11 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
             title="No coursework in queue"
             description="Add a lab, paper, or problem set above to track upcoming academic deadlines."
           />
+        ) : visibleAssignments.length === 0 ? (
+          <EmptyState icon={<Search className="h-4 w-4" />} title="No matching coursework" description="Change the search or status filter to see other assignments." />
         ) : (
           <ul className="divide-y divide-[var(--border-subtle)]">
-            {assignments.map((task) => {
+            {visibleAssignments.map((task) => {
               const course = courses.find((c) => c.id === task.courseId);
               const done = task.status === 'done';
               const isEditingTask = editingTaskId === task.id;
@@ -818,14 +909,27 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                           </p>
                         </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => beginEditTask(task)}
-                        aria-label={`Edit assignment ${task.title}`}
-                        className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all shrink-0"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="inline-flex items-center gap-1 shrink-0">
+                        {!done && (
+                          <button
+                            type="button"
+                            onClick={() => onUpdateTask(task.id, { status: task.status === 'doing' ? 'todo' : 'doing' })}
+                            aria-label={task.status === 'doing' ? `Move ${task.title} back to to-do` : `Start ${task.title}`}
+                            title={task.status === 'doing' ? 'Move back to to-do' : 'Start working'}
+                            className="rounded border border-[var(--border-subtle)] px-2 py-1 text-[10px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] transition-colors"
+                          >
+                            {task.status === 'doing' ? 'Pause' : 'Start'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => beginEditTask(task)}
+                          aria-label={`Edit assignment ${task.title}`}
+                          className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </>
                   )}
                 </li>

@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import {
   buildConstellationGraph,
   calculateAgencyMetrics,
+  calculateAreaExecutionSummary,
   calculateDailyProgress,
   calculateFinanceSummary,
   calculateGPA,
+  calculateHabitBehaviorInsights,
   calculateHabitStats,
+  calculateHabitWeeklyInsight,
   calculateProjectProgress,
   computeCourseRingSegments,
   computeHabitStreak,
@@ -15,6 +18,7 @@ import {
   createBlankWorkspaceData,
   formatCurrency,
   formatDecimalTime,
+  getProjectActionStepIds,
   getSolarWindowInfo,
   isModuleEnabled,
   normalizeEnabledModules,
@@ -38,6 +42,58 @@ import {
   StudentCourse,
   TaskItem,
 } from '../types/os';
+
+test('calculateAreaExecutionSummary scores recorded work and leaves empty areas unscored', () => {
+  const projects: ProjectOrGoal[] = [
+    {
+      id: 'p1',
+      kind: 'project',
+      title: 'Build portfolio',
+      domain: 'life',
+      areaId: 'personal_dev',
+      quarter: 'Q1',
+      status: 'in_progress',
+      actionSteps: ['Draft outline', 'Publish'],
+      actionStepIds: ['s1', 's2'],
+      completedActionStepIds: ['s1'],
+      dueDate: '2027-03-31',
+    },
+    {
+      id: 'p2',
+      kind: 'project',
+      title: 'Finished project',
+      domain: 'life',
+      areaId: 'personal_dev',
+      quarter: 'Q1',
+      status: 'completed',
+      actionSteps: [],
+      dueDate: '2027-03-31',
+    },
+  ];
+  const tasks: TaskItem[] = [
+    {
+      id: 't1', title: 'Research', domain: 'life', status: 'done', priority: 'normal',
+      dueDate: '2026-12-08', areaId: 'personal_dev', projectId: 'p1', isExam: false,
+    },
+    {
+      id: 't2', title: 'Write notes', domain: 'life', status: 'todo', priority: 'normal',
+      dueDate: '2026-12-08', areaId: 'personal_dev', isExam: false,
+    },
+  ];
+
+  const summary = calculateAreaExecutionSummary('personal_dev', projects, tasks);
+  assert.equal(summary.goals, 0);
+  assert.equal(summary.projects, 2);
+  assert.equal(summary.openTasks, 1);
+  assert.equal(summary.totalTasks, 2);
+  assert.equal(summary.trackedUnits, 5);
+  assert.equal(summary.completedUnits, 3);
+  assert.equal(summary.completionRate, 60);
+
+  const empty = calculateAreaExecutionSummary('relationships', [], []);
+  assert.equal(empty.completionRate, null);
+  assert.equal(empty.trackedUnits, 0);
+});
 
 test('calculateDailyProgress aggregates tasks and good habits accurately', () => {
   const today = '2026-12-08';
@@ -118,6 +174,126 @@ test('computeHabitStreak and calculateHabitStats calculate streak and category r
   assert.equal(stats.overallPercent, 100);
   assert.equal(stats.bestStreak, 3);
   assert.equal(stats.byCategory[0]?.percent, 100);
+});
+
+test('calculateHabitWeeklyInsight measures only explicitly classified scheduled sessions', () => {
+  const habits: HabitItem[] = [
+    {
+      id: 'scheduled',
+      title: 'Train',
+      category: 'Fitness',
+      polarity: 'good',
+      targetDaysPerMonth: 20,
+      completedDates: ['2026-12-07'],
+      missedDates: ['2026-12-09'],
+      scheduleDays: [1, 3, 4],
+      trackingStartDate: '2026-12-07',
+    },
+    {
+      id: 'legacy',
+      title: 'Legacy habit',
+      category: 'Study',
+      polarity: 'good',
+      targetDaysPerMonth: 20,
+      completedDates: ['2026-12-07'],
+    },
+  ];
+  const insight = calculateHabitWeeklyInsight(
+    habits,
+    ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'],
+    '2026-12-10',
+  );
+  assert.equal(insight.scheduled, 3);
+  assert.equal(insight.classified, 2);
+  assert.equal(insight.completed, 1);
+  assert.equal(insight.missed, 1);
+  assert.equal(insight.completionRate, 50);
+  assert.equal(insight.byDay[1].unknown, 0);
+  assert.equal(insight.byDay[3].unknown, 0);
+  assert.equal(insight.byDay[4].unknown, 1);
+});
+
+test('calculateHabitWeeklyInsight excludes unknown history and future sessions from rate', () => {
+  const habits: HabitItem[] = [{
+    id: 'h1',
+    title: 'Read',
+    category: 'Study',
+    polarity: 'good',
+    targetDaysPerMonth: 20,
+    completedDates: [],
+    scheduleDays: [1, 2, 3, 4, 5],
+    trackingStartDate: '2026-12-08',
+  }];
+  const insight = calculateHabitWeeklyInsight(habits, ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'], '2026-12-10');
+  assert.equal(insight.scheduled, 3);
+  assert.equal(insight.classified, 0);
+  assert.equal(insight.completionRate, null);
+});
+
+test('calculateHabitBehaviorInsights ranks habits and compares classified recent periods', () => {
+  const habits: HabitItem[] = [
+    {
+      id: 'steady',
+      title: 'Steady',
+      category: 'Fitness',
+      polarity: 'good',
+      targetDaysPerMonth: 20,
+      scheduleDays: [1, 2, 3, 4, 5, 6, 0],
+      trackingStartDate: '2026-11-13',
+      completedDates: ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'],
+      missedDates: ['2026-11-13', '2026-11-14', '2026-11-15'],
+    },
+    {
+      id: 'slipping',
+      title: 'Slipping',
+      category: 'Study',
+      polarity: 'good',
+      targetDaysPerMonth: 20,
+      scheduleDays: [1, 2, 3, 4, 5, 6, 0],
+      trackingStartDate: '2026-11-13',
+      completedDates: ['2026-11-13', '2026-11-14', '2026-11-15', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02'],
+      missedDates: ['2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'],
+    },
+  ];
+  const insights = calculateHabitBehaviorInsights(habits, '2026-12-10', 28);
+  assert.equal(insights.records.length, 2);
+  assert.equal(insights.mostConsistent?.habitId, 'steady');
+  assert.equal(insights.needsAttention?.habitId, 'slipping');
+  assert.equal(insights.mostConsistent?.completionRate, 89);
+  assert.equal(insights.needsAttention?.completionRate, 71);
+  assert.equal(insights.improving?.habitId, 'steady');
+  assert.equal(insights.declining?.habitId, 'slipping');
+  assert.equal(insights.improving?.trendDelta, 21);
+  assert.equal(insights.declining?.trendDelta, -57);
+});
+
+test('calculateHabitBehaviorInsights excludes unknown dates and unconfigured habits', () => {
+  const habits: HabitItem[] = [
+    {
+      id: 'unknown',
+      title: 'Unknown',
+      category: 'Study',
+      polarity: 'good',
+      targetDaysPerMonth: 20,
+      scheduleDays: [1, 2, 3, 4, 5, 6, 0],
+      trackingStartDate: '2026-12-01',
+      completedDates: [],
+    },
+    {
+      id: 'legacy',
+      title: 'Legacy',
+      category: 'Study',
+      polarity: 'good',
+      targetDaysPerMonth: 20,
+      completedDates: ['2026-12-10'],
+    },
+  ];
+  const insights = calculateHabitBehaviorInsights(habits, '2026-12-10', 28);
+  assert.equal(insights.records.length, 1);
+  assert.equal(insights.records[0].classified, 0);
+  assert.equal(insights.records[0].completionRate, null);
+  assert.equal(insights.mostConsistent, null);
+  assert.equal(insights.needsAttention, null);
 });
 
 test('calculateGPA computes weighted credit average and honors standing', () => {
@@ -202,6 +378,39 @@ test('calculateFinanceSummary computes net balance, monthly cashflow, and catego
   assert.equal(fin.monthlyNet, 1500);
   assert.equal(fin.monthlySubscriptions, 24);
   assert.equal(fin.expenseByCategory[0]?.percent, 100);
+});
+
+test('calculateProjectProgress uses completed tasks and action steps without invented percentages', () => {
+  const base: ProjectOrGoal = {
+    id: 'project-1',
+    kind: 'project',
+    title: 'Build a portfolio',
+    domain: 'agency',
+    areaId: 'business_agency',
+    quarter: 'Q4',
+    status: 'in_progress',
+    actionSteps: ['Draft case study', 'Publish portfolio'],
+    actionStepIds: ['step-a', 'step-b'],
+    completedActionStepIds: ['step-a'],
+    dueDate: '2026-12-31',
+  };
+  assert.equal(calculateProjectProgress(base, []), 50);
+  assert.deepEqual(getProjectActionStepIds(base), ['step-a', 'step-b']);
+
+  const withTasks: TaskItem[] = [{
+    id: 'task-1',
+    title: 'Review portfolio',
+    domain: 'agency',
+    status: 'done',
+    priority: 'normal',
+    dueDate: '2026-12-15',
+    areaId: 'business_agency',
+    projectId: 'project-1',
+    isExam: false,
+  }];
+  assert.equal(calculateProjectProgress(base, withTasks), 67);
+  assert.equal(calculateProjectProgress({ ...base, actionSteps: [], actionStepIds: [] }, []), null);
+  assert.equal(calculateProjectProgress({ ...base, status: 'completed', actionSteps: [], actionStepIds: [] }, []), 100);
 });
 
 test('calculateProjectProgress and calculateAgencyMetrics summarize execution', () => {
@@ -411,12 +620,16 @@ test('computeStreakSegments links consecutive completed days and computeCourseRi
   assert.equal(Math.round(ring[1].endAngleDeg), 360);
 });
 
-test('themeTokens exposes 4 distinct theme variants and preserves Firestore dark/light polarity compatibility', () => {
-  assert.equal(THEME_PRESETS.length, 4);
+test('themeTokens exposes six themes including Nocturne and Rosé with correct polarity', () => {
+  assert.equal(THEME_PRESETS.length, 6);
   assert.equal(resolveThemePolarity('blackout'), 'dark');
   assert.equal(resolveThemePolarity('knightfall'), 'dark');
   assert.equal(resolveThemePolarity('graphite'), 'dark');
   assert.equal(resolveThemePolarity('porcelain'), 'light');
+  assert.equal(resolveThemePolarity('nocturne'), 'dark');
+  assert.equal(resolveThemePolarity('rose'), 'light');
+  assert.equal(normalizeThemeVariant('nocturne', 'dark'), 'nocturne');
+  assert.equal(normalizeThemeVariant('rose', 'light'), 'rose');
   assert.equal(normalizeThemeVariant('graphite', 'dark'), 'graphite');
   assert.equal(normalizeThemeVariant('graphite', 'light'), 'porcelain');
   assert.equal(normalizeThemeVariant('blackout', 'dark'), 'blackout');

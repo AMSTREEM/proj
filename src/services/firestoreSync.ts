@@ -6,17 +6,20 @@ import {
   getDocs,
   limit,
   query,
+  startAfter,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
+import type { QueryDocumentSnapshot, WriteBatch } from 'firebase/firestore';
 import { User } from 'firebase/auth';
-import { auth, db } from '../firebase';
+import { db } from '../firebase';
 import {
   AgencyClient,
   FinanceEntry,
+  CurrencyCode,
   HabitItem,
   ProjectOrGoal,
   StudentCourse,
@@ -24,7 +27,7 @@ import {
   VaultEntry,
   WorkspaceData,
 } from '../types/os';
-import { clampNumber, normalizeEnabledModules, sanitizeMultilineText, sanitizeText, SCHEMA_LIMITS } from '../utils/osLogic';
+import { clampNumber, convertCurrencyAmount, normalizeEnabledModules, sanitizeMultilineText, sanitizeText, SCHEMA_LIMITS } from '../utils/osLogic';
 
 export enum OperationType {
   CREATE = 'create',
@@ -39,17 +42,6 @@ export interface FirestoreErrorInfo {
   error: string;
   operationType: OperationType;
   path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
-  };
 }
 
 export function handleFirestoreError(
@@ -58,23 +50,12 @@ export function handleFirestoreError(
   path: string | null,
 ): never {
   const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
+    error: error instanceof Error ? error.message : 'Unknown Firestore error',
     operationType,
     path,
   };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  // Do not write account identifiers, emails or provider metadata to browser logs.
+  console.error('Firestore Error:', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
 
@@ -141,7 +122,7 @@ function buildCoursePayload(uid: string, item: StudentCourse, isCreate: boolean)
     credits: clampNumber(item.credits, 0.5, 15),
     gradePoints: clampNumber(item.gradePoints, 0, 5),
     letterGrade: sanitizeText(item.letterGrade, 12) || 'A',
-    semester: sanitizeText(item.semester, 48) || 'Spring 2027',
+    semester: sanitizeText(item.semester, 48) || `Spring ${new Date().getFullYear()}`,
     updatedAt: serverTimestamp(),
   };
   if (isCreate) base.createdAt = serverTimestamp();
@@ -156,6 +137,8 @@ function buildClientPayload(uid: string, item: AgencyClient, isCreate: boolean) 
     serviceType: sanitizeText(item.serviceType, 100) || 'Retainer',
     stage: item.stage,
     monthlyValue: clampNumber(item.monthlyValue, 0, 1000000000),
+    ...(item.originalMonthlyValue !== undefined ? { originalMonthlyValue: clampNumber(item.originalMonthlyValue, 0, 1000000000) } : {}),
+    ...(item.originalCurrencyCode ? { originalCurrencyCode: item.originalCurrencyCode } : {}),
     nextAction: sanitizeText(item.nextAction, 200),
     nextActionDate: sanitizeText(item.nextActionDate, 32),
     updatedAt: serverTimestamp(),
@@ -170,6 +153,8 @@ function buildFinancePayload(uid: string, item: FinanceEntry, isCreate: boolean)
     entryType: item.entryType,
     title: sanitizeText(item.title, 160) || 'Entry',
     amount: clampNumber(item.amount, -1000000000, 1000000000),
+    ...(item.originalAmount !== undefined ? { originalAmount: clampNumber(item.originalAmount, -1000000000, 1000000000) } : {}),
+    ...(item.originalCurrencyCode ? { originalCurrencyCode: item.originalCurrencyCode } : {}),
     txType: item.txType,
     category: sanitizeText(item.category, 64) || 'General',
     accountName: sanitizeText(item.accountName, 64) || 'Main',
@@ -216,6 +201,8 @@ export async function loadOrInitializeUserWorkspace(
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, userDocPath);
   }
+
+  const profileCurrency = (profileData?.currencyCode as CurrencyCode) ?? localFallback.currencyCode ?? 'USD';
 
   if (!profileExists) {
     try {
@@ -274,9 +261,17 @@ export async function loadOrInitializeUserWorkspace(
   async function readSub<T>(subName: string, mapper: (id: string, d: Record<string, unknown>) => T): Promise<T[]> {
     const path = `users/${uid}/${subName}`;
     try {
-      const q = query(collection(db, 'users', uid, subName), where('ownerId', '==', uid), limit(100));
-      const snap = await getDocs(q);
-      return snap.docs.map((d) => mapper(d.id, d.data() as Record<string, unknown>));
+      const records: T[] = [];
+      let cursor: QueryDocumentSnapshot | undefined;
+      while (true) {
+        const baseQuery = query(collection(db, 'users', uid, subName), where('ownerId', '==', uid), limit(100));
+        const pageQuery = cursor ? query(baseQuery, startAfter(cursor)) : baseQuery;
+        const snap = await getDocs(pageQuery);
+        records.push(...snap.docs.map((d) => mapper(d.id, d.data() as Record<string, unknown>)));
+        if (snap.docs.length < 100) break;
+        cursor = snap.docs[snap.docs.length - 1];
+      }
+      return records;
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
     }
@@ -324,7 +319,7 @@ export async function loadOrInitializeUserWorkspace(
       credits: Number(d.credits ?? 3),
       gradePoints: Number(d.gradePoints ?? 4.0),
       letterGrade: String(d.letterGrade ?? 'A'),
-      semester: String(d.semester ?? 'Spring 2027'),
+      semester: String(d.semester ?? `Spring ${new Date().getFullYear()}`),
     })),
     readSub<AgencyClient>('clients', (id, d) => ({
       id,
@@ -333,6 +328,11 @@ export async function loadOrInitializeUserWorkspace(
       serviceType: String(d.serviceType ?? ''),
       stage: (d.stage as AgencyClient['stage']) ?? 'lead',
       monthlyValue: Number(d.monthlyValue ?? 0),
+      originalMonthlyValue: typeof d.originalMonthlyValue === 'number' ? d.originalMonthlyValue : undefined,
+      originalCurrencyCode: d.originalCurrencyCode as CurrencyCode | undefined,
+      ...(typeof d.originalMonthlyValue === 'number' && d.originalCurrencyCode
+        ? { monthlyValue: convertCurrencyAmount(d.originalMonthlyValue, d.originalCurrencyCode as CurrencyCode, profileCurrency) }
+        : {}),
       nextAction: String(d.nextAction ?? ''),
       nextActionDate: String(d.nextActionDate ?? ''),
     })),
@@ -341,6 +341,11 @@ export async function loadOrInitializeUserWorkspace(
       entryType: (d.entryType as FinanceEntry['entryType']) ?? 'transaction',
       title: String(d.title ?? ''),
       amount: Number(d.amount ?? 0),
+      originalAmount: typeof d.originalAmount === 'number' ? d.originalAmount : undefined,
+      originalCurrencyCode: d.originalCurrencyCode as CurrencyCode | undefined,
+      ...(typeof d.originalAmount === 'number' && d.originalCurrencyCode
+        ? { amount: convertCurrencyAmount(d.originalAmount, d.originalCurrencyCode as CurrencyCode, profileCurrency) }
+        : {}),
       txType: (d.txType as FinanceEntry['txType']) ?? 'expense',
       category: String(d.category ?? 'General'),
       accountName: String(d.accountName ?? 'Main'),
@@ -418,24 +423,37 @@ export async function syncCurrencyChangeRemote(
 ): Promise<void> {
   const path = `users/${uid}`;
   try {
-    const batch = writeBatch(db);
-    batch.update(doc(db, 'users', uid), {
+    // Keep every write batch below Firestore's 500-operation limit.
+    const operations: Array<(batch: WriteBatch) => void> = [];
+    for (const entry of finance) {
+      operations.push((batch) => batch.update(doc(db, 'users', uid, 'finance', entry.id), {
+        amount: clampNumber(entry.amount, -1000000000, 1000000000),
+        originalAmount: clampNumber(entry.originalAmount ?? entry.amount, -1000000000, 1000000000),
+        originalCurrencyCode: entry.originalCurrencyCode ?? (currencyCode as CurrencyCode),
+        updatedAt: serverTimestamp(),
+      }));
+    }
+    for (const client of clients) {
+      operations.push((batch) => batch.update(doc(db, 'users', uid, 'clients', client.id), {
+        monthlyValue: clampNumber(client.monthlyValue, 0, 1000000000),
+        originalMonthlyValue: clampNumber(client.originalMonthlyValue ?? client.monthlyValue, 0, 1000000000),
+        originalCurrencyCode: client.originalCurrencyCode ?? (currencyCode as CurrencyCode),
+        updatedAt: serverTimestamp(),
+      }));
+    }
+    for (let index = 0; index < operations.length; index += 400) {
+      const batch = writeBatch(db);
+      operations.slice(index, index + 400).forEach((operation) => operation(batch));
+      await batch.commit();
+    }
+
+    // Publish the new workspace currency only after all record conversions succeed.
+    const profileBatch = writeBatch(db);
+    profileBatch.update(doc(db, 'users', uid), {
       currencyCode: sanitizeText(currencyCode, 8),
       updatedAt: serverTimestamp(),
     });
-    for (const entry of finance) {
-      batch.update(doc(db, 'users', uid, 'finance', entry.id), {
-        amount: clampNumber(entry.amount, -1000000000, 1000000000),
-        updatedAt: serverTimestamp(),
-      });
-    }
-    for (const client of clients) {
-      batch.update(doc(db, 'users', uid, 'clients', client.id), {
-        monthlyValue: clampNumber(client.monthlyValue, 0, 1000000000),
-        updatedAt: serverTimestamp(),
-      });
-    }
-    await batch.commit();
+    await profileBatch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -570,6 +588,57 @@ export async function upsertVaultRemote(uid: string, item: VaultEntry, isCreate:
 export async function replaceWorkspaceRemote(uid: string, nextData: WorkspaceData): Promise<void> {
   const path = `users/${uid}`;
   try {
+    const subNames = ['tasks', 'habits', 'projects', 'courses', 'clients', 'finance', 'vault'] as const;
+    const desiredIds = new Map<string, Set<string>>();
+    const upsertOperations: Array<(batch: WriteBatch) => void> = [];
+
+    const registerCollection = <T extends { id: string }>(
+      subName: (typeof subNames)[number],
+      items: T[],
+      build: (item: T) => Record<string, unknown>,
+    ) => {
+      desiredIds.set(subName, new Set(items.map((item) => item.id)));
+      for (const item of items) {
+        upsertOperations.push((batch) => {
+          batch.set(doc(db, 'users', uid, subName, item.id), build(item));
+        });
+      }
+    };
+
+    registerCollection('tasks', nextData.tasks.slice(0, 80), (item) => buildTaskPayload(uid, item, true));
+    registerCollection('habits', nextData.habits.slice(0, 40), (item) => buildHabitPayload(uid, item, true));
+    registerCollection('projects', nextData.projects.slice(0, 40), (item) => buildProjectPayload(uid, item, true));
+    registerCollection('courses', nextData.courses.slice(0, 30), (item) => buildCoursePayload(uid, item, true));
+    registerCollection('clients', nextData.clients.slice(0, 40), (item) => buildClientPayload(uid, item, true));
+    registerCollection('finance', nextData.finance.slice(0, 80), (item) => buildFinancePayload(uid, item, true));
+    registerCollection('vault', nextData.vault.slice(0, 80), (item) => buildVaultPayload(uid, item, true));
+
+    // Upsert the replacement data first. Existing records are not deleted until all new writes succeed.
+    for (let index = 0; index < upsertOperations.length; index += 400) {
+      const batch = writeBatch(db);
+      upsertOperations.slice(index, index + 400).forEach((operation) => operation(batch));
+      await batch.commit();
+    }
+
+    // Remove only stale documents, paginating reads and keeping each delete batch bounded.
+    for (const subName of subNames) {
+      let cursor: QueryDocumentSnapshot | undefined;
+      while (true) {
+        const baseQuery = query(collection(db, 'users', uid, subName), where('ownerId', '==', uid), limit(400));
+        const pageQuery = cursor ? query(baseQuery, startAfter(cursor)) : baseQuery;
+        const snap = await getDocs(pageQuery);
+        if (snap.empty) break;
+        const staleDocs = snap.docs.filter((item) => !desiredIds.get(subName)?.has(item.id));
+        for (let index = 0; index < staleDocs.length; index += 400) {
+          const batch = writeBatch(db);
+          staleDocs.slice(index, index + 400).forEach((item) => batch.delete(item.ref));
+          await batch.commit();
+        }
+        if (snap.docs.length < 400) break;
+        cursor = snap.docs[snap.docs.length - 1];
+      }
+    }
+
     await updateDoc(doc(db, 'users', uid), {
       displayName: sanitizeText(nextData.displayName, 120) || 'Workspace Owner',
       theme: nextData.theme,
@@ -580,41 +649,6 @@ export async function replaceWorkspaceRemote(uid: string, nextData: WorkspaceDat
       enabledModules: normalizeEnabledModules(nextData.enabledModules),
       updatedAt: serverTimestamp(),
     });
-
-    const subNames = ['tasks', 'habits', 'projects', 'courses', 'clients', 'finance', 'vault'] as const;
-    const deleteBatch = writeBatch(db);
-    for (const subName of subNames) {
-      const q = query(collection(db, 'users', uid, subName), where('ownerId', '==', uid), limit(150));
-      const snap = await getDocs(q);
-      for (const d of snap.docs) {
-        deleteBatch.delete(d.ref);
-      }
-    }
-    await deleteBatch.commit();
-
-    const writeBatchOps = writeBatch(db);
-    for (const item of nextData.tasks.slice(0, 80)) {
-      writeBatchOps.set(doc(db, 'users', uid, 'tasks', item.id), buildTaskPayload(uid, item, true));
-    }
-    for (const item of nextData.habits.slice(0, 40)) {
-      writeBatchOps.set(doc(db, 'users', uid, 'habits', item.id), buildHabitPayload(uid, item, true));
-    }
-    for (const item of nextData.projects.slice(0, 40)) {
-      writeBatchOps.set(doc(db, 'users', uid, 'projects', item.id), buildProjectPayload(uid, item, true));
-    }
-    for (const item of nextData.courses.slice(0, 30)) {
-      writeBatchOps.set(doc(db, 'users', uid, 'courses', item.id), buildCoursePayload(uid, item, true));
-    }
-    for (const item of nextData.clients.slice(0, 40)) {
-      writeBatchOps.set(doc(db, 'users', uid, 'clients', item.id), buildClientPayload(uid, item, true));
-    }
-    for (const item of nextData.finance.slice(0, 80)) {
-      writeBatchOps.set(doc(db, 'users', uid, 'finance', item.id), buildFinancePayload(uid, item, true));
-    }
-    for (const item of nextData.vault.slice(0, 80)) {
-      writeBatchOps.set(doc(db, 'users', uid, 'vault', item.id), buildVaultPayload(uid, item, true));
-    }
-    await writeBatchOps.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }

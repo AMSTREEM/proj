@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Briefcase, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowRight, Briefcase, CalendarClock, Check, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { AgencyClient, ClientStage, CurrencyCode, TaskItem } from '../types/os';
 import {
@@ -51,13 +51,17 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
   onAddTask,
 }) => {
   const todayIso = toLocalIsoDate();
+  const nextSevenDaysDate = new Date(`${todayIso}T00:00:00Z`);
+  nextSevenDaysDate.setUTCDate(nextSevenDaysDate.getUTCDate() + 7);
+  const nextSevenDaysIso = nextSevenDaysDate.toISOString().slice(0, 10);
   const currencyMeta = getCurrencyMeta(currencyCode);
   const metrics = useMemo(() => calculateAgencyMetrics(clients), [clients]);
   const agencyTasks = tasks.filter((t) => t.domain === 'agency');
   const mrrTarget = useMemo(() => convertCurrencyAmount(5000, 'USD', currencyCode), [currencyCode]);
 
-  const [pipelineMode, setPipelineMode] = useState<'board' | 'table'>('table');
+  const [pipelineMode, setPipelineMode] = useState<'board' | 'table'>('board');
   const [stageFilter, setStageFilter] = useState<'all' | ClientStage>('all');
+  const [clientSearch, setClientSearch] = useState('');
   const [showClientForm, setShowClientForm] = useState(false);
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
@@ -66,9 +70,12 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
     String(convertCurrencyAmount(1800, 'USD', currencyCode)),
   );
   const [nextAction, setNextAction] = useState('');
+  const [nextActionDate, setNextActionDate] = useState(todayIso);
   const [err, setErr] = useState('');
 
   const [deliverableTitle, setDeliverableTitle] = useState('');
+  const [deliverableClientId, setDeliverableClientId] = useState('');
+  const [deliverableDueDate, setDeliverableDueDate] = useState(todayIso);
 
   const [editingClientId, setEditingClientId] = useState<string | null>(null);
   const [editCompany, setEditCompany] = useState('');
@@ -128,7 +135,11 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
     setEditingTaskId(null);
   };
 
-  const visibleClients = clients.filter((c) => (stageFilter === 'all' ? true : c.stage === stageFilter));
+  const visibleClients = clients.filter((c) => {
+    if (stageFilter !== 'all' && c.stage !== stageFilter) return false;
+    const q = clientSearch.trim().toLowerCase();
+    return !q || (c.company + ' ' + c.name + ' ' + c.serviceType + ' ' + c.nextAction).toLowerCase().includes(q);
+  });
   const mrrProgressPct = Math.min(
     100,
     mrrTarget <= 0 ? 0 : Math.round((metrics.monthlyRecurringRevenue / mrrTarget) * 100),
@@ -147,6 +158,24 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
   }, [clients]);
 
   const projectedRunRate = metrics.monthlyRecurringRevenue + weightedPipeline;
+  const followUpClients = useMemo(() => clients
+    .filter((client) => client.stage !== 'completed' && client.nextActionDate)
+    .sort((a, b) => a.nextActionDate.localeCompare(b.nextActionDate)), [clients]);
+  const overdueFollowUps = followUpClients.filter((client) => client.nextActionDate < todayIso);
+  const dueTodayFollowUps = followUpClients.filter((client) => client.nextActionDate === todayIso);
+  const upcomingFollowUps = followUpClients.filter((client) => client.nextActionDate > todayIso && client.nextActionDate <= nextSevenDaysIso);
+  const hasQueuedFollowUp = (client: AgencyClient) => agencyTasks.some((task) =>
+    task.clientId === client.id && task.status !== 'done' && task.title === `${client.nextAction} — ${client.company}`
+  );
+
+  const createClientFollowUp = (client: AgencyClient) => {
+    if (hasQueuedFollowUp(client)) return;
+    onAddTask({
+      id: makeSafeId('task'), title: `${client.nextAction} — ${client.company}`,
+      domain: 'agency', status: 'todo', priority: client.nextActionDate < todayIso ? 'high' : 'normal',
+      dueDate: client.nextActionDate || todayIso, areaId: 'business_agency', clientId: client.id, isExam: false,
+    });
+  };
 
   const getNextStage = (stage: ClientStage): ClientStage | null => {
     const idx = STAGES.findIndex((s) => s.id === stage);
@@ -169,11 +198,12 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
       stage: 'lead',
       monthlyValue: Math.max(0, Number(monthlyValue) || 0),
       nextAction: nextAction.trim() || 'Send Loom audit & outreach email',
-      nextActionDate: todayIso,
+      nextActionDate: nextActionDate || todayIso,
     });
     setName('');
     setCompany('');
     setNextAction('');
+    setNextActionDate(todayIso);
     setShowClientForm(false);
   };
 
@@ -186,8 +216,9 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
       domain: 'agency',
       status: 'todo',
       priority: 'high',
-      dueDate: todayIso,
+      dueDate: deliverableDueDate || todayIso,
       areaId: 'business_agency',
+      clientId: deliverableClientId || undefined,
       isExam: false,
     });
     setDeliverableTitle('');
@@ -195,7 +226,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Flush 1px Hairline KPI Overview + 2027 MRR Goal */}
+      {/* Flush 1px Hairline KPI Overview + MRR Goal */}
       <Surface aria-label="Agency Metrics" padding="none" className="overflow-hidden divide-y divide-[var(--border-subtle)]">
         <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
           <div className="px-4 py-3">
@@ -232,7 +263,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
 
         <div className="px-4 py-2.5 bg-[var(--bg-elevated)]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center justify-between sm:justify-start gap-3">
-            <span className="text-xs font-medium text-[var(--text-primary)]">2027 MRR Target</span>
+            <span className="text-xs font-medium text-[var(--text-primary)]">MRR Target</span>
             <span className="font-mono text-xs tabular-nums text-[var(--text-muted)] whitespace-nowrap shrink-0">
               {formatCurrency(metrics.monthlyRecurringRevenue, currencyCode)} /{' '}
               {formatCurrency(mrrTarget, currencyCode)}
@@ -455,6 +486,38 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
         </div>
       </div>
 
+      <Surface className="space-y-3">
+        <SectionHeader
+          title="Client follow-up desk"
+          subtitle="Turn the next commitment into a dated task. Existing queued follow-ups are not duplicated."
+          rightSlot={<span className="text-[10px] font-mono text-[var(--text-muted)]">{followUpClients.length} SCHEDULED</span>}
+        />
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-2.5"><p className="ui-section-label">Overdue</p><p className="font-mono text-xl mt-1 text-[var(--semantic-danger)]">{overdueFollowUps.length}</p></div>
+          <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-2.5"><p className="ui-section-label">Due today</p><p className="font-mono text-xl mt-1">{dueTodayFollowUps.length}</p></div>
+          <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-2.5"><p className="ui-section-label">Next 7 days</p><p className="font-mono text-xl mt-1">{upcomingFollowUps.length}</p></div>
+        </div>
+        {followUpClients.length === 0 ? (
+          <p className="text-xs text-[var(--text-muted)] py-3 text-center">No dated client follow-ups yet. Add a next action and date to a lead.</p>
+        ) : (
+          <div className="divide-y divide-[var(--border-subtle)]">
+            {followUpClients.slice(0, 6).map((client) => {
+              const overdue = client.nextActionDate < todayIso;
+              const queued = hasQueuedFollowUp(client);
+              return <div key={client.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2"><p className="text-xs font-semibold text-[var(--text-primary)] truncate">{client.company}</p><span className={`text-[10px] font-mono ${overdue ? 'text-[var(--semantic-danger)]' : 'text-[var(--text-muted)]'}`}>{overdue ? 'OVERDUE' : client.nextActionDate === todayIso ? 'TODAY' : client.nextActionDate}</span></div>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5 truncate">{client.nextAction}</p>
+                </div>
+                <ActionButton size="sm" variant={queued ? 'secondary' : 'primary'} disabled={queued} onClick={() => createClientFollowUp(client)}>
+                  <CalendarClock className="h-3.5 w-3.5" />{queued ? 'In task queue' : 'Create task'}
+                </ActionButton>
+              </div>;
+            })}
+          </div>
+        )}
+      </Surface>
+
       {/* Client Pipeline & CRM */}
       <Surface padding="none" className="overflow-hidden">
         <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex flex-wrap items-center justify-between gap-2.5">
@@ -466,6 +529,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <label className="relative min-w-[160px] flex-1 sm:flex-none"><Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" /><input type="search" aria-label="Search clients" value={clientSearch} onChange={(e) => setClientSearch(e.target.value)} placeholder="Find a client…" className="ui-input w-full pl-8 pr-2.5 py-1.5 text-xs" /></label>
             {pipelineMode === 'table' && (
               <SegmentedControl
                 layoutId="agency-stage-filter"
@@ -548,6 +612,13 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
               placeholder="Next action step"
               className="ui-input px-2.5 py-1.5 text-xs"
             />
+            <input
+              type="date"
+              aria-label="Next action due date"
+              value={nextActionDate}
+              onChange={(e) => setNextActionDate(e.target.value)}
+              className="ui-input px-2.5 py-1.5 text-xs font-mono"
+            />
             <ActionButton type="submit" variant="primary" size="sm">
               <Plus className="h-3.5 w-3.5" />
               <span>Save Lead</span>
@@ -563,7 +634,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
         {pipelineMode === 'board' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 xl:divide-x divide-[var(--border-subtle)]">
             {FUNNEL_STAGES.map((col) => {
-              const colClients = clients.filter((c) => c.stage === col.id);
+              const colClients = visibleClients.filter((c) => c.stage === col.id);
               const colTotal = colClients.reduce((sum, c) => sum + c.monthlyValue, 0);
               return (
                 <div key={col.id} className="p-3.5 space-y-2.5 flex flex-col">
@@ -844,15 +915,20 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
           title="Agency Deliverables"
           subtitle="Client sprints, audits, and outreach execution queue"
         />
-        <form onSubmit={handleAddDeliverable} className="flex gap-2">
+        <form onSubmit={handleAddDeliverable} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(150px,0.7fr)_auto_auto] gap-2">
           <input
             type="text"
             aria-label="New agency deliverable"
             value={deliverableTitle}
             onChange={(e) => setDeliverableTitle(e.target.value)}
-            placeholder="Add client deliverable, outreach sprint, or SOP..."
-            className="ui-input flex-1 px-2.5 py-1.5 text-xs"
+            placeholder="Deliverable, outreach sprint, SOP..."
+            className="ui-input min-w-0 px-2.5 py-1.5 text-xs"
           />
+          <select aria-label="Link deliverable to client" value={deliverableClientId} onChange={(e) => setDeliverableClientId(e.target.value)} className="ui-input min-w-0 px-2 py-1.5 text-xs">
+            <option value="">General agency work</option>
+            {clients.filter((client) => client.stage !== 'completed').map((client) => <option key={client.id} value={client.id}>{client.company}</option>)}
+          </select>
+          <input type="date" aria-label="Deliverable due date" value={deliverableDueDate} onChange={(e) => setDeliverableDueDate(e.target.value)} className="ui-input px-2 py-1.5 text-xs font-mono" />
           <ActionButton type="submit" variant="primary" size="sm">
             <Plus className="h-3.5 w-3.5" />
             <span>Add Deliverable</span>
@@ -867,6 +943,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
           <ul className="divide-y divide-[var(--border-subtle)]">
             {agencyTasks.map((t) => {
               const done = t.status === 'done';
+              const linkedClient = clients.find((client) => client.id === t.clientId);
               const isEditingTask = editingTaskId === t.id;
               return (
                 <li key={t.id} className="group py-2 flex items-center justify-between gap-3">
@@ -930,7 +1007,8 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                               : 'text-[var(--text-primary)] font-medium'
                           }`}
                         >
-                          {t.title}
+                          <span className="block">{t.title}</span>
+                          {linkedClient && <span className="block text-[10px] font-normal text-[var(--text-muted)] mt-0.5">{linkedClient.company}</span>}
                         </button>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">

@@ -7,11 +7,18 @@
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --radius-xs: 1px;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --radius-3xl: 4px;
 }
 
 /* ============================================================================
-   KAIROS — SEMANTIC DESIGN TOKEN SYSTEM (4-THEME ARCHITECTURE)
-   Themes: Blackout (dark), Knightfall (dark), Porcelain (light), Graphite (dark)
+   ORYN — SEMANTIC DESIGN TOKEN SYSTEM (6-THEME ARCHITECTURE)
+   Themes: Blackout, Knightfall, Porcelain, Graphite, Nocturne and Rosé
    ============================================================================ */
 
 :root,
@@ -289,7 +296,7 @@ html[data-theme="graphite"] {
   background-color: var(--bg-sunken);
   border: 1px solid var(--border-default);
   color: var(--text-primary);
-  border-radius: 0.375rem;
+  border-radius: 4px;
   transition: border-color 140ms ease, background-color 140ms ease;
 }
 
@@ -354,5 +361,117 @@ html[data-theme="graphite"] {
   }
   .animate-conduit-flow {
     animation: none;
+  }
+}
+
+
+/* ORYN theme extensions — semantic tokens remain shared across all modules. */
+html[data-theme="nocturne"] {
+  color-scheme: dark;
+  --bg-canvas: #100D13; --bg-surface: #17121B; --bg-elevated: #211925;
+  --bg-floating: rgba(23,18,27,.97); --bg-sunken: #0B090E; --bg-hover: rgba(196,130,157,.07);
+  --bg-backdrop: rgba(8,5,10,.78); --border-subtle: #302535; --border-default: #403247; --border-strong: #60485D;
+  --text-primary: #F4EDF2; --text-secondary: #C0AFBD; --text-muted: #938291; --text-on-accent: #FFFFFF;
+  --accent-primary: #B36D8B; --accent-primary-hover: #C17B99; --accent-primary-soft: rgba(179,109,139,.16);
+  --accent-secondary: #D2B5C5;
+  --semantic-success: #76B89A; --semantic-success-soft: rgba(118,184,154,.14);
+  --semantic-warning: #D5A66C; --semantic-warning-soft: rgba(213,166,108,.14);
+  --semantic-danger: #D77B8E; --semantic-danger-soft: rgba(215,123,142,.14);
+  --semantic-info: #91AFCB; --semantic-info-soft: rgba(145,175,203,.14);
+  --domain-life: #B36D8B; --domain-student: #91AFCB; --domain-agency: #76B89A; --domain-finance: #D5A66C;
+  --shadow-surface: none; --shadow-floating: 0 12px 32px -10px rgba(0,0,0,.72); --shadow-popover: 0 24px 56px -12px rgba(0,0,0,.85);
+  --scrollbar-thumb: #403247; --scrollbar-thumb-hover: #60485D;
+}
+html[data-theme="rose"] {
+  color-scheme: light;
+  --bg-canvas: #F7F0EF; --bg-surface: #FFFAF8; --bg-elevated: #F2E7E7;
+  --bg-floating: rgba(255,250,248,.97); --bg-sunken: #F0E5E5; --bg-hover: rgba(135,76,100,.055);
+  --bg-backdrop: rgba(65,43,53,.28); --border-subtle: #E9DADB; --border-default: #DCC8CD; --border-strong: #C6A9B3;
+  --text-primary: #30252B; --text-secondary: #66545D; --text-muted: #8D7B83; --text-on-accent: #FFFFFF;
+  --accent-primary: #A65F79; --accent-primary-hover: #8E4D66; --accent-primary-soft: rgba(166,95,121,.12);
+  --accent-secondary: #796477;
+  --semantic-success: #397A5B; --semantic-success-soft: rgba(57,122,91,.10);
+  --semantic-warning: #986321; --semantic-warning-soft: rgba(152,99,33,.10);
+  --semantic-danger: #B34D5D; --semantic-danger-soft: rgba(179,77,93,.10);
+  --semantic-info: #456F91; --semantic-info-soft: rgba(69,111,145,.10);
+  --domain-life: #A65F79; --domain-student: #6689A5; --domain-agency: #54866F; --domain-finance: #B18448;
+  --shadow-surface: none; --shadow-floating: 0 8px 24px -8px rgba(68,42,52,.12); --shadow-popover: 0 18px 44px -12px rgba(68,42,52,.18);
+  --scrollbar-thumb: #DCC8CD; --scrollbar-thumb-hover: #C6A9B3;
+}
+html[data-density="compact"] .p-4 { padding: .75rem; }
+html[data-density="compact"] .p-5 { padding: 1rem; }
+html[data-density="compact"] .p-6 { padding: 1.25rem; }
+html[data-density="compact"] .gap-4 { gap: .75rem; }
+html[data-density="compact"] .gap-5 { gap: .875rem; }
+html[data-density="compact"] .gap-6 { gap: 1rem; }
+html[data-density="compact"] .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: .75rem; }
+html[data-density="compact"] .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: .875rem; }
+html[data-density="compact"] .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem; }
+html[data-text-size="large"] { font-size: 17px; }
+html[data-text-size="normal"] { font-size: 16px; }
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
+  animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important;
+}
+
+
+/* ORYN interaction and depth pass — shared by every workspace module. */
+.surface-card,
+.surface-elevated,
+.surface-floating {
+  position: relative;
+  isolation: isolate;
+  transition:
+    border-color 180ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    background-color 180ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.surface-card {
+  background-image: linear-gradient(145deg, color-mix(in srgb, var(--text-primary) 2.2%, transparent), transparent 46%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-primary) 3%, transparent);
+}
+
+.surface-elevated {
+  background-image: linear-gradient(145deg, color-mix(in srgb, var(--accent-primary) 3.5%, transparent), transparent 58%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-primary) 4%, transparent);
+}
+
+.surface-floating {
+  box-shadow: var(--shadow-floating), inset 0 1px 0 color-mix(in srgb, var(--text-primary) 5%, transparent);
+}
+
+.ui-section-label {
+  letter-spacing: 0.11em;
+  font-size: 9px;
+}
+
+.ui-input {
+  min-height: 36px;
+  border-radius: 5px;
+}
+
+.ui-input:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent-primary) 35%, transparent);
+  outline-offset: 2px;
+}
+
+button,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .surface-card:hover,
+  .surface-elevated:hover {
+    border-color: color-mix(in srgb, var(--border-strong) 72%, var(--accent-primary));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surface-card,
+  .surface-elevated,
+  .surface-floating,
+  .ui-input {
+    transition-duration: 0.01ms !important;
   }
 }

@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, List, Network } from 'lucide-react';
+import { ChevronLeft, ChevronRight, List, Network, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Background,
@@ -15,6 +15,7 @@ import {
   Area,
   AreaChart,
   Bar,
+  Cell,
   CartesianGrid,
   ComposedChart,
   Line,
@@ -89,6 +90,7 @@ interface ItemNodeData extends Record<string, unknown> {
   meta: string;
   dimmed: boolean;
   isHovered: boolean;
+  isSelected: boolean;
 }
 
 const ConstellationAnchorNode: React.FC<NodeProps<Node<AnchorNodeData>>> = ({ data }) => {
@@ -135,7 +137,11 @@ const ConstellationItemNode: React.FC<NodeProps<Node<ItemNodeData>>> = ({ data }
           height: isGoal ? 8 : isProject ? 6 : 4,
           backgroundColor: isGoal ? color : isProject ? 'var(--text-primary)' : 'var(--text-muted)',
           border: isProject ? `1.5px solid ${color}` : isGoal ? '1.5px solid var(--bg-surface)' : 'none',
-          boxShadow: data.isHovered ? `0 0 0 3px color-mix(in srgb, ${color} 30%, transparent)` : 'none',
+          boxShadow: data.isSelected
+            ? `0 0 0 5px color-mix(in srgb, ${color} 48%, transparent), 0 0 18px color-mix(in srgb, ${color} 35%, transparent)`
+            : data.isHovered
+              ? `0 0 0 3px color-mix(in srgb, ${color} 30%, transparent)`
+              : 'none',
         }}
       />
       <Handle type="source" position={Position.Bottom} className="!opacity-0 !w-1 !h-1" />
@@ -157,12 +163,21 @@ export const LifeConstellationMap: React.FC<{
   enabledModules?: OptionalModuleId[];
   activeDomainFilter: ConstellationDomain | null;
   onSelectDomainFilter: (domain: ConstellationDomain | null) => void;
-}> = ({ projects, tasks, enabledModules, activeDomainFilter, onSelectDomainFilter }) => {
+  height?: number;
+}> = ({ projects, tasks, enabledModules, activeDomainFilter, onSelectDomainFilter, height = 340 }) => {
   const [viewMode, setViewMode] = useState<'graph' | 'list'>('graph');
   const [hoveredInfo, setHoveredInfo] = useState<{
     title: string;
     meta: string;
     domain: ConstellationDomain;
+  } | null>(null);
+  const [selectedNode, setSelectedNode] = useState<{
+    id: string;
+    title: string;
+    kind: 'goal' | 'project' | 'task';
+    meta: string;
+    domain: ConstellationDomain;
+    done: boolean;
   } | null>(null);
 
   const graph = useMemo(
@@ -206,6 +221,7 @@ export const LifeConstellationMap: React.FC<{
         meta: n.meta,
         dimmed: activeDomainFilter !== null && activeDomainFilter !== n.domain,
         isHovered: hoveredInfo?.title === n.title,
+        isSelected: selectedNode?.id === n.id,
       },
     }));
 
@@ -270,7 +286,7 @@ export const LifeConstellationMap: React.FC<{
     }
 
     return { flowNodes: [...anchorNodes, ...itemNodes], flowEdges: edges };
-  }, [graph, projects, tasks, activeDomainFilter, hoveredInfo?.title]);
+  }, [graph, projects, tasks, activeDomainFilter, hoveredInfo?.title, selectedNode?.id]);
 
   const totalItems = graph.nodes.length;
 
@@ -278,7 +294,7 @@ export const LifeConstellationMap: React.FC<{
     <div className="space-y-2">
       {viewMode === 'graph' ? (
         <div
-          className="relative w-full h-[220px] min-w-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] overflow-hidden"
+          className="relative w-full min-w-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] overflow-hidden" style={{ height }}
           role="region"
           aria-label="Interactive domain topology graph"
         >
@@ -311,9 +327,23 @@ export const LifeConstellationMap: React.FC<{
             }}
             onNodeMouseLeave={() => setHoveredInfo(null)}
             onNodeClick={(_, node) => {
-              const d = node.data as { domain?: ConstellationDomain };
-              if (d?.domain) {
+              const d = node.data as Partial<AnchorNodeData & ItemNodeData>;
+              if (!d.domain) return;
+              if (node.type === 'anchor') {
+                setSelectedNode(null);
                 onSelectDomainFilter(activeDomainFilter === d.domain ? null : d.domain);
+                return;
+              }
+              if (d.title && d.kind && d.meta !== undefined) {
+                setSelectedNode({
+                  id: node.id,
+                  title: d.title,
+                  kind: d.kind,
+                  meta: d.meta,
+                  domain: d.domain,
+                  done: d.done === true,
+                });
+                onSelectDomainFilter(d.domain);
               }
             }}
           >
@@ -399,6 +429,34 @@ export const LifeConstellationMap: React.FC<{
           })}
         </div>
       )}
+
+      <AnimatePresence>
+        {selectedNode && (
+          <motion.div
+            initial={{ opacity: 0, y: 6, height: 0 }}
+            animate={{ opacity: 1, y: 0, height: 'auto' }}
+            exit={{ opacity: 0, y: -4, height: 0 }}
+            transition={{ duration: 0.18, ease: EASE_SETTLE }}
+            className="overflow-hidden"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-[var(--accent-primary)]/35 bg-[var(--accent-primary-soft)] px-3 py-2.5">
+              <div className="flex min-w-0 items-start gap-2.5">
+                <span className="mt-1 h-2.5 w-2.5 shrink-0 border border-[var(--bg-surface)]" style={{ backgroundColor: domainColorVar(selectedNode.domain) }} />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-[var(--text-primary)]">{selectedNode.title}</p>
+                  <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">
+                    {selectedNode.kind} · {domainLabel(selectedNode.domain)} · {selectedNode.done ? 'Completed' : 'Active'}
+                  </p>
+                  {selectedNode.meta && <p className="mt-1 text-[11px] text-[var(--text-secondary)]">{selectedNode.meta}</p>}
+                </div>
+              </div>
+              <button type="button" onClick={() => setSelectedNode(null)} className="inline-flex shrink-0 items-center gap-1 text-[10px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]">
+                <X className="h-3 w-3" /> Deselect
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Clean Legend, View Mode Toggle & Filter Reset Footer */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
@@ -730,87 +788,66 @@ export const FinanceAreaChart: React.FC<{
   currencyCode: CurrencyCode;
 }> = ({ currentBalance, monthlyIncome, monthlyExpense, currencyCode }) => {
   const currencyMeta = getCurrencyMeta(currencyCode);
-
-  const series = useMemo(() => {
-    const netStep = Math.max(100, Math.round((monthlyIncome - monthlyExpense) * 0.68));
-    const base = Math.max(0, currentBalance - netStep * 5);
-    const months = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const multipliers = [0, 0.9, 1.85, 2.7, 3.85, 5];
-    return months.map((m, idx) => ({
-      month: m,
-      value: idx === 5 ? Math.round(currentBalance) : Math.round(base + netStep * multipliers[idx]),
-    }));
-  }, [currentBalance, monthlyIncome, monthlyExpense]);
+  const monthlyNet = monthlyIncome - monthlyExpense;
+  const bars = [
+    { label: 'Income', amount: Math.max(0, monthlyIncome), fill: 'var(--semantic-success)' },
+    { label: 'Expenses', amount: Math.max(0, monthlyExpense), fill: 'var(--semantic-danger)' },
+  ];
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
-            Net Worth Trajectory ({currencyMeta.code})
+            Monthly cash flow ({currencyMeta.code})
           </h3>
-          <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-            6-month accumulation curve across linked accounts
+          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+            Recorded income and expenses for the selected month
           </p>
         </div>
         <div className="text-right">
           <span className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
             {formatCurrency(currentBalance, currencyCode)}
           </span>
-          <p className="text-[11px] text-[var(--text-muted)]">Current Net</p>
+          <p className="text-[11px] text-[var(--text-muted)]">Current balance</p>
         </div>
       </div>
 
-      <div className="w-full h-[180px] min-w-0">
-        <ResponsiveContainer width="100%" height={180}>
-          <AreaChart data={series} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-            <defs>
-              <linearGradient id="kairosFinanceGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity={0.14} />
-                <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="var(--border-subtle)" />
+      <div className="h-[170px] w-full min-w-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={bars} layout="vertical" margin={{ top: 8, right: 16, left: 4, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 4" horizontal={false} stroke="var(--border-subtle)" />
             <XAxis
-              dataKey="month"
-              tick={{ fill: 'var(--text-muted)', fontSize: 10 }}
+              type="number"
+              tickFormatter={(value: number) => formatCurrency(value, currencyCode, { compact: true })}
+              tick={{ fill: 'var(--text-muted)', fontSize: 9, fontFamily: 'var(--font-mono)' }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
-              width={56}
-              tickFormatter={(v: number) => formatCurrency(v, currencyCode, { compact: true })}
-              tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'var(--font-mono)' }}
+              type="category"
+              dataKey="label"
+              width={62}
+              tick={{ fill: 'var(--text-secondary)', fontSize: 10 }}
               axisLine={false}
               tickLine={false}
             />
             <RechartsTooltip
-              cursor={{ stroke: 'var(--accent-primary)', strokeWidth: 1, strokeDasharray: '2 2' }}
-              content={({ active, payload }) => {
-                if (!active || !payload?.length) return null;
-                const pt = payload[0].payload as { month: string; value: number };
-                return (
-                  <div className="px-2.5 py-1 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-[11px] tabular-nums">
-                    <span className="text-[var(--text-muted)]">{pt.month} · </span>
-                    <span className="text-[var(--text-primary)] font-semibold">
-                      {formatCurrency(pt.value, currencyCode)}
-                    </span>
-                  </div>
-                );
-              }}
+              cursor={{ fill: 'var(--bg-hover)' }}
+              formatter={(value) => formatCurrency(Number(value), currencyCode)}
+              contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', borderRadius: 2, fontSize: 11 }}
             />
-            <Area
-              type="monotone"
-              dataKey="value"
-              isAnimationActive={false}
-              stroke="var(--accent-primary)"
-              strokeWidth={1.5}
-              fill="url(#kairosFinanceGrad)"
-              dot={{ r: 2.5, fill: 'var(--bg-surface)', stroke: 'var(--accent-primary)', strokeWidth: 1.5 }}
-              activeDot={{ r: 4, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }}
-            />
-          </AreaChart>
+            <Bar dataKey="amount" barSize={20} radius={[0, 2, 2, 0]} isAnimationActive>
+              {bars.map((bar) => <Cell key={bar.label} fill={bar.fill} />)}
+            </Bar>
+          </ComposedChart>
         </ResponsiveContainer>
+      </div>
+      <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2">
+        <span className="text-[11px] text-[var(--text-muted)]">Recorded monthly net</span>
+        <span className={`font-mono text-xs font-semibold tabular-nums ${monthlyNet >= 0 ? 'text-[var(--semantic-success)]' : 'text-[var(--semantic-danger)]'}`}>
+          {formatCurrency(monthlyNet, currencyCode, { signed: true })}
+        </span>
       </div>
     </div>
   );
@@ -827,72 +864,66 @@ export const ExecutionMomentumChart: React.FC<{
   const todayIso = toLocalIsoDate();
 
   const series = useMemo(() => {
-    const goodHabits = habits.filter((h) => h.polarity === 'good');
-    const items = [];
+    const goodHabits = habits.filter((habit) => habit.polarity === 'good');
+    const badHabits = habits.filter((habit) => habit.polarity === 'bad');
+    const points = [];
     for (let i = daysCount - 1; i >= 0; i -= 1) {
       const iso = addDaysIso(todayIso, -i);
-      const habitDone = goodHabits.filter((h) => h.completedDates.includes(iso)).length;
-      const habitPct = goodHabits.length === 0 ? 0 : Math.round((habitDone / goodHabits.length) * 100);
-      const dayTasks = tasks.filter((t) => t.dueDate === iso);
-      const tasksDone = dayTasks.filter((t) => t.status === 'done').length;
-      const tasksTotal = dayTasks.length;
-      const taskBarPct = tasksTotal === 0 ? 0 : Math.min(35, Math.round((tasksDone / Math.max(1, tasksTotal)) * 28));
-      items.push({
+      const dayTasks = tasks.filter((task) => task.dueDate === iso);
+      points.push({
         iso,
         label: iso.slice(5),
-        habitPct,
-        habitDone,
-        habitTotal: goodHabits.length,
-        tasksDone,
-        tasksTotal,
-        taskBarPct,
+        tasksDone: dayTasks.filter((task) => task.status === 'done').length,
+        tasksDue: dayTasks.length,
+        habitLogs: goodHabits.filter((habit) => habit.completedDates.includes(iso)).length,
+        slipLogs: badHabits.filter((habit) => habit.completedDates.includes(iso)).length,
       });
     }
-    return items;
+    return points;
   }, [habits, tasks, daysCount, todayIso]);
 
-  const avgHabitPct = Math.round(
-    series.reduce((sum, s) => sum + s.habitPct, 0) / Math.max(1, series.length),
-  );
   const latest = series[series.length - 1];
+  const totals = series.reduce((result, point) => ({
+    tasksDone: result.tasksDone + point.tasksDone,
+    habitLogs: result.habitLogs + point.habitLogs,
+    slipLogs: result.slipLogs + point.slipLogs,
+  }), { tasksDone: 0, habitLogs: 0, slipLogs: 0 });
 
   return (
     <div className="space-y-2">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
-            14-Day Execution Momentum
+            {daysCount}-Day Recorded Activity
           </h3>
-          <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-            Habit adherence curve &amp; daily task throughput
+          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+            Completed tasks, positive habit check-offs and logged slips
           </p>
         </div>
-        <div className="text-right shrink-0">
-          <p className="font-mono text-xs font-semibold tabular-nums text-[var(--accent-primary)]">
-            {latest.label} · {latest.habitPct}%
+        <div className="text-right">
+          <p className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">
+            {latest.label} · {latest.tasksDone}T / {latest.habitLogs}H
           </p>
-          <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-            {latest.tasksDone}/{latest.tasksTotal} tasks · {avgHabitPct}% avg
+          <p className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+            {totals.tasksDone} tasks · {totals.habitLogs} habit logs · {totals.slipLogs} slips
           </p>
         </div>
       </div>
 
-      <div className="w-full h-[168px] min-w-0">
-        <ResponsiveContainer width="100%" height={168}>
+      <div className="h-[168px] w-full min-w-0">
+        <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="var(--border-subtle)" />
             <XAxis
               dataKey="label"
-              interval={2}
+              interval={Math.max(0, Math.floor(daysCount / 7) - 1)}
               tick={{ fill: 'var(--text-muted)', fontSize: 9.5, fontFamily: 'var(--font-mono)' }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
-              domain={[0, 100]}
-              ticks={[0, 50, 100]}
-              width={32}
-              tickFormatter={(v: number) => `${v}%`}
+              allowDecimals={false}
+              width={24}
               tick={{ fill: 'var(--text-muted)', fontSize: 9.5, fontFamily: 'var(--font-mono)' }}
               axisLine={false}
               tickLine={false}
@@ -901,40 +932,24 @@ export const ExecutionMomentumChart: React.FC<{
               cursor={{ stroke: 'var(--accent-primary)', strokeWidth: 1, strokeDasharray: '2 2' }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
-                const pt = payload[0].payload as (typeof series)[number];
+                const point = payload[0].payload as (typeof series)[number];
                 return (
-                  <div className="px-2.5 py-1 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-[11px] tabular-nums flex items-center gap-2">
-                    <span className="text-[var(--text-muted)]">{pt.label}</span>
-                    <span className="text-[var(--accent-primary)] font-semibold">
-                      {pt.habitPct}% ({pt.habitDone}/{pt.habitTotal}H)
-                    </span>
-                    <span className="text-[var(--domain-agency)]">
-                      {pt.tasksDone}/{pt.tasksTotal}T
-                    </span>
+                  <div className="space-y-1 border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2.5 py-2 font-mono text-[10px] tabular-nums">
+                    <p className="text-[var(--text-muted)]">{point.iso}</p>
+                    <p className="text-[var(--domain-student)]">{point.tasksDone}/{point.tasksDue} tasks completed</p>
+                    <p className="text-[var(--accent-primary)]">{point.habitLogs} positive habit check-offs</p>
+                    <p className="text-[var(--semantic-danger)]">{point.slipLogs} slip records</p>
                   </div>
                 );
               }}
             />
-            <Bar
-              dataKey="taskBarPct"
-              isAnimationActive={false}
-              barSize={5}
-              radius={[1, 1, 0, 0]}
-              fill="var(--domain-agency)"
-              fillOpacity={0.55}
-            />
-            <Line
-              type="linear"
-              dataKey="habitPct"
-              isAnimationActive={false}
-              stroke="var(--accent-primary)"
-              strokeWidth={1.5}
-              dot={{ r: 2, fill: 'var(--bg-surface)', stroke: 'var(--accent-primary)', strokeWidth: 1.25 }}
-              activeDot={{ r: 4, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }}
-            />
+            <Bar dataKey="tasksDone" name="Tasks completed" isAnimationActive barSize={5} radius={[1, 1, 0, 0]} fill="var(--domain-student)" fillOpacity={0.6} />
+            <Line type="linear" dataKey="habitLogs" name="Habit check-offs" isAnimationActive stroke="var(--accent-primary)" strokeWidth={1.8} dot={{ r: 2, fill: 'var(--bg-surface)', stroke: 'var(--accent-primary)', strokeWidth: 1.25 }} activeDot={{ r: 4, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }} />
+            <Line type="linear" dataKey="slipLogs" name="Slip records" isAnimationActive stroke="var(--semantic-danger)" strokeDasharray="4 3" strokeWidth={1.3} dot={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+      <p className="text-[10px] text-[var(--text-muted)]">Activity counts reflect saved records. Empty dates are not classified as failed days.</p>
     </div>
   );
 };

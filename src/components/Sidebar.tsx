@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Briefcase,
@@ -9,6 +9,7 @@ import {
   FolderKanban,
   Globe2,
   GraduationCap,
+  HeartPulse,
   Inbox,
   LayoutDashboard,
   PanelLeftClose,
@@ -16,7 +17,9 @@ import {
   Pencil,
   RefreshCw,
   SlidersHorizontal,
+  Settings,
   Wallet,
+  Users,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -88,6 +91,53 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(displayName);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseMobileRef = useRef(onCloseMobile);
+  onCloseMobileRef.current = onCloseMobile;
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    previousFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const focusTimer = window.setTimeout(() => {
+      sidebarRef.current?.querySelector<HTMLElement>('[aria-label="Close navigation menu"]')?.focus();
+    }, 0);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onCloseMobileRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = Array.from(
+        sidebarRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((element) => element.getClientRects().length > 0 && !element.closest('[aria-hidden="true"]'));
+      if (!focusable.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', handleKeyDown);
+      if (previousFocusRef.current?.isConnected) previousFocusRef.current.focus();
+    };
+  }, [mobileOpen]);
   const currencyMeta = getCurrencyMeta(currencyCode);
 
   const academicsEnabled = isModuleEnabled(enabledModules, 'academics');
@@ -108,12 +158,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'inbox', label: 'Inbox', icon: Inbox, count: inboxCount },
         { id: 'projects', label: 'Projects & Goals', icon: FolderKanban },
         { id: 'vault', label: 'Knowledge Vault', icon: BookOpen },
+        { id: 'contacts', label: 'Personal CRM', icon: Users },
       ],
+    },
+    {
+      title: 'System',
+      items: [{ id: 'settings', label: 'Settings', icon: Settings }],
     },
     {
       title: 'Discipline',
       items: [
         { id: 'habits', label: 'Habit Matrix', icon: CheckSquare },
+        { id: 'health', label: 'Health & Fitness', icon: HeartPulse },
         { id: 'reset', label: 'Review Studio', icon: RefreshCw },
       ],
     },
@@ -158,7 +214,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </AnimatePresence>
 
       <aside
-        aria-label="Workspace navigation rail"
+        ref={sidebarRef}
+        role={mobileOpen ? 'dialog' : undefined}
+        aria-modal={mobileOpen ? true : undefined}
+        aria-label={mobileOpen ? 'Mobile workspace navigation' : 'Workspace navigation rail'}
         className={`fixed inset-y-0 left-0 z-50 w-[240px] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sunken)] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] lg:sticky lg:top-0 lg:h-screen ${
           collapsed ? 'lg:w-[58px]' : 'lg:w-[228px]'
         } lg:shrink-0 lg:translate-x-0 ${
@@ -175,7 +234,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             whileTap={{ scale: 0.98 }}
             onClick={() => handleSelect('command')}
-            title="Kairos · Overview"
+            title="ORYN · Overview"
             className={`flex items-center gap-2.5 text-left rounded min-w-0 ${
               collapsed ? 'lg:mx-auto' : ''
             }`}
@@ -185,7 +244,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </span>
             <div className={`min-w-0 ${collapsed ? 'lg:hidden' : ''}`}>
               <span className="block font-display text-[13px] font-semibold tracking-tight text-[var(--text-primary)] whitespace-nowrap">
-                Kairos
+                ORYN
               </span>
               <span className="block text-[10px] text-[var(--text-muted)] truncate leading-tight">
                 {displayName}

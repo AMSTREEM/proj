@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Globe2, Pencil, Plus, Receipt, Trash2, Wallet, X } from 'lucide-react';
+import { Check, Globe2, Pencil, Plus, Receipt, Search, Trash2, Wallet, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { CurrencyCode, FinanceEntry, FinanceEntryType, FinanceTxType } from '../types/os';
 import {
@@ -173,24 +173,31 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   );
 
   const accounts = entries.filter((e) => e.entryType === 'account');
-  const transactions = entries.filter((e) => e.entryType === 'transaction');
-  const subscriptions = entries.filter((e) => e.entryType === 'subscription');
-
   const [showRecordForm, setShowRecordForm] = useState(false);
   const [entryType, setEntryType] = useState<FinanceEntryType>('transaction');
   const [txType, setTxType] = useState<FinanceTxType>('expense');
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('Operations');
-  const [accountName] = useState(accounts[0]?.accountName ?? 'Main Checking');
-  const [date] = useState(todayIso);
+  const [accountName, setAccountName] = useState(accounts[0]?.accountName ?? 'Main Checking');
+  const [date, setDate] = useState(todayIso);
   const [err, setErr] = useState('');
+  const [transactionSearch, setTransactionSearch] = useState('');
+  const [transactionFilter, setTransactionFilter] = useState<'all' | 'income' | 'expense'>('all');
 
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editCategory, setEditCategory] = useState('');
   const [editAmount, setEditAmount] = useState('');
   const [editDate, setEditDate] = useState(todayIso);
+  const transactions = entries.filter((e) => e.entryType === 'transaction');
+  const subscriptions = entries.filter((e) => e.entryType === 'subscription');
+  const visibleTransactions = transactions.filter((tx) => {
+    if (transactionFilter !== 'all' && tx.txType !== transactionFilter) return false;
+    const q = transactionSearch.trim().toLowerCase();
+    return !q || (tx.title + ' ' + tx.category + ' ' + tx.accountName).toLowerCase().includes(q);
+  });
+
 
   const beginEditEntry = (entry: FinanceEntry) => {
     setEditingEntryId(entry.id);
@@ -237,6 +244,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     });
     setTitle('');
     setAmount('');
+    setDate(todayIso);
     setShowRecordForm(false);
   };
 
@@ -339,6 +347,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 placeholder="Category"
                 className="ui-input px-2.5 py-1.5 text-xs"
               />
+              <input type="text" aria-label="Account or cash source" value={accountName} onChange={(e) => setAccountName(e.target.value)} placeholder="Account / cash source" className="ui-input px-2.5 py-1.5 text-xs" />
+              <input type="date" aria-label="Transaction date" value={date} onChange={(e) => setDate(e.target.value)} className="ui-input px-2.5 py-1.5 text-xs font-mono" />
               <ActionButton type="submit" variant="primary" size="sm">
                 <Plus className="h-3.5 w-3.5" />
                 <span>Save Entry</span>
@@ -459,16 +469,20 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       {/* Flush 1px Hairline Split: Transactions & Subscriptions */}
       <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
         <div className="lg:col-span-8 p-4 space-y-3">
-          <SectionHeader
-            title="Transaction Ledger"
-            subtitle="Click any description to edit inline"
-            icon={<Receipt className="h-4 w-4 text-[var(--domain-finance)]" />}
-          />
+          <div className="flex flex-col gap-2">
+            <SectionHeader title="Transaction Activity" subtitle="Search and inspect recorded cash movement. Select a row description to edit." icon={<Receipt className="h-4 w-4 text-[var(--domain-finance)]" />} />
+            <div className="flex flex-wrap gap-2">
+              <label className="relative min-w-[180px] flex-1"><Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" /><input type="search" aria-label="Search transactions" value={transactionSearch} onChange={(e) => setTransactionSearch(e.target.value)} placeholder="Search transactions…" className="ui-input w-full pl-8 pr-2.5 py-1.5 text-xs" /></label>
+              <select aria-label="Filter transaction type" value={transactionFilter} onChange={(e) => setTransactionFilter(e.target.value as 'all' | 'income' | 'expense')} className="ui-input px-2.5 py-1.5 text-xs"><option value="all">All activity</option><option value="income">Income only</option><option value="expense">Expenses only</option></select>
+            </div>
+          </div>
           {transactions.length === 0 ? (
             <EmptyState
               title="No transactions recorded"
               description="Use Log Entry above to capture income or expenses."
             />
+          ) : visibleTransactions.length === 0 ? (
+            <EmptyState icon={<Search className="h-4 w-4" />} title="No matching transactions" description="Adjust the search or activity filter." />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[500px] text-left border-collapse text-xs">
@@ -482,7 +496,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]">
-                  {transactions.map((tx) => {
+                  {visibleTransactions.map((tx) => {
                     const isEditing = editingEntryId === tx.id;
                     return (
                       <tr key={tx.id} className="group hover:bg-[var(--bg-hover)]/60 transition-colors">

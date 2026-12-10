@@ -10,6 +10,7 @@ import {
   FolderKanban,
   Globe2,
   GraduationCap,
+  HeartPulse,
   Inbox,
   LayoutDashboard,
   Palette,
@@ -17,7 +18,9 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Settings,
   ToggleLeft,
+  Users,
   Wallet,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -78,13 +81,52 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const agencyEnabled = isModuleEnabled(enabledModules, 'agency');
   const financeEnabled = isModuleEnabled(enabledModules, 'finance');
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
-    if (open) {
-      setQuery('');
-      setSelectedIndex(0);
-      const timer = window.setTimeout(() => inputRef.current?.focus(), 20);
-      return () => window.clearTimeout(timer);
-    }
+    if (!open) return;
+    previouslyFocusedRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    setQuery('');
+    setSelectedIndex(0);
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 20);
+    const handleDialogKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((element) => element.getClientRects().length > 0 && !element.closest('[aria-hidden="true"]'));
+      if (!focusable.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', handleDialogKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', handleDialogKeyDown);
+      if (previouslyFocusedRef.current?.isConnected) previouslyFocusedRef.current.focus();
+    };
   }, [open]);
 
   const allItems = useMemo<CommandItem[]>(() => {
@@ -109,7 +151,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'nav-projects',
         group: 'Navigate',
         label: 'Projects & Goals',
-        hint: '2027 quarterly roadmap',
+        hint: 'Long-range planning & active outcomes',
         icon: FolderKanban,
         onRun: () => onNavigate('projects'),
       },
@@ -136,6 +178,30 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         hint: 'Diagrams, heatmap & audit',
         icon: RefreshCw,
         onRun: () => onNavigate('reset'),
+      },
+      {
+        id: 'nav-health',
+        group: 'Navigate',
+        label: 'Health & Fitness',
+        hint: 'Training, recovery & health log',
+        icon: HeartPulse,
+        onRun: () => onNavigate('health'),
+      },
+      {
+        id: 'nav-contacts',
+        group: 'Navigate',
+        label: 'Personal CRM',
+        hint: 'People, context & follow-ups',
+        icon: Users,
+        onRun: () => onNavigate('contacts'),
+      },
+      {
+        id: 'nav-settings',
+        group: 'Navigate',
+        label: 'Settings',
+        hint: 'Appearance, modules & system controls',
+        icon: Settings,
+        onRun: () => onNavigate('settings'),
       },
       ...(academicsEnabled
         ? [
@@ -241,7 +307,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'mod-academics',
         group: 'Modules',
         label: `${academicsEnabled ? 'Hide' : 'Enable'} Academics Module`,
-        hint: academicsEnabled ? 'Currently visible in Kairos' : 'Currently hidden (records preserved)',
+        hint: academicsEnabled ? 'Currently visible in ORYN' : 'Currently hidden (records preserved)',
         keywords: 'module toggle student academics gpa',
         icon: ToggleLeft,
         onRun: () => onToggleModule('academics'),
@@ -250,7 +316,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'mod-agency',
         group: 'Modules',
         label: `${agencyEnabled ? 'Hide' : 'Enable'} Agency CRM Module`,
-        hint: agencyEnabled ? 'Currently visible in Kairos' : 'Currently hidden (records preserved)',
+        hint: agencyEnabled ? 'Currently visible in ORYN' : 'Currently hidden (records preserved)',
         keywords: 'module toggle agency crm clients',
         icon: ToggleLeft,
         onRun: () => onToggleModule('agency'),
@@ -259,7 +325,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'mod-finance',
         group: 'Modules',
         label: `${financeEnabled ? 'Hide' : 'Enable'} Finance Module`,
-        hint: financeEnabled ? 'Currently visible in Kairos' : 'Currently hidden (records preserved)',
+        hint: financeEnabled ? 'Currently visible in ORYN' : 'Currently hidden (records preserved)',
         keywords: 'module toggle finance ledger money',
         icon: ToggleLeft,
         onRun: () => onToggleModule('finance'),
@@ -288,7 +354,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'export-backup-json',
         group: 'Workspace',
         label: 'Export JSON Backup Now',
-        hint: 'Download local Kairos snapshot',
+        hint: 'Download local ORYN snapshot',
         keywords: 'download backup json export',
         icon: Download,
         onRun: onExportBackup,
@@ -443,9 +509,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           className="fixed inset-0 z-50 flex items-start justify-center bg-[var(--bg-backdrop)] backdrop-blur-xs pt-[12vh] px-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Kairos Command Palette"
+          aria-label="ORYN Command Palette"
         >
           <motion.div
+            ref={dialogRef}
             initial={{ opacity: 0, scale: 0.98, y: -6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: -4 }}

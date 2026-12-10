@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpRight, BookMarked, Inbox, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
+import { Archive, ArrowUpRight, BookMarked, Inbox, Pencil, Plus, Search, Star, Trash2, X } from 'lucide-react';
 import { LIFE_AREAS } from '../data/seedData';
 import { ProjectOrGoal, TaskItem, VaultEntry, VaultKind } from '../types/os';
 import { makeSafeId, toLocalIsoDate } from '../utils/osLogic';
@@ -27,11 +27,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
 }) => {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [captureUrl, setCaptureUrl] = useState('');
   const [topic, setTopic] = useState('Agency');
   const [areaId, setAreaId] = useState('business_agency');
   const [errorMsg, setErrorMsg] = useState('');
+  const [inboxSearch, setInboxSearch] = useState('');
 
   const inboxItems = entries.filter((e) => e.kind === 'inbox');
+  const visibleInboxItems = inboxItems.filter((entry) => !inboxSearch.trim() || (entry.title + ' ' + entry.body + ' ' + entry.topic + ' ' + (entry.url ?? '')).toLowerCase().includes(inboxSearch.trim().toLowerCase()));
 
   const handleCapture = (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,6 +48,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
       kind: 'inbox',
       title: title.trim(),
       body: body.trim(),
+      url: captureUrl.trim() || undefined,
       topic: topic.trim() || 'General',
       areaId,
       favorite: false,
@@ -53,6 +57,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
     });
     setTitle('');
     setBody('');
+    setCaptureUrl('');
   };
 
   return (
@@ -96,6 +101,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
               className="ui-input flex-1 px-2.5 py-1.5 text-xs"
             />
             <input
+              type="url"
+              aria-label="Capture URL"
+              value={captureUrl}
+              onChange={(e) => setCaptureUrl(e.target.value)}
+              placeholder="https://... (optional)"
+              className="ui-input w-full sm:w-44 px-2.5 py-1.5 text-xs"
+            />
+            <input
               type="text"
               aria-label="Capture topic"
               value={topic}
@@ -122,16 +135,23 @@ export const InboxView: React.FC<InboxViewProps> = ({
           subtitle="Promote entries into active tasks, quarterly projects, or your Knowledge Vault"
         />
 
+        <label className="relative block w-full sm:max-w-xs">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+          <input type="search" aria-label="Search inbox items" value={inboxSearch} onChange={(e) => setInboxSearch(e.target.value)} placeholder="Find something to process…" className="ui-input w-full pl-8 pr-3 py-1.5 text-xs" />
+        </label>
+
         {inboxItems.length === 0 ? (
           <EmptyState
             icon={<Inbox className="h-4 w-4" />}
             title="Inbox Zero Achieved"
             description="Capture raw thoughts above whenever inspiration strikes."
           />
+        ) : visibleInboxItems.length === 0 ? (
+          <EmptyState icon={<Search className="h-4 w-4" />} title="No matching captures" description="Try a different search term." />
         ) : (
           <ul className="divide-y divide-[var(--border-subtle)]">
             <AnimatePresence initial={false}>
-              {inboxItems.map((item) => (
+              {visibleInboxItems.map((item) => (
                 <motion.li
                   key={item.id}
                   layout
@@ -144,10 +164,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   <div className="space-y-1 min-w-0">
                     <p className="text-[13px] font-medium text-[var(--text-primary)]">{item.title}</p>
                     {item.body && (
-                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                        {item.body}
-                      </p>
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">{item.body}</p>
                     )}
+                    {item.url && <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-primary)] hover:underline">Open captured link <ArrowUpRight className="h-3 w-3" /></a>}
                     <p className="text-[11px] text-[var(--text-muted)]">
                       {item.topic || 'General'} ·{' '}
                       {LIFE_AREAS.find((a) => a.id === item.areaId)?.name ?? item.areaId}
@@ -192,6 +211,8 @@ interface VaultViewProps {
 }
 
 type VaultFilter = 'all' | 'note' | 'book' | 'resource' | 'journal' | 'health' | 'idea';
+type VaultScope = 'active' | 'favorites' | 'archived' | 'all';
+type VaultSort = 'recent' | 'oldest' | 'title';
 
 export const VaultView: React.FC<VaultViewProps> = ({
   entries,
@@ -201,34 +222,53 @@ export const VaultView: React.FC<VaultViewProps> = ({
   onDeleteVault,
 }) => {
   const [filter, setFilter] = useState<VaultFilter>('all');
+  const [scope, setScope] = useState<VaultScope>('active');
   const [search, setSearch] = useState('');
+  const [areaFilter, setAreaFilter] = useState('all');
+  const [sort, setSort] = useState<VaultSort>('recent');
+  const [expandedIds, setExpandedIds] = useState<string[]>([]);
   const [showAddVault, setShowAddVault] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editTopic, setEditTopic] = useState('');
   const [editBody, setEditBody] = useState('');
   const [editUrl, setEditUrl] = useState('');
+  const [editAreaId, setEditAreaId] = useState('knowledge');
   const [newKind, setNewKind] = useState<VaultKind>('note');
   const [newTitle, setNewTitle] = useState('');
   const [newTopic, setNewTopic] = useState('');
   const [newBody, setNewBody] = useState('');
   const [newUrl, setNewUrl] = useState('');
+  const [newAreaId, setNewAreaId] = useState('knowledge');
   const [errorMsg, setErrorMsg] = useState('');
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return entries
       .filter((e) => e.kind !== 'inbox')
+      .filter((e) => {
+        if (scope === 'favorites') return e.favorite && e.status !== 'archived';
+        if (scope === 'archived') return e.status === 'archived';
+        if (scope === 'active') return e.status !== 'archived';
+        return true;
+      })
       .filter((e) => (filter === 'all' ? true : e.kind === filter))
+      .filter((e) => areaFilter === 'all' || e.areaId === areaFilter)
       .filter((e) => {
         if (!q) return true;
         return (
           e.title.toLowerCase().includes(q) ||
           e.body.toLowerCase().includes(q) ||
-          e.topic.toLowerCase().includes(q)
+          e.topic.toLowerCase().includes(q) ||
+          (e.url ?? '').toLowerCase().includes(q)
         );
+      })
+      .sort((a, b) => {
+        if (sort === 'title') return a.title.localeCompare(b.title);
+        const order = b.createdDate.localeCompare(a.createdDate);
+        return sort === 'recent' ? order : -order;
       });
-  }, [entries, filter, search]);
+  }, [entries, filter, scope, search, areaFilter, sort]);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -244,7 +284,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
       body: newBody.trim(),
       topic: newTopic.trim() || 'General',
       url: newUrl.trim() || undefined,
-      areaId: newKind === 'health' ? 'health_fitness' : 'knowledge',
+      areaId: newKind === 'health' ? 'health_fitness' : newAreaId,
       favorite: false,
       status: 'active',
       createdDate: toLocalIsoDate(),
@@ -253,12 +293,44 @@ export const VaultView: React.FC<VaultViewProps> = ({
     setNewTopic('');
     setNewBody('');
     setNewUrl('');
+    setNewAreaId('knowledge');
     setShowAddVault(false);
   };
 
+  const knowledgeEntries = entries.filter((entry) => entry.kind !== 'inbox');
+  const activeCount = knowledgeEntries.filter((entry) => entry.status !== 'archived').length;
+  const favoriteCount = knowledgeEntries.filter((entry) => entry.favorite && entry.status !== 'archived').length;
+  const archivedCount = knowledgeEntries.filter((entry) => entry.status === 'archived').length;
+
   return (
     <Surface padding="none" className="overflow-hidden">
-      <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+      <div className="px-4 pt-4 pb-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[10px] uppercase tracking-[0.18em] font-semibold text-[var(--text-muted)]">Knowledge system</p>
+            <h2 className="font-display text-base font-semibold text-[var(--text-primary)] mt-1">Knowledge Vault</h2>
+            <p className="text-xs text-[var(--text-secondary)] mt-1">A searchable library for the information worth keeping.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <input type="search" aria-label="Search knowledge vault" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search notes, books, journals..." className="ui-input flex-1 lg:w-60 px-2.5 py-1.5 text-xs" />
+            <ActionButton variant="primary" size="sm" onClick={() => setShowAddVault((v) => !v)} aria-expanded={showAddVault}>
+              <Plus className="h-3.5 w-3.5" /><span>{showAddVault ? 'Close' : 'Add Entry'}</span>
+            </ActionButton>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <button type="button" onClick={() => setScope('active')} className={'rounded-lg border px-3 py-2 text-left transition-colors ' + (scope === 'active' ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/8' : 'border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]')}>
+            <span className="block text-lg font-semibold tabular-nums text-[var(--text-primary)]">{activeCount}</span><span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Active</span>
+          </button>
+          <button type="button" onClick={() => setScope('favorites')} className={'rounded-lg border px-3 py-2 text-left transition-colors ' + (scope === 'favorites' ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/8' : 'border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]')}>
+            <span className="block text-lg font-semibold tabular-nums text-[var(--text-primary)]">{favoriteCount}</span><span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Favorites</span>
+          </button>
+          <button type="button" onClick={() => setScope('archived')} className={'rounded-lg border px-3 py-2 text-left transition-colors ' + (scope === 'archived' ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/8' : 'border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]')}>
+            <span className="block text-lg font-semibold tabular-nums text-[var(--text-primary)]">{archivedCount}</span><span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Archived</span>
+          </button>
+        </div>
+      </div>
+      <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         <SegmentedControl<VaultFilter>
           layoutId="vault-kind-filter"
           ariaLabel="Filter vault entries by kind"
@@ -274,27 +346,18 @@ export const VaultView: React.FC<VaultViewProps> = ({
             { id: 'idea', label: 'Ideas' },
           ]}
         />
-
-        <div className="flex items-center gap-2">
-          <input
-            type="search"
-            aria-label="Search knowledge vault"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search notes, books, journals..."
-            className="ui-input flex-1 lg:w-60 px-2.5 py-1.5 text-xs"
-          />
-          <ActionButton
-            variant="primary"
-            size="sm"
-            onClick={() => setShowAddVault((v) => !v)}
-            aria-expanded={showAddVault}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>{showAddVault ? 'Close' : 'Add Note'}</span>
-          </ActionButton>
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Filter by life area" value={areaFilter} onChange={(e) => setAreaFilter(e.target.value)} className="ui-input px-2 py-1.5 text-xs">
+            <option value="all">Every life area</option>
+            {LIFE_AREAS.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
+          </select>
+          <select aria-label="Sort knowledge entries" value={sort} onChange={(e) => setSort(e.target.value as VaultSort)} className="ui-input px-2 py-1.5 text-xs">
+            <option value="recent">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option>
+          </select>
+          <span className="text-[11px] text-[var(--text-muted)] tabular-nums">{filtered.length} shown / {knowledgeEntries.length} total</span>
         </div>
-      </div>
+
+        </div>
 
       <CollapsiblePanel open={showAddVault}>
         <div className="p-4 border-b border-[var(--border-subtle)] bg-[var(--bg-sunken)] space-y-3">
@@ -331,6 +394,9 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 placeholder="Topic (e.g. CS 301, Agency)"
                 className="ui-input px-2.5 py-1.5 text-xs"
               />
+              <select aria-label="Entry life area" value={newAreaId} onChange={(e) => setNewAreaId(e.target.value)} disabled={newKind === 'health'} className="ui-input px-2.5 py-1.5 text-xs">
+                {LIFE_AREAS.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
+              </select>
             </div>
             <div className="flex flex-col sm:flex-row gap-2">
               <textarea
@@ -392,6 +458,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                         topic: editTopic.trim() || 'General',
                         body: editBody.trim(),
                         url: editUrl.trim() || undefined,
+                        areaId: editAreaId,
                       });
                       setEditingId(null);
                     }}
@@ -424,6 +491,9 @@ export const VaultView: React.FC<VaultViewProps> = ({
                         placeholder="Topic"
                         className="ui-input px-2.5 py-1.5 text-xs"
                       />
+                      <select aria-label="Edit life area" value={editAreaId} onChange={(e) => setEditAreaId(e.target.value)} className="ui-input px-2.5 py-1.5 text-xs">
+                        {LIFE_AREAS.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
+                      </select>
                       <input
                         type="url"
                         aria-label="Edit vault URL"
@@ -474,6 +544,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                           setEditTopic(entry.topic);
                           setEditBody(entry.body);
                           setEditUrl(entry.url ?? '');
+                          setEditAreaId(entry.areaId || 'knowledge');
                         }}
                         aria-label={`Edit ${entry.title}`}
                         className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
@@ -496,6 +567,15 @@ export const VaultView: React.FC<VaultViewProps> = ({
                       </motion.button>
                       <button
                         type="button"
+                        onClick={() => onUpdateVault(entry.id, { status: entry.status === 'archived' ? 'active' : 'archived' })}
+                        aria-label={entry.status === 'archived' ? 'Restore ' + entry.title : 'Archive ' + entry.title}
+                        title={entry.status === 'archived' ? 'Restore' : 'Archive'}
+                        className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+                      >
+                        <Archive className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => onDeleteVault(entry.id)}
                         aria-label={`Delete ${entry.title}`}
                         className="p-1 text-[var(--text-muted)] hover:text-[var(--semantic-danger)] transition-colors"
@@ -504,15 +584,19 @@ export const VaultView: React.FC<VaultViewProps> = ({
                       </button>
                     </div>
                   </div>
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed whitespace-pre-line">
-                    {entry.body}
-                  </p>
+                  {entry.body ? (
+                    <div>
+                      <p className={`text-xs text-[var(--text-secondary)] leading-relaxed whitespace-pre-line ${expandedIds.includes(entry.id) ? '' : 'line-clamp-5'}`}>{entry.body}</p>
+                      {entry.body.length > 260 && <button type="button" onClick={() => setExpandedIds((ids) => ids.includes(entry.id) ? ids.filter((id) => id !== entry.id) : [...ids, entry.id])} className="mt-1 text-[11px] font-medium text-[var(--accent-primary)] hover:underline">{expandedIds.includes(entry.id) ? 'Collapse note' : 'Read full note'}</button>}
+                    </div>
+                  ) : <p className="text-xs italic text-[var(--text-muted)]">No content yet. Edit this entry to add details.</p>}
                 </div>
                 <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
                   <span className="flex items-center gap-1.5">
                     <BookMarked className="h-3.5 w-3.5" />
                     <span>{LIFE_AREAS.find((a) => a.id === entry.areaId)?.name ?? 'Knowledge'}</span>
                   </span>
+                  <span>{entry.createdDate}</span>
                   {entry.url && (
                     <a
                       href={entry.url}

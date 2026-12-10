@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, GripVertical, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, GripVertical, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { LIFE_AREAS } from '../data/seedData';
 import {
@@ -10,6 +10,7 @@ import {
   ProjectOrGoal,
   TaskItem,
   TaskPriority,
+  TaskStatus,
   VaultEntry,
   WorkspaceData,
   WorkspaceView,
@@ -17,7 +18,7 @@ import {
 import {
   addDaysIso,
   calculateAgencyMetrics,
-  calculateAreaSummary,
+  calculateAreaExecutionSummary,
   calculateDailyProgress,
   calculateFinanceSummary,
   calculateGPA,
@@ -34,11 +35,8 @@ import { FocusPomodoroWidget } from './FocusPomodoroWidget';
 import { SegmentedControl, TactileCheckbox } from './MotionPrimitives';
 import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem';
 import { QuickCaptureTab } from './QuickCaptureModal';
-import {
-  ExecutionMomentumChart,
-  LifeConstellationMap,
-  MiniMonthCalendar,
-} from './VisualCharts';
+import { PerformanceStudio } from './PerformanceStudio';
+import { MiniMonthCalendar, WheelOfLifeRadar } from './VisualCharts';
 
 interface CommandCenterViewProps {
   data: WorkspaceData;
@@ -105,16 +103,20 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
   const [taskTab, setTaskTab] = useState<TaskTab>('today');
   const [dailyTab, setDailyTab] = useState<DailyInboxTab>('habits');
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<string>(todayIso);
+  const [weekOffset, setWeekOffset] = useState(0);
   const [domainFilter, setDomainFilter] = useState<ConstellationDomain | null>(null);
   const [solarHour, setSolarHour] = useState<number>(() => currentLocalSolarHour());
   const [solarScrubbed, setSolarScrubbed] = useState(false);
 
   const [inlineTaskTitle, setInlineTaskTitle] = useState('');
   const [inlineTaskDomain, setInlineTaskDomain] = useState<DomainType>('life');
+  const [inlineTaskPriority, setInlineTaskPriority] = useState<TaskPriority>('normal');
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editDueDate, setEditDueDate] = useState('');
   const [editDomain, setEditDomain] = useState<DomainType>('life');
+  const [editPriority, setEditPriority] = useState<TaskPriority>('normal');
+  const [editStatus, setEditStatus] = useState<TaskStatus>('todo');
   const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
   const [dragOverDateIso, setDragOverDateIso] = useState<string | null>(null);
   const [scratchpad, setScratchpad] = useState<string>(() => {
@@ -163,30 +165,8 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
     () => calculateAgencyMetrics(data.clients),
     [data.clients],
   );
-  const weekDays = useMemo(() => getWeekDaysIso(todayIso), [todayIso]);
+  const weekDays = useMemo(() => getWeekDaysIso(addDaysIso(todayIso, weekOffset * 7)), [todayIso, weekOffset]);
   const solarWindow = useMemo(() => getSolarWindowInfo(solarHour), [solarHour]);
-
-  const domainAllocation = useMemo(() => {
-    const open = data.tasks.filter((t) => {
-      if (t.status === 'done') return false;
-      if (t.domain === 'student' && !academicsEnabled) return false;
-      if (t.domain === 'agency' && !agencyEnabled) return false;
-      return true;
-    });
-    const total = Math.max(1, open.length);
-    const life = open.filter((t) => t.domain === 'life').length;
-    const student = open.filter((t) => t.domain === 'student').length;
-    const agencyCount = open.filter((t) => t.domain === 'agency').length;
-    return {
-      totalOpen: open.length,
-      life,
-      student,
-      agency: agencyCount,
-      lifePct: Math.round((life / total) * 100),
-      studentPct: Math.round((student / total) * 100),
-      agencyPct: Math.round((agencyCount / total) * 100),
-    };
-  }, [data.tasks, academicsEnabled, agencyEnabled]);
 
   const filteredTasks = useMemo(() => {
     let base: TaskItem[];
@@ -236,7 +216,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
       title: inlineTaskTitle.trim(),
       domain: targetDomain,
       status: 'todo',
-      priority: taskTab === 'now' ? 'now' : taskTab === 'quick' ? 'quick' : 'normal',
+      priority: taskTab === 'now' ? 'now' : taskTab === 'quick' ? 'quick' : inlineTaskPriority,
       dueDate: taskTab === 'tomorrow' ? tomorrowIso : selectedCalendarDate || todayIso,
       areaId: areaByDomain[targetDomain],
       isExam: false,
@@ -249,6 +229,8 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
     setEditTitle(task.title);
     setEditDueDate(task.dueDate);
     setEditDomain(task.domain);
+    setEditPriority(task.priority);
+    setEditStatus(task.status);
   };
 
   const saveEditTask = (taskId: string) => {
@@ -267,6 +249,8 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
       dueDate: editDueDate || todayIso,
       domain: editDomain,
       areaId: areaByDomain[editDomain],
+      priority: editPriority,
+      status: editStatus,
     });
     setEditingTaskId(null);
   };
@@ -287,11 +271,32 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
     [academicsEnabled, agencyEnabled, financeEnabled],
   );
 
+  const lifeAreaInsights = useMemo(
+    () => visibleLifeAreas.map((area) => ({
+      area,
+      execution: calculateAreaExecutionSummary(area.id, data.projects, data.tasks),
+    })),
+    [visibleLifeAreas, data.projects, data.tasks],
+  );
+  const executionWheelPoints = lifeAreaInsights
+    .filter(({ execution }) => execution.completionRate !== null)
+    .map(({ area, execution }) => ({
+      label: ({
+        'Personal Development': 'Personal Dev',
+        'Business & Agency': 'Agency',
+        'Student OS': 'Studies',
+        'Health & Fitness': 'Health',
+        'Environment & Hobbies': 'Environment',
+        'Storage & Resonance': 'Knowledge',
+      } as Record<string, string>)[area.name] ?? area.name,
+      score: execution.completionRate ?? 0,
+    }));
+
   const handleAreaClick = (areaId: string) => {
     if (areaId === 'studies' && academicsEnabled) onNavigate('student');
     else if (areaId === 'business_agency' && agencyEnabled) onNavigate('agency');
     else if (areaId === 'finances' && financeEnabled) onNavigate('finance');
-    else if (areaId === 'health_fitness') onNavigate('habits');
+    else if (areaId === 'health_fitness') onNavigate('health');
     else if (areaId === 'knowledge') onNavigate('vault');
     else onNavigate('projects');
   };
@@ -427,91 +432,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
         )}
       </section>
 
-      {/* Flush 1px Structural Split: Telemetry + Domain Topology */}
-      <section
-        aria-label="Visual Telemetry"
-        className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden"
-      >
-        <div className="lg:col-span-7 p-3.5 flex flex-col justify-between gap-3">
-          <ExecutionMomentumChart habits={data.habits} tasks={data.tasks} daysCount={14} />
-
-          <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                Open Workload ·{' '}
-                <span className="font-mono tabular-nums text-[var(--text-primary)]">
-                  {domainAllocation.totalOpen}
-                </span>{' '}
-                active
-              </span>
-              <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-xs bg-[var(--domain-life)]" />
-                  Personal {domainAllocation.life}
-                </span>
-                {academicsEnabled && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-xs bg-[var(--domain-student)]" />
-                    Academics {domainAllocation.student}
-                  </span>
-                )}
-                {agencyEnabled && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-xs bg-[var(--domain-agency)]" />
-                    Agency {domainAllocation.agency}
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="h-1 w-full rounded-xs bg-[var(--bg-sunken)] overflow-hidden flex">
-              <motion.div
-                initial={false}
-                animate={{ width: `${domainAllocation.lifePct}%` }}
-                transition={BAR_TRANSITION}
-                style={{ backgroundColor: 'var(--domain-life)' }}
-                title={`Personal: ${domainAllocation.lifePct}%`}
-              />
-              {academicsEnabled && (
-                <motion.div
-                  initial={false}
-                  animate={{ width: `${domainAllocation.studentPct}%` }}
-                  transition={BAR_TRANSITION}
-                  style={{ backgroundColor: 'var(--domain-student)' }}
-                  title={`Academics: ${domainAllocation.studentPct}%`}
-                />
-              )}
-              {agencyEnabled && (
-                <motion.div
-                  initial={false}
-                  animate={{ width: `${domainAllocation.agencyPct}%` }}
-                  transition={BAR_TRANSITION}
-                  style={{ backgroundColor: 'var(--domain-agency)' }}
-                  title={`Agency: ${domainAllocation.agencyPct}%`}
-                />
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="lg:col-span-5 p-3.5 flex flex-col justify-between gap-2.5">
-          <SectionHeader
-            title="Domain Topology"
-            subtitle="Live goals, projects, and active tasks"
-            rightSlot={
-              <ActionButton variant="ghost" size="xs" onClick={() => onNavigate('projects')}>
-                Roadmap
-              </ActionButton>
-            }
-          />
-          <LifeConstellationMap
-            projects={data.projects}
-            tasks={data.tasks}
-            enabledModules={enabledModules}
-            activeDomainFilter={domainFilter}
-            onSelectDomainFilter={setDomainFilter}
-          />
-        </div>
-      </section>
+      <PerformanceStudio data={data} enabledModules={enabledModules} onNavigate={onNavigate} />
 
       {/* Main 2-Column Structural Execution Grid */}
       <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
@@ -579,6 +500,17 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 className="ui-input flex-1 min-w-0 px-2.5 py-1.5 text-xs"
               />
               <div className="flex gap-2">
+                <select
+                  aria-label="Quick add task priority"
+                  value={inlineTaskPriority}
+                  onChange={(e) => setInlineTaskPriority(e.target.value as TaskPriority)}
+                  className="ui-input px-2.5 py-1.5 text-xs"
+                >
+                  <option value="now">Now</option>
+                  <option value="high">High</option>
+                  <option value="normal">Standard</option>
+                  <option value="quick">Quick</option>
+                </select>
                 <select
                   aria-label="Quick add task domain"
                   value={domainFilter ?? inlineTaskDomain}
@@ -659,6 +591,17 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                                 onChange={(e) => setEditDueDate(e.target.value)}
                                 className="ui-input px-2 py-1 text-xs font-mono"
                               />
+                              <select aria-label="Edit task priority" value={editPriority} onChange={(e) => setEditPriority(e.target.value as TaskPriority)} className="ui-input px-2 py-1 text-xs">
+                                <option value="now">Now</option>
+                                <option value="high">High</option>
+                                <option value="normal">Standard</option>
+                                <option value="quick">Quick</option>
+                              </select>
+                              <select aria-label="Edit task status" value={editStatus} onChange={(e) => setEditStatus(e.target.value as TaskStatus)} className="ui-input px-2 py-1 text-xs">
+                                <option value="todo">To do</option>
+                                <option value="doing">In progress</option>
+                                <option value="done">Done</option>
+                              </select>
                               <ActionButton type="submit" variant="primary" size="xs">
                                 Save
                               </ActionButton>
@@ -741,6 +684,16 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
+                          {!isDone && (
+                            <button
+                              type="button"
+                              onClick={() => onUpdateTask(task.id, { status: task.status === 'doing' ? 'todo' : 'doing' })}
+                              title={task.status === 'doing' ? 'Move back to to-do' : 'Start this task'}
+                              className="hidden sm:inline-flex px-1.5 py-0.5 rounded text-[10.5px] font-medium border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--accent-primary)] hover:border-[var(--accent-primary)]/40 transition-colors"
+                            >
+                              {task.status === 'doing' ? 'In progress' : 'Start'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => onCycleTaskPriority(task.id)}
@@ -993,14 +946,26 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
 
       {/* Weekly Schedule Grid (7-Column Drag & Drop) */}
       <Surface aria-label="This Week Schedule" padding="none" className="overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <h2 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
-              This Week
-            </h2>
-            <span className="hidden sm:inline text-[11px] text-[var(--text-muted)]">
-              Drag tasks between days to reschedule
-            </span>
+        <div className="px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div>
+                <h2 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">Weekly schedule</h2>
+                <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                  {new Date(weekDays[0].iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – {new Date(weekDays[6].iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                </p>
+              </div>
+              <div className="flex items-center rounded-lg border border-[var(--border-subtle)] overflow-hidden">
+                <button type="button" aria-label="Previous week" onClick={() => setWeekOffset((v) => v - 1)} className="p-2 hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"><ArrowLeft className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => setWeekOffset(0)} className="px-2.5 py-1.5 text-[11px] font-medium border-x border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]">Today</button>
+                <button type="button" aria-label="Next week" onClick={() => setWeekOffset((v) => v + 1)} className="p-2 hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"><ArrowRight className="h-3.5 w-3.5" /></button>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 text-[11px] text-[var(--text-secondary)]">
+              <span><strong className="text-[var(--text-primary)] tabular-nums">{weekDays.reduce((n, day) => n + data.tasks.filter((t) => t.dueDate === day.iso && t.status !== 'done').length, 0)}</strong> open</span>
+              <span><strong className="text-[var(--text-primary)] tabular-nums">{weekDays.reduce((n, day) => n + data.tasks.filter((t) => t.dueDate === day.iso && t.status === 'done').length, 0)}</strong> done</span>
+              <span className="hidden sm:inline">Drag to reschedule</span>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-secondary)]">
             {data.projects
@@ -1069,17 +1034,24 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                       : ''
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-[var(--text-muted)]">
-                    {day.label}
-                  </span>
-                  <span
-                    className={`font-mono text-xs font-semibold tabular-nums ${
-                      isToday ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {day.dayNum}
-                  </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCalendarDate(day.iso);
+                    setTaskTab('today');
+                  }}
+                  aria-label={`View tasks for ${day.label} ${day.dayNum}`}
+                  className={`w-full flex items-center justify-between rounded-md px-1.5 py-1 -mx-1.5 text-left transition-colors hover:bg-[var(--bg-hover)] ${selectedCalendarDate === day.iso ? 'ring-1 ring-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/5' : ''}`}
+                >
+                  <span className="text-[11px] font-medium text-[var(--text-muted)]">{day.label}</span>
+                  <span className={`font-mono text-xs font-semibold tabular-nums ${isToday ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'}`}>{day.dayNum}</span>
+                </button>
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="text-[10px] text-[var(--text-muted)]">{dayTasks.length} {dayTasks.length === 1 ? 'task' : 'tasks'}</span>
+                  <span className="text-[10px] text-[var(--text-muted)]">{dayTasks.filter((t) => t.status === 'done').length} done</span>
+                </div>
+                <div className="h-1 rounded-full bg-[var(--bg-hover)] overflow-hidden">
+                  <div className="h-full rounded-full bg-[var(--accent-primary)] transition-all" style={{ width: `${dayTasks.length ? dayTasks.filter((t) => t.status === 'done').length / dayTasks.length * 100 : 0}%` }} />
                 </div>
                 <div className="space-y-1">
                   {dayTasks.length === 0 ? (
@@ -1118,12 +1090,12 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
         </div>
       </Surface>
 
-      {/* Seamless Hairline Life Areas Directory */}
-      <Surface aria-label="Life Areas and Topics" padding="none" className="overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
+      {/* Life Areas — evidence-based execution balance */}
+      <Surface aria-label="Life Areas and execution balance" padding="none" className="overflow-hidden">
+        <div className="px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
           <SectionHeader
             title="Life Areas"
-            subtitle="Structured spheres across active workspace domains"
+            subtitle="See where work is moving, where it is waiting, and where you have not started tracking yet."
             rightSlot={
               <ActionButton variant="ghost" size="xs" onClick={() => onNavigate('projects')}>
                 All Goals &amp; Projects →
@@ -1132,31 +1104,69 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 -mb-px -mr-px">
-          {visibleLifeAreas.map((area) => {
-            const summary = calculateAreaSummary(area.id, data.projects, data.tasks);
-            return (
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(250px,0.85fr)_minmax(0,1.7fr)]">
+          <div className="p-3 sm:p-4 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]">
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <h3 className="text-xs font-semibold text-[var(--text-primary)]">Execution balance</h3>
+              <span className="text-[10px] font-mono text-[var(--text-muted)]">RECORDED WORK</span>
+            </div>
+            <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+              Completion across recorded tasks and project steps. This is execution data, not a rating of your life.
+            </p>
+            {executionWheelPoints.length >= 3 ? (
+              <div className="pt-1">
+                <WheelOfLifeRadar points={executionWheelPoints} compact />
+              </div>
+            ) : (
+              <div className="min-h-[170px] flex flex-col items-center justify-center text-center px-4">
+                <span className="text-2xl font-display text-[var(--text-muted)]">—</span>
+                <p className="text-xs text-[var(--text-secondary)] mt-2">Not enough tracked areas yet</p>
+                <p className="text-[11px] text-[var(--text-muted)] mt-1">Add tasks or project steps in at least three areas to build this view.</p>
+              </div>
+            )}
+            <p className="text-[10px] text-[var(--text-muted)] text-center">
+              Areas without recorded work are intentionally left out, not scored as zero.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2">
+            {lifeAreaInsights.map(({ area, execution }) => (
               <button
                 key={area.id}
                 type="button"
                 onClick={() => handleAreaClick(area.id)}
-                className="group text-left p-3.5 border-r border-b border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] transition-colors space-y-1"
+                className="group text-left p-3.5 border-b sm:border-r border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] transition-colors space-y-2"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-display text-xs font-semibold text-[var(--text-primary)]">
-                    {area.name}
-                  </h3>
-                  <ArrowUpRight className="h-3.5 w-3.5 text-[var(--accent-primary)] opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="font-display text-xs font-semibold text-[var(--text-primary)]">{area.name}</h3>
+                    <p className="text-[11px] text-[var(--text-secondary)] line-clamp-1 mt-0.5">{area.description}</p>
+                  </div>
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)] opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
-                <p className="text-[11px] text-[var(--text-secondary)] line-clamp-1">
-                  {area.description}
-                </p>
-                <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)] pt-0.5">
-                  {summary.goals} goals · {summary.projects} projects · {summary.openTasks} open
-                </p>
+
+                {execution.completionRate !== null ? (
+                  <>
+                    <div className="flex items-end justify-between gap-2">
+                      <span className="text-[11px] text-[var(--text-muted)]">Recorded execution</span>
+                      <span className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">{execution.completionRate}%</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[var(--bg-hover)] overflow-hidden">
+                      <div className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-500" style={{ width: `${execution.completionRate}%` }} />
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-[11px] text-[var(--text-muted)] py-1">No tracked execution yet</p>
+                )}
+
+                <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                  <span>{execution.goals} goals</span>
+                  <span>{execution.projects} projects</span>
+                  <span>{execution.openTasks} open tasks</span>
+                </div>
               </button>
-            );
-          })}
+            ))}
+          </div>
         </div>
       </Surface>
     </div>

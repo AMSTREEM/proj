@@ -383,16 +383,20 @@ export function calculateFinanceSummary(entries: FinanceEntry[], monthPrefix: st
   };
 }
 
-export function calculateProjectProgress(project: ProjectOrGoal, tasks: TaskItem[]): number {
+export function getProjectActionStepIds(project: ProjectOrGoal): string[] {
+  return project.actionSteps.map((_, index) => project.actionStepIds?.[index] ?? `${project.id}-step-${index + 1}`);
+}
+
+/** Returns null when there is no measurable work; never invents a progress percentage. */
+export function calculateProjectProgress(project: ProjectOrGoal, tasks: TaskItem[]): number | null {
   if (project.status === 'completed') return 100;
-  const linked = tasks.filter((t) => t.projectId === project.id);
-  if (linked.length === 0) {
-    if (project.status === 'in_progress') return 35;
-    if (project.status === 'on_hold') return 15;
-    return 0;
-  }
-  const doneCount = linked.filter((t) => t.status === 'done').length;
-  return Math.round((doneCount / linked.length) * 100);
+  const linked = tasks.filter((task) => task.projectId === project.id);
+  const stepIds = getProjectActionStepIds(project);
+  const measurableUnits = linked.length + stepIds.length;
+  if (measurableUnits === 0) return null;
+  const doneTasks = linked.filter((task) => task.status === 'done').length;
+  const doneSteps = stepIds.filter((id) => project.completedActionStepIds?.includes(id)).length;
+  return Math.round(((doneTasks + doneSteps) / measurableUnits) * 100);
 }
 
 export interface AgencyMetricsSummary {
@@ -410,6 +414,60 @@ export function calculateAgencyMetrics(clients: AgencyClient[]): AgencyMetricsSu
     monthlyRecurringRevenue: active.reduce((sum, c) => sum + c.monthlyValue, 0),
     pipelineValue: pipeline.reduce((sum, c) => sum + c.monthlyValue, 0),
     leadsCount: pipeline.length,
+  };
+}
+
+export interface AreaExecutionSummary {
+  goals: number;
+  projects: number;
+  openTasks: number;
+  totalTasks: number;
+  completedTasks: number;
+  trackedUnits: number;
+  completedUnits: number;
+  completionRate: number | null;
+}
+
+/** Measures recorded execution only; areas without recorded work remain unscored. */
+export function calculateAreaExecutionSummary(
+  areaId: string,
+  projects: ProjectOrGoal[],
+  tasks: TaskItem[],
+): AreaExecutionSummary {
+  const areaProjects = projects.filter((project) => project.areaId === areaId);
+  const goals = areaProjects.filter((project) => project.kind === 'goal' || project.kind === 'milestone').length;
+  const projectCount = areaProjects.filter((project) => project.kind === 'project').length;
+  const areaTasks = tasks.filter((task) => task.areaId === areaId);
+  const projectIds = new Set(areaProjects.map((project) => project.id));
+  const standaloneTasks = areaTasks.filter((task) => !task.projectId || !projectIds.has(task.projectId));
+  let trackedUnits = standaloneTasks.length;
+  let completedUnits = standaloneTasks.filter((task) => task.status === 'done').length;
+
+  for (const project of areaProjects) {
+    const linkedTasks = areaTasks.filter((task) => task.projectId === project.id);
+    const stepIds = getProjectActionStepIds(project);
+    const units = linkedTasks.length + stepIds.length;
+    if (units === 0 && project.status === 'completed') {
+      trackedUnits += 1;
+      completedUnits += 1;
+      continue;
+    }
+    trackedUnits += units;
+    completedUnits += project.status === 'completed'
+      ? units
+      : linkedTasks.filter((task) => task.status === 'done').length +
+        stepIds.filter((id) => project.completedActionStepIds?.includes(id)).length;
+  }
+
+  return {
+    goals,
+    projects: projectCount,
+    openTasks: areaTasks.filter((task) => task.status !== 'done').length,
+    totalTasks: areaTasks.length,
+    completedTasks: areaTasks.filter((task) => task.status === 'done').length,
+    trackedUnits,
+    completedUnits,
+    completionRate: trackedUnits > 0 ? Math.round((completedUnits / trackedUnits) * 100) : null,
   };
 }
 
@@ -779,6 +837,170 @@ export function getSolarWindowInfo(hourFloat: number): SolarWindowInfo {
     windowLabel: 'NIGHT SHUTDOWN',
     preferredDomain: 'life',
     preferredPriority: 'quick',
+  };
+}
+
+export interface HabitWeeklyInsight {
+  scheduled: number;
+  classified: number;
+  completed: number;
+  missed: number;
+  completionRate: number | null;
+  byDay: { day: string; scheduled: number; completed: number; missed: number; unknown: number }[];
+}
+
+/**
+ * Summarizes only scheduled sessions inside the habit's explicit tracking window.
+ * Unknown dates are not treated as misses; legacy habits without schedule metadata
+ * are excluded until the owner configures a schedule and start date.
+ */
+export function calculateHabitWeeklyInsight(
+  habits: HabitItem[],
+  weekDays: string[],
+  anchorIso: string,
+): HabitWeeklyInsight {
+  const labels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const byDay = labels.map((day) => ({ day, scheduled: 0, completed: 0, missed: 0, unknown: 0 }));
+  let scheduled = 0;
+  let classified = 0;
+  let completed = 0;
+  let missed = 0;
+
+  for (const habit of habits) {
+    if (habit.polarity !== 'good' || !habit.scheduleDays?.length || !habit.trackingStartDate) continue;
+    const done = new Set(habit.completedDates);
+    const missedSet = new Set(habit.missedDates ?? []);
+    for (const iso of weekDays) {
+      if (iso > anchorIso || iso < habit.trackingStartDate) continue;
+      const weekday = new Date(iso + 'T12:00:00').getDay();
+      if (!habit.scheduleDays.includes(weekday)) continue;
+      scheduled += 1;
+      byDay[weekday].scheduled += 1;
+      if (done.has(iso)) {
+        completed += 1;
+        classified += 1;
+        byDay[weekday].completed += 1;
+      } else if (missedSet.has(iso)) {
+        missed += 1;
+        classified += 1;
+        byDay[weekday].missed += 1;
+      } else {
+        byDay[weekday].unknown += 1;
+      }
+    }
+  }
+
+  return {
+    scheduled,
+    classified,
+    completed,
+    missed,
+    completionRate: classified === 0 ? null : Math.round((completed / classified) * 100),
+    byDay,
+  };
+}
+
+export interface HabitBehaviorRecord {
+  habitId: string;
+  title: string;
+  category: string;
+  completed: number;
+  missed: number;
+  unknown: number;
+  classified: number;
+  completionRate: number | null;
+  recentRate: number | null;
+  previousRate: number | null;
+  trendDelta: number | null;
+}
+
+export interface HabitBehaviorInsights {
+  records: HabitBehaviorRecord[];
+  mostConsistent: HabitBehaviorRecord | null;
+  needsAttention: HabitBehaviorRecord | null;
+  improving: HabitBehaviorRecord | null;
+  declining: HabitBehaviorRecord | null;
+  sampleDays: number;
+}
+
+/**
+ * Compares each scheduled build habit over a rolling window. Only explicit
+ * completed/missed outcomes count; unknown sessions are reported separately.
+ * Trend comparisons require at least two classified sessions in each half.
+ */
+export function calculateHabitBehaviorInsights(
+  habits: HabitItem[],
+  anchorIso: string,
+  sampleDays = 28,
+): HabitBehaviorInsights {
+  const safeDays = Math.max(2, Math.min(180, Math.floor(sampleDays)));
+  const midpoint = Math.floor(safeDays / 2);
+  const records: HabitBehaviorRecord[] = [];
+
+  for (const habit of habits) {
+    if (habit.polarity !== 'good' || !habit.scheduleDays?.length || !habit.trackingStartDate) continue;
+    const completedDates = new Set(habit.completedDates ?? []);
+    const missedDates = new Set(habit.missedDates ?? []);
+    let completed = 0;
+    let missed = 0;
+    let unknown = 0;
+    let recentCompleted = 0;
+    let recentMissed = 0;
+    let previousCompleted = 0;
+    let previousMissed = 0;
+
+    for (let offset = safeDays - 1; offset >= 0; offset -= 1) {
+      const date = addDaysIso(anchorIso, -offset);
+      if (date < habit.trackingStartDate) continue;
+      const weekday = new Date(date + 'T12:00:00').getDay();
+      if (!habit.scheduleDays.includes(weekday)) continue;
+      const isRecent = offset < midpoint;
+      if (completedDates.has(date)) {
+        completed += 1;
+        if (isRecent) recentCompleted += 1;
+        else previousCompleted += 1;
+      } else if (missedDates.has(date)) {
+        missed += 1;
+        if (isRecent) recentMissed += 1;
+        else previousMissed += 1;
+      } else {
+        unknown += 1;
+      }
+    }
+
+    const classified = completed + missed;
+    const recentClassified = recentCompleted + recentMissed;
+    const previousClassified = previousCompleted + previousMissed;
+    const recentRate = recentClassified >= 2 ? Math.round((recentCompleted / recentClassified) * 100) : null;
+    const previousRate = previousClassified >= 2 ? Math.round((previousCompleted / previousClassified) * 100) : null;
+    records.push({
+      habitId: habit.id,
+      title: habit.title,
+      category: habit.category,
+      completed,
+      missed,
+      unknown,
+      classified,
+      completionRate: classified === 0 ? null : Math.round((completed / classified) * 100),
+      recentRate,
+      previousRate,
+      trendDelta: recentRate === null || previousRate === null ? null : recentRate - previousRate,
+    });
+  }
+
+  const ranked = records.filter((record) => record.classified >= 3 && record.completionRate !== null);
+  const byRate = [...ranked].sort((a, b) => (b.completionRate ?? 0) - (a.completionRate ?? 0));
+  const trends = ranked.filter((record) => record.trendDelta !== null);
+  const improving = [...trends].filter((record) => (record.trendDelta ?? 0) > 0).sort((a, b) => (b.trendDelta ?? 0) - (a.trendDelta ?? 0))[0] ?? null;
+  const declining = [...trends].filter((record) => (record.trendDelta ?? 0) < 0).sort((a, b) => (a.trendDelta ?? 0) - (b.trendDelta ?? 0))[0] ?? null;
+
+  return {
+    records: records.sort((a, b) => (b.classified - a.classified) || a.title.localeCompare(b.title)),
+    mostConsistent: byRate[0] ?? null,
+    needsAttention: byRate.length ? byRate[byRate.length - 1] : null,
+    improving,
+    declining,
+    sampleDays: safeDays,
   };
 }
 

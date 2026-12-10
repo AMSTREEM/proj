@@ -60,21 +60,53 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
   const [importError, setImportError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!open) {
       setConfirmMode('none');
       setImportError('');
       return;
     }
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
+    previouslyFocusedRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((element) => element.getClientRects().length > 0 && !element.closest('[aria-hidden="true"]'));
+      if (!focusable.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onClose]);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      if (previouslyFocusedRef.current?.isConnected) previouslyFocusedRef.current.focus();
+    };
+  }, [open]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -86,13 +118,13 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
       const parsed = JSON.parse(text) as unknown;
       const validated = validateImportedWorkspace(parsed);
       if (!validated) {
-        setImportError('This file does not match a valid Kairos JSON backup.');
+        setImportError('This file does not match a valid ORYN JSON backup.');
         return;
       }
       onImportWorkspace(validated);
       onClose();
     } catch {
-      setImportError('Could not read file. Choose a valid JSON backup exported from Kairos.');
+      setImportError('Could not read file. Choose a valid JSON backup exported from ORYN.');
     }
   };
 
@@ -108,9 +140,10 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
           className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-backdrop)] backdrop-blur-xs p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Kairos Settings, Modules & Backups"
+          aria-label="ORYN Settings, Modules & Backups"
         >
           <motion.div
+            ref={dialogRef}
             initial={{ opacity: 0, scale: 0.98, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 6 }}
@@ -222,7 +255,7 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
                     ref={fileInputRef}
                     type="file"
                     accept=".json,application/json"
-                    aria-label="Import Kairos JSON backup file"
+                    aria-label="Import ORYN JSON backup file"
                     onChange={handleFileChange}
                     className="hidden"
                   />

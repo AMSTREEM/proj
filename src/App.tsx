@@ -1,12 +1,15 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Briefcase,
+  Users,
   CalendarCheck2,
   Command,
   GraduationCap,
+  HeartPulse,
   LayoutDashboard,
   Menu,
   Plus,
+  Sparkles,
   Wallet,
 } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
@@ -81,8 +84,12 @@ import {
   VaultView,
 } from './components/InboxAndVaultViews';
 import { ProjectsAndGoalsView } from './components/ProjectsAndGoalsView';
+import { PersonalCRMView } from './components/PersonalCRMView';
 import { HabitMatrixView } from './components/HabitMatrixView';
+const HealthFitnessView = lazy(() => import('./components/HealthFitnessView').then((m) => ({ default: m.HealthFitnessView })));
 import { WeeklyResetView } from './components/WeeklyResetView';
+import { SettingsView } from './components/SettingsView';
+import { AssistantPanel } from './components/AssistantPanel';
 
 const StudentOsView = lazy(() =>
   import('./components/StudentOsView').then((m) => ({ default: m.StudentOsView })),
@@ -96,19 +103,26 @@ const FinanceView = lazy(() =>
 
 const STORAGE_KEY = 'kairos_workspace_v1';
 const LEGACY_STORAGE_KEY = 'arcos_2027_workspace_v1';
+
+function workspaceStorageKey(uid: string | null): string {
+  return uid ? `${STORAGE_KEY}:user:${uid}` : STORAGE_KEY;
+}
 const SIDEBAR_COLLAPSED_KEY = 'kairos_sidebar_collapsed_v1';
 const LEGACY_SIDEBAR_COLLAPSED_KEY = 'arcos_2027_sidebar_collapsed_v1';
 
 const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = {
   command: { title: 'Overview', subtitle: 'Daily execution, momentum charts, and domain balance' },
   inbox: { title: 'Inbox', subtitle: 'Capture and route incoming notes, ideas, and tasks' },
-  projects: { title: 'Projects & Goals', subtitle: '2027 quarterly roadmap and actionable deliverables' },
+  projects: { title: 'Projects & Goals', subtitle: 'Long-range planning and actionable deliverables' },
   habits: { title: 'Habit Matrix', subtitle: 'Monthly consistency and daily discipline log' },
+  health: { title: 'Health & Fitness', subtitle: 'Training, recovery, nutrition and physical capacity' },
+  contacts: { title: 'Personal CRM', subtitle: 'People, context, meaningful follow-ups and relationship continuity' },
   student: { title: 'Academics', subtitle: 'Semester courses, exams, and GPA projection' },
   agency: { title: 'Agency CRM', subtitle: 'Client pipeline, retainers, and deliverables' },
   finance: { title: 'Finance', subtitle: 'Account balances, cashflow, and multi-currency ledger' },
   vault: { title: 'Knowledge Vault', subtitle: 'Notes, reading log, journals, and health records' },
   reset: { title: 'Review Studio', subtitle: 'System diagrams, consistency heatmaps, and weekly audit' },
+  settings: { title: 'Settings', subtitle: 'Workspace preferences, themes, modules and data controls' },
 };
 
 const PRIORITY_ORDER: TaskPriority[] = ['normal', 'high', 'now', 'quick'];
@@ -177,8 +191,10 @@ function WorkspaceShell() {
   const [quickCaptureTab, setQuickCaptureTab] = useState<QuickCaptureTab>('task');
   const [commandOpen, setCommandOpen] = useState(false);
   const [dataModalOpen, setDataModalOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const authLoadGeneration = useRef(0);
   const [user, setUser] = useState<User | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
@@ -235,43 +251,91 @@ function WorkspaceShell() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if (e.defaultPrevented || e.isComposing || e.repeat) return;
+
+      const target = e.target as HTMLElement | null;
+      const isEditable = Boolean(
+        target?.isContentEditable ||
+        target?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]'),
+      );
+      const hasModifier = e.metaKey || e.ctrlKey;
+      if (!hasModifier || e.altKey) return;
+
+      // Keep global shortcuts out of text-entry workflows. The command palette
+      // owns its own arrow/Enter/Escape handling while it is open.
+      if (isEditable) return;
+
+      if (e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setCommandOpen((prev) => !prev);
+        if (commandOpen) {
+          setCommandOpen(false);
+        } else if (!quickCaptureOpen && !dataModalOpen && !assistantOpen) {
+          setCommandOpen(true);
+        }
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
+      if (e.key.toLowerCase() === 'n' && e.shiftKey) {
+        e.preventDefault();
+        if (!quickCaptureOpen && !commandOpen && !dataModalOpen && !assistantOpen) {
+          handleOpenQuickCapture('task');
+        }
+        return;
+      }
+      if (e.key === ',' && !e.shiftKey) {
+        if (quickCaptureOpen || commandOpen || dataModalOpen || assistantOpen) return;
+        e.preventDefault();
+        setActiveView('settings');
+        setMobileNavOpen(false);
+        return;
+      }
+      if (e.key === '\\' && !e.shiftKey) {
+        if (quickCaptureOpen || commandOpen || dataModalOpen || assistantOpen) return;
         e.preventDefault();
         setSidebarCollapsed((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [commandOpen, quickCaptureOpen, dataModalOpen, assistantOpen]);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      window.localStorage.setItem(workspaceStorageKey(user?.uid ?? null), JSON.stringify(data));
     } catch {
       // Ignore storage quota errors
     }
-  }, [data]);
+  }, [data, user?.uid]);
 
   useEffect(() => {
     testFirestoreConnection();
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
+      const generation = ++authLoadGeneration.current;
       setUser(nextUser);
       if (nextUser) {
+        // Never seed a newly authenticated account from another account's anonymous/local workspace.
+        const isolatedFallback = createBlankWorkspaceData({
+          displayName: nextUser.displayName || 'Workspace Owner',
+          theme: 'dark',
+          currencyCode: 'USD',
+        });
+        setData(isolatedFallback);
         setIsSyncing(true);
         try {
-          const remoteData = await loadOrInitializeUserWorkspace(nextUser, loadInitialLocalWorkspace());
+          const remoteData = await loadOrInitializeUserWorkspace(nextUser, isolatedFallback);
+          if (generation !== authLoadGeneration.current) return;
           setData(remoteData);
           setSyncNotice(null);
         } catch (err) {
-          setSyncNotice(err instanceof Error ? err.message : 'Cloud sync unavailable');
+          if (generation === authLoadGeneration.current) {
+            setSyncNotice(err instanceof Error ? err.message : 'Cloud sync unavailable');
+          }
         } finally {
-          setIsSyncing(false);
+          if (generation === authLoadGeneration.current) setIsSyncing(false);
         }
+      } else {
+        setIsSyncing(false);
+        setData(loadInitialLocalWorkspace());
+        setSyncNotice(null);
       }
     });
     return unsub;
@@ -337,14 +401,27 @@ function WorkspaceShell() {
   const handleChangeCurrency = (nextCode: CurrencyCode) => {
     const prevCode: CurrencyCode = data.currencyCode ?? 'USD';
     if (prevCode === nextCode) return;
-    const nextFinance = data.finance.map((entry) => ({
-      ...entry,
-      amount: convertCurrencyAmount(entry.amount, prevCode, nextCode),
-    }));
-    const nextClients = data.clients.map((client) => ({
-      ...client,
-      monthlyValue: convertCurrencyAmount(client.monthlyValue, prevCode, nextCode),
-    }));
+    // Always convert from the immutable original amount to prevent rounding drift across repeated switches.
+    const nextFinance = data.finance.map((entry) => {
+      const originalAmount = entry.originalAmount ?? entry.amount;
+      const originalCurrencyCode = entry.originalCurrencyCode ?? prevCode;
+      return {
+        ...entry,
+        originalAmount,
+        originalCurrencyCode,
+        amount: convertCurrencyAmount(originalAmount, originalCurrencyCode, nextCode),
+      };
+    });
+    const nextClients = data.clients.map((client) => {
+      const originalMonthlyValue = client.originalMonthlyValue ?? client.monthlyValue;
+      const originalCurrencyCode = client.originalCurrencyCode ?? prevCode;
+      return {
+        ...client,
+        originalMonthlyValue,
+        originalCurrencyCode,
+        monthlyValue: convertCurrencyAmount(originalMonthlyValue, originalCurrencyCode, nextCode),
+      };
+    });
     setData((prev) => ({
       ...prev,
       currencyCode: nextCode,
@@ -352,7 +429,7 @@ function WorkspaceShell() {
       clients: nextClients,
     }));
     if (uid) syncCurrencyChangeRemote(uid, nextCode, nextFinance, nextClients);
-    showToast(`Display currency switched to ${nextCode}`);
+    showToast(`Display currency switched to ${nextCode}; original values are retained`);
   };
 
   const handleOpenQuickCapture = (tab: QuickCaptureTab) => {
@@ -368,44 +445,32 @@ function WorkspaceShell() {
   };
 
   const handleToggleTask = (taskId: string) => {
-    let nextStatus: TaskItem['status'] = 'done';
+    const currentTask = data.tasks.find((task) => task.id === taskId);
+    if (!currentTask) return;
+    const nextStatus: TaskItem['status'] = currentTask.status === 'done' ? 'todo' : 'done';
     setData((prev) => ({
       ...prev,
-      tasks: prev.tasks.map((t) => {
-        if (t.id !== taskId) return t;
-        nextStatus = t.status === 'done' ? 'todo' : 'done';
-        return { ...t, status: nextStatus };
-      }),
+      tasks: prev.tasks.map((task) => task.id === taskId ? { ...task, status: nextStatus } : task),
     }));
     if (uid) updateTaskStatusRemote(uid, taskId, nextStatus);
   };
 
   const handleCycleTaskPriority = (taskId: string) => {
-    let updated: TaskItem | undefined;
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) => {
-        if (t.id !== taskId) return t;
-        const nextIdx = (PRIORITY_ORDER.indexOf(t.priority) + 1) % PRIORITY_ORDER.length;
-        updated = { ...t, priority: PRIORITY_ORDER[nextIdx] };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertTaskRemote(uid, updated, false);
+    const current = data.tasks.find((task) => task.id === taskId);
+    if (!current) return;
+    const nextIdx = (PRIORITY_ORDER.indexOf(current.priority) + 1) % PRIORITY_ORDER.length;
+    const updated = { ...current, priority: PRIORITY_ORDER[nextIdx] };
+    setData((prev) => ({ ...prev, tasks: prev.tasks.map((task) => task.id === taskId ? updated : task) }));
+    if (uid) upsertTaskRemote(uid, updated, false);
   };
 
   const handleUpdateTask = (taskId: string, patch: Partial<TaskItem>) => {
-    let updated: TaskItem | undefined;
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) => {
-        if (t.id !== taskId) return t;
-        updated = { ...t, ...patch };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertTaskRemote(uid, updated, false);
-    if (updated) showToast(`Updated "${updated.title}"`);
+    const current = data.tasks.find((task) => task.id === taskId);
+    if (!current) return;
+    const updated = { ...current, ...patch };
+    setData((prev) => ({ ...prev, tasks: prev.tasks.map((task) => task.id === taskId ? updated : task) }));
+    if (uid) upsertTaskRemote(uid, updated, false);
+    showToast(`Updated "${updated.title}"`);
   };
 
   const handleRescheduleTask = (taskId: string, nextDueDate: string) => {
@@ -448,34 +513,24 @@ function WorkspaceShell() {
   };
 
   const handleUpdateHabit = (habitId: string, patch: Partial<HabitItem>) => {
-    let updatedHabit: HabitItem | undefined;
-    setData((prev) => ({
-      ...prev,
-      habits: prev.habits.map((h) => {
-        if (h.id !== habitId) return h;
-        updatedHabit = { ...h, ...patch };
-        return updatedHabit;
-      }),
-    }));
-    if (uid && updatedHabit) upsertHabitRemote(uid, updatedHabit, false);
-    if (updatedHabit) showToast(`Updated habit "${updatedHabit.title}"`);
+    const current = data.habits.find((habit) => habit.id === habitId);
+    if (!current) return;
+    const updatedHabit = { ...current, ...patch };
+    setData((prev) => ({ ...prev, habits: prev.habits.map((habit) => habit.id === habitId ? updatedHabit : habit) }));
+    if (uid) upsertHabitRemote(uid, updatedHabit, false);
+    showToast(`Updated habit "${updatedHabit.title}"`);
   };
 
   const handleToggleHabitDate = (habitId: string, dateIso: string) => {
-    let updatedHabit: HabitItem | undefined;
-    setData((prev) => ({
-      ...prev,
-      habits: prev.habits.map((h) => {
-        if (h.id !== habitId) return h;
-        const exists = h.completedDates.includes(dateIso);
-        const completedDates = exists
-          ? h.completedDates.filter((d) => d !== dateIso)
-          : [...h.completedDates, dateIso];
-        updatedHabit = { ...h, completedDates };
-        return updatedHabit;
-      }),
-    }));
-    if (uid && updatedHabit) upsertHabitRemote(uid, updatedHabit, false);
+    const current = data.habits.find((habit) => habit.id === habitId);
+    if (!current) return;
+    const exists = current.completedDates.includes(dateIso);
+    const completedDates = exists
+      ? current.completedDates.filter((date) => date !== dateIso)
+      : [...current.completedDates, dateIso];
+    const updatedHabit = { ...current, completedDates };
+    setData((prev) => ({ ...prev, habits: prev.habits.map((habit) => habit.id === habitId ? updatedHabit : habit) }));
+    if (uid) upsertHabitRemote(uid, updatedHabit, false);
   };
 
   const handleDeleteHabit = (habitId: string) => {
@@ -498,30 +553,20 @@ function WorkspaceShell() {
   };
 
   const handleUpdateProjectStatus = (projectId: string, status: ProjectStatus) => {
-    let updated: ProjectOrGoal | undefined;
-    setData((prev) => ({
-      ...prev,
-      projects: prev.projects.map((p) => {
-        if (p.id !== projectId) return p;
-        updated = { ...p, status };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertProjectRemote(uid, updated, false);
+    const current = data.projects.find((project) => project.id === projectId);
+    if (!current) return;
+    const updated = { ...current, status };
+    setData((prev) => ({ ...prev, projects: prev.projects.map((project) => project.id === projectId ? updated : project) }));
+    if (uid) upsertProjectRemote(uid, updated, false);
   };
 
   const handleUpdateProject = (projectId: string, patch: Partial<ProjectOrGoal>) => {
-    let updated: ProjectOrGoal | undefined;
-    setData((prev) => ({
-      ...prev,
-      projects: prev.projects.map((p) => {
-        if (p.id !== projectId) return p;
-        updated = { ...p, ...patch };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertProjectRemote(uid, updated, false);
-    if (updated) showToast(`Updated "${updated.title}"`);
+    const current = data.projects.find((project) => project.id === projectId);
+    if (!current) return;
+    const updated = { ...current, ...patch };
+    setData((prev) => ({ ...prev, projects: prev.projects.map((project) => project.id === projectId ? updated : project) }));
+    if (uid) upsertProjectRemote(uid, updated, false);
+    showToast(`Updated "${updated.title}"`);
   };
 
   const handleDeleteProject = (projectId: string) => {
@@ -555,30 +600,20 @@ function WorkspaceShell() {
   };
 
   const handleUpdateCourseGrade = (courseId: string, gradePoints: number, letterGrade: string) => {
-    let updated: StudentCourse | undefined;
-    setData((prev) => ({
-      ...prev,
-      courses: prev.courses.map((c) => {
-        if (c.id !== courseId) return c;
-        updated = { ...c, gradePoints, letterGrade };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertCourseRemote(uid, updated, false);
+    const current = data.courses.find((course) => course.id === courseId);
+    if (!current) return;
+    const updated = { ...current, gradePoints, letterGrade };
+    setData((prev) => ({ ...prev, courses: prev.courses.map((course) => course.id === courseId ? updated : course) }));
+    if (uid) upsertCourseRemote(uid, updated, false);
   };
 
   const handleUpdateCourse = (courseId: string, patch: Partial<StudentCourse>) => {
-    let updated: StudentCourse | undefined;
-    setData((prev) => ({
-      ...prev,
-      courses: prev.courses.map((c) => {
-        if (c.id !== courseId) return c;
-        updated = { ...c, ...patch };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertCourseRemote(uid, updated, false);
-    if (updated) showToast(`Updated course ${updated.code}`);
+    const current = data.courses.find((course) => course.id === courseId);
+    if (!current) return;
+    const updated = { ...current, ...patch };
+    setData((prev) => ({ ...prev, courses: prev.courses.map((course) => course.id === courseId ? updated : course) }));
+    if (uid) upsertCourseRemote(uid, updated, false);
+    showToast(`Updated course ${updated.code}`);
   };
 
   const handleDeleteCourse = (courseId: string) => {
@@ -595,36 +630,36 @@ function WorkspaceShell() {
 
   // Agency OS handlers
   const handleAddClient = (client: AgencyClient) => {
-    setData((prev) => ({ ...prev, clients: [client, ...prev.clients] }));
-    if (uid) upsertClientRemote(uid, client, true);
+    const currency = data.currencyCode ?? 'USD';
+    const normalizedClient = {
+      ...client,
+      originalMonthlyValue: client.originalMonthlyValue ?? client.monthlyValue,
+      originalCurrencyCode: client.originalCurrencyCode ?? currency,
+    };
+    setData((prev) => ({ ...prev, clients: [normalizedClient, ...prev.clients] }));
+    if (uid) upsertClientRemote(uid, normalizedClient, true);
     showToast(`Added prospect "${client.company}"`);
   };
 
   const handleUpdateClientStage = (clientId: string, stage: ClientStage) => {
-    let updated: AgencyClient | undefined;
-    setData((prev) => ({
-      ...prev,
-      clients: prev.clients.map((c) => {
-        if (c.id !== clientId) return c;
-        updated = { ...c, stage };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertClientRemote(uid, updated, false);
+    const current = data.clients.find((client) => client.id === clientId);
+    if (!current) return;
+    const updated = { ...current, stage };
+    setData((prev) => ({ ...prev, clients: prev.clients.map((client) => client.id === clientId ? updated : client) }));
+    if (uid) upsertClientRemote(uid, updated, false);
   };
 
   const handleUpdateClient = (clientId: string, patch: Partial<AgencyClient>) => {
-    let updated: AgencyClient | undefined;
-    setData((prev) => ({
-      ...prev,
-      clients: prev.clients.map((c) => {
-        if (c.id !== clientId) return c;
-        updated = { ...c, ...patch };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertClientRemote(uid, updated, false);
-    if (updated) showToast(`Updated "${updated.company}"`);
+    const current = data.clients.find((client) => client.id === clientId);
+    if (!current) return;
+    const updated: AgencyClient = { ...current, ...patch };
+    if (patch.monthlyValue !== undefined && patch.monthlyValue !== current.monthlyValue) {
+      updated.originalMonthlyValue = patch.monthlyValue;
+      updated.originalCurrencyCode = data.currencyCode ?? 'USD';
+    }
+    setData((prev) => ({ ...prev, clients: prev.clients.map((client) => client.id === clientId ? updated : client) }));
+    if (uid) upsertClientRemote(uid, updated, false);
+    showToast(`Updated "${updated.company}"`);
   };
 
   const handleDeleteClient = (clientId: string) => {
@@ -641,23 +676,27 @@ function WorkspaceShell() {
 
   // Finance handlers
   const handleAddFinance = (entry: FinanceEntry) => {
-    setData((prev) => ({ ...prev, finance: [entry, ...prev.finance] }));
-    if (uid) upsertFinanceRemote(uid, entry, true);
+    const normalizedEntry = {
+      ...entry,
+      originalAmount: entry.originalAmount ?? entry.amount,
+      originalCurrencyCode: entry.originalCurrencyCode ?? (data.currencyCode ?? 'USD'),
+    };
+    setData((prev) => ({ ...prev, finance: [normalizedEntry, ...prev.finance] }));
+    if (uid) upsertFinanceRemote(uid, normalizedEntry, true);
     showToast(`Logged "${entry.title}"`);
   };
 
   const handleUpdateFinance = (entryId: string, patch: Partial<FinanceEntry>) => {
-    let updated: FinanceEntry | undefined;
-    setData((prev) => ({
-      ...prev,
-      finance: prev.finance.map((e) => {
-        if (e.id !== entryId) return e;
-        updated = { ...e, ...patch };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertFinanceRemote(uid, updated, false);
-    if (updated) showToast(`Updated "${updated.title}"`);
+    const current = data.finance.find((entry) => entry.id === entryId);
+    if (!current) return;
+    const updated: FinanceEntry = { ...current, ...patch };
+    if (patch.amount !== undefined && patch.amount !== current.amount) {
+      updated.originalAmount = patch.amount;
+      updated.originalCurrencyCode = data.currencyCode ?? 'USD';
+    }
+    setData((prev) => ({ ...prev, finance: prev.finance.map((entry) => entry.id === entryId ? updated : entry) }));
+    if (uid) upsertFinanceRemote(uid, updated, false);
+    showToast(`Updated "${updated.title}"`);
   };
 
   const handleDeleteFinance = (entryId: string) => {
@@ -680,17 +719,12 @@ function WorkspaceShell() {
   };
 
   const handleUpdateVault = (entryId: string, patch: Partial<VaultEntry>) => {
-    let updated: VaultEntry | undefined;
-    setData((prev) => ({
-      ...prev,
-      vault: prev.vault.map((e) => {
-        if (e.id !== entryId) return e;
-        updated = { ...e, ...patch };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertVaultRemote(uid, updated, false);
-    if (updated) showToast(`Updated "${updated.title}"`);
+    const current = data.vault.find((entry) => entry.id === entryId);
+    if (!current) return;
+    const updated = { ...current, ...patch };
+    setData((prev) => ({ ...prev, vault: prev.vault.map((entry) => entry.id === entryId ? updated : entry) }));
+    if (uid) upsertVaultRemote(uid, updated, false);
+    showToast(`Updated "${updated.title}"`);
   };
 
   const handleDeleteVault = (entryId: string) => {
@@ -706,29 +740,19 @@ function WorkspaceShell() {
   };
 
   const handleToggleFavoriteVault = (entryId: string) => {
-    let updated: VaultEntry | undefined;
-    setData((prev) => ({
-      ...prev,
-      vault: prev.vault.map((e) => {
-        if (e.id !== entryId) return e;
-        updated = { ...e, favorite: !e.favorite };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertVaultRemote(uid, updated, false);
+    const current = data.vault.find((entry) => entry.id === entryId);
+    if (!current) return;
+    const updated = { ...current, favorite: !current.favorite };
+    setData((prev) => ({ ...prev, vault: prev.vault.map((entry) => entry.id === entryId ? updated : entry) }));
+    if (uid) upsertVaultRemote(uid, updated, false);
   };
 
   const handleMoveInboxToVault = (entryId: string, nextKind: VaultKind) => {
-    let updated: VaultEntry | undefined;
-    setData((prev) => ({
-      ...prev,
-      vault: prev.vault.map((e) => {
-        if (e.id !== entryId) return e;
-        updated = { ...e, kind: nextKind, status: 'active' };
-        return updated;
-      }),
-    }));
-    if (uid && updated) upsertVaultRemote(uid, updated, false);
+    const current = data.vault.find((entry) => entry.id === entryId);
+    if (!current) return;
+    const updated = { ...current, kind: nextKind, status: 'active' as const };
+    setData((prev) => ({ ...prev, vault: prev.vault.map((entry) => entry.id === entryId ? updated : entry) }));
+    if (uid) upsertVaultRemote(uid, updated, false);
     showToast('Filed entry into Knowledge Vault');
   };
 
@@ -789,7 +813,7 @@ function WorkspaceShell() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast('Exported Kairos JSON backup');
+      showToast('Exported ORYN JSON backup');
     } catch {
       showToast('Could not export backup in this browser');
     }
@@ -847,6 +871,8 @@ function WorkspaceShell() {
   }[] = [
     { id: 'command', label: 'Overview', icon: LayoutDashboard },
     { id: 'habits', label: 'Habits', icon: CalendarCheck2 },
+    { id: 'health', label: 'Health', icon: HeartPulse },
+    { id: 'contacts', label: 'People', icon: Users },
     ...(academicsEnabled ? [{ id: 'student' as const, label: 'Academics', icon: GraduationCap }] : []),
     ...(agencyEnabled
       ? [{ id: 'agency' as const, label: 'Agency', icon: Briefcase }]
@@ -936,6 +962,9 @@ function WorkspaceShell() {
                 </motion.button>
               )}
 
+              <button type="button" onClick={() => setAssistantOpen(true)} title="Open ORYN Intelligence" aria-label="Open ORYN Intelligence" className="inline-flex items-center gap-1.5 px-2 py-1.5 border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-primary)] transition-colors">
+                <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" /><span className="hidden sm:inline">Ask ORYN</span>
+              </button>
               <ThemeSwitcher value={themeVariant} onChange={handleSelectThemeVariant} />
 
               <ActionButton
@@ -1021,6 +1050,32 @@ function WorkspaceShell() {
                   />
                 )}
 
+                {activeView === 'contacts' && (
+                  <PersonalCRMView
+                    contacts={data.vault.filter((entry) => entry.kind === 'contact')}
+                    onAddContact={handleAddVault}
+                    onUpdateContact={handleUpdateVault}
+                    onDeleteContact={handleDeleteVault}
+                    onAddTask={handleAddTask}
+                  />
+                )}
+
+                {activeView === 'health' && (
+                  <Suspense fallback={<ModuleLoadingFallback />}>
+                    <HealthFitnessView
+                      tasks={data.tasks}
+                      habits={data.habits}
+                      projects={data.projects}
+                      entries={data.vault}
+                      onAddTask={handleAddTask}
+                      onUpdateTask={handleUpdateTask}
+                      onToggleHabitDate={handleToggleHabitDate}
+                      onAddHealthEntry={handleAddVault}
+                      onNavigate={setActiveView}
+                    />
+                  </Suspense>
+                )}
+
                 {activeView === 'student' && academicsEnabled && (
                   <Suspense fallback={<ModuleLoadingFallback />}>
                     <StudentOsView
@@ -1081,6 +1136,25 @@ function WorkspaceShell() {
                   />
                 )}
 
+                {activeView === 'settings' && (
+                  <SettingsView
+                    data={data}
+                    themeVariant={themeVariant}
+                    onSelectTheme={handleSelectThemeVariant}
+                    enabledModules={enabledModules}
+                    onToggleModule={handleToggleModule}
+                    currencyCode={currencyCode}
+                    onChangeCurrency={handleChangeCurrency}
+                    displayName={data.displayName}
+                    onUpdateDisplayName={handleUpdateDisplayName}
+                    onOpenData={() => setDataModalOpen(true)}
+                    onExport={handleExportBackup}
+                    isSignedIn={Boolean(user)}
+                    userEmail={user?.email ?? null}
+                    userId={user?.uid ?? null}
+                  />
+                )}
+
                 {activeView === 'reset' && (
                   <WeeklyResetView
                     data={data}
@@ -1112,7 +1186,11 @@ function WorkspaceShell() {
                 key={item.id}
                 type="button"
                 whileTap={{ scale: 0.96 }}
-                onClick={() => setActiveView(item.id)}
+                onClick={() => {
+                  setActiveView(item.id);
+                  setMobileNavOpen(false);
+                }}
+                aria-current={active ? 'page' : undefined}
                 className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium whitespace-nowrap ${
                   active ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
                 }`}
@@ -1141,6 +1219,17 @@ function WorkspaceShell() {
             <span>More</span>
           </motion.button>
         </nav>
+
+        <AssistantPanel
+          open={assistantOpen}
+          onClose={() => setAssistantOpen(false)}
+          workspaceData={data}
+          isSignedIn={Boolean(user)}
+          userId={user?.uid ?? null}
+          onSignIn={handleAuthAction}
+          onAddTask={handleAddTask}
+          onToggleTask={handleToggleTask}
+        />
 
         <QuickCaptureModal
           open={quickCaptureOpen}

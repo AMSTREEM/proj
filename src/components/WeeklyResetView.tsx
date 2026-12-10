@@ -4,12 +4,15 @@ import { ArrowUpRight, Compass, RotateCcw } from 'lucide-react';
 import { LIFE_AREAS, WEEKLY_RESET_STEPS } from '../data/seedData';
 import { CurrencyCode, OptionalModuleId, WorkspaceData, WorkspaceView } from '../types/os';
 import {
+  calculateAreaExecutionSummary,
   calculateFinanceSummary,
   calculateHabitStats,
+  calculateHabitWeeklyInsight,
   calculateProjectProgress,
   DEFAULT_ENABLED_MODULES,
   formatCurrency,
   getMonthDaysIso,
+  getWeekDaysIso,
   isModuleEnabled,
   toLocalIsoDate,
 } from '../utils/osLogic';
@@ -53,6 +56,10 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
 }) => {
   const todayIso = toLocalIsoDate();
   const monthPrefix = todayIso.slice(0, 7);
+  const weekDays = useMemo(() => getWeekDaysIso(todayIso).map((day) => day.iso), [todayIso]);
+  const weekStartIso = weekDays[0];
+  const weekEndIso = weekDays[6];
+  const reflectionStorageKey = `${REFLECTION_STORAGE_KEY}:${weekStartIso}`;
   const now = new Date();
   const monthDays = useMemo(
     () => getMonthDaysIso(now.getFullYear(), now.getMonth()),
@@ -65,6 +72,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
   const [reflection, setReflection] = useState<WeeklyReflectionState>(() => {
     try {
       const raw =
+        window.localStorage.getItem(reflectionStorageKey) ??
         window.localStorage.getItem(REFLECTION_STORAGE_KEY) ??
         window.localStorage.getItem(LEGACY_REFLECTION_STORAGE_KEY);
       if (raw) {
@@ -79,19 +87,19 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
       // Ignore parse failure
     }
     return {
-      wins: 'Protected morning deep work block and moved primary agency deliverables forward.',
-      bottleneck: 'Late afternoon context switching between coursework and outreach.',
-      nextWeekFocus: 'Close proposal follow-ups and finish CS problem set 48h early.',
+      wins: '',
+      bottleneck: '',
+      nextWeekFocus: '',
     };
   });
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(REFLECTION_STORAGE_KEY, JSON.stringify(reflection));
+      window.localStorage.setItem(reflectionStorageKey, JSON.stringify(reflection));
     } catch {
       // Ignore storage quota errors
     }
-  }, [reflection]);
+  }, [reflection, reflectionStorageKey]);
 
   const inboxWaiting = data.vault.filter((v) => v.kind === 'inbox').length;
   const overdueTasks = data.tasks.filter((t) => t.dueDate < todayIso && t.status !== 'done').length;
@@ -107,37 +115,44 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
     [data.finance, monthPrefix],
   );
   const avgGoalProgress = useMemo(() => {
-    if (data.projects.length === 0) return 0;
-    const sum = data.projects.reduce((acc, p) => acc + calculateProjectProgress(p, data.tasks), 0);
-    return Math.round(sum / data.projects.length);
+    const measured = data.projects
+      .map((project) => calculateProjectProgress(project, data.tasks))
+      .filter((value): value is number => value !== null);
+    if (measured.length === 0) return null;
+    return Math.round(measured.reduce((sum, value) => sum + value, 0) / measured.length);
   }, [data.projects, data.tasks]);
 
   const radarPoints = useMemo<RadarPoint[]>(() => {
     const shortLabels: Record<string, string> = {
-      personal_dev: 'Growth',
-      business_agency: 'Agency',
-      studies: 'Studies',
-      health_fitness: 'Health',
-      finances: 'Finance',
-      relationships: 'Social',
-      environment: 'Space',
-      knowledge: 'Vault',
+      personal_dev: 'Growth', business_agency: 'Agency', studies: 'Studies',
+      health_fitness: 'Health', finances: 'Finance', relationships: 'Social',
+      environment: 'Space', knowledge: 'Vault',
     };
-    return LIFE_AREAS.slice(0, 6).map((area) => {
-      const areaTasks = data.tasks.filter((t) => t.areaId === area.id);
-      const areaProjects = data.projects.filter((p) => p.areaId === area.id);
-      const doneRatio =
-        areaTasks.length === 0
-          ? 0.65
-          : areaTasks.filter((t) => t.status === 'done').length / areaTasks.length;
-      const projectBonus = Math.min(25, areaProjects.length * 14);
-      const base = Math.round(45 + doneRatio * 30 + projectBonus);
-      return {
-        label: shortLabels[area.id] ?? area.name,
-        score: Math.min(96, Math.max(35, base)),
-      };
+    return LIFE_AREAS.flatMap((area) => {
+      if (area.domain === 'student' && !isModuleEnabled(enabledModules, 'academics')) return [];
+      if (area.domain === 'agency' && !isModuleEnabled(enabledModules, 'agency')) return [];
+      const summary = calculateAreaExecutionSummary(area.id, data.projects, data.tasks);
+      if (summary.completionRate === null) return [];
+      return [{ label: shortLabels[area.id] ?? area.name, score: summary.completionRate }];
     });
-  }, [data.tasks, data.projects]);
+  }, [data.tasks, data.projects, enabledModules]);
+
+  const weeklyTaskSummary = useMemo(() => {
+    const dueThisWeek = data.tasks.filter((task) => task.dueDate >= weekStartIso && task.dueDate <= weekEndIso);
+    const overdueOpen = data.tasks.filter((task) => task.dueDate < todayIso && task.status !== 'done');
+    return {
+      due: dueThisWeek.length,
+      completed: dueThisWeek.filter((task) => task.status === 'done').length,
+      open: dueThisWeek.filter((task) => task.status !== 'done').length,
+      overdue: overdueOpen.length,
+      priorityOpen: data.tasks.filter((task) => task.status !== 'done' && (task.priority === 'now' || task.priority === 'high')).length,
+    };
+  }, [data.tasks, todayIso, weekStartIso, weekEndIso]);
+
+  const weeklyHabitInsight = useMemo(
+    () => calculateHabitWeeklyInsight(data.habits, weekDays, todayIso),
+    [data.habits, weekDays, todayIso],
+  );
 
   const nodeDetail: Record<
     SystemNode,
@@ -213,10 +228,53 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
         <div className="px-4 py-3">
           <p className="ui-section-label">Avg Roadmap Progress</p>
           <p className="font-mono text-xl font-semibold tabular-nums text-[var(--accent-primary)] mt-1">
-            {avgGoalProgress}%
+            {avgGoalProgress === null ? '—' : avgGoalProgress + '%'}
           </p>
         </div>
       </section>
+
+      {/* Weekly pulse — grounded in dated tasks and explicit habit check-ins */}
+      <Surface padding="none" className="overflow-hidden">
+        <div className="px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
+          <SectionHeader
+            title="Weekly pulse"
+            subtitle={`Week of ${new Date(weekStartIso + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })} · live workspace evidence`}
+          />
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-[var(--border-subtle)]">
+          {[
+            { label: 'Due this week', value: weeklyTaskSummary.due, detail: 'dated tasks' },
+            { label: 'Completed', value: weeklyTaskSummary.completed, detail: 'currently marked done' },
+            { label: 'Still open', value: weeklyTaskSummary.open, detail: 'due this week' },
+            { label: 'Overdue', value: weeklyTaskSummary.overdue, detail: 'open past-due tasks' },
+          ].map((metric) => (
+            <div key={metric.label} className="px-4 py-3">
+              <p className="ui-section-label">{metric.label}</p>
+              <p className="font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)] mt-1">{metric.value}</p>
+              <p className="text-[10px] text-[var(--text-muted)] mt-0.5">{metric.detail}</p>
+            </div>
+          ))}
+        </div>
+        <div className="px-4 py-3 border-t border-[var(--border-subtle)] grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[var(--text-secondary)]">Scheduled habit check-ins</span>
+              <span className="font-mono text-xs tabular-nums text-[var(--text-primary)]">
+                {weeklyHabitInsight.completionRate === null ? '—' : `${weeklyHabitInsight.completionRate}%`}
+              </span>
+            </div>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              {weeklyHabitInsight.completed} completed · {weeklyHabitInsight.missed} explicitly missed · {weeklyHabitInsight.scheduled - weeklyHabitInsight.classified} unclassified
+            </p>
+          </div>
+          <div className="space-y-1">
+            <span className="text-xs font-medium text-[var(--text-secondary)]">Priority pressure</span>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              {weeklyTaskSummary.priorityOpen} open Now / High priority tasks. Unknown habit sessions are not counted as failures.
+            </p>
+          </div>
+        </div>
+      </Surface>
 
       {/* Row 1: Flush Structural Split — Architecture Diagram + Wheel of Life Radar */}
       <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
@@ -433,18 +491,24 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
           </AnimatePresence>
         </div>
 
-        {/* Wheel of Life Radar + Live Domain Scores */}
+        {/* Recorded execution by life area — no inferred balance scores */}
         <div className="lg:col-span-6 p-4 flex flex-col justify-between gap-3.5">
           <SectionHeader
-            title="Wheel of Life Balance Breakdown"
-            subtitle="Live equilibrium scores derived from tasks, projects, and life areas"
+            title="Execution by life area"
+            subtitle="Completion across recorded tasks and project steps. Untracked areas are omitted, not scored as zero."
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-            <WheelOfLifeRadar points={radarPoints} />
+            {radarPoints.length >= 3 ? <WheelOfLifeRadar points={radarPoints} /> : (
+              <div className="min-h-[190px] flex flex-col items-center justify-center text-center px-4">
+                <span className="font-display text-2xl text-[var(--text-muted)]">—</span>
+                <p className="text-xs text-[var(--text-secondary)] mt-2">Not enough tracked areas</p>
+                <p className="text-[11px] text-[var(--text-muted)] mt-1">Record work in at least three areas to compare execution.</p>
+              </div>
+            )}
 
             <div className="space-y-2.5">
-              {radarPoints.map((pt) => (
+              {radarPoints.length ? radarPoints.map((pt) => (
                 <div key={pt.label} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-medium text-[var(--text-secondary)]">{pt.label}</span>
@@ -457,7 +521,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                     accent={pt.score >= 80 ? 'crimson' : 'neutral'}
                   />
                 </div>
-              ))}
+              )) : <p className="text-xs text-[var(--text-muted)]">No area execution data yet.</p>}
             </div>
           </div>
 
@@ -499,7 +563,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
             title="Weekly Reflection Log"
             subtitle="Close the loop before starting Monday"
             rightSlot={
-              <span className="text-[11px] font-mono text-[var(--text-muted)]">Saved locally</span>
+              <span className="text-[11px] font-mono text-[var(--text-muted)]">Week of {new Date(weekStartIso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · saved locally</span>
             }
           />
 
