@@ -50,6 +50,21 @@ export const CalendarView: React.FC<Props> = ({ tasks, projects, clients, financ
   const [selectedDate, setSelectedDate] = useState(today);
   const events = useMemo<CalendarEvent[]>(() => {
     const result: CalendarEvent[] = [];
+    const gymPlanEntry = entries.find(entry => entry.kind === 'health' && entry.areaId === 'health_fitness' && entry.topic === 'Gym Programme' && entry.status !== 'archived');
+    if (gymPlanEntry) {
+      try {
+        const parsed = JSON.parse(gymPlanEntry.body);
+        if (Array.isArray(parsed.days)) {
+          const first = parseDate(visibleMonth);
+          const last = parseDate(monthEnd(visibleMonth));
+          for (let cursor = new Date(first); cursor <= last; cursor.setDate(cursor.getDate() + 1)) {
+            const iso = keyOf(cursor);
+            const day = parsed.days[(cursor.getDay() + 6) % 7];
+            if (day) result.push({ id: 'gym-plan-' + iso, date: iso, title: day.rest ? 'Gym · Rest & recovery' : 'Gym · ' + (day.title || 'Workout'), detail: day.focus || (day.rest ? 'Recovery' : 'Training plan'), type: 'gym' });
+          }
+        }
+      } catch { /* Ignore invalid legacy programme payloads. */ }
+    }
     tasks.forEach(task => {
       if (validDate(task.dueDate)) result.push({ id: 'task-' + task.id, taskId: task.id, date: task.dueDate, title: task.title, detail: task.domain === 'student' ? 'Academic deadline' : task.domain === 'agency' ? 'Agency task' : 'Life task', type: task.isExam ? 'exam' : 'task', completed: task.status === 'done' });
     });
@@ -71,7 +86,7 @@ export const CalendarView: React.FC<Props> = ({ tasks, projects, clients, financ
       if (entry.kind !== 'health' && entry.kind !== 'contact' && validDate(entry.createdDate)) result.push({ id: 'knowledge-' + entry.id, date: entry.createdDate, title: entry.title, detail: entry.kind.charAt(0).toUpperCase() + entry.kind.slice(1) + ' added to the Vault', type: 'knowledge' });
     });
     return result.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
-  }, [tasks, projects, clients, finance, habits, entries]);
+  }, [tasks, projects, clients, finance, habits, entries, visibleMonth]);
 
   const firstDay = parseDate(visibleMonth);
   const gridStart = shiftDate(visibleMonth, -((firstDay.getDay() + 6) % 7));
