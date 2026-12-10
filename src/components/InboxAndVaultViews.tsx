@@ -34,7 +34,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
   const [inboxSearch, setInboxSearch] = useState('');
 
   const inboxItems = entries.filter((e) => e.kind === 'inbox');
-  const visibleInboxItems = inboxItems.filter((entry) => !inboxSearch.trim() || (entry.title + ' ' + entry.body + ' ' + entry.topic).toLowerCase().includes(inboxSearch.trim().toLowerCase()));
+  const visibleInboxItems = inboxItems.filter((entry) => !inboxSearch.trim() || (entry.title + ' ' + entry.body + ' ' + entry.topic + ' ' + (entry.url ?? '')).toLowerCase().includes(inboxSearch.trim().toLowerCase()));
 
   const handleCapture = (e: React.FormEvent) => {
     e.preventDefault();
