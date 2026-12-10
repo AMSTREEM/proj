@@ -806,72 +806,66 @@ export const ExecutionMomentumChart: React.FC<{
   const todayIso = toLocalIsoDate();
 
   const series = useMemo(() => {
-    const goodHabits = habits.filter((h) => h.polarity === 'good');
-    const items = [];
+    const goodHabits = habits.filter((habit) => habit.polarity === 'good');
+    const badHabits = habits.filter((habit) => habit.polarity === 'bad');
+    const points = [];
     for (let i = daysCount - 1; i >= 0; i -= 1) {
       const iso = addDaysIso(todayIso, -i);
-      const habitDone = goodHabits.filter((h) => h.completedDates.includes(iso)).length;
-      const habitPct = goodHabits.length === 0 ? 0 : Math.round((habitDone / goodHabits.length) * 100);
-      const dayTasks = tasks.filter((t) => t.dueDate === iso);
-      const tasksDone = dayTasks.filter((t) => t.status === 'done').length;
-      const tasksTotal = dayTasks.length;
-      const taskBarPct = tasksTotal === 0 ? 0 : Math.min(35, Math.round((tasksDone / Math.max(1, tasksTotal)) * 28));
-      items.push({
+      const dayTasks = tasks.filter((task) => task.dueDate === iso);
+      points.push({
         iso,
         label: iso.slice(5),
-        habitPct,
-        habitDone,
-        habitTotal: goodHabits.length,
-        tasksDone,
-        tasksTotal,
-        taskBarPct,
+        tasksDone: dayTasks.filter((task) => task.status === 'done').length,
+        tasksDue: dayTasks.length,
+        habitLogs: goodHabits.filter((habit) => habit.completedDates.includes(iso)).length,
+        slipLogs: badHabits.filter((habit) => habit.completedDates.includes(iso)).length,
       });
     }
-    return items;
+    return points;
   }, [habits, tasks, daysCount, todayIso]);
 
-  const avgHabitPct = Math.round(
-    series.reduce((sum, s) => sum + s.habitPct, 0) / Math.max(1, series.length),
-  );
   const latest = series[series.length - 1];
+  const totals = series.reduce((result, point) => ({
+    tasksDone: result.tasksDone + point.tasksDone,
+    habitLogs: result.habitLogs + point.habitLogs,
+    slipLogs: result.slipLogs + point.slipLogs,
+  }), { tasksDone: 0, habitLogs: 0, slipLogs: 0 });
 
   return (
     <div className="space-y-2">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
-            14-Day Execution Momentum
+            {daysCount}-Day Recorded Activity
           </h3>
-          <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-            Habit adherence curve &amp; daily task throughput
+          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+            Completed tasks, positive habit check-offs and logged slips
           </p>
         </div>
-        <div className="text-right shrink-0">
-          <p className="font-mono text-xs font-semibold tabular-nums text-[var(--accent-primary)]">
-            {latest.label} · {latest.habitPct}%
+        <div className="text-right">
+          <p className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">
+            {latest.label} · {latest.tasksDone}T / {latest.habitLogs}H
           </p>
-          <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-            {latest.tasksDone}/{latest.tasksTotal} tasks · {avgHabitPct}% avg
+          <p className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+            {totals.tasksDone} tasks · {totals.habitLogs} habit logs · {totals.slipLogs} slips
           </p>
         </div>
       </div>
 
-      <div className="w-full h-[168px] min-w-0">
-        <ResponsiveContainer width="100%" height={168}>
+      <div className="h-[168px] w-full min-w-0">
+        <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="var(--border-subtle)" />
             <XAxis
               dataKey="label"
-              interval={2}
+              interval={Math.max(0, Math.floor(daysCount / 7) - 1)}
               tick={{ fill: 'var(--text-muted)', fontSize: 9.5, fontFamily: 'var(--font-mono)' }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
-              domain={[0, 100]}
-              ticks={[0, 50, 100]}
-              width={32}
-              tickFormatter={(v: number) => `${v}%`}
+              allowDecimals={false}
+              width={24}
               tick={{ fill: 'var(--text-muted)', fontSize: 9.5, fontFamily: 'var(--font-mono)' }}
               axisLine={false}
               tickLine={false}
@@ -880,40 +874,24 @@ export const ExecutionMomentumChart: React.FC<{
               cursor={{ stroke: 'var(--accent-primary)', strokeWidth: 1, strokeDasharray: '2 2' }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
-                const pt = payload[0].payload as (typeof series)[number];
+                const point = payload[0].payload as (typeof series)[number];
                 return (
-                  <div className="px-2.5 py-1 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-[11px] tabular-nums flex items-center gap-2">
-                    <span className="text-[var(--text-muted)]">{pt.label}</span>
-                    <span className="text-[var(--accent-primary)] font-semibold">
-                      {pt.habitPct}% ({pt.habitDone}/{pt.habitTotal}H)
-                    </span>
-                    <span className="text-[var(--domain-agency)]">
-                      {pt.tasksDone}/{pt.tasksTotal}T
-                    </span>
+                  <div className="space-y-1 border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2.5 py-2 font-mono text-[10px] tabular-nums">
+                    <p className="text-[var(--text-muted)]">{point.iso}</p>
+                    <p className="text-[var(--domain-student)]">{point.tasksDone}/{point.tasksDue} tasks completed</p>
+                    <p className="text-[var(--accent-primary)]">{point.habitLogs} positive habit check-offs</p>
+                    <p className="text-[var(--semantic-danger)]">{point.slipLogs} slip records</p>
                   </div>
                 );
               }}
             />
-            <Bar
-              dataKey="taskBarPct"
-              isAnimationActive={false}
-              barSize={5}
-              radius={[1, 1, 0, 0]}
-              fill="var(--domain-agency)"
-              fillOpacity={0.55}
-            />
-            <Line
-              type="linear"
-              dataKey="habitPct"
-              isAnimationActive={false}
-              stroke="var(--accent-primary)"
-              strokeWidth={1.5}
-              dot={{ r: 2, fill: 'var(--bg-surface)', stroke: 'var(--accent-primary)', strokeWidth: 1.25 }}
-              activeDot={{ r: 4, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }}
-            />
+            <Bar dataKey="tasksDone" name="Tasks completed" isAnimationActive barSize={5} radius={[1, 1, 0, 0]} fill="var(--domain-student)" fillOpacity={0.6} />
+            <Line type="linear" dataKey="habitLogs" name="Habit check-offs" isAnimationActive stroke="var(--accent-primary)" strokeWidth={1.8} dot={{ r: 2, fill: 'var(--bg-surface)', stroke: 'var(--accent-primary)', strokeWidth: 1.25 }} activeDot={{ r: 4, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }} />
+            <Line type="linear" dataKey="slipLogs" name="Slip records" isAnimationActive stroke="var(--semantic-danger)" strokeDasharray="4 3" strokeWidth={1.3} dot={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+      <p className="text-[10px] text-[var(--text-muted)]">Activity counts reflect saved records. Empty dates are not classified as failed days.</p>
     </div>
   );
 };
