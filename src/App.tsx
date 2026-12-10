@@ -111,10 +111,10 @@ const SIDEBAR_COLLAPSED_KEY = 'kairos_sidebar_collapsed_v2';
 const LEGACY_SIDEBAR_COLLAPSED_KEY = 'arcos_2027_sidebar_collapsed_v1';
 
 const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = {
-  command: { title: 'Overview', subtitle: 'Daily execution, momentum charts, and domain balance' },
-  inbox: { title: 'Inbox', subtitle: 'Capture and route incoming notes, ideas, and tasks' },
-  projects: { title: 'Projects & Goals', subtitle: 'Long-range planning and actionable deliverables' },
-  habits: { title: 'Habit Matrix', subtitle: 'Monthly consistency and daily discipline log' },
+  command: { title: 'Overview', subtitle: 'A clear next step, with room to grow' },
+  inbox: { title: 'Inbox', subtitle: 'Keep ideas and loose ends somewhere safe' },
+  projects: { title: 'Projects & Goals', subtitle: 'Turn what matters into manageable next steps' },
+  habits: { title: 'Habits', subtitle: 'Build consistency one day at a time' },
   health: { title: 'Gym', subtitle: 'Your training programme, workout logs and strength progress' },
   calendar: { title: 'Calendar', subtitle: 'Your week at a glance — workouts, tasks and commitments' },
   contacts: { title: 'Personal CRM', subtitle: 'People, context, meaningful follow-ups and relationship continuity' },
@@ -122,7 +122,7 @@ const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = 
   agency: { title: 'Agency CRM', subtitle: 'Client pipeline, retainers, and deliverables' },
   finance: { title: 'Finance', subtitle: 'Account balances, cashflow, and multi-currency ledger' },
   vault: { title: 'Knowledge Vault', subtitle: 'Notes, reading log, journals, and health records' },
-  reset: { title: 'Review Studio', subtitle: 'System diagrams, consistency heatmaps, and weekly audit' },
+  reset: { title: 'Review Studio', subtitle: 'Reflect on what worked and choose what comes next' },
   settings: { title: 'Settings', subtitle: 'Workspace preferences, themes, modules and data controls' },
 };
 
@@ -160,7 +160,8 @@ function loadInitialThemeVariant(fallbackPolarity: 'dark' | 'light'): ThemeVaria
   try {
     const stored =
       window.localStorage.getItem(THEME_VARIANT_STORAGE_KEY) ??
-      window.localStorage.getItem(LEGACY_THEME_VARIANT_STORAGE_KEY);
+      window.localStorage.getItem(LEGACY_THEME_VARIANT_STORAGE_KEY) ??
+      window.localStorage.getItem('arcos_2027_theme_variant_v1');
     return normalizeThemeVariant(stored, fallbackPolarity);
   } catch {
     return normalizeThemeVariant(null, fallbackPolarity);
