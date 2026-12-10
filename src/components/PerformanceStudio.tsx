@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { OptionalModuleId, WorkspaceData, WorkspaceView } from '../types/os';
 import { addDaysIso, toLocalIsoDate } from '../utils/osLogic';
 import { ActionButton, SectionHeader } from './DesignSystem';
+import { LIFE_AREAS } from '../data/seedData';
 
 type Scope = 'all' | 'life' | 'student' | 'agency';
 type Range = 7 | 14 | 30 | 90;
@@ -33,6 +34,7 @@ function domainColor(domain: string) {
 export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enabledModules, onNavigate }) => {
   const [range, setRange] = useState<Range>(14);
   const [scope, setScope] = useState<Scope>('all');
+  const [selectedAreaId, setSelectedAreaId] = useState<string | null>(null);
   const [selectedIso, setSelectedIso] = useState(toLocalIsoDate());
   const todayIso = toLocalIsoDate();
 
@@ -96,6 +98,17 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
     color: domainColor(domain),
   }));
   const workloadTotal = Math.max(1, workload.reduce((sum, row) => sum + row.count, 0));
+  const areaRows = LIFE_AREAS
+    .filter((area) => scope === 'all' || area.domain === scope)
+    .filter((area) => area.domain === 'life' || (area.domain === 'student' && enabledModules.includes('academics')) || (area.domain === 'agency' && enabledModules.includes('agency')))
+    .map((area) => {
+      const openTasks = scopedTasks.filter((task) => task.areaId === area.id && task.status !== 'done');
+      const activeProjects = data.projects.filter((project) => project.areaId === area.id && project.status !== 'completed' && (scope === 'all' || project.domain === scope));
+      return { id: area.id, name: area.name, domain: area.domain, openTasks, activeProjects, load: openTasks.length + activeProjects.length };
+    })
+    .sort((a, b) => b.load - a.load || a.name.localeCompare(b.name));
+  const selectedArea = areaRows.find((area) => area.id === selectedAreaId) ?? null;
+  const maxAreaLoad = Math.max(1, ...areaRows.map((area) => area.load));
   const activeProjects = data.projects.filter((project) => project.status !== 'completed');
   const completedProjects = data.projects.filter((project) => project.status === 'completed');
 
@@ -177,7 +190,7 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
               </g>)}
             </svg>
             <div className="absolute inset-0 flex">
-              {series.map((point) => <button key={point.iso} type="button" onClick={() => setSelectedIso(point.iso)} aria-label={`Inspect ${point.iso}: ${point.tasksDone} task completions and ${point.habitsLogged} habit check-offs`}
+              {series.map((point) => <button key={point.iso} type="button" onClick={() => setSelectedIso(point.iso)} aria-label={`Inspect ${point.iso}: ${point.tasksDone} tasks due and currently marked done, ${point.habitsLogged} habit check-offs`}
                 title={`${point.iso} · ${point.tasksDone} tasks · ${point.habitsLogged} habit check-offs`}
                 className={`h-full flex-1 border-x border-transparent transition-colors hover:bg-[var(--bg-hover)] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)] ${selected.iso === point.iso ? 'bg-[var(--accent-primary-soft)]/40' : ''}`} />)}
             </div>
@@ -223,6 +236,35 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
               <div className="h-1 overflow-hidden bg-[var(--bg-sunken)]"><motion.div initial={false} animate={{ width: `${(row.count / workloadTotal) * 100}%` }} transition={{ duration: 0.35 }} className="h-full" style={{ backgroundColor: row.color }} /></div>
             </div>)}
             {workload.every((row) => row.count === 0) && <p className="text-[11px] text-[var(--text-muted)]">No open workload in the selected domains.</p>}
+          </div>
+          <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4">
+            <SectionHeader title="Active work by life area" subtitle="Open tasks + active projects · select an area to inspect its records" />
+            <div className="space-y-2">
+              {areaRows.map((area) => (
+                <button key={area.id} type="button" onClick={() => setSelectedAreaId(selectedAreaId === area.id ? null : area.id)} aria-pressed={selectedAreaId === area.id}
+                  className={`w-full space-y-1.5 border-b border-[var(--border-subtle)] pb-2 text-left last:border-0 ${selectedAreaId === area.id ? 'bg-[var(--accent-primary-soft)]/35 px-2 py-1.5' : 'hover:bg-[var(--bg-hover)]'}`}>
+                  <span className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="truncate text-[var(--text-secondary)]">{area.name}</span>
+                    <span className="shrink-0 font-mono tabular-nums text-[var(--text-primary)]">{area.load}</span>
+                  </span>
+                  <span className="block h-1 w-full overflow-hidden bg-[var(--bg-sunken)]">
+                    <motion.span initial={false} animate={{ width: `${(area.load / maxAreaLoad) * 100}%` }} transition={{ duration: 0.32 }} className="block h-full" style={{ backgroundColor: domainColor(area.domain) }} />
+                  </span>
+                  <span className="flex justify-between text-[9px] text-[var(--text-muted)]"><span>{area.openTasks.length} open tasks</span><span>{area.activeProjects.length} active projects</span></span>
+                </button>
+              ))}
+            </div>
+            <AnimatePresence mode="wait">
+              {selectedArea && (
+                <motion.div key={selectedArea.id} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3 }} className="border border-[var(--border-default)] bg-[var(--bg-sunken)] p-2.5">
+                  <div className="mb-2 flex items-center justify-between gap-2"><p className="truncate text-[11px] font-semibold text-[var(--text-primary)]">{selectedArea.name}</p><button type="button" onClick={() => setSelectedAreaId(null)} aria-label="Close area detail" className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)]">Close</button></div>
+                  {selectedArea.openTasks.slice(0, 4).map((task) => <p key={task.id} className="truncate py-0.5 text-[10px] text-[var(--text-secondary)]">○ {task.title}</p>)}
+                  {selectedArea.activeProjects.slice(0, 3).map((project) => <p key={project.id} className="truncate py-0.5 text-[10px] text-[var(--text-secondary)]">◇ {project.title}</p>)}
+                  {selectedArea.load === 0 && <p className="text-[10px] text-[var(--text-muted)]">No open tasks or active projects are linked to this area.</p>}
+                  <button type="button" onClick={() => onNavigate('projects')} className="mt-2 inline-flex items-center gap-1 text-[10px] font-medium text-[var(--accent-primary)] hover:underline">Open project workspace <ArrowUpRight className="h-3 w-3" /></button>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
           <div className="border-t border-[var(--border-subtle)] pt-3">
             <div className="flex items-center justify-between gap-2"><span className="text-[11px] text-[var(--text-muted)]">Portfolio completion</span><span className="font-mono text-xs tabular-nums text-[var(--text-primary)]">{data.projects.length === 0 ? '—' : Math.round((completedProjects.length / data.projects.length) * 100) + '%'}</span></div>
