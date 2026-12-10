@@ -197,7 +197,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Launch Agency Portfolio & Outbound System"
-              className="ui-input md:col-span-4 px-2.5 py-1.5 text-xs"
+              className="ui-input md:col-span-3 px-2.5 py-1.5 text-xs"
             />
             <select
               aria-label="Project kind"
@@ -243,7 +243,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                 </option>
               ))}
             </select>
-            <ActionButton type="submit" variant="primary" size="md" className="md:col-span-2">
+            <ActionButton type="submit" variant="primary" size="md" className="md:col-span-1">
               <Plus className="h-3.5 w-3.5" />
               <span>Create</span>
             </ActionButton>
