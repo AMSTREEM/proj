@@ -1066,6 +1066,10 @@ function WorkspaceShell() {
                   <Suspense fallback={<ModuleLoadingFallback />}>
                     <CalendarView
                       tasks={data.tasks}
+                      projects={data.projects}
+                      clients={data.clients}
+                      finance={data.finance}
+                      habits={data.habits}
                       entries={data.vault}
                       onUpdateTask={handleUpdateTask}
                     />
