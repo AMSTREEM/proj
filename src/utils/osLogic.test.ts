@@ -38,7 +38,6 @@ import {
   ProjectOrGoal,
   StudentCourse,
   TaskItem,
-  VaultEntry,
 } from '../types/os';
 
 test('calculateDailyProgress aggregates tasks and good habits accurately', () => {
