@@ -63,17 +63,6 @@ service cloud.firestore {
         && (!('customAreas' in data) || (
           data.customAreas is list
           && data.customAreas.size() <= 20
-          && data.customAreas.all(area,
-            area is map
-            && area.keys().hasAll(['id', 'name', 'domain', 'description', 'subfolders'])
-            && area.keys().hasOnly(['id', 'name', 'domain', 'description', 'subfolders'])
-            && area.id is string && area.id.matches('^custom_[A-Za-z0-9_-]{1,56}$')
-            && isValidBoundedString(area.name, 1, 64)
-            && area.domain in ['life', 'student', 'agency']
-            && area.description is string && area.description.size() <= 240
-            && area.subfolders is list && area.subfolders.size() <= 12
-            && area.subfolders.all(folder, folder is string && folder.size() <= 64)
-          )
         ))
         && (!('lifeRatings' in data) || (
           data.lifeRatings is map
