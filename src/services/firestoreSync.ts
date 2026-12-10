@@ -6,6 +6,7 @@ import {
   getDocs,
   limit,
   query,
+  runTransaction,
   startAfter,
   serverTimestamp,
   setDoc,
@@ -438,18 +439,20 @@ export async function saveAssistantHistoryRemote(uid: string, messages: Assistan
       content: sanitizeMultilineText(message.content, 6000),
     }));
     const reference = doc(db, 'users', uid, 'assistantHistory', 'current');
-    const existing = await getDoc(reference);
-    if (existing.exists()) {
-      if (existing.data().ownerId !== uid) throw new Error('Assistant history owner mismatch');
-      await updateDoc(reference, { messages: cleanMessages, updatedAt: serverTimestamp() });
-    } else {
-      await setDoc(reference, {
-        ownerId: uid,
-        messages: cleanMessages,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
+    await runTransaction(db, async (transaction) => {
+      const existing = await transaction.get(reference);
+      if (existing.exists()) {
+        if (existing.data().ownerId !== uid) throw new Error('Assistant history owner mismatch');
+        transaction.update(reference, { messages: cleanMessages, updatedAt: serverTimestamp() });
+      } else {
+        transaction.set(reference, {
+          ownerId: uid,
+          messages: cleanMessages,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
