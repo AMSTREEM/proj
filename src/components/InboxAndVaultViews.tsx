@@ -61,7 +61,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
   };
 
   return (
-    <Surface padding="none" className="overflow-hidden divide-y divide-[var(--border-subtle)]">
+    <Surface padding="none" className="oryn-module oryn-module--inbox overflow-hidden divide-y divide-[var(--border-subtle)]">
       <div className="p-4 space-y-3.5 bg-[var(--bg-elevated)]/40">
         <SectionHeader
           title="Capture Inbox"
@@ -303,7 +303,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
   const archivedCount = knowledgeEntries.filter((entry) => entry.status === 'archived').length;
 
   return (
-    <Surface padding="none" className="overflow-hidden">
+    <Surface padding="none" className="oryn-module oryn-module--vault overflow-hidden">
       <div className="px-4 pt-4 pb-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
