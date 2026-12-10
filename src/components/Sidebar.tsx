@@ -14,7 +14,6 @@ import {
   Inbox,
   LayoutDashboard,
   ChevronDown,
-  FolderKanban,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
@@ -157,7 +156,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         whileTap={{ scale: 0.99 }}
         onClick={() => handleSelect(item.id)}
         aria-current={isActive ? 'page' : undefined}
-        className={`relative w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded text-[13px] font-medium transition-colors whitespace-nowrap ${
+        className={`oryn-nav-item relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded text-[12px] font-medium transition-colors whitespace-nowrap ${
           visuallyCollapsed ? 'lg:justify-center lg:px-0 justify-between' : 'justify-between'
         } ${
           isActive
@@ -373,18 +372,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className={`oryn-sidebar-nav flex-1 overflow-y-auto py-4 space-y-5 ${visuallyCollapsed ? 'lg:px-1.5 px-2' : 'px-2'}`}
         >
           {sections.map((section) => (
-            <div key={section.title} className="space-y-0.5">
+            <div key={section.title} className="oryn-nav-group space-y-1">
               <p className={`oryn-nav-heading px-2.5 pb-2 ${visuallyCollapsed ? 'lg:hidden' : ''}`}>{section.title}</p>
               {section.items.map(renderNavItem)}
             </div>
           ))}
           <div className="space-y-0.5">
-            <Tooltip content="More" side="right" disabled={!visuallyCollapsed}>
+            <Tooltip content="Library & systems" side="right" disabled={!visuallyCollapsed}>
               <button
                 type="button"
                 onClick={() => setMoreOpen((open) => !open)}
                 aria-expanded={moreOpen}
-                className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors ${visuallyCollapsed ? 'lg:justify-center lg:px-0' : 'justify-between'}`}
+                className={`oryn-nav-more w-full flex items-center gap-2.5 px-2.5 py-2 rounded text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors ${visuallyCollapsed ? 'lg:justify-center lg:px-0' : 'justify-between'}`}
               >
                 <span className="flex items-center gap-2.5">
                   <FolderKanban className="h-3.5 w-3.5 text-[var(--text-muted)]" />
