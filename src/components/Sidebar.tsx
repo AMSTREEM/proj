@@ -9,6 +9,7 @@ import {
   FolderKanban,
   Globe2,
   GraduationCap,
+  HeartPulse,
   Inbox,
   LayoutDashboard,
   PanelLeftClose,
@@ -119,6 +120,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       title: 'Discipline',
       items: [
         { id: 'habits', label: 'Habit Matrix', icon: CheckSquare },
+        { id: 'health', label: 'Health & Fitness', icon: HeartPulse },
         { id: 'reset', label: 'Review Studio', icon: RefreshCw },
       ],
     },
