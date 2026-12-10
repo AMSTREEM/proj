@@ -188,7 +188,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
         <CollapsiblePanel open={showCreateForm}>
           <form
             onSubmit={handleCreate}
-            className="p-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-sunken)] grid grid-cols-1 md:grid-cols-14 gap-2.5"
+            className="p-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-sunken)] grid grid-cols-1 md:grid-cols-[repeat(14,minmax(0,1fr))] gap-2.5"
           >
             <input
               type="text"
@@ -253,10 +253,10 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               value={firstStep}
               onChange={(e) => setFirstStep(e.target.value)}
               placeholder="First actionable step (optional)"
-              className="ui-input md:col-span-14 px-2.5 py-1.5 text-xs"
+              className="ui-input md:col-span-full px-2.5 py-1.5 text-xs"
             />
             {errorMsg && (
-              <p role="alert" className="md:col-span-12 text-xs text-[var(--semantic-danger)]">
+              <p role="alert" className="md:col-span-full text-xs text-[var(--semantic-danger)]">
                 {errorMsg}
               </p>
             )}
