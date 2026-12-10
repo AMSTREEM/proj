@@ -205,9 +205,6 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
         const restored = remoteMessages ?? localMessages;
         setMessages(restored);
         setHistoryUserId(userId);
-        if (remoteMessages === null && localMessages.length > 0) {
-          await saveAssistantHistoryRemote(userId, localMessages);
-        }
         setProvider('');
         setError('');
       } catch {
