@@ -20,6 +20,7 @@ import {
   formatDecimalTime,
   getProjectActionStepIds,
   getSolarWindowInfo,
+  getWeekDaysIso,
   isModuleEnabled,
   normalizeEnabledModules,
   rescheduleTaskInList,
@@ -34,6 +35,7 @@ import {
   normalizeThemeVariant,
   resolveThemePolarity,
 } from './themeTokens';
+import { DEFAULT_PREFERENCES, normalizePreferences } from './preferences';
 import {
   AgencyClient,
   FinanceEntry,
@@ -717,6 +719,59 @@ test('normalizeEnabledModules, isModuleEnabled, and buildConstellationGraph resp
   assert.equal(filtered.nodes.some((n) => n.id === 'p1'), true);
   assert.equal(projects.length, 3);
   assert.equal(tasks.length, 2);
+});
+
+test('normalizePreferences clamps durations, migrates legacy flags, and resolves system polarity themes', () => {
+  const defaults = normalizePreferences(null);
+  assert.deepEqual(defaults, DEFAULT_PREFERENCES);
+
+  const migrated = normalizePreferences({
+    compactDensity: true,
+    largerText: true,
+    focusMinutes: 120,
+    shortBreakMinutes: 1,
+    longBreakMinutes: 99,
+    weekStartsOn: 'sun',
+    timeFormat: '12h',
+    preferredDarkTheme: 'nocturne',
+    preferredLightTheme: 'rose',
+    fontPreset: 'editorial',
+    cornerStyle: 'sharp',
+    highContrast: true,
+    showShortcutHints: false,
+    aiResponseStyle: 'tactical',
+    dictationLang: 'en-GB',
+  });
+  assert.equal(migrated.density, 'compact');
+  assert.equal(migrated.textSize, 'large');
+  assert.equal(migrated.focusMinutes, 90);
+  assert.equal(migrated.shortBreakMinutes, 3);
+  assert.equal(migrated.longBreakMinutes, 45);
+  assert.equal(migrated.weekStartsOn, 'sun');
+  assert.equal(migrated.timeFormat, '12h');
+  assert.equal(migrated.preferredDarkTheme, 'nocturne');
+  assert.equal(migrated.preferredLightTheme, 'rose');
+  assert.equal(migrated.fontPreset, 'editorial');
+  assert.equal(migrated.cornerStyle, 'sharp');
+  assert.equal(migrated.highContrast, true);
+  assert.equal(migrated.showShortcutHints, false);
+  assert.equal(migrated.aiResponseStyle, 'tactical');
+  assert.equal(migrated.dictationLang, 'en-GB');
+
+  assert.equal(resolveThemePolarity('universal'), 'dark');
+  assert.equal(resolveThemePolarity('rose-light'), 'light');
+  assert.equal(resolveThemePolarity('steel-dark'), 'dark');
+
+  assert.equal(formatDecimalTime(14.5, '12h'), '2:30 PM');
+  assert.equal(formatDecimalTime(14.5, '24h'), '14:30');
+  assert.equal(getSolarWindowInfo(14.5, '12h').timeLabel, '2:30 PM');
+
+  const sunWeek = getWeekDaysIso('2026-12-10', 'sun');
+  assert.equal(sunWeek[0].label, 'Sun');
+  assert.equal(sunWeek[6].label, 'Sat');
+  const monWeek = getWeekDaysIso('2026-12-10', 'mon');
+  assert.equal(monWeek[0].label, 'Mon');
+  assert.equal(monWeek[6].label, 'Sun');
 });
 
 

@@ -281,7 +281,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }`}
           >
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-[var(--border-default)] bg-[var(--bg-surface)] font-mono text-xs font-bold text-[var(--accent-primary)]">
-              K
+              O
             </span>
             <div className={`min-w-0 ${visuallyCollapsed ? 'lg:hidden' : ''}`}>
               <span className="block font-display text-[13px] font-semibold tracking-tight text-[var(--text-primary)] whitespace-nowrap">

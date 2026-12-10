@@ -27,6 +27,7 @@ export type QuickCaptureTab = 'task' | 'inbox' | 'finance' | 'habit' | 'client';
 interface QuickCaptureModalProps {
   open: boolean;
   initialTab: QuickCaptureTab;
+  defaultPriority?: TaskPriority;
   currencyCode: CurrencyCode;
   enabledModules: OptionalModuleId[];
   onClose: () => void;
@@ -40,6 +41,7 @@ interface QuickCaptureModalProps {
 export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
   open,
   initialTab,
+  defaultPriority = 'normal',
   currencyCode,
   enabledModules,
   onClose,
@@ -68,7 +70,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
 
   const [title, setTitle] = useState('');
   const [domain, setDomain] = useState<DomainType>('life');
-  const [priority, setPriority] = useState<TaskPriority>('normal');
+  const [priority, setPriority] = useState<TaskPriority>(defaultPriority);
   const [dueDate, setDueDate] = useState(today);
   const [areaId, setAreaId] = useState('personal_dev');
   const [isExam, setIsExam] = useState(false);
@@ -102,6 +104,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
         : null;
       const tabAllowed = availableTabs.some((t) => t.id === initialTab);
       setTab(tabAllowed ? initialTab : 'task');
+      setPriority(defaultPriority);
       setDomain((prev) => {
         if (prev === 'student' && !academicsEnabled) return 'life';
         if (prev === 'agency' && !agencyEnabled) return 'life';
@@ -111,7 +114,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
       const timer = window.setTimeout(() => titleInputRef.current?.focus(), 20);
       return () => window.clearTimeout(timer);
     }
-  }, [open, initialTab, academicsEnabled, agencyEnabled, financeEnabled]);
+  }, [open, initialTab, defaultPriority, academicsEnabled, agencyEnabled, financeEnabled]);
 
   useEffect(() => {
     if (!open) return;

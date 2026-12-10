@@ -9,6 +9,7 @@ import {
   toLocalIsoDate,
 } from '../utils/osLogic';
 import { DRAW_TRANSITION } from '../utils/motionConfig';
+import { DEFAULT_PREFERENCES, WorkspacePreferences } from '../utils/preferences';
 import { FocusPomodoroWidget } from './FocusPomodoroWidget';
 import { CollapsiblePanel, TactileCheckbox } from './MotionPrimitives';
 import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem';
@@ -18,6 +19,7 @@ interface StudentOsViewProps {
   tasks: TaskItem[];
   gpaScale: GpaScale;
   studyStreak: number;
+  preferences?: WorkspacePreferences;
   onChangeGpaScale: (scale: GpaScale) => void;
   onAddCourse: (course: StudentCourse) => void;
   onUpdateCourseGrade: (courseId: string, gradePoints: number, letterGrade: string) => void;
@@ -68,6 +70,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
   tasks,
   gpaScale,
   studyStreak,
+  preferences = DEFAULT_PREFERENCES,
   onChangeGpaScale,
   onAddCourse,
   onUpdateCourseGrade,
@@ -394,7 +397,17 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
         </div>
 
         <div className="lg:col-span-4 p-4">
-          <FocusPomodoroWidget instanceId="student" />
+          <FocusPomodoroWidget
+            instanceId="student"
+            focusMinutes={preferences.focusMinutes}
+            shortBreakMinutes={preferences.shortBreakMinutes}
+            longBreakMinutes={preferences.longBreakMinutes}
+            autoAdvanceBreaks={preferences.autoAdvanceBreaks}
+            defaultAmbient={preferences.defaultAmbient}
+            focusChimeEnabled={preferences.focusChimeEnabled}
+            browserAlertsEnabled={preferences.browserAlertsEnabled}
+            timeFormat={preferences.timeFormat}
+          />
         </div>
 
         <div className="lg:col-span-4 p-4 space-y-3">

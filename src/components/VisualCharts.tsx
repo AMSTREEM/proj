@@ -550,9 +550,10 @@ export const LifeConstellationMap: React.FC<{
 // ============================================================================
 export const SemicircleSolarArc: React.FC<{
   hourValue: number;
+  timeFormat?: '12h' | '24h';
   onChangeHour: (nextHour: number) => void;
   onResetToNow: () => void;
-}> = ({ hourValue, onChangeHour, onResetToNow }) => {
+}> = ({ hourValue, timeFormat = '24h', onChangeHour, onResetToNow }) => {
   const svgRef = useRef<SVGSVGElement>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -567,7 +568,7 @@ export const SemicircleSolarArc: React.FC<{
   const sunX = cx + radius * Math.cos(rad);
   const sunY = cy - radius * Math.sin(rad);
 
-  const info = getSolarWindowInfo(hourValue);
+  const info = getSolarWindowInfo(hourValue, timeFormat);
 
   const updateFromPointer = (clientX: number, clientY: number) => {
     const svg = svgRef.current;
@@ -837,7 +838,7 @@ export const FinanceAreaChart: React.FC<{
               formatter={(value) => formatCurrency(Number(value), currencyCode)}
               contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', borderRadius: 2, fontSize: 11 }}
             />
-            <Bar dataKey="amount" barSize={20} radius={[0, 2, 2, 0]} isAnimationActive>
+            <Bar dataKey="amount" barSize={20} radius={[0, 2, 2, 0]} isAnimationActive={false}>
               {bars.map((bar) => <Cell key={bar.label} fill={bar.fill} />)}
             </Bar>
           </ComposedChart>
@@ -943,9 +944,9 @@ export const ExecutionMomentumChart: React.FC<{
                 );
               }}
             />
-            <Bar dataKey="tasksDone" name="Tasks completed" isAnimationActive barSize={5} radius={[1, 1, 0, 0]} fill="var(--domain-student)" fillOpacity={0.6} />
-            <Line type="linear" dataKey="habitLogs" name="Habit check-offs" isAnimationActive stroke="var(--accent-primary)" strokeWidth={1.8} dot={{ r: 2, fill: 'var(--bg-surface)', stroke: 'var(--accent-primary)', strokeWidth: 1.25 }} activeDot={{ r: 4, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }} />
-            <Line type="linear" dataKey="slipLogs" name="Slip records" isAnimationActive stroke="var(--semantic-danger)" strokeDasharray="4 3" strokeWidth={1.3} dot={false} />
+            <Bar dataKey="tasksDone" name="Tasks completed" isAnimationActive={false} barSize={5} radius={[1, 1, 0, 0]} fill="var(--domain-student)" fillOpacity={0.6} />
+            <Line type="linear" dataKey="habitLogs" name="Habit check-offs" isAnimationActive={false} stroke="var(--accent-primary)" strokeWidth={1.8} dot={{ r: 2, fill: 'var(--bg-surface)', stroke: 'var(--accent-primary)', strokeWidth: 1.25 }} activeDot={{ r: 4, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }} />
+            <Line type="linear" dataKey="slipLogs" name="Slip records" isAnimationActive={false} stroke="var(--semantic-danger)" strokeDasharray="4 3" strokeWidth={1.3} dot={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
@@ -1144,8 +1145,9 @@ export const AgencyPipelineChart: React.FC<{
 export const MiniMonthCalendar: React.FC<{
   tasks: TaskItem[];
   selectedDate: string;
+  weekStartsOn?: 'mon' | 'sun';
   onSelectDate: (iso: string) => void;
-}> = ({ tasks, selectedDate, onSelectDate }) => {
+}> = ({ tasks, selectedDate, weekStartsOn = 'mon', onSelectDate }) => {
   const todayIso = toLocalIsoDate();
   const [cursor, setCursor] = useState(() => {
     const now = new Date();
@@ -1154,7 +1156,8 @@ export const MiniMonthCalendar: React.FC<{
 
   const days = useMemo(() => getMonthDaysIso(cursor.year, cursor.month), [cursor.year, cursor.month]);
   const firstWeekday = new Date(cursor.year, cursor.month, 1).getDay();
-  const leadingBlanks = firstWeekday === 0 ? 6 : firstWeekday - 1;
+  const leadingBlanks =
+    weekStartsOn === 'sun' ? firstWeekday : firstWeekday === 0 ? 6 : firstWeekday - 1;
 
   const taskDomainsByDate = useMemo(() => {
     const map = new Map<string, { count: number; domains: Set<ConstellationDomain> }>();
@@ -1232,7 +1235,10 @@ export const MiniMonthCalendar: React.FC<{
       </div>
 
       <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[var(--text-muted)]">
-        {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d, i) => (
+        {(weekStartsOn === 'sun'
+          ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+          : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
+        ).map((d, i) => (
           <span key={i}>{d}</span>
         ))}
       </div>

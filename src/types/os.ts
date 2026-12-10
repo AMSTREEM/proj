@@ -167,6 +167,7 @@ export type OptionalModuleId = 'academics' | 'agency' | 'finance';
 export interface WorkspaceData {
   displayName: string;
   theme: ThemeMode;
+  themeVariant?: 'blackout' | 'knightfall' | 'porcelain' | 'graphite' | 'nocturne' | 'rose';
   currencyCode?: CurrencyCode;
   gpaScale: GpaScale;
   studyStreak: number;

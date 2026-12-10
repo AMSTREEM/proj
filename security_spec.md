@@ -1,12 +1,12 @@
-# Security Specification — Kairos
+# Security Specification — ORYN
 
 ## Data Invariants
 1. All workspace documents belong strictly to `/users/{userId}` and its subcollections (`tasks`, `habits`, `projects`, `courses`, `clients`, `finance`, `vault`).
 2. Every document requires `ownerId == request.auth.uid` and `request.auth.token.email_verified == true` for writes.
 3. No user can read, list, create, update, or delete another user's profile or workspace records (PII isolation).
 4. `ownerId` and `createdAt` are immutable after creation; `createdAt` and `updatedAt` must match `request.time`.
-5. All document IDs must match `^[a-zA-Z0-9_\-]+$` (`<= 128` chars), and all strings and arrays have strict upper bounds (`currencyCode <= 8`, `enabledModules <= 6`, `completedDates <= 62`, `actionSteps <= 15`, `weeklyResetDoneIds <= 20`).
-6. Terminal lock on `ProjectOrGoal` once `status == 'completed'` unless explicitly reopened? Actually, users in a personal OS may uncheck or reopen a completed goal/project or delete it—Wait: per Pillar 6 of Eight Pillars, if an entity has terminal status locking or action-based updates, let's keep `tasks` and `projects` update actions explicitly allowlisted via `affectedKeys().hasOnly(...)`!
+5. All document IDs must match `^[a-zA-Z0-9_\-]+$` (`<= 128` chars), and all strings and arrays have strict upper bounds (`currencyCode <= 8`, `enabledModules <= 6`, `completedDates <= 62`, `missedDates <= 62`, `scheduleDays <= 7`, `actionSteps <= 15`, `contactTags <= 15`, `weeklyResetDoneIds <= 20`).
+6. All updates enforce explicit field allowlists via `affectedKeys().hasOnly(...)` on every entity path.
 
 ## Dirty Dozen Adversarial Payloads (Must Return PERMISSION_DENIED)
 1. **Unauthenticated read**: `GET /users/uid1/tasks/task1` with `auth == null` -> DENIED.

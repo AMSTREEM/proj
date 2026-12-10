@@ -319,13 +319,13 @@ export const VaultView: React.FC<VaultViewProps> = ({
           </div>
         </div>
         <div className="grid grid-cols-3 gap-2">
-          <button type="button" onClick={() => setScope('active')} className={'rounded-lg border px-3 py-2 text-left transition-colors ' + (scope === 'active' ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/8' : 'border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]')}>
+          <button type="button" onClick={() => setScope('active')} className={'rounded border px-3 py-2 text-left transition-colors ' + (scope === 'active' ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/8' : 'border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]')}>
             <span className="block text-lg font-semibold tabular-nums text-[var(--text-primary)]">{activeCount}</span><span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Active</span>
           </button>
-          <button type="button" onClick={() => setScope('favorites')} className={'rounded-lg border px-3 py-2 text-left transition-colors ' + (scope === 'favorites' ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/8' : 'border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]')}>
+          <button type="button" onClick={() => setScope('favorites')} className={'rounded border px-3 py-2 text-left transition-colors ' + (scope === 'favorites' ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/8' : 'border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]')}>
             <span className="block text-lg font-semibold tabular-nums text-[var(--text-primary)]">{favoriteCount}</span><span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Favorites</span>
           </button>
-          <button type="button" onClick={() => setScope('archived')} className={'rounded-lg border px-3 py-2 text-left transition-colors ' + (scope === 'archived' ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/8' : 'border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]')}>
+          <button type="button" onClick={() => setScope('archived')} className={'rounded border px-3 py-2 text-left transition-colors ' + (scope === 'archived' ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/8' : 'border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]')}>
             <span className="block text-lg font-semibold tabular-nums text-[var(--text-primary)]">{archivedCount}</span><span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Archived</span>
           </button>
         </div>

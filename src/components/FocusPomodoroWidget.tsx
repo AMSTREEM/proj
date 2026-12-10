@@ -1,18 +1,17 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { motion } from 'motion/react';
 import { EASE_SETTLE, SPRING_SNAPPY } from '../utils/motionConfig';
+import {
+  AmbientSoundPreset,
+  playFocusChime,
+  sendBrowserNotification,
+  TimeFormatMode,
+} from '../utils/preferences';
 import { SegmentedControl } from './MotionPrimitives';
 import { SemicircleSolarArc } from './VisualCharts';
 
 type TimerMode = 'focus' | 'short' | 'long';
-type AmbientPreset = 'off' | 'brown' | 'rain' | 'warm';
-
-const MODE_SECONDS: Record<TimerMode, number> = {
-  focus: 25 * 60,
-  short: 5 * 60,
-  long: 15 * 60,
-};
 
 interface FocusPomodoroWidgetProps {
   solarHour?: number;
@@ -20,6 +19,14 @@ interface FocusPomodoroWidgetProps {
   onResetSolarHour?: () => void;
   showSolarArc?: boolean;
   instanceId?: string;
+  focusMinutes?: number;
+  shortBreakMinutes?: number;
+  longBreakMinutes?: number;
+  autoAdvanceBreaks?: boolean;
+  defaultAmbient?: AmbientSoundPreset;
+  focusChimeEnabled?: boolean;
+  browserAlertsEnabled?: boolean;
+  timeFormat?: TimeFormatMode;
 }
 
 export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
@@ -28,19 +35,50 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
   onResetSolarHour,
   showSolarArc = false,
   instanceId = 'overview',
+  focusMinutes = 25,
+  shortBreakMinutes = 5,
+  longBreakMinutes = 15,
+  autoAdvanceBreaks = false,
+  defaultAmbient = 'off',
+  focusChimeEnabled = true,
+  browserAlertsEnabled = false,
+  timeFormat = '24h',
 }) => {
+  const modeSeconds = useMemo<Record<TimerMode, number>>(
+    () => ({
+      focus: Math.max(10, focusMinutes) * 60,
+      short: Math.max(3, shortBreakMinutes) * 60,
+      long: Math.max(10, longBreakMinutes) * 60,
+    }),
+    [focusMinutes, shortBreakMinutes, longBreakMinutes],
+  );
+
   const [mode, setMode] = useState<TimerMode>('focus');
-  const [secondsLeft, setSecondsLeft] = useState<number>(MODE_SECONDS.focus);
+  const [secondsLeft, setSecondsLeft] = useState<number>(modeSeconds.focus);
   const [running, setRunning] = useState(false);
-  const [ambient, setAmbient] = useState<AmbientPreset>('off');
+  const [ambient, setAmbient] = useState<AmbientSoundPreset>(defaultAmbient);
   const [focusIntent, setFocusIntent] = useState('');
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const gainRef = useRef<GainNode | null>(null);
   const sourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const completionHandledRef = useRef(false);
+
+  // Sync duration updates from Settings when idle
+  useEffect(() => {
+    if (!running) {
+      setSecondsLeft(modeSeconds[mode]);
+    }
+  }, [modeSeconds, mode, running]);
+
+  // Sync default ambient preference when changed in Settings
+  useEffect(() => {
+    setAmbient(defaultAmbient);
+  }, [defaultAmbient]);
 
   useEffect(() => {
     if (!running) return;
+    completionHandledRef.current = false;
     const id = window.setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
@@ -52,6 +90,38 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
     }, 1000);
     return () => window.clearInterval(id);
   }, [running]);
+
+  useEffect(() => {
+    if (secondsLeft !== 0 || running || completionHandledRef.current) return;
+    completionHandledRef.current = true;
+    if (focusChimeEnabled) {
+      playFocusChime();
+    }
+    if (browserAlertsEnabled) {
+      sendBrowserNotification(
+        mode === 'focus' ? 'ORYN Focus Sprint Complete' : 'ORYN Break Complete',
+        focusIntent.trim()
+          ? `Completed: ${focusIntent.trim()}`
+          : mode === 'focus'
+            ? 'Time for a short recovery break.'
+            : 'Ready for the next focus sprint.',
+      );
+    }
+    if (autoAdvanceBreaks && mode === 'focus') {
+      setMode('short');
+      setSecondsLeft(modeSeconds.short);
+      setRunning(true);
+    }
+  }, [
+    secondsLeft,
+    running,
+    focusChimeEnabled,
+    browserAlertsEnabled,
+    autoAdvanceBreaks,
+    mode,
+    focusIntent,
+    modeSeconds.short,
+  ]);
 
   const stopAudio = () => {
     try {
@@ -127,10 +197,10 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
   const handleModeChange = (nextMode: TimerMode) => {
     setRunning(false);
     setMode(nextMode);
-    setSecondsLeft(MODE_SECONDS[nextMode]);
+    setSecondsLeft(modeSeconds[nextMode]);
   };
 
-  const totalSeconds = MODE_SECONDS[mode];
+  const totalSeconds = modeSeconds[mode];
   const progressRatio = Math.max(0, Math.min(1, (totalSeconds - secondsLeft) / totalSeconds));
   const ringRadius = 24;
   const ringCircumference = 2 * Math.PI * ringRadius;
@@ -151,9 +221,9 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
           value={mode}
           onChange={handleModeChange}
           options={[
-            { id: 'focus', label: '25m' },
-            { id: 'short', label: '5m' },
-            { id: 'long', label: '15m' },
+            { id: 'focus', label: `${focusMinutes}m` },
+            { id: 'short', label: `${shortBreakMinutes}m` },
+            { id: 'long', label: `${longBreakMinutes}m` },
           ]}
         />
       </div>
@@ -205,7 +275,12 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
             type="button"
             whileTap={{ scale: 0.96 }}
             transition={SPRING_SNAPPY}
-            onClick={() => setRunning((r) => !r)}
+            onClick={() => {
+              if (!running && secondsLeft === 0) {
+                setSecondsLeft(modeSeconds[mode]);
+              }
+              setRunning((r) => !r);
+            }}
             aria-label={running ? 'Pause focus timer' : 'Start focus timer'}
             className={`flex h-8 px-2.5 items-center gap-1.5 rounded text-xs font-medium border transition-colors ${
               running
@@ -222,7 +297,7 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
             transition={SPRING_SNAPPY}
             onClick={() => {
               setRunning(false);
-              setSecondsLeft(MODE_SECONDS[mode]);
+              setSecondsLeft(modeSeconds[mode]);
             }}
             aria-label="Reset focus timer"
             className="flex h-8 w-8 items-center justify-center rounded border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
@@ -247,6 +322,7 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
         onResetSolarHour && (
           <SemicircleSolarArc
             hourValue={solarHour}
+            timeFormat={timeFormat}
             onChangeHour={onChangeSolarHour}
             onResetToNow={onResetSolarHour}
           />

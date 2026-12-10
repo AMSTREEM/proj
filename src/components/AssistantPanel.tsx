@@ -5,6 +5,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, Respons
 import { auth } from '../firebase';
 import { TaskItem, WorkspaceData } from '../types/os';
 import { makeSafeId } from '../utils/osLogic';
+import { readPreferences } from '../utils/preferences';
 
 type AssistantMessage = { role: 'user' | 'assistant'; content: string };
 type SpeechResult = { transcript: string };
@@ -113,7 +114,7 @@ const AssistantChart: React.FC<{ spec: AssistantChartSpec }> = ({ spec }) => (
             <XAxis dataKey={spec.xKey} tick={{ fill: 'var(--text-muted)', fontSize: 9 }} axisLine={false} tickLine={false} />
             <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 9 }} axisLine={false} tickLine={false} />
             <ChartTooltip contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', borderRadius: 2, fontSize: 11 }} />
-            {spec.series.map((item) => <Bar key={item.key} dataKey={item.key} name={item.label} fill={CHART_TONES[item.tone ?? 'accent']} radius={[2, 2, 0, 0]} isAnimationActive />)}
+            {spec.series.map((item) => <Bar key={item.key} dataKey={item.key} name={item.label} fill={CHART_TONES[item.tone ?? 'accent']} radius={[2, 2, 0, 0]} isAnimationActive={false} />)}
           </BarChart>
         ) : spec.type === 'area' ? (
           <AreaChart data={spec.data} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
@@ -121,7 +122,7 @@ const AssistantChart: React.FC<{ spec: AssistantChartSpec }> = ({ spec }) => (
             <XAxis dataKey={spec.xKey} tick={{ fill: 'var(--text-muted)', fontSize: 9 }} axisLine={false} tickLine={false} />
             <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 9 }} axisLine={false} tickLine={false} />
             <ChartTooltip contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', borderRadius: 2, fontSize: 11 }} />
-            {spec.series.map((item) => <Area key={item.key} type="monotone" dataKey={item.key} name={item.label} stroke={CHART_TONES[item.tone ?? 'accent']} fill={CHART_TONES[item.tone ?? 'accent']} fillOpacity={0.12} strokeWidth={2} isAnimationActive />)}
+            {spec.series.map((item) => <Area key={item.key} type="monotone" dataKey={item.key} name={item.label} stroke={CHART_TONES[item.tone ?? 'accent']} fill={CHART_TONES[item.tone ?? 'accent']} fillOpacity={0.12} strokeWidth={2} isAnimationActive={false} />)}
           </AreaChart>
         ) : (
           <LineChart data={spec.data} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
@@ -129,7 +130,7 @@ const AssistantChart: React.FC<{ spec: AssistantChartSpec }> = ({ spec }) => (
             <XAxis dataKey={spec.xKey} tick={{ fill: 'var(--text-muted)', fontSize: 9 }} axisLine={false} tickLine={false} />
             <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 9 }} axisLine={false} tickLine={false} />
             <ChartTooltip contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', borderRadius: 2, fontSize: 11 }} />
-            {spec.series.map((item) => <Line key={item.key} type="monotone" dataKey={item.key} name={item.label} stroke={CHART_TONES[item.tone ?? 'accent']} strokeWidth={2} dot={{ r: 2 }} activeDot={{ r: 4 }} isAnimationActive />)}
+            {spec.series.map((item) => <Line key={item.key} type="monotone" dataKey={item.key} name={item.label} stroke={CHART_TONES[item.tone ?? 'accent']} strokeWidth={2} dot={{ r: 2 }} activeDot={{ r: 4 }} isAnimationActive={false} />)}
           </LineChart>
         )}
       </ResponsiveContainer>
@@ -155,12 +156,7 @@ function renderAssistantContent(content: string) {
   );
 }
 
-const readContextPreference = (userId: string | null) => {
-  try {
-    const raw = localStorage.getItem(`oryn_preferences_v1:${userId || 'local'}`);
-    return raw ? JSON.parse(raw).shareWorkspaceContext === true : false;
-  } catch { return false; }
-};
+const readContextPreference = (userId: string | null) => readPreferences(userId).shareWorkspaceContext;
 
 export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   open, onClose, workspaceData, isSignedIn, userId, onSignIn, onAddTask, onToggleTask,
@@ -181,6 +177,18 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       setListening(false);
     }
   }, [open]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.isComposing) {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   React.useEffect(() => {
     if (!userId) {
@@ -282,14 +290,20 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
     setLoading(true);
     try {
       const token = await currentUser.getIdToken();
-      const includeWorkspaceContext = readContextPreference(userId);
+      const prefs = readPreferences(userId);
+      const includeWorkspaceContext = prefs.shareWorkspaceContext;
       const response = await fetch('/api/assistant', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          'Idempotency-Key': makeSafeId('req'),
+        },
         body: JSON.stringify({
           message: content,
           history: previous.slice(-8),
           includeWorkspaceContext,
+          responseStyle: prefs.aiResponseStyle,
           ...(includeWorkspaceContext ? { workspaceContext: workspaceData } : {}),
         }),
       });
@@ -318,7 +332,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       return;
     }
     const recognition = new Recognition();
-    recognition.lang = 'en-US';
+    recognition.lang = readPreferences(userId).dictationLang;
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
     recognition.onresult = (event) => {
@@ -343,7 +357,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
           <button type="button" aria-label="Close assistant" onClick={onClose} className="absolute inset-0 bg-[var(--bg-backdrop)] backdrop-blur-sm" />
           <motion.aside role="dialog" aria-modal="true" aria-label="ORYN assistant"
             initial={{ x: 36, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 36, opacity: 0 }}
-            transition={{ duration: 0.2 }} className="relative flex h-full w-full max-w-[520px] flex-col border-l border-[var(--border-default)] bg-[var(--bg-canvas)] shadow-2xl">
+            transition={{ duration: 0.2 }} style={{ boxShadow: 'var(--shadow-popover)' }} className="relative flex h-full w-full max-w-[520px] flex-col border-l border-[var(--border-default)] bg-[var(--bg-canvas)]">
             <header className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="flex h-9 w-9 items-center justify-center border border-[var(--accent-primary)]/40 bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"><Bot className="h-4 w-4" /></span>
@@ -367,7 +381,15 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                 <div className="mx-auto mt-12 max-w-sm text-center space-y-3">
                   <span className="mx-auto flex h-12 w-12 items-center justify-center border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--accent-primary)]"><Bot className="h-5 w-5" /></span>
                   <h3 className="text-base font-semibold">Think clearly. Act deliberately.</h3>
-                  <p className="text-xs leading-5 text-[var(--text-muted)]">Ask ORYN to audit your records, find patterns, compare domains and decide what deserves attention. When shared records support it, answers can include interactive charts. Use one of these starting points:</p><div className="grid gap-1.5 text-left">{ANALYTICAL_PROMPTS.map((prompt) => <button key={prompt} type="button" onClick={() => setDraft(prompt)} className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-left text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]">{prompt}</button>)}</div><p className="mt-2 text-[10px] text-[var(--text-muted)]">Task commands: “add task: …”, “study session: …”, or “mark done: …”.</p><div className="grid gap-1.5 text-left">{ANALYTICAL_PROMPTS.map((prompt) => <button key={prompt} type="button" onClick={() => setDraft(prompt)} className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-left text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]">{prompt}</button>)}</div><p className="mt-2 text-[10px] text-[var(--text-muted)]">Task commands: “add task: …”, “study session: …”, or “mark done: …”.</p>
+                  <p className="text-xs leading-5 text-[var(--text-muted)]">Ask ORYN to audit your records, find patterns, compare domains and decide what deserves attention. When shared records support it, answers can include interactive charts. Use one of these starting points:</p>
+                  <div className="grid gap-1.5 text-left">
+                    {ANALYTICAL_PROMPTS.map((prompt) => (
+                      <button key={prompt} type="button" onClick={() => setDraft(prompt)} className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-left text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]">
+                        {prompt}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[10px] text-[var(--text-muted)]">Task commands: “add task: …”, “study session: …”, or “mark done: …”.</p>
                 </div>
               )}
               {visibleMessages.map((message, index) => (

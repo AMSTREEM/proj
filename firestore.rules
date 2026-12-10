@@ -51,12 +51,13 @@ service cloud.firestore {
     // Entity validation blueprints
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['ownerId', 'displayName', 'theme', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'email', 'displayName', 'theme', 'currencyCode', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'enabledModules', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'displayName', 'theme', 'themeVariant', 'currencyCode', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'enabledModules', 'createdAt', 'updatedAt'])
         && data.ownerId == userId
         && isValidOptionalString(data, 'email', 200)
         && isValidOptionalString(data, 'currencyCode', 8)
         && isValidBoundedString(data.displayName, 1, 120)
         && data.theme in ['dark', 'light']
+        && (!('themeVariant' in data) || data.themeVariant in ['blackout', 'knightfall', 'porcelain', 'graphite', 'nocturne', 'rose'])
         && data.gpaScale in ['4.0', '5.0_ph']
         && data.studyStreak is number && data.studyStreak >= 0 && data.studyStreak <= 5000
         && isValidStringList(data.weeklyResetDoneIds, 20)
@@ -85,28 +86,35 @@ service cloud.firestore {
 
     function isValidHabit(data, userId) {
       return data.keys().hasAll(['ownerId', 'title', 'category', 'polarity', 'targetDaysPerMonth', 'completedDates', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'title', 'category', 'polarity', 'targetDaysPerMonth', 'completedDates', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'category', 'polarity', 'targetDaysPerMonth', 'completedDates', 'scheduleDays', 'trackingStartDate', 'missedDates', 'createdAt', 'updatedAt'])
         && data.ownerId == userId
         && isValidBoundedString(data.title, 1, 140)
         && isValidBoundedString(data.category, 1, 48)
         && data.polarity in ['good', 'bad']
         && data.targetDaysPerMonth is number && data.targetDaysPerMonth >= 1 && data.targetDaysPerMonth <= 31
         && isValidStringList(data.completedDates, 62)
+        && (!('scheduleDays' in data) || (data.scheduleDays is list && data.scheduleDays.size() <= 7))
+        && isValidOptionalString(data, 'trackingStartDate', 32)
+        && (!('missedDates' in data) || isValidStringList(data.missedDates, 62))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     function isValidProject(data, userId) {
       return data.keys().hasAll(['ownerId', 'kind', 'title', 'domain', 'areaId', 'quarter', 'status', 'actionSteps', 'dueDate', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'kind', 'title', 'domain', 'areaId', 'quarter', 'status', 'actionSteps', 'dueDate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'kind', 'title', 'purpose', 'successCriteria', 'domain', 'areaId', 'quarter', 'status', 'actionSteps', 'actionStepIds', 'completedActionStepIds', 'dueDate', 'createdAt', 'updatedAt'])
         && data.ownerId == userId
         && data.kind in ['project', 'goal', 'milestone']
         && isValidBoundedString(data.title, 1, 180)
+        && isValidOptionalString(data, 'purpose', 500)
+        && isValidOptionalString(data, 'successCriteria', 500)
         && data.domain in ['life', 'student', 'agency']
         && isValidBoundedString(data.areaId, 1, 64)
         && data.quarter in ['Q1', 'Q2', 'Q3', 'Q4', '2027']
         && data.status in ['not_started', 'in_progress', 'on_hold', 'completed']
         && isValidStringList(data.actionSteps, 15)
+        && (!('actionStepIds' in data) || isValidStringList(data.actionStepIds, 15))
+        && (!('completedActionStepIds' in data) || isValidStringList(data.completedActionStepIds, 15))
         && isValidBoundedString(data.dueDate, 0, 32)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -165,9 +173,9 @@ service cloud.firestore {
 
     function isValidVault(data, userId) {
       return data.keys().hasAll(['ownerId', 'kind', 'title', 'body', 'topic', 'areaId', 'favorite', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'kind', 'title', 'body', 'topic', 'url', 'areaId', 'favorite', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'kind', 'title', 'body', 'topic', 'url', 'areaId', 'favorite', 'status', 'contactEmail', 'contactPhone', 'contactOrganization', 'contactRole', 'contactLastContacted', 'contactFollowUpDate', 'contactTags', 'createdAt', 'updatedAt'])
         && data.ownerId == userId
-        && data.kind in ['inbox', 'note', 'resource', 'idea', 'book', 'journal', 'health']
+        && data.kind in ['inbox', 'note', 'resource', 'idea', 'book', 'journal', 'health', 'contact']
         && isValidBoundedString(data.title, 1, 180)
         && isValidBoundedString(data.body, 0, 4000)
         && isValidBoundedString(data.topic, 0, 64)
@@ -175,6 +183,13 @@ service cloud.firestore {
         && isValidBoundedString(data.areaId, 1, 64)
         && data.favorite is bool
         && data.status in ['to_review', 'active', 'archived']
+        && isValidOptionalString(data, 'contactEmail', 200)
+        && isValidOptionalString(data, 'contactPhone', 64)
+        && isValidOptionalString(data, 'contactOrganization', 140)
+        && isValidOptionalString(data, 'contactRole', 120)
+        && isValidOptionalString(data, 'contactLastContacted', 32)
+        && isValidOptionalString(data, 'contactFollowUpDate', 32)
+        && (!('contactTags' in data) || isValidStringList(data.contactTags, 15))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -194,7 +209,7 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'theme', 'currencyCode', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'enabledModules', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'theme', 'themeVariant', 'currencyCode', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'enabledModules', 'updatedAt']);
       allow delete: if isValidId(userId) && isVerifiedOwner(userId);
 
       // Subcollection: Tasks
@@ -238,7 +253,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && (
             incoming().diff(existing()).affectedKeys().hasOnly(['completedDates', 'updatedAt'])
-            || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'polarity', 'targetDaysPerMonth', 'completedDates', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'polarity', 'targetDaysPerMonth', 'completedDates', 'scheduleDays', 'trackingStartDate', 'missedDates', 'updatedAt'])
           );
         allow delete: if isValidId(userId) && isValidId(habitId) && isVerifiedOwner(userId);
       }
@@ -261,7 +276,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && (
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
-            || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'kind', 'domain', 'areaId', 'quarter', 'status', 'actionSteps', 'dueDate', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'kind', 'purpose', 'successCriteria', 'domain', 'areaId', 'quarter', 'status', 'actionSteps', 'actionStepIds', 'completedActionStepIds', 'dueDate', 'updatedAt'])
           );
         allow delete: if isValidId(userId) && isValidId(projectId) && isVerifiedOwner(userId);
       }
@@ -304,7 +319,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && (
             incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'updatedAt'])
-            || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'company', 'serviceType', 'stage', 'monthlyValue', 'nextAction', 'nextActionDate', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'company', 'serviceType', 'stage', 'monthlyValue', 'originalMonthlyValue', 'originalCurrencyCode', 'nextAction', 'nextActionDate', 'updatedAt'])
           );
         allow delete: if isValidId(userId) && isValidId(clientId) && isVerifiedOwner(userId);
       }
@@ -325,7 +340,7 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'amount', 'txType', 'category', 'accountName', 'date', 'cadence', 'updatedAt']);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'amount', 'originalAmount', 'originalCurrencyCode', 'txType', 'category', 'accountName', 'date', 'cadence', 'updatedAt']);
         allow delete: if isValidId(userId) && isValidId(entryId) && isVerifiedOwner(userId);
       }
 
@@ -348,7 +363,7 @@ service cloud.firestore {
           && (
             incoming().diff(existing()).affectedKeys().hasOnly(['favorite', 'updatedAt'])
             || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
-            || incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'title', 'body', 'topic', 'url', 'areaId', 'favorite', 'status', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'title', 'body', 'topic', 'url', 'areaId', 'favorite', 'status', 'contactEmail', 'contactPhone', 'contactOrganization', 'contactRole', 'contactLastContacted', 'contactFollowUpDate', 'contactTags', 'updatedAt'])
           );
         allow delete: if isValidId(userId) && isValidId(noteId) && isVerifiedOwner(userId);
       }

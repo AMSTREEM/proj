@@ -31,6 +31,7 @@ import {
   toLocalIsoDate,
 } from '../utils/osLogic';
 import { BAR_TRANSITION, EASE_SETTLE } from '../utils/motionConfig';
+import { DEFAULT_PREFERENCES, WorkspacePreferences } from '../utils/preferences';
 import { FocusPomodoroWidget } from './FocusPomodoroWidget';
 import { SegmentedControl, TactileCheckbox } from './MotionPrimitives';
 import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem';
@@ -42,6 +43,7 @@ interface CommandCenterViewProps {
   data: WorkspaceData;
   currencyCode: CurrencyCode;
   enabledModules: OptionalModuleId[];
+  preferences?: WorkspacePreferences;
   onToggleTask: (taskId: string) => void;
   onCycleTaskPriority: (taskId: string) => void;
   onUpdateTask: (taskId: string, patch: Partial<TaskItem>) => void;
@@ -82,6 +84,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
   data,
   currencyCode,
   enabledModules,
+  preferences = DEFAULT_PREFERENCES,
   onToggleTask,
   onCycleTaskPriority,
   onUpdateTask,
@@ -119,7 +122,9 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
 
   const [inlineTaskTitle, setInlineTaskTitle] = useState('');
   const [inlineTaskDomain, setInlineTaskDomain] = useState<DomainType>('life');
-  const [inlineTaskPriority, setInlineTaskPriority] = useState<TaskPriority>('normal');
+  const [inlineTaskPriority, setInlineTaskPriority] = useState<TaskPriority>(
+    preferences.defaultTaskPriority,
+  );
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editDueDate, setEditDueDate] = useState('');
@@ -158,9 +163,17 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
     if (inlineTaskDomain === 'agency' && !agencyEnabled) setInlineTaskDomain('life');
   }, [inlineTaskDomain, academicsEnabled, agencyEnabled]);
 
+  useEffect(() => {
+    setInlineTaskPriority(preferences.defaultTaskPriority);
+  }, [preferences.defaultTaskPriority]);
+
   const progress = useMemo(
     () => calculateDailyProgress(data.tasks, data.habits, todayIso),
     [data.tasks, data.habits, todayIso],
+  );
+  const overdueCount = useMemo(
+    () => data.tasks.filter((t) => t.dueDate < todayIso && t.status !== 'done').length,
+    [data.tasks, todayIso],
   );
   const finance = useMemo(
     () => calculateFinanceSummary(data.finance, monthPrefix),
@@ -174,8 +187,14 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
     () => calculateAgencyMetrics(data.clients),
     [data.clients],
   );
-  const weekDays = useMemo(() => getWeekDaysIso(addDaysIso(todayIso, weekOffset * 7)), [todayIso, weekOffset]);
-  const solarWindow = useMemo(() => getSolarWindowInfo(solarHour), [solarHour]);
+  const weekDays = useMemo(
+    () => getWeekDaysIso(addDaysIso(todayIso, weekOffset * 7), preferences.weekStartsOn),
+    [todayIso, weekOffset, preferences.weekStartsOn],
+  );
+  const solarWindow = useMemo(
+    () => getSolarWindowInfo(solarHour, preferences.timeFormat),
+    [solarHour, preferences.timeFormat],
+  );
 
   const filteredTasks = useMemo(() => {
     let base: TaskItem[];
@@ -550,6 +569,27 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 ]}
               />
             </div>
+
+            {preferences.overdueBannerEnabled && overdueCount > 0 && taskTab !== 'overdue' && (
+              <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded border border-[var(--semantic-danger)]/35 bg-[var(--semantic-danger-soft)] text-[11px]">
+                <span className="text-[var(--text-primary)]">
+                  <strong className="font-mono tabular-nums text-[var(--semantic-danger)]">
+                    {overdueCount}
+                  </strong>{' '}
+                  overdue {overdueCount === 1 ? 'task needs' : 'tasks need'} triage
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCalendarDate(todayIso);
+                    setTaskTab('overdue');
+                  }}
+                  className="font-medium text-[var(--semantic-danger)] hover:underline whitespace-nowrap"
+                >
+                  Review overdue
+                </button>
+              </div>
+            )}
 
             <form onSubmit={handleInlineAddTask} className="flex flex-col sm:flex-row gap-2">
               <input
@@ -975,6 +1015,14 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
               instanceId="overview"
               showSolarArc
               solarHour={solarHour}
+              focusMinutes={preferences.focusMinutes}
+              shortBreakMinutes={preferences.shortBreakMinutes}
+              longBreakMinutes={preferences.longBreakMinutes}
+              autoAdvanceBreaks={preferences.autoAdvanceBreaks}
+              defaultAmbient={preferences.defaultAmbient}
+              focusChimeEnabled={preferences.focusChimeEnabled}
+              browserAlertsEnabled={preferences.browserAlertsEnabled}
+              timeFormat={preferences.timeFormat}
               onChangeSolarHour={(h) => {
                 setSolarHour(h);
                 setSolarScrubbed(true);
@@ -990,6 +1038,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             <MiniMonthCalendar
               tasks={data.tasks}
               selectedDate={selectedCalendarDate}
+              weekStartsOn={preferences.weekStartsOn}
               onSelectDate={(iso) => {
                 setSelectedCalendarDate(iso);
                 setTaskTab('today');
@@ -1033,7 +1082,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                   {new Date(weekDays[0].iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – {new Date(weekDays[6].iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                 </p>
               </div>
-              <div className="flex items-center rounded-lg border border-[var(--border-subtle)] overflow-hidden">
+              <div className="flex items-center rounded border border-[var(--border-subtle)] overflow-hidden">
                 <button type="button" aria-label="Previous week" onClick={() => setWeekOffset((v) => v - 1)} className="p-2 hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"><ArrowLeft className="h-3.5 w-3.5" /></button>
                 <button type="button" onClick={() => setWeekOffset(0)} className="px-2.5 py-1.5 text-[11px] font-medium border-x border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]">Today</button>
                 <button type="button" aria-label="Next week" onClick={() => setWeekOffset((v) => v + 1)} className="p-2 hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"><ArrowRight className="h-3.5 w-3.5" /></button>

@@ -147,14 +147,20 @@ export function getMonthDaysIso(year: number, monthIndexZeroBased: number): stri
   return list;
 }
 
-export function getWeekDaysIso(anchorIso: string): { iso: string; label: string; dayNum: string }[] {
+export function getWeekDaysIso(
+  anchorIso: string,
+  weekStartsOn: 'mon' | 'sun' = 'mon',
+): { iso: string; label: string; dayNum: string }[] {
   const [y, m, d] = anchorIso.split('-').map(Number);
   const anchor = new Date(y, (m || 1) - 1, d || 1);
   const dayOfWeek = anchor.getDay(); // 0=Sun..6=Sat
-  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-  const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const startOffset = weekStartsOn === 'sun' ? -dayOfWeek : dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const labels =
+    weekStartsOn === 'sun'
+      ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+      : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   return labels.map((label, idx) => {
-    const dt = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + mondayOffset + idx);
+    const dt = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + startOffset + idx);
     return {
       iso: toLocalIsoDate(dt),
       label,
@@ -774,8 +780,21 @@ export function solarAngleToTime(angleDeg: number): number {
   return Math.round(rawHour * 4) / 4; // snap to 15-minute telemetry ticks
 }
 
-export function formatDecimalTime(hourFloat: number): string {
+export function formatDecimalTime(
+  hourFloat: number,
+  timeFormat: '12h' | '24h' = '24h',
+): string {
   const clamped = clampNumber(hourFloat, SOLAR_MIN_HOUR, SOLAR_MAX_HOUR);
+  if (timeFormat === '12h') {
+    if (clamped >= 24) return '12:00 AM';
+    const rawHrs = Math.floor(clamped);
+    const mins = Math.round((clamped - rawHrs) * 60);
+    const normalizedHrs = mins === 60 ? (rawHrs + 1) % 24 : rawHrs;
+    const normalizedMins = mins === 60 ? 0 : mins;
+    const period = normalizedHrs >= 12 ? 'PM' : 'AM';
+    const displayHr = normalizedHrs % 12 === 0 ? 12 : normalizedHrs % 12;
+    return `${displayHr}:${String(normalizedMins).padStart(2, '0')} ${period}`;
+  }
   if (clamped >= 24) return '24:00';
   const hrs = Math.floor(clamped);
   const mins = Math.round((clamped - hrs) * 60);
@@ -789,9 +808,12 @@ export interface SolarWindowInfo {
   preferredPriority: TaskItem['priority'];
 }
 
-export function getSolarWindowInfo(hourFloat: number): SolarWindowInfo {
+export function getSolarWindowInfo(
+  hourFloat: number,
+  timeFormat: '12h' | '24h' = '24h',
+): SolarWindowInfo {
   const clamped = clampNumber(hourFloat, SOLAR_MIN_HOUR, SOLAR_MAX_HOUR);
-  const timeLabel = formatDecimalTime(clamped);
+  const timeLabel = formatDecimalTime(clamped, timeFormat);
   if (clamped < 9) {
     return {
       timeLabel,

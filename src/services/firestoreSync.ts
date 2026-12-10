@@ -88,11 +88,30 @@ function buildHabitPayload(uid: string, item: HabitItem, isCreate: boolean) {
     completedDates: item.completedDates.slice(-SCHEMA_LIMITS.completedDatesMax),
     updatedAt: serverTimestamp(),
   };
+  if (Array.isArray(item.scheduleDays)) {
+    base.scheduleDays = Array.from(
+      new Set(
+        item.scheduleDays
+          .map((d) => Math.trunc(d))
+          .filter((d) => Number.isFinite(d) && d >= 0 && d <= 6),
+      ),
+    ).slice(0, 7);
+  }
+  if (item.trackingStartDate) {
+    base.trackingStartDate = sanitizeText(item.trackingStartDate, 32);
+  }
+  if (Array.isArray(item.missedDates)) {
+    base.missedDates = item.missedDates.slice(-SCHEMA_LIMITS.completedDatesMax);
+  }
   if (isCreate) base.createdAt = serverTimestamp();
   return base;
 }
 
 function buildProjectPayload(uid: string, item: ProjectOrGoal, isCreate: boolean) {
+  const actionSteps = item.actionSteps
+    .slice(0, SCHEMA_LIMITS.actionStepsMax)
+    .map((s) => sanitizeText(s, 150))
+    .filter(Boolean);
   const base: Record<string, unknown> = {
     ownerId: uid,
     kind: item.kind,
@@ -101,13 +120,24 @@ function buildProjectPayload(uid: string, item: ProjectOrGoal, isCreate: boolean
     areaId: sanitizeText(item.areaId, SCHEMA_LIMITS.shortMax) || 'personal_dev',
     quarter: item.quarter,
     status: item.status,
-    actionSteps: item.actionSteps
-      .slice(0, SCHEMA_LIMITS.actionStepsMax)
-      .map((s) => sanitizeText(s, 150))
-      .filter(Boolean),
+    actionSteps,
     dueDate: sanitizeText(item.dueDate, 32),
     updatedAt: serverTimestamp(),
   };
+  if (item.purpose) base.purpose = sanitizeMultilineText(item.purpose, 500);
+  if (item.successCriteria) base.successCriteria = sanitizeMultilineText(item.successCriteria, 500);
+  if (Array.isArray(item.actionStepIds)) {
+    base.actionStepIds = item.actionStepIds
+      .slice(0, SCHEMA_LIMITS.actionStepsMax)
+      .map((s) => sanitizeText(s, 128))
+      .filter(Boolean);
+  }
+  if (Array.isArray(item.completedActionStepIds)) {
+    base.completedActionStepIds = item.completedActionStepIds
+      .slice(0, SCHEMA_LIMITS.actionStepsMax)
+      .map((s) => sanitizeText(s, 128))
+      .filter(Boolean);
+  }
   if (isCreate) base.createdAt = serverTimestamp();
   return base;
 }
@@ -179,6 +209,18 @@ function buildVaultPayload(uid: string, item: VaultEntry, isCreate: boolean) {
     updatedAt: serverTimestamp(),
   };
   if (item.url) base.url = sanitizeText(item.url, SCHEMA_LIMITS.urlMax);
+  if (item.contactEmail) base.contactEmail = sanitizeText(item.contactEmail, 200);
+  if (item.contactPhone) base.contactPhone = sanitizeText(item.contactPhone, 64);
+  if (item.contactOrganization) base.contactOrganization = sanitizeText(item.contactOrganization, 140);
+  if (item.contactRole) base.contactRole = sanitizeText(item.contactRole, 120);
+  if (item.contactLastContacted) base.contactLastContacted = sanitizeText(item.contactLastContacted, 32);
+  if (item.contactFollowUpDate) base.contactFollowUpDate = sanitizeText(item.contactFollowUpDate, 32);
+  if (Array.isArray(item.contactTags) && item.contactTags.length > 0) {
+    base.contactTags = item.contactTags
+      .slice(0, 15)
+      .map((t) => sanitizeText(t, 48))
+      .filter(Boolean);
+  }
   if (isCreate) base.createdAt = serverTimestamp();
   return base;
 }
@@ -211,6 +253,7 @@ export async function loadOrInitializeUserWorkspace(
         email: sanitizeText(user.email || '', 200),
         displayName: sanitizeText(user.displayName || localFallback.displayName, 120) || 'Founder',
         theme: localFallback.theme,
+        ...(localFallback.themeVariant ? { themeVariant: localFallback.themeVariant } : {}),
         currencyCode: localFallback.currencyCode || 'USD',
         gpaScale: localFallback.gpaScale,
         studyStreak: clampNumber(localFallback.studyStreak, 0, 5000),
@@ -298,16 +341,23 @@ export async function loadOrInitializeUserWorkspace(
       polarity: (d.polarity as HabitItem['polarity']) ?? 'good',
       targetDaysPerMonth: Number(d.targetDaysPerMonth ?? 25),
       completedDates: Array.isArray(d.completedDates) ? (d.completedDates as string[]) : [],
+      ...(Array.isArray(d.scheduleDays) ? { scheduleDays: d.scheduleDays.map(Number) } : {}),
+      ...(d.trackingStartDate ? { trackingStartDate: String(d.trackingStartDate) } : {}),
+      ...(Array.isArray(d.missedDates) ? { missedDates: d.missedDates as string[] } : {}),
     })),
     readSub<ProjectOrGoal>('projects', (id, d) => ({
       id,
       kind: (d.kind as ProjectOrGoal['kind']) ?? 'project',
       title: String(d.title ?? ''),
+      ...(d.purpose ? { purpose: String(d.purpose) } : {}),
+      ...(d.successCriteria ? { successCriteria: String(d.successCriteria) } : {}),
       domain: (d.domain as ProjectOrGoal['domain']) ?? 'life',
       areaId: String(d.areaId ?? 'personal_dev'),
       quarter: (d.quarter as ProjectOrGoal['quarter']) ?? '2027',
       status: (d.status as ProjectOrGoal['status']) ?? 'in_progress',
       actionSteps: Array.isArray(d.actionSteps) ? (d.actionSteps as string[]) : [],
+      ...(Array.isArray(d.actionStepIds) ? { actionStepIds: d.actionStepIds as string[] } : {}),
+      ...(Array.isArray(d.completedActionStepIds) ? { completedActionStepIds: d.completedActionStepIds as string[] } : {}),
       dueDate: String(d.dueDate ?? ''),
     })),
     readSub<StudentCourse>('courses', (id, d) => ({
@@ -363,12 +413,20 @@ export async function loadOrInitializeUserWorkspace(
       favorite: Boolean(d.favorite),
       status: (d.status as VaultEntry['status']) ?? 'active',
       createdDate: '',
+      ...(d.contactEmail ? { contactEmail: String(d.contactEmail) } : {}),
+      ...(d.contactPhone ? { contactPhone: String(d.contactPhone) } : {}),
+      ...(d.contactOrganization ? { contactOrganization: String(d.contactOrganization) } : {}),
+      ...(d.contactRole ? { contactRole: String(d.contactRole) } : {}),
+      ...(d.contactLastContacted ? { contactLastContacted: String(d.contactLastContacted) } : {}),
+      ...(d.contactFollowUpDate ? { contactFollowUpDate: String(d.contactFollowUpDate) } : {}),
+      ...(Array.isArray(d.contactTags) ? { contactTags: d.contactTags as string[] } : {}),
     })),
   ]);
 
   return {
     displayName: String(profileData?.displayName ?? user.displayName ?? localFallback.displayName),
     theme: (profileData?.theme as WorkspaceData['theme']) ?? localFallback.theme,
+    ...(profileData?.themeVariant ? { themeVariant: profileData.themeVariant as WorkspaceData['themeVariant'] } : {}),
     currencyCode: (profileData?.currencyCode as WorkspaceData['currencyCode']) ?? localFallback.currencyCode ?? 'USD',
     gpaScale: (profileData?.gpaScale as WorkspaceData['gpaScale']) ?? localFallback.gpaScale,
     studyStreak: Number(profileData?.studyStreak ?? localFallback.studyStreak),
@@ -391,7 +449,7 @@ export async function syncProfilePatch(
   patch: Partial<
     Pick<
       WorkspaceData,
-      'displayName' | 'theme' | 'currencyCode' | 'gpaScale' | 'studyStreak' | 'weeklyResetDoneIds' | 'enabledModules'
+      'displayName' | 'theme' | 'themeVariant' | 'currencyCode' | 'gpaScale' | 'studyStreak' | 'weeklyResetDoneIds' | 'enabledModules'
     >
   >,
 ): Promise<void> {
@@ -400,6 +458,7 @@ export async function syncProfilePatch(
     const cleanPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
     if (patch.displayName !== undefined) cleanPatch.displayName = sanitizeText(patch.displayName, 120);
     if (patch.theme !== undefined) cleanPatch.theme = patch.theme;
+    if (patch.themeVariant !== undefined) cleanPatch.themeVariant = patch.themeVariant;
     if (patch.currencyCode !== undefined) cleanPatch.currencyCode = sanitizeText(patch.currencyCode, 8);
     if (patch.gpaScale !== undefined) cleanPatch.gpaScale = patch.gpaScale;
     if (patch.studyStreak !== undefined) cleanPatch.studyStreak = clampNumber(patch.studyStreak, 0, 5000);
@@ -642,6 +701,7 @@ export async function replaceWorkspaceRemote(uid: string, nextData: WorkspaceDat
     await updateDoc(doc(db, 'users', uid), {
       displayName: sanitizeText(nextData.displayName, 120) || 'Workspace Owner',
       theme: nextData.theme,
+      ...(nextData.themeVariant ? { themeVariant: nextData.themeVariant } : {}),
       currencyCode: sanitizeText(nextData.currencyCode || 'USD', 8),
       gpaScale: nextData.gpaScale,
       studyStreak: clampNumber(nextData.studyStreak, 0, 5000),

@@ -125,7 +125,7 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
             {([7, 14, 30, 90] as Range[]).map((days) => (
               <button key={days} type="button" onClick={() => { setRange(days); setSelectedIso(todayIso); }}
                 aria-pressed={range === days}
-                className={`px-2.5 py-1 text-[11px] font-mono transition-colors ${range === days ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>
+                className={`px-2.5 py-1 text-[11px] font-mono transition-colors ${range === days ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)]' : 'border border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>
                 {days}D
               </button>
             ))}
