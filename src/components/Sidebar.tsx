@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
+  Calendar,
   Briefcase,
   Check,
   CheckSquare,
@@ -155,6 +156,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       title: 'Workspace',
       items: [
         { id: 'command', label: 'Overview', icon: LayoutDashboard, count: todayPendingCount },
+        { id: 'calendar', label: 'Calendar', icon: Calendar },
         { id: 'inbox', label: 'Inbox', icon: Inbox, count: inboxCount },
         { id: 'projects', label: 'Projects & Goals', icon: FolderKanban },
         { id: 'vault', label: 'Knowledge Vault', icon: BookOpen },
@@ -169,7 +171,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       title: 'Discipline',
       items: [
         { id: 'habits', label: 'Habit Matrix', icon: CheckSquare },
-        { id: 'health', label: 'Health & Fitness', icon: HeartPulse },
+        { id: 'health', label: 'Gym', icon: HeartPulse },
         { id: 'reset', label: 'Review Studio', icon: RefreshCw },
       ],
     },

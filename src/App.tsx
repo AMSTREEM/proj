@@ -87,6 +87,7 @@ import { ProjectsAndGoalsView } from './components/ProjectsAndGoalsView';
 import { PersonalCRMView } from './components/PersonalCRMView';
 import { HabitMatrixView } from './components/HabitMatrixView';
 const HealthFitnessView = lazy(() => import('./components/HealthFitnessView').then((m) => ({ default: m.HealthFitnessView })));
+const CalendarView = lazy(() => import('./components/CalendarView').then((m) => ({ default: m.CalendarView })));
 import { WeeklyResetView } from './components/WeeklyResetView';
 import { SettingsView } from './components/SettingsView';
 import { AssistantPanel } from './components/AssistantPanel';
@@ -115,7 +116,8 @@ const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = 
   inbox: { title: 'Inbox', subtitle: 'Capture and route incoming notes, ideas, and tasks' },
   projects: { title: 'Projects & Goals', subtitle: 'Long-range planning and actionable deliverables' },
   habits: { title: 'Habit Matrix', subtitle: 'Monthly consistency and daily discipline log' },
-  health: { title: 'Health & Fitness', subtitle: 'Training, recovery, nutrition and physical capacity' },
+  health: { title: 'Gym', subtitle: 'Your training programme, workout logs and strength progress' },
+  calendar: { title: 'Calendar', subtitle: 'Your week at a glance — workouts, tasks and commitments' },
   contacts: { title: 'Personal CRM', subtitle: 'People, context, meaningful follow-ups and relationship continuity' },
   student: { title: 'Academics', subtitle: 'Semester courses, exams, and GPA projection' },
   agency: { title: 'Agency CRM', subtitle: 'Client pipeline, retainers, and deliverables' },
@@ -1060,6 +1062,20 @@ function WorkspaceShell() {
                   />
                 )}
 
+                {activeView === 'calendar' && (
+                  <Suspense fallback={<ModuleLoadingFallback />}>
+                    <CalendarView
+                      tasks={data.tasks}
+                      projects={data.projects}
+                      clients={data.clients}
+                      finance={data.finance}
+                      habits={data.habits}
+                      entries={data.vault}
+                      onUpdateTask={handleUpdateTask}
+                    />
+                  </Suspense>
+                )}
+
                 {activeView === 'health' && (
                   <Suspense fallback={<ModuleLoadingFallback />}>
                     <HealthFitnessView
@@ -1071,6 +1087,7 @@ function WorkspaceShell() {
                       onUpdateTask={handleUpdateTask}
                       onToggleHabitDate={handleToggleHabitDate}
                       onAddHealthEntry={handleAddVault}
+                      onUpdateHealthEntry={handleUpdateVault}
                       onNavigate={setActiveView}
                     />
                   </Suspense>
