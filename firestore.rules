@@ -215,6 +215,43 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'theme', 'currencyCode', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'lifeRatings', 'enabledModules', 'customAreas', 'updatedAt']);
       allow delete: if isValidId(userId) && isVerifiedOwner(userId);
 
+      // Subcollection: private ORYN assistant conversation history
+      match /assistantHistory/{historyId} {
+        allow get: if isValidId(userId) && historyId == 'current' && isOwnerRead(userId)
+          && resource.data.ownerId == request.auth.uid;
+        allow list: if false;
+        allow create: if isValidId(userId) && historyId == 'current'
+          && isVerifiedOwner(userId)
+          && incoming().keys().hasOnly(['ownerId', 'messages', 'createdAt', 'updatedAt'])
+          && incoming().ownerId == userId
+          && incoming().messages is list
+          && incoming().messages.size() <= 50
+          && incoming().messages.all(message,
+            message is map
+            && message.keys().hasOnly(['role', 'content'])
+            && message.role in ['user', 'assistant']
+            && isValidBoundedString(message.content, 0, 6000)
+          )
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && historyId == 'current'
+          && isVerifiedOwner(userId)
+          && incoming().keys().hasOnly(['ownerId', 'messages', 'createdAt', 'updatedAt'])
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().messages is list
+          && incoming().messages.size() <= 50
+          && incoming().messages.all(message,
+            message is map
+            && message.keys().hasOnly(['role', 'content'])
+            && message.role in ['user', 'assistant']
+            && isValidBoundedString(message.content, 0, 6000)
+          )
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['messages', 'updatedAt']);
+        allow delete: if isValidId(userId) && historyId == 'current' && isVerifiedOwner(userId);
+      }
+
       // Subcollection: Tasks
       match /tasks/{taskId} {
         allow get: if isValidId(userId) && isValidId(taskId) && isOwnerRead(userId);
