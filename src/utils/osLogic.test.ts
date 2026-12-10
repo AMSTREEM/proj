@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildConstellationGraph,
   calculateAgencyMetrics,
+  calculateAreaExecutionSummary,
   calculateDailyProgress,
   calculateFinanceSummary,
   calculateGPA,
@@ -41,6 +42,58 @@ import {
   StudentCourse,
   TaskItem,
 } from '../types/os';
+
+test('calculateAreaExecutionSummary scores recorded work and leaves empty areas unscored', () => {
+  const projects: ProjectOrGoal[] = [
+    {
+      id: 'p1',
+      kind: 'project',
+      title: 'Build portfolio',
+      domain: 'life',
+      areaId: 'personal_dev',
+      quarter: 'Q1',
+      status: 'in_progress',
+      actionSteps: ['Draft outline', 'Publish'],
+      actionStepIds: ['s1', 's2'],
+      completedActionStepIds: ['s1'],
+      dueDate: '2027-03-31',
+    },
+    {
+      id: 'p2',
+      kind: 'project',
+      title: 'Finished project',
+      domain: 'life',
+      areaId: 'personal_dev',
+      quarter: 'Q1',
+      status: 'completed',
+      actionSteps: [],
+      dueDate: '2027-03-31',
+    },
+  ];
+  const tasks: TaskItem[] = [
+    {
+      id: 't1', title: 'Research', domain: 'life', status: 'done', priority: 'normal',
+      dueDate: '2026-12-08', areaId: 'personal_dev', projectId: 'p1', isExam: false,
+    },
+    {
+      id: 't2', title: 'Write notes', domain: 'life', status: 'todo', priority: 'normal',
+      dueDate: '2026-12-08', areaId: 'personal_dev', isExam: false,
+    },
+  ];
+
+  const summary = calculateAreaExecutionSummary('personal_dev', projects, tasks);
+  assert.equal(summary.goals, 0);
+  assert.equal(summary.projects, 2);
+  assert.equal(summary.openTasks, 1);
+  assert.equal(summary.totalTasks, 2);
+  assert.equal(summary.trackedUnits, 5);
+  assert.equal(summary.completedUnits, 3);
+  assert.equal(summary.completionRate, 60);
+
+  const empty = calculateAreaExecutionSummary('relationships', [], []);
+  assert.equal(empty.completionRate, null);
+  assert.equal(empty.trackedUnits, 0);
+});
 
 test('calculateDailyProgress aggregates tasks and good habits accurately', () => {
   const today = '2026-12-08';
