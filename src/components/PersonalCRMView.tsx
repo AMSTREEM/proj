@@ -64,7 +64,7 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="oryn-module oryn-module--contacts space-y-5">
       <SectionHeader
         title="Personal CRM"
         subtitle="RELATIONSHIPS / DIRECTORY · Keep the context that helps you show up for people. Follow-ups are explicit; no interaction history is invented."

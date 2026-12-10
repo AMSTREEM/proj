@@ -191,7 +191,11 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
   const activeCoord = nodeCoords[activeNode];
 
   return (
-    <div className="space-y-4">
+    <div className="oryn-module oryn-module--review space-y-4">
+      <header className="oryn-module-heading">
+        <div><p className="ui-section-label">INTELLIGENCE / WEEKLY REVIEW</p><h1>Review studio</h1><p>Use recorded activity to reflect, correct course and set the next commitments.</p></div>
+        <span>04 / REFLECT</span>
+      </header>
       {/* Flush 1px Hairline Review Summary KPIs */}
       <section
         aria-label="Review Summary Metrics"

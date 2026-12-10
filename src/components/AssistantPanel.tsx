@@ -8,6 +8,7 @@ import { makeSafeId } from '../utils/osLogic';
 import { readPreferences } from '../utils/preferences';
 
 type AssistantMessage = { role: 'user' | 'assistant'; content: string };
+type AssistantActionProposal = { type: string; payload: Record<string, unknown> };
 type SpeechResult = { transcript: string };
 type SpeechEvent = { results: ArrayLike<ArrayLike<SpeechResult>> };
 type SpeechRecognitionLike = {
@@ -34,6 +35,9 @@ interface AssistantPanelProps {
   onSignIn: () => void;
   onAddTask: (task: TaskItem) => void;
   onToggleTask: (taskId: string) => void;
+  onExecuteAction: (action: AssistantActionProposal) => { ok: boolean; message: string };
+  onUpdateTask: (taskId: string, patch: Partial<TaskItem>) => void;
+  onDeleteTask: (taskId: string) => void;
 }
 
 
@@ -159,7 +163,7 @@ function renderAssistantContent(content: string) {
 const readContextPreference = (userId: string | null) => readPreferences(userId).shareWorkspaceContext;
 
 export const AssistantPanel: React.FC<AssistantPanelProps> = ({
-  open, onClose, workspaceData, isSignedIn, userId, onSignIn, onAddTask, onToggleTask,
+  open, onClose, workspaceData, isSignedIn, userId, onSignIn, onAddTask, onToggleTask, onExecuteAction, onUpdateTask, onDeleteTask,
 }) => {
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [historyUserId, setHistoryUserId] = useState<string | null>(null);
@@ -233,6 +237,11 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
     const addMatch = content.match(/^(?:\/)?(?:add task|create task|remind me to)\s*[:\-]?\s*(.+)$/i);
     const studyMatch = content.match(/^(?:\/)?study session\s*[:\-]?\s*(.+)$/i);
     const doneMatch = content.match(/^(?:\/)?(?:mark done|complete task|finish task)\s*[:\-]?\s*(.+)$/i);
+    const renameMatch = content.match(/^(?:\/)?(?:rename|retitle) task\s*[:\-]?\s*(.+?)\s+(?:to|->)\s+(.+)$/i);
+    const rescheduleMatch = content.match(/^(?:\/)?reschedule task\s*[:\-]?\s*(.+?)\s+(?:to|->)\s+(\d{4}-\d{2}-\d{2})$/i);
+    const priorityMatch = content.match(/^(?:\/)?set task priority\s*[:\-]?\s*(.+?)\s+(?:to|->)\s+(now|urgent|high|normal|standard|quick)$/i);
+    const deleteMatch = content.match(/^(?:\/)?delete task\s*[:\-]?\s*(.+)$/i);
+
 
     if (addMatch || studyMatch) {
       const match = addMatch || studyMatch;
@@ -256,6 +265,47 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       };
       onAddTask(task);
       setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Added task: “${task.title}” · due ${task.dueDate}.` }]);
+      setDraft('');
+      setError('');
+      return;
+    }
+
+    const taskMatches = (query: string) => workspaceData.tasks.filter((task) => task.title.toLowerCase().includes(query.trim().toLowerCase()));
+    const actionMatch = renameMatch || rescheduleMatch || priorityMatch || deleteMatch;
+    if (actionMatch) {
+      const matches = taskMatches(actionMatch[1]);
+      if (matches.length !== 1) {
+        const reply = matches.length > 1
+          ? `I found multiple matching tasks: ${matches.slice(0, 5).map((task) => task.title).join('; ')}. Use a more specific title.`
+          : 'I could not find a task with that title.';
+        setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: reply }]);
+      } else {
+        const task = matches[0];
+        if (renameMatch) {
+          const title = renameMatch[2].trim().slice(0, 160);
+          if (!title) { setError('Provide a new task title.'); return; }
+          onUpdateTask(task.id, { title });
+          setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Renamed “${task.title}” to “${title}”.` }]);
+        } else if (rescheduleMatch) {
+          const dueDate = rescheduleMatch[2];
+          const parsedDate = new Date(`${dueDate}T12:00:00`);
+          if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== dueDate) {
+            setError('Use a valid date in YYYY-MM-DD format.'); return;
+          }
+          onUpdateTask(task.id, { dueDate });
+          setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Moved “${task.title}” to ${dueDate}.` }]);
+        } else if (priorityMatch) {
+          const raw = priorityMatch[2].toLowerCase();
+          const priority = raw === 'urgent' ? 'now' : raw === 'standard' ? 'normal' : raw as TaskItem['priority'];
+          onUpdateTask(task.id, { priority });
+          setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Set “${task.title}” priority to ${priority}.` }]);
+        } else if (deleteMatch && window.confirm(`Delete the task “${task.title}”? This cannot be undone from ORYN.`)) {
+          onDeleteTask(task.id);
+          setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Deleted “${task.title}”.` }]);
+        } else if (deleteMatch) {
+          setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: 'Deletion cancelled. The task is unchanged.' }]);
+        }
+      }
       setDraft('');
       setError('');
       return;
@@ -307,10 +357,29 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
           ...(includeWorkspaceContext ? { workspaceContext: workspaceData } : {}),
         }),
       });
-      const payload = await response.json() as { response?: string; provider?: string; error?: string };
+      const responseBody = await response.text();
+      let payload: { response?: string; action?: AssistantActionProposal | null; provider?: string; error?: string };
+      try {
+        payload = JSON.parse(responseBody) as typeof payload;
+      } catch {
+        if (responseBody.toLowerCase().includes('starting server')) {
+          throw new Error("ORYN's server is still starting. Wait a moment, then try again.");
+        }
+        throw new Error('ORYN returned an unexpected response. Refresh the workspace and try again.');
+      }
       if (!response.ok || !payload.response) throw new Error(payload.error || 'The assistant could not respond.');
       setProvider(payload.provider || '');
-      setMessages((current) => [...current, { role: 'assistant', content: payload.response! }]);
+      let assistantText = payload.response!;
+      if (payload.action && typeof payload.action.type === 'string' && payload.action.payload && typeof payload.action.payload === 'object' && !Array.isArray(payload.action.payload)) {
+        const existingRecordAction = /^(update|complete|delete|log)_/.test(payload.action.type);
+        if (existingRecordAction && !includeWorkspaceContext) {
+          assistantText = 'To safely identify an existing record, enable workspace context in ORYN Settings → Intelligence & integrations → Allow workspace context. No change was made.';
+        } else {
+          const actionResult = onExecuteAction(payload.action);
+          assistantText = actionResult.ok ? [assistantText, actionResult.message].filter(Boolean).join('\n\n') : actionResult.message;
+        }
+      }
+      setMessages((current) => [...current, { role: 'assistant', content: assistantText }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The assistant is temporarily unavailable.');
       setMessages((current) => current.filter((item, index) => !(index === current.length - 1 && item.role === 'user' && item.content === content)));

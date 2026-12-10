@@ -4,8 +4,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --radius-xs: 1px;
   --radius-sm: 2px;
@@ -670,4 +670,107 @@ html[data-theme="rose-light"] {
   --shadow-popover: 0 18px 44px -12px rgba(68,42,52,.18);
   --scrollbar-thumb: #D9C4CD;
   --scrollbar-thumb-hover: #C4A6B3;
+}
+
+
+/* ORYN signature language — precise, restrained, theme-aware. */
+html, body, #root { min-height: 100%; }
+body { font-family: var(--font-sans); letter-spacing: -.008em; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+::selection { color: var(--text-on-accent); background: var(--accent-primary); }
+.oryn-shell { position: relative; isolation: isolate; min-height: 100vh; background: radial-gradient(ellipse at 50% -18%, color-mix(in srgb, var(--accent-primary) 5%, transparent), transparent 42%), var(--bg-canvas); }
+.oryn-shell::before { content: ""; position: fixed; z-index: -1; inset: 0; pointer-events: none; opacity: .16; background-image: linear-gradient(to right, color-mix(in srgb, var(--border-subtle) 34%, transparent) 1px, transparent 1px); background-size: 72px 100%; mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); }
+.oryn-sidebar { background: linear-gradient(180deg, color-mix(in srgb, var(--accent-primary) 3%, var(--bg-sunken)), var(--bg-sunken) 38%); box-shadow: 14px 0 38px -34px rgba(0,0,0,.9); isolation: isolate; }
+.oryn-sidebar::after { content: ""; position: absolute; z-index: -1; top: 68px; right: -1px; bottom: 0; width: 1px; background: linear-gradient(180deg, var(--accent-primary), color-mix(in srgb, var(--border-subtle) 70%, transparent) 22%, transparent 78%); opacity: .5; pointer-events: none; }
+.oryn-sidebar-brand { padding-inline: 14px; background: linear-gradient(90deg, color-mix(in srgb, var(--accent-primary) 5%, transparent), transparent 75%); }
+.oryn-brand-mark { position: relative; border-radius: 3px !important; box-shadow: inset 0 0 18px color-mix(in srgb, var(--accent-primary) 13%, transparent), 0 0 18px color-mix(in srgb, var(--accent-primary) 8%, transparent); }
+.oryn-brand-mark::after { content: ""; position: absolute; left: -1px; top: 7px; bottom: 7px; width: 2px; background: var(--accent-primary); box-shadow: 0 0 9px var(--accent-primary); }
+.oryn-sidebar-nav { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+.oryn-nav-heading { color: var(--text-muted); font-family: var(--font-mono); font-size: 9px; font-weight: 600; letter-spacing: .19em; line-height: 1.5; }
+.oryn-nav-group + .oryn-nav-group::before { content: ""; display: block; height: 1px; margin: -9px 10px 11px; background: linear-gradient(90deg, var(--border-default), transparent); }
+.oryn-nav-item { min-height: 34px; border: 1px solid transparent; letter-spacing: .005em; }
+.oryn-nav-item:hover { background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
+.oryn-nav-more { border: 1px solid color-mix(in srgb, var(--border-default) 65%, transparent); background: color-mix(in srgb, var(--bg-surface) 58%, transparent); }
+.oryn-nav-more:hover { border-color: color-mix(in srgb, var(--accent-primary) 38%, var(--border-default)); }
+.oryn-nav-active-surface { background: linear-gradient(100deg, color-mix(in srgb, var(--accent-primary) 11%, var(--bg-surface)), color-mix(in srgb, var(--accent-primary) 3%, var(--bg-surface)) 62%, var(--bg-surface)) !important; border-color: color-mix(in srgb, var(--accent-primary) 24%, var(--border-subtle)) !important; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-primary) 3%, transparent), 0 5px 18px -14px var(--accent-primary); }
+.oryn-nav-active-rail { width: 2px; box-shadow: 0 0 8px color-mix(in srgb, var(--accent-primary) 70%, transparent); }
+.oryn-sidebar-metrics { border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); background: color-mix(in srgb, var(--bg-surface) 42%, transparent); }
+.oryn-sidebar-footer { background: linear-gradient(0deg, color-mix(in srgb, var(--accent-primary) 3%, transparent), transparent 80%); }
+.oryn-topbar { min-height: 56px; background: color-mix(in srgb, var(--bg-canvas) 94%, transparent); border-bottom-color: color-mix(in srgb, var(--accent-primary) 18%, var(--border-subtle)); backdrop-filter: blur(18px); }
+.oryn-main { min-width: 0; max-width: 1640px; padding-top: 22px; }
+.oryn-page-frame { width: 100%; min-width: 0; animation: oryn-page-arrive 360ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes oryn-page-arrive { from { opacity: .78; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+.oryn-page-frame h1, .oryn-page-frame h2, .oryn-page-frame h3 { font-family: var(--font-display); text-wrap: balance; }
+.oryn-page-frame h1 { font-size: clamp(1.45rem, 2.2vw, 2rem); font-weight: 600; letter-spacing: -.045em; line-height: 1.08; }
+.oryn-page-frame .surface-card, .oryn-page-frame .surface-elevated, .oryn-page-frame .surface-floating { position: relative; overflow: hidden; border: 1px solid var(--border-subtle); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-primary) 3%, transparent); }
+.oryn-page-frame .surface-card { background: linear-gradient(115deg, color-mix(in srgb, var(--accent-primary) 3.5%, transparent), transparent 43%), var(--bg-surface); }
+.oryn-page-frame .surface-elevated { background: linear-gradient(140deg, color-mix(in srgb, var(--text-primary) 2%, transparent), transparent 60%), var(--bg-elevated); }
+.oryn-page-frame .surface-floating { background: var(--bg-floating); box-shadow: var(--shadow-floating); }
+.oryn-page-frame [class*="border-[var(--border-subtle)]"][class*="bg-[var(--bg-surface)]"] { border-radius: 4px; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-primary) 2%, transparent); }
+.oryn-section-header { position: relative; padding-bottom: 9px; border-bottom: 1px solid var(--border-subtle); }
+.oryn-section-header > div:first-child { gap: 11px; }
+.oryn-section-header > div:first-child > span:first-child { display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 25px; border: 1px solid color-mix(in srgb, var(--accent-primary) 25%, var(--border-subtle)); background: color-mix(in srgb, var(--accent-primary) 7%, var(--bg-sunken)); color: var(--accent-primary); }
+.oryn-action-button { min-height: 30px; border-radius: 3px !important; letter-spacing: .005em; font-weight: 600; transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease; }
+.oryn-action-button:focus-visible, .oryn-nav-item:focus-visible, .oryn-nav-more:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.oryn-page-frame input, .oryn-page-frame textarea, .oryn-page-frame select { border-radius: 3px; }
+.oryn-page-frame input:focus, .oryn-page-frame textarea:focus, .oryn-page-frame select:focus { outline: none; border-color: var(--accent-primary); box-shadow: 0 0 0 2px var(--accent-primary-soft); }
+.oryn-page-frame th { font-family: var(--font-mono); font-size: 9px; font-weight: 600; letter-spacing: .11em; text-transform: uppercase; color: var(--text-muted); }
+.oryn-page-frame tr:hover td { background: color-mix(in srgb, var(--accent-primary) 3%, transparent); }
+.oryn-module { --oryn-module-accent: var(--accent-primary); position: relative; min-width: 0; }
+.oryn-module::before { content: ""; display: block; width: 100%; height: 2px; margin-bottom: 15px; background: linear-gradient(90deg, var(--oryn-module-accent), color-mix(in srgb, var(--oryn-module-accent) 28%, transparent) 48%, transparent 88%); opacity: .82; }
+.oryn-module .ui-section-label { color: color-mix(in srgb, var(--oryn-module-accent) 78%, var(--text-muted)); }
+.oryn-module--today { --oryn-module-accent: var(--accent-primary); }
+.oryn-module--habits { --oryn-module-accent: var(--semantic-success); }
+.oryn-module--gym { --oryn-module-accent: var(--accent-primary); }
+.oryn-module--academics { --oryn-module-accent: var(--domain-student); }
+.oryn-module--agency, .oryn-module--contacts { --oryn-module-accent: var(--domain-agency); }
+.oryn-module--projects, .oryn-module--vault { --oryn-module-accent: var(--domain-life); }
+.oryn-module--review { --oryn-module-accent: var(--accent-secondary); }
+.oryn-module--settings { --oryn-module-accent: var(--text-secondary); }
+.oryn-module--calendar { --oryn-module-accent: var(--domain-student); }
+.oryn-module--finance { --oryn-module-accent: var(--domain-finance); }
+.oryn-module--inbox { --oryn-module-accent: var(--accent-primary); }
+.oryn-module .oryn-section-header > div:first-child > span:first-child { color: var(--oryn-module-accent); border-color: color-mix(in srgb, var(--oryn-module-accent) 30%, var(--border-subtle)); background: color-mix(in srgb, var(--oryn-module-accent) 8%, var(--bg-sunken)); }
+.oryn-module--settings > header { padding-bottom: 18px; border-bottom: 1px solid var(--border-subtle); }
+@media (min-width: 1024px) { .oryn-main { padding-left: clamp(24px, 3vw, 52px); padding-right: clamp(24px, 3vw, 52px); } }
+@media (max-width: 640px) { .oryn-shell::before { background-size: 48px 100%; opacity: .12; } .oryn-page-frame h1 { font-size: 1.5rem; } .oryn-section-header { align-items: flex-start; } }
+@media (prefers-reduced-motion: reduce) { .oryn-page-frame, .oryn-action-button { animation: none; transition: none; } .oryn-brand-mark::after { box-shadow: none; } }
+
+.oryn-module-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 2px 0 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.oryn-module-heading h1 {
+  margin-top: 5px;
+  font-family: var(--font-display);
+  font-size: clamp(1.65rem, 2.6vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -.055em;
+  color: var(--text-primary);
+}
+.oryn-module-heading p:not(.ui-section-label) {
+  margin-top: 7px;
+  max-width: 560px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.oryn-module-heading > span {
+  padding: 5px 7px;
+  border: 1px solid var(--border-subtle);
+  color: var(--oryn-module-accent);
+  background: color-mix(in srgb, var(--oryn-module-accent) 5%, var(--bg-sunken));
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .12em;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .oryn-module-heading { align-items: flex-start; }
+  .oryn-module-heading > span { display: none; }
 }

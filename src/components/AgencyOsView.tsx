@@ -225,7 +225,11 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="oryn-module oryn-module--agency space-y-4">
+      <header className="oryn-module-heading">
+        <div><p className="ui-section-label">AGENCY SYSTEM / CLIENT OPERATIONS</p><h1>Agency</h1><p>Pipeline, retainers, deliverables and the next client action.</p></div>
+        <span>02 / WORK</span>
+      </header>
       {/* Flush 1px Hairline KPI Overview + MRR Goal */}
       <Surface aria-label="Agency Metrics" padding="none" className="overflow-hidden divide-y divide-[var(--border-subtle)]">
         <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">

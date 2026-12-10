@@ -111,7 +111,11 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   const dueSoonCount = projects.filter((p) => p.status !== 'completed' && p.dueDate >= todayIso && p.dueDate <= dueSoonIso).length;
 
   return (
-    <div className="space-y-4">
+    <div className="oryn-module oryn-module--projects space-y-4">
+      <header className="oryn-module-heading">
+        <div><p className="ui-section-label">STRATEGY / PERSONAL EXECUTION</p><h1>Projects &amp; goals</h1><p>Longer-horizon outcomes translated into active work.</p></div>
+        <span>03 / DIRECTION</span>
+      </header>
       {/* Strategic Pillars — Flush 1px Hairline Strip */}
       <Surface aria-label="Strategic Pillars" padding="none" className="overflow-hidden">
         <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
