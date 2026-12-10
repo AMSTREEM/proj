@@ -158,7 +158,8 @@ export const LifeConstellationMap: React.FC<{
   enabledModules?: OptionalModuleId[];
   activeDomainFilter: ConstellationDomain | null;
   onSelectDomainFilter: (domain: ConstellationDomain | null) => void;
-}> = ({ projects, tasks, enabledModules, activeDomainFilter, onSelectDomainFilter }) => {
+  height?: number;
+}> = ({ projects, tasks, enabledModules, activeDomainFilter, onSelectDomainFilter, height = 340 }) => {
   const [viewMode, setViewMode] = useState<'graph' | 'list'>('graph');
   const [hoveredInfo, setHoveredInfo] = useState<{
     title: string;
@@ -279,7 +280,7 @@ export const LifeConstellationMap: React.FC<{
     <div className="space-y-2">
       {viewMode === 'graph' ? (
         <div
-          className="relative w-full h-[220px] min-w-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] overflow-hidden"
+          className="relative w-full min-w-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] overflow-hidden" style={{ height }}
           role="region"
           aria-label="Interactive domain topology graph"
         >
