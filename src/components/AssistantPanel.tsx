@@ -8,6 +8,7 @@ import { makeSafeId } from '../utils/osLogic';
 import { readPreferences } from '../utils/preferences';
 
 type AssistantMessage = { role: 'user' | 'assistant'; content: string };
+type AssistantActionProposal = { type: string; payload: Record<string, unknown> };
 type SpeechResult = { transcript: string };
 type SpeechEvent = { results: ArrayLike<ArrayLike<SpeechResult>> };
 type SpeechRecognitionLike = {
@@ -34,6 +35,7 @@ interface AssistantPanelProps {
   onSignIn: () => void;
   onAddTask: (task: TaskItem) => void;
   onToggleTask: (taskId: string) => void;
+  onExecuteAction: (action: AssistantActionProposal) => { ok: boolean; message: string };
   onUpdateTask: (taskId: string, patch: Partial<TaskItem>) => void;
   onDeleteTask: (taskId: string) => void;
 }
@@ -161,7 +163,7 @@ function renderAssistantContent(content: string) {
 const readContextPreference = (userId: string | null) => readPreferences(userId).shareWorkspaceContext;
 
 export const AssistantPanel: React.FC<AssistantPanelProps> = ({
-  open, onClose, workspaceData, isSignedIn, userId, onSignIn, onAddTask, onToggleTask, onUpdateTask, onDeleteTask,
+  open, onClose, workspaceData, isSignedIn, userId, onSignIn, onAddTask, onToggleTask, onExecuteAction, onUpdateTask, onDeleteTask,
 }) => {
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [historyUserId, setHistoryUserId] = useState<string | null>(null);
@@ -355,10 +357,15 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
           ...(includeWorkspaceContext ? { workspaceContext: workspaceData } : {}),
         }),
       });
-      const payload = await response.json() as { response?: string; provider?: string; error?: string };
+      const payload = await response.json() as { response?: string; action?: AssistantActionProposal | null; provider?: string; error?: string };
       if (!response.ok || !payload.response) throw new Error(payload.error || 'The assistant could not respond.');
       setProvider(payload.provider || '');
-      setMessages((current) => [...current, { role: 'assistant', content: payload.response! }]);
+      let assistantText = payload.response!;
+      if (payload.action && typeof payload.action.type === 'string' && payload.action.payload && typeof payload.action.payload === 'object' && !Array.isArray(payload.action.payload)) {
+        const actionResult = onExecuteAction(payload.action);
+        assistantText = [assistantText, actionResult.message].filter(Boolean).join('\n\n');
+      }
+      setMessages((current) => [...current, { role: 'assistant', content: assistantText }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The assistant is temporarily unavailable.');
       setMessages((current) => current.filter((item, index) => !(index === current.length - 1 && item.role === 'user' && item.content === content)));
