@@ -35,10 +35,7 @@ import { SegmentedControl, TactileCheckbox } from './MotionPrimitives';
 import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem';
 import { QuickCaptureTab } from './QuickCaptureModal';
 import { PerformanceStudio } from './PerformanceStudio';
-import {
-  LifeConstellationMap,
-  MiniMonthCalendar,
-} from './VisualCharts';
+import { MiniMonthCalendar } from './VisualCharts';
 
 interface CommandCenterViewProps {
   data: WorkspaceData;
@@ -406,29 +403,6 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
       </section>
 
       <PerformanceStudio data={data} enabledModules={enabledModules} onNavigate={onNavigate} />
-
-      {/* Primary relationship diagram */}
-      <section aria-label="Life systems relationship map" className="overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-        <div className="space-y-3 p-3.5 sm:p-4">
-          <SectionHeader
-            title="Life systems topology"
-            subtitle="Explore how domains, goals, projects and execution records connect. Select a domain hub to isolate its network; drag nodes and zoom to inspect structure."
-            rightSlot={
-              <ActionButton variant="ghost" size="xs" onClick={() => onNavigate('projects')}>
-                Open roadmap <ArrowUpRight className="h-3 w-3" />
-              </ActionButton>
-            }
-          />
-          <LifeConstellationMap
-            projects={data.projects}
-            tasks={data.tasks}
-            enabledModules={enabledModules}
-            activeDomainFilter={domainFilter}
-            onSelectDomainFilter={setDomainFilter}
-            height={380}
-          />
-        </div>
-      </section>
 
       {/* Main 2-Column Structural Execution Grid */}
       <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
