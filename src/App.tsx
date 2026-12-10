@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Briefcase,
+  Users,
   CalendarCheck2,
   Command,
   GraduationCap,
@@ -83,6 +84,7 @@ import {
   VaultView,
 } from './components/InboxAndVaultViews';
 import { ProjectsAndGoalsView } from './components/ProjectsAndGoalsView';
+import { PersonalCRMView } from './components/PersonalCRMView';
 import { HabitMatrixView } from './components/HabitMatrixView';
 const HealthFitnessView = lazy(() => import('./components/HealthFitnessView').then((m) => ({ default: m.HealthFitnessView })));
 import { WeeklyResetView } from './components/WeeklyResetView';
@@ -114,6 +116,7 @@ const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = 
   projects: { title: 'Projects & Goals', subtitle: '2027 quarterly roadmap and actionable deliverables' },
   habits: { title: 'Habit Matrix', subtitle: 'Monthly consistency and daily discipline log' },
   health: { title: 'Health & Fitness', subtitle: 'Training, recovery, nutrition and physical capacity' },
+  contacts: { title: 'Personal CRM', subtitle: 'People, context, meaningful follow-ups and relationship continuity' },
   student: { title: 'Academics', subtitle: 'Semester courses, exams, and GPA projection' },
   agency: { title: 'Agency CRM', subtitle: 'Client pipeline, retainers, and deliverables' },
   finance: { title: 'Finance', subtitle: 'Account balances, cashflow, and multi-currency ledger' },
@@ -841,6 +844,7 @@ function WorkspaceShell() {
     { id: 'command', label: 'Overview', icon: LayoutDashboard },
     { id: 'habits', label: 'Habits', icon: CalendarCheck2 },
     { id: 'health', label: 'Health', icon: HeartPulse },
+    { id: 'contacts', label: 'People', icon: Users },
     ...(academicsEnabled ? [{ id: 'student' as const, label: 'Academics', icon: GraduationCap }] : []),
     ...(agencyEnabled
       ? [{ id: 'agency' as const, label: 'Agency', icon: Briefcase }]
@@ -1015,6 +1019,16 @@ function WorkspaceShell() {
                     onAddHabit={handleAddHabit}
                     onUpdateHabit={handleUpdateHabit}
                     onDeleteHabit={handleDeleteHabit}
+                  />
+                )}
+
+                {activeView === 'contacts' && (
+                  <PersonalCRMView
+                    contacts={data.vault.filter((entry) => entry.kind === 'contact')}
+                    onAddContact={handleAddVault}
+                    onUpdateContact={handleUpdateVault}
+                    onDeleteContact={handleDeleteVault}
+                    onAddTask={handleAddTask}
                   />
                 )}
 
