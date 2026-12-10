@@ -413,11 +413,12 @@ export interface AssistantHistoryMessage {
   content: string;
 }
 
-export async function loadAssistantHistoryRemote(uid: string): Promise<AssistantHistoryMessage[]> {
+export async function loadAssistantHistoryRemote(uid: string): Promise<AssistantHistoryMessage[] | null> {
   const path = `users/${uid}/assistantHistory/current`;
   try {
     const snapshot = await getDoc(doc(db, 'users', uid, 'assistantHistory', 'current'));
-    if (!snapshot.exists() || snapshot.data().ownerId !== uid || !Array.isArray(snapshot.data().messages)) return [];
+    if (!snapshot.exists()) return null;
+    if (snapshot.data().ownerId !== uid || !Array.isArray(snapshot.data().messages)) throw new Error('Assistant history validation failed');
     return snapshot.data().messages.slice(-50).filter((item: unknown): item is AssistantHistoryMessage => {
       if (!item || typeof item !== 'object') return false;
       const message = item as Record<string, unknown>;
