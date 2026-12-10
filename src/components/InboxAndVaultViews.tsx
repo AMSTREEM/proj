@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Archive, ArrowUpRight, BookMarked, Inbox, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
-import { LIFE_AREAS } from '../data/seedData';
+import { LifeArea } from '../types/os';
 import { ProjectOrGoal, TaskItem, VaultEntry, VaultKind } from '../types/os';
 import { makeSafeId, toLocalIsoDate } from '../utils/osLogic';
 import { EASE_SETTLE, SPRING_SNAPPY } from '../utils/motionConfig';
@@ -10,6 +10,7 @@ import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem
 
 interface InboxViewProps {
   entries: VaultEntry[];
+  areas: LifeArea[];
   onAddVault: (entry: VaultEntry) => void;
   onPromoteToTask: (entry: VaultEntry) => void;
   onPromoteToProject: (entry: VaultEntry) => void;
@@ -19,6 +20,7 @@ interface InboxViewProps {
 
 export const InboxView: React.FC<InboxViewProps> = ({
   entries,
+  areas,
   onAddVault,
   onPromoteToTask,
   onPromoteToProject,
@@ -79,7 +81,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
               onChange={(e) => setAreaId(e.target.value)}
               className="ui-input px-2.5 py-1.5 text-xs"
             >
-              {LIFE_AREAS.map((a) => (
+              {areas.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
                 </option>
@@ -185,6 +187,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
 interface VaultViewProps {
   entries: VaultEntry[];
+  areas: LifeArea[];
   onAddVault: (entry: VaultEntry) => void;
   onUpdateVault: (entryId: string, patch: Partial<VaultEntry>) => void;
   onToggleFavorite: (entryId: string) => void;
@@ -196,6 +199,7 @@ type VaultStatusFilter = 'active' | 'archived' | 'all';
 
 export const VaultView: React.FC<VaultViewProps> = ({
   entries,
+  areas,
   onAddVault,
   onUpdateVault,
   onToggleFavorite,
