@@ -106,7 +106,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         dialogRef.current?.querySelectorAll<HTMLElement>(
           'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
         ) ?? [],
-      ).filter((element) => element.getAttribute('aria-hidden') !== 'true');
+      ).filter((element) => element.getClientRects().length > 0 && !element.closest('[aria-hidden="true"]'));
       if (!focusable.length) {
         event.preventDefault();
         return;
