@@ -109,6 +109,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
 
   const [inlineTaskTitle, setInlineTaskTitle] = useState('');
   const [inlineTaskDomain, setInlineTaskDomain] = useState<DomainType>('life');
+  const [inlineTaskPriority, setInlineTaskPriority] = useState<TaskPriority>('normal');
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editDueDate, setEditDueDate] = useState('');
@@ -214,7 +215,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
       title: inlineTaskTitle.trim(),
       domain: targetDomain,
       status: 'todo',
-      priority: taskTab === 'now' ? 'now' : taskTab === 'quick' ? 'quick' : 'normal',
+      priority: taskTab === 'now' ? 'now' : taskTab === 'quick' ? 'quick' : inlineTaskPriority,
       dueDate: taskTab === 'tomorrow' ? tomorrowIso : selectedCalendarDate || todayIso,
       areaId: areaByDomain[targetDomain],
       isExam: false,
