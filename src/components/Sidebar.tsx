@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
-  CalendarDays,
+  Calendar,
   Briefcase,
   Check,
   CheckSquare,
@@ -171,7 +171,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         { id: 'habits', label: 'Habit Matrix', icon: CheckSquare },
         { id: 'health', label: 'Gym', icon: HeartPulse },
-        { id: 'calendar', label: 'Calendar', icon: CalendarDays },
+        { id: 'calendar', label: 'Calendar', icon: Calendar },
         { id: 'reset', label: 'Review Studio', icon: RefreshCw },
       ],
     },
