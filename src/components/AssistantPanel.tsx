@@ -5,6 +5,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, Respons
 import { auth } from '../firebase';
 import { TaskItem, WorkspaceData } from '../types/os';
 import { makeSafeId } from '../utils/osLogic';
+import { loadAssistantHistoryRemote, saveAssistantHistoryRemote } from '../services/firestoreSync';
 
 type AssistantMessage = { role: 'user' | 'assistant'; content: string };
 type SpeechResult = { transcript: string };
@@ -183,24 +184,51 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   }, [open]);
 
   React.useEffect(() => {
-    if (!userId) {
-      setMessages([]);
-      setHistoryUserId(null);
-      return;
-    }
-    try {
-      const raw = localStorage.getItem(`oryn_assistant_history:${userId}`);
-      const parsed = raw ? JSON.parse(raw) : [];
-      setMessages(Array.isArray(parsed) ? parsed.filter((item) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string').slice(-50) : []);
-    } catch { setMessages([]); }
-    setHistoryUserId(userId);
-    setProvider('');
-    setError('');
+    let cancelled = false;
+    setHistoryUserId(null);
+    setMessages([]);
+    if (!userId) return () => { cancelled = true; };
+
+    const load = async () => {
+      let localMessages: AssistantMessage[] = [];
+      try {
+        const raw = localStorage.getItem(`oryn_assistant_history:${userId}`);
+        const parsed = raw ? JSON.parse(raw) : [];
+        localMessages = Array.isArray(parsed)
+          ? parsed.filter((item) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string').slice(-50)
+          : [];
+      } catch { /* Use an empty local fallback */ }
+
+      try {
+        const remoteMessages = await loadAssistantHistoryRemote(userId);
+        if (cancelled) return;
+        const restored = remoteMessages.length > 0 ? remoteMessages : localMessages;
+        setMessages(restored);
+        setHistoryUserId(userId);
+        if (remoteMessages.length === 0 && localMessages.length > 0) {
+          await saveAssistantHistoryRemote(userId, localMessages);
+        }
+      } catch {
+        if (cancelled) return;
+        setMessages(localMessages);
+        setHistoryUserId(userId);
+        setError('Cloud conversation history is unavailable. Showing this browser’s saved copy.');
+      }
+      setProvider('');
+    };
+    void load();
+    return () => { cancelled = true; };
   }, [userId]);
 
   React.useEffect(() => {
     if (!userId || historyUserId !== userId) return;
     try { localStorage.setItem(`oryn_assistant_history:${userId}`, JSON.stringify(messages.slice(-50))); } catch { /* storage may be unavailable */ }
+    const timeout = window.setTimeout(() => {
+      void saveAssistantHistoryRemote(userId, messages.slice(-50)).catch(() => {
+        setError('Conversation is saved on this device, but cloud sync failed.');
+      });
+    }, 500);
+    return () => window.clearTimeout(timeout);
   }, [messages, userId, historyUserId]);
 
   const visibleMessages = historyUserId === userId ? messages : [];
