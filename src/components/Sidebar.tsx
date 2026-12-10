@@ -220,9 +220,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
         role={mobileOpen ? 'dialog' : undefined}
         aria-modal={mobileOpen ? true : undefined}
         aria-label={mobileOpen ? 'Mobile workspace navigation' : 'Workspace navigation rail'}
-        className={`fixed inset-y-0 left-0 z-50 w-[240px] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sunken)] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] lg:sticky lg:top-0 lg:h-screen ${
-          collapsed ? 'lg:w-[58px]' : 'lg:w-[228px]'
-        } lg:shrink-0 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-[280px] max-w-[86vw] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sunken)] transition-[width,transform] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] lg:sticky lg:top-0 lg:h-screen ${
+          collapsed ? 'lg:w-[56px]' : 'lg:w-[250px]'
+        } lg:max-w-none lg:shrink-0 lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
