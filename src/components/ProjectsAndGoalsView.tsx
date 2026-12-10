@@ -9,7 +9,7 @@ import {
   ProjectStatus,
   TaskItem,
 } from '../types/os';
-import { calculateProjectProgress, getProjectActionStepIds, makeSafeId } from '../utils/osLogic';
+import { calculateProjectProgress, getProjectActionStepIds, makeSafeId, toLocalIsoDate } from '../utils/osLogic';
 import { CollapsiblePanel, MotionProgressBar, SegmentedControl } from './MotionPrimitives';
 import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem';
 
@@ -33,14 +33,20 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   const [filterKind, setFilterKind] = useState<'all' | ProjectKind>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | ProjectStatus>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [areaFilter, setAreaFilter] = useState('all');
+  const [sortOrder, setSortOrder] = useState<'due' | 'recent' | 'title'>('due');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const currentYear = new Date().getFullYear();
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
+  const [editPurpose, setEditPurpose] = useState('');
+  const [editSuccessCriteria, setEditSuccessCriteria] = useState('');
   const [editQuarter, setEditQuarter] = useState<ProjectQuarter>('Q1');
   const [editDueDate, setEditDueDate] = useState('');
   const [editStepsText, setEditStepsText] = useState('');
   const [title, setTitle] = useState('');
+  const [purpose, setPurpose] = useState('');
+  const [successCriteria, setSuccessCriteria] = useState('');
   const [kind, setKind] = useState<ProjectKind>('project');
   const [domain, setDomain] = useState<DomainType>('agency');
   const [quarter, setQuarter] = useState<ProjectQuarter>('Q1');
@@ -61,6 +67,8 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
       id: makeSafeId('proj'),
       kind,
       title: title.trim(),
+      purpose: purpose.trim() || undefined,
+      successCriteria: successCriteria.trim() || undefined,
       domain,
       areaId,
       quarter,
@@ -71,6 +79,8 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
       dueDate,
     });
     setTitle('');
+    setPurpose('');
+    setSuccessCriteria('');
     setFirstStep('');
     setShowCreateForm(false);
   };
@@ -78,13 +88,23 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   const quarters: ProjectQuarter[] = ['Q1', 'Q2', 'Q3', 'Q4'];
   const visible = projects.filter((p) => {
     if (filterKind !== 'all' && p.kind !== filterKind) return false;
+    if (areaFilter !== 'all' && p.areaId !== areaFilter) return false;
     if (statusFilter !== 'all' && p.status !== statusFilter) return false;
     if (searchQuery.trim() && !`${p.title} ${p.areaId} ${p.kind}`.toLowerCase().includes(searchQuery.trim().toLowerCase())) return false;
     return true;
+  }).sort((a, b) => {
+    if (sortOrder === 'title') return a.title.localeCompare(b.title);
+    const comparison = a.dueDate.localeCompare(b.dueDate);
+    return sortOrder === 'due' ? comparison : -comparison;
   });
   const activeCount = projects.filter((p) => p.status === 'in_progress').length;
   const completedCount = projects.filter((p) => p.status === 'completed').length;
-  const dueSoonCount = projects.filter((p) => p.status !== 'completed' && p.dueDate >= new Date().toISOString().slice(0, 10) && p.dueDate <= new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)).length;
+  const todayIso = toLocalIsoDate();
+  const dueSoonDate = new Date(`${todayIso}T12:00:00`);
+  dueSoonDate.setDate(dueSoonDate.getDate() + 14);
+  const dueSoonIso = `${dueSoonDate.getFullYear()}-${String(dueSoonDate.getMonth() + 1).padStart(2, '0')}-${String(dueSoonDate.getDate()).padStart(2, '0')}`;
+  const overdueCount = projects.filter((p) => p.status !== 'completed' && p.dueDate < todayIso).length;
+  const dueSoonCount = projects.filter((p) => p.status !== 'completed' && p.dueDate >= todayIso && p.dueDate <= dueSoonIso).length;
 
   return (
     <div className="space-y-4">
@@ -112,6 +132,8 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
           ))}
         </div>
       </Surface>
+
+      <Surface padding="none" className="overflow-hidden"><div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-[var(--border-subtle)]"><div className="p-3"><p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Active</p><p className="mt-1 text-xl font-semibold tabular-nums text-[var(--text-primary)]">{activeCount}</p></div><div className="p-3"><p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Completed</p><p className="mt-1 text-xl font-semibold tabular-nums text-[var(--semantic-success)]">{completedCount}</p></div><div className="p-3"><p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Due in 14 days</p><p className="mt-1 text-xl font-semibold tabular-nums text-[var(--text-primary)]">{dueSoonCount}</p></div><div className="p-3"><p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Overdue</p><p className={`mt-1 text-xl font-semibold tabular-nums ${overdueCount ? 'text-[var(--semantic-danger)]' : 'text-[var(--text-primary)]'}`}>{overdueCount}</p></div></div></Surface>
 
       {/* Quarterly Roadmap */}
       <Surface padding="none" className="overflow-hidden">
@@ -173,6 +195,8 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                 { id: 'milestone', label: 'Milestones' },
               ]}
             />
+            <select aria-label="Filter by life area" value={areaFilter} onChange={(e) => setAreaFilter(e.target.value)} className="ui-input px-2 py-1.5 text-xs"><option value="all">All areas</option>{LIFE_AREAS.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+            <select aria-label="Sort goals and projects" value={sortOrder} onChange={(e) => setSortOrder(e.target.value as 'due' | 'recent' | 'title')} className="ui-input px-2 py-1.5 text-xs"><option value="due">Nearest due date</option><option value="recent">Furthest due date</option><option value="title">Title A–Z</option></select>
             <ActionButton
               variant="primary"
               size="sm"
@@ -247,6 +271,8 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               <Plus className="h-3.5 w-3.5" />
               <span>Create</span>
             </ActionButton>
+            <input type="text" aria-label="Why this matters" value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Why does this matter? (optional)" className="ui-input md:col-span-7 px-2.5 py-1.5 text-xs" />
+            <input type="text" aria-label="Definition of success" value={successCriteria} onChange={(e) => setSuccessCriteria(e.target.value)} placeholder="What will success look like? (optional)" className="ui-input md:col-span-7 px-2.5 py-1.5 text-xs" />
             <input
               type="text"
               aria-label="First actionable step"
@@ -300,6 +326,8 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                         });
                         onUpdateProject(proj.id, {
                           title: editTitle.trim(),
+                          purpose: editPurpose.trim() || undefined,
+                          successCriteria: editSuccessCriteria.trim() || undefined,
                           quarter: editQuarter,
                           dueDate: editDueDate || proj.dueDate,
                           actionSteps: nextSteps,
@@ -328,7 +356,9 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                           <X className="h-4 w-4" />
                         </button>
                       </div>
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input type="text" aria-label="Edit why this matters" value={editPurpose} onChange={(e) => setEditPurpose(e.target.value)} placeholder="Why this matters" className="ui-input px-2.5 py-1.5 text-xs" />
+                        <input type="text" aria-label="Edit definition of success" value={editSuccessCriteria} onChange={(e) => setEditSuccessCriteria(e.target.value)} placeholder="Definition of success" className="ui-input px-2.5 py-1.5 text-xs" />
                         <select
                           aria-label="Edit project quarter"
                           value={editQuarter}
@@ -386,6 +416,8 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                         <h3 className="font-display text-sm font-semibold text-[var(--text-primary)]">
                           {proj.title}
                         </h3>
+                        {proj.purpose && <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{proj.purpose}</p>}
+                        {proj.successCriteria && <p className="text-[11px] text-[var(--text-muted)]"><span className="font-semibold text-[var(--text-secondary)]">Success:</span> {proj.successCriteria}</p>}
                       </div>
                       <div className="flex items-center gap-1">
                         <button
@@ -393,6 +425,8 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                           onClick={() => {
                             setEditingProjectId(proj.id);
                             setEditTitle(proj.title);
+                            setEditPurpose(proj.purpose ?? '');
+                            setEditSuccessCriteria(proj.successCriteria ?? '');
                             setEditQuarter(proj.quarter);
                             setEditDueDate(proj.dueDate);
                             setEditStepsText(proj.actionSteps.join('\n'));
