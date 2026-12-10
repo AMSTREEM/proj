@@ -188,7 +188,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
         <CollapsiblePanel open={showCreateForm}>
           <form
             onSubmit={handleCreate}
-            className="p-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-sunken)] grid grid-cols-1 md:grid-cols-12 gap-2.5"
+            className="p-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-sunken)] grid grid-cols-1 md:grid-cols-14 gap-2.5"
           >
             <input
               type="text"
@@ -197,7 +197,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Launch Agency Portfolio & Outbound System"
-              className="ui-input md:col-span-3 px-2.5 py-1.5 text-xs"
+              className="ui-input md:col-span-4 px-2.5 py-1.5 text-xs"
             />
             <select
               aria-label="Project kind"
@@ -243,7 +243,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                 </option>
               ))}
             </select>
-            <ActionButton type="submit" variant="primary" size="md" className="md:col-span-1">
+            <ActionButton type="submit" variant="primary" size="md" className="md:col-span-2">
               <Plus className="h-3.5 w-3.5" />
               <span>Create</span>
             </ActionButton>
@@ -253,7 +253,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               value={firstStep}
               onChange={(e) => setFirstStep(e.target.value)}
               placeholder="First actionable step (optional)"
-              className="ui-input md:col-span-12 px-2.5 py-1.5 text-xs"
+              className="ui-input md:col-span-14 px-2.5 py-1.5 text-xs"
             />
             {errorMsg && (
               <p role="alert" className="md:col-span-12 text-xs text-[var(--semantic-danger)]">
@@ -431,7 +431,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                           const isDone = proj.completedActionStepIds?.includes(stepId) ?? false;
                           return <li key={stepId} className="flex items-start gap-2">
                             <button type="button" onClick={() => onUpdateProject(proj.id, { actionStepIds: stepIds, completedActionStepIds: isDone ? (proj.completedActionStepIds ?? []).filter((id) => id !== stepId) : [...(proj.completedActionStepIds ?? []), stepId] })} aria-pressed={isDone} aria-label={`${isDone ? 'Reopen' : 'Complete'} action step: ${step}`} className={`mt-0.5 shrink-0 transition-colors ${isDone ? 'text-[var(--semantic-success)]' : 'text-[var(--text-muted)] hover:text-[var(--accent-primary)]'}`}>
-                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              {isDone ? <CheckCircle2 className="h-3.5 w-3.5" /> : <CircleDashed className="h-3.5 w-3.5" />}
                             </button>
                             <span className={`font-mono text-[11px] tabular-nums ${isDone ? 'text-[var(--semantic-success)]' : 'text-[var(--text-muted)]'}`}>{String(i + 1).padStart(2, '0')}</span>
                             <span className={isDone ? 'text-[var(--text-muted)] line-through' : ''}>{step}</span>
