@@ -196,7 +196,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
       {/* Active Projects & Actionable Steps */}
       <Surface padding="none" className="overflow-hidden">
         <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex flex-wrap items-center justify-between gap-2.5">
-          <SectionHeader title={selectedAreaId === 'all' ? 'Projects & Actionable Steps' : `${LIFE_AREAS.find((area) => area.id === selectedAreaId)?.name ?? 'Area'} · Projects`} />
+          <SectionHeader title={selectedAreaId === 'all' ? 'Projects & Actionable Steps' : `${areas.find((area) => area.id === selectedAreaId)?.name ?? 'Area'} · Projects`} />
           <div className="flex flex-wrap items-center gap-2">
             <SegmentedControl<'all' | ProjectKind>
               layoutId="proj-kind-filter"
@@ -400,7 +400,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                       <div className="space-y-1">
                         <p className="text-[11px] font-medium text-[var(--text-muted)] capitalize">
                           {proj.kind} · {proj.quarter} ·{' '}
-                          {LIFE_AREAS.find((a) => a.id === proj.areaId)?.name ?? proj.areaId}
+                          {areas.find((a) => a.id === proj.areaId)?.name ?? proj.areaId}
                         </p>
                         <h3 className="font-display text-sm font-semibold text-[var(--text-primary)]">
                           {proj.title}
