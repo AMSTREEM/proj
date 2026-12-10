@@ -752,6 +752,8 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
             title="No coursework in queue"
             description="Add a lab, paper, or problem set above to track upcoming academic deadlines."
           />
+        ) : visibleAssignments.length === 0 ? (
+          <EmptyState icon={<Search className="h-4 w-4" />} title="No matching coursework" description="Change the search or status filter to see other assignments." />
         ) : (
           <ul className="divide-y divide-[var(--border-subtle)]">
             {visibleAssignments.map((task) => {
