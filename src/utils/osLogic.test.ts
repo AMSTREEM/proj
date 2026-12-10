@@ -17,6 +17,7 @@ import {
   createBlankWorkspaceData,
   formatCurrency,
   formatDecimalTime,
+  getProjectActionStepIds,
   getSolarWindowInfo,
   isModuleEnabled,
   normalizeEnabledModules,
@@ -324,6 +325,39 @@ test('calculateFinanceSummary computes net balance, monthly cashflow, and catego
   assert.equal(fin.monthlyNet, 1500);
   assert.equal(fin.monthlySubscriptions, 24);
   assert.equal(fin.expenseByCategory[0]?.percent, 100);
+});
+
+test('calculateProjectProgress uses completed tasks and action steps without invented percentages', () => {
+  const base: ProjectOrGoal = {
+    id: 'project-1',
+    kind: 'project',
+    title: 'Build a portfolio',
+    domain: 'agency',
+    areaId: 'business_agency',
+    quarter: 'Q4',
+    status: 'in_progress',
+    actionSteps: ['Draft case study', 'Publish portfolio'],
+    actionStepIds: ['step-a', 'step-b'],
+    completedActionStepIds: ['step-a'],
+    dueDate: '2026-12-31',
+  };
+  assert.equal(calculateProjectProgress(base, []), 50);
+  assert.deepEqual(getProjectActionStepIds(base), ['step-a', 'step-b']);
+
+  const withTasks: TaskItem[] = [{
+    id: 'task-1',
+    title: 'Review portfolio',
+    domain: 'agency',
+    status: 'done',
+    priority: 'normal',
+    dueDate: '2026-12-15',
+    areaId: 'business_agency',
+    projectId: 'project-1',
+    isExam: false,
+  }];
+  assert.equal(calculateProjectProgress(base, withTasks), 67);
+  assert.equal(calculateProjectProgress({ ...base, actionSteps: [], actionStepIds: [] }, []), null);
+  assert.equal(calculateProjectProgress({ ...base, status: 'completed', actionSteps: [], actionStepIds: [] }, []), 100);
 });
 
 test('calculateProjectProgress and calculateAgencyMetrics summarize execution', () => {
