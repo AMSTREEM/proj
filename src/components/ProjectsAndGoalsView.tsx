@@ -7,6 +7,7 @@ import {
   ProjectOrGoal,
   ProjectQuarter,
   ProjectStatus,
+  HabitItem,
   TaskItem,
   VaultEntry,
 } from '../types/os';
@@ -17,6 +18,7 @@ import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem
 interface ProjectsAndGoalsViewProps {
   projects: ProjectOrGoal[];
   tasks: TaskItem[];
+  habits: HabitItem[];
   vault: VaultEntry[];
   onAddProject: (project: ProjectOrGoal) => void;
   onUpdateProjectStatus: (projectId: string, status: ProjectStatus) => void;
@@ -27,6 +29,7 @@ interface ProjectsAndGoalsViewProps {
 export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   projects,
   tasks,
+  habits,
   vault,
   onAddProject,
   onUpdateProjectStatus,
@@ -88,6 +91,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
           {LIFE_AREAS.map((area) => {
             const areaProjects = projects.filter((item) => item.areaId === area.id);
             const openTasks = tasks.filter((item) => item.areaId === area.id && item.status !== 'done');
+            const areaHabits = habits.filter((item) => item.areaId === area.id);
             const areaResources = vault.filter((item) => item.areaId === area.id && item.status !== 'archived');
             const activeProjects = areaProjects.filter((item) => item.kind === 'project' && item.status !== 'completed').length;
             const isSelected = selectedAreaId === area.id;
@@ -98,12 +102,13 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                   <span className="font-mono text-[10px] text-[var(--text-muted)]">{area.domain.toUpperCase()}</span>
                 </div>
                 <p className="mt-1.5 min-h-9 text-[11px] leading-relaxed text-[var(--text-muted)]">{area.description}</p>
-                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[var(--border-subtle)] pt-2.5">
+                <div className="mt-3 grid grid-cols-4 gap-2 border-t border-[var(--border-subtle)] pt-2.5">
                   <span className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)]"><FolderKanban className="h-3 w-3" />{activeProjects}</span>
                   <span className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)]"><CheckCircle2 className="h-3 w-3" />{openTasks.length}</span>
                   <span className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)]"><ScrollText className="h-3 w-3" />{areaResources.length}</span>
+                  <span className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)]"><CheckCircle2 className="h-3 w-3" />{areaHabits.length}</span>
                 </div>
-                <span className="mt-2 block text-[10px] text-[var(--text-muted)]">Projects · Open tasks · Resources</span>
+                <span className="mt-2 block text-[10px] text-[var(--text-muted)]">Projects · Tasks · Resources · Habits</span>
               </button>
             );
           })}
