@@ -256,13 +256,13 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
 
   const visibleLifeAreas = useMemo(
     () =>
-      LIFE_AREAS.filter((area) => {
+      [...LIFE_AREAS, ...(data.customAreas ?? [])].filter((area) => {
         if (area.id === 'studies' && !academicsEnabled) return false;
         if (area.id === 'business_agency' && !agencyEnabled) return false;
         if (area.id === 'finances' && !financeEnabled) return false;
         return true;
       }),
-    [academicsEnabled, agencyEnabled, financeEnabled],
+    [academicsEnabled, agencyEnabled, financeEnabled, data.customAreas],
   );
 
   const handleAreaClick = (areaId: string) => {
