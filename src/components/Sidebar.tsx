@@ -32,7 +32,6 @@ import {
   SUPPORTED_CURRENCIES,
 } from '../utils/osLogic';
 import { EASE_SETTLE, SPRING_SNAPPY } from '../utils/motionConfig';
-import { THEME_PRESETS, ThemeVariant } from '../utils/themeTokens';
 import { CollapsiblePanel } from './MotionPrimitives';
 import { Tooltip } from './DesignSystem';
 
@@ -43,8 +42,6 @@ interface SidebarProps {
   onUpdateDisplayName: (name: string) => void;
   currencyCode: CurrencyCode;
   onChangeCurrency: (code: CurrencyCode) => void;
-  themeVariant: ThemeVariant;
-  onSelectThemeVariant: (variant: ThemeVariant) => void;
   enabledModules: OptionalModuleId[];
   inboxCount: number;
   todayPendingCount: number;
@@ -74,8 +71,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onUpdateDisplayName,
   currencyCode,
   onChangeCurrency,
-  themeVariant,
-  onSelectThemeVariant,
   enabledModules,
   inboxCount,
   todayPendingCount,
@@ -490,13 +485,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </select>
           </div>
 
-          <div
-            className={`flex items-center justify-between gap-1 px-0.5 ${
-              visuallyCollapsed ? 'lg:hidden' : ''
-            }`}
-          >
-            <span className="ui-section-label">Theme</span>
-            <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1">
               {THEME_PRESETS.map((preset) => {
                 const selected = preset.id === themeVariant;
                 return (
