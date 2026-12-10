@@ -106,7 +106,7 @@ export const CalendarView: React.FC<Props> = ({ tasks, projects, clients, financ
   const toggleType = (type: EventType) => setEnabledTypes(current => current.includes(type) ? current.filter(item => item !== type) : [...current, type]);
   const jumpToToday = () => { setVisibleMonth(monthStart(today)); setSelectedDate(today); };
 
-  return <div className="space-y-4">
+  return <div className="oryn-module oryn-module--calendar space-y-4">
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div>
         <div className="mb-2 flex items-center gap-2 text-[var(--accent-primary)]"><Calendar className="h-4 w-4"/><span className="ui-section-label">ORYN · Unified schedule</span></div>
