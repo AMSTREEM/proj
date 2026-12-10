@@ -202,10 +202,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       try {
         const remoteMessages = await loadAssistantHistoryRemote(userId);
         if (cancelled) return;
-        const restored = remoteMessages.length > 0 ? remoteMessages : localMessages;
+        const restored = remoteMessages ?? localMessages;
         setMessages(restored);
         setHistoryUserId(userId);
-        if (remoteMessages.length === 0 && localMessages.length > 0) {
+        if (remoteMessages === null && localMessages.length > 0) {
           await saveAssistantHistoryRemote(userId, localMessages);
         }
       } catch {
@@ -215,6 +215,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
         setError('Cloud conversation history is unavailable. Showing this browser’s saved copy.');
       }
       setProvider('');
+      if (remoteMessages !== null) setError('');
     };
     void load();
     return () => { cancelled = true; };
