@@ -296,7 +296,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
     if (areaId === 'studies' && academicsEnabled) onNavigate('student');
     else if (areaId === 'business_agency' && agencyEnabled) onNavigate('agency');
     else if (areaId === 'finances' && financeEnabled) onNavigate('finance');
-    else if (areaId === 'health_fitness') onNavigate('habits');
+    else if (areaId === 'health_fitness') onNavigate('health');
     else if (areaId === 'knowledge') onNavigate('vault');
     else onNavigate('projects');
   };
