@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { LIFE_AREAS } from '../data/seedData';
+import { LifeArea } from '../types/os';
 import {
   AgencyClient,
   ClientStage,
@@ -29,6 +29,7 @@ interface QuickCaptureModalProps {
   initialTab: QuickCaptureTab;
   currencyCode: CurrencyCode;
   enabledModules: OptionalModuleId[];
+  areas: LifeArea[];
   onClose: () => void;
   onAddTask: (task: TaskItem) => void;
   onAddVault: (entry: VaultEntry) => void;
@@ -42,6 +43,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
   initialTab,
   currencyCode,
   enabledModules,
+  areas,
   onClose,
   onAddTask,
   onAddVault,
@@ -341,7 +343,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                         onChange={(e) => setAreaId(e.target.value)}
                         className={inputClass}
                       >
-                        {LIFE_AREAS.map((area) => (
+                        {areas.map((area) => (
                           <option key={area.id} value={area.id}>
                             {area.name}
                           </option>
