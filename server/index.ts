@@ -211,8 +211,26 @@ app.post('/api/assistant', async (req, res) => {
   }
 });
 
-app.use(express.static(distDir));
-app.get('*', (_req, res) => res.sendFile(path.join(distDir, 'index.html')));
+app.use(express.static(distDir, {
+  setHeaders(res, filePath) {
+    // Never let a browser or intermediary keep an old SPA entry point after a deploy:
+    // its modulepreload/import URLs may point at hashed chunks from the previous build.
+    if (filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+      // Vite asset filenames are content-hashed and safe to cache across deploys.
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+  },
+}));
+app.get('*', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.sendFile(path.join(distDir, 'index.html'));
+});
 
 app.listen(port, '0.0.0.0', () => {
   console.log(`ORYN web/API server listening on port ${port}`);
