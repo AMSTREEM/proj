@@ -792,3 +792,23 @@ html[data-theme="rose-light"] {
 @media (prefers-reduced-motion: reduce) {
   .oryn-brand-mark::after { box-shadow: none; }
 }
+
+.oryn-nav-active-surface {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--accent-primary) 11%, var(--bg-surface)), color-mix(in srgb, var(--accent-primary) 3%, var(--bg-surface)) 62%, var(--bg-surface)) !important;
+  border-color: color-mix(in srgb, var(--accent-primary) 24%, var(--border-subtle)) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-primary) 3%, transparent), 0 5px 18px -14px var(--accent-primary);
+}
+.oryn-nav-active-rail {
+  width: 2px;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent-primary) 70%, transparent);
+}
+.surface-card {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent-primary) 1.8%, var(--bg-surface)), var(--bg-surface) 48%);
+  border-color: color-mix(in srgb, var(--border-subtle) 82%, var(--accent-primary));
+}
+.oryn-topbar h1 {
+  letter-spacing: .015em;
+}
+.oryn-topbar kbd {
+  border-radius: 2px;
+}
