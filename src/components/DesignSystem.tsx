@@ -41,7 +41,7 @@ export const Surface: React.FC<SurfaceProps> = ({
           ? 'p-5'
           : 'p-4';
 
-  const radiusCls = flush ? 'rounded-none' : 'rounded-md';
+  const radiusCls = flush ? 'rounded-none' : 'oryn-surface-frame';
 
   return (
     <div className={`${radiusCls} ${variantCls} ${padCls} ${className}`} {...rest}>
@@ -84,7 +84,7 @@ export const ActionButton: React.FC<ActionButtonProps> = ({
       type={type}
       whileTap={{ scale: 0.98 }}
       transition={SPRING_SNAPPY}
-      className={`inline-flex items-center justify-center whitespace-nowrap transition-colors disabled:opacity-50 disabled:pointer-events-none ${sizeCls} ${variantCls} ${className}`}
+      className={`oryn-action-button inline-flex items-center justify-center whitespace-nowrap transition-colors disabled:opacity-50 disabled:pointer-events-none ${sizeCls} ${variantCls} ${className}`}
       {...(rest as Record<string, unknown>)}
     >
       {children}
@@ -109,15 +109,15 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
   className = '',
 }) => {
   return (
-    <div className={`flex flex-wrap items-center justify-between gap-2.5 ${className}`}>
+    <div className={`oryn-section-header flex flex-wrap items-center justify-between gap-2.5 ${className}`}>
       <div className="min-w-0 flex items-center gap-2">
         {icon && <span className="text-[var(--text-muted)] shrink-0">{icon}</span>}
         <div className="min-w-0">
-          <h2 className="font-display text-[13px] font-semibold tracking-tight text-[var(--text-primary)] leading-snug">
+          <h2 className="font-display text-[15px] font-semibold tracking-[-0.025em] text-[var(--text-primary)] leading-snug">
             {title}
           </h2>
           {subtitle && (
-            <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
+            <p className="text-[11px] text-[var(--text-muted)] mt-1 leading-snug">
               {subtitle}
             </p>
           )}
