@@ -103,7 +103,7 @@ export const HealthFitnessView: React.FC<Props> = ({ tasks, habits, projects, en
     onAddHealthEntry({ id: makeSafeId('gym-session'), kind: 'health', title: day.rest ? 'Unplanned training session' : day.title, body: day.focus + (day.exercises.length ? '\n' + day.exercises.join('\n') : ''), topic: SESSION_TOPIC, areaId: AREA_ID, favorite: false, status: 'active', createdDate: selectedDate });
   };
 
-  return <div className="space-y-5">
+  return <div className="oryn-module oryn-module--gym space-y-5">
     <header className="relative overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-7">
       <div className="pointer-events-none absolute inset-y-0 right-0 w-2/3 bg-gradient-to-l from-[var(--accent-primary-soft)] via-[var(--accent-primary-soft)]/20 to-transparent"/>
       <div className="relative flex flex-wrap items-end justify-between gap-4">
