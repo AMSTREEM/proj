@@ -734,3 +734,43 @@ body { font-family: var(--font-sans); letter-spacing: -.008em; text-rendering: o
 @media (min-width: 1024px) { .oryn-main { padding-left: clamp(24px, 3vw, 52px); padding-right: clamp(24px, 3vw, 52px); } }
 @media (max-width: 640px) { .oryn-shell::before { background-size: 48px 100%; opacity: .12; } .oryn-page-frame h1 { font-size: 1.5rem; } .oryn-section-header { align-items: flex-start; } }
 @media (prefers-reduced-motion: reduce) { .oryn-page-frame, .oryn-action-button { animation: none; transition: none; } .oryn-brand-mark::after { box-shadow: none; } }
+
+.oryn-module-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 2px 0 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.oryn-module-heading h1 {
+  margin-top: 5px;
+  font-family: var(--font-display);
+  font-size: clamp(1.65rem, 2.6vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -.055em;
+  color: var(--text-primary);
+}
+.oryn-module-heading p:not(.ui-section-label) {
+  margin-top: 7px;
+  max-width: 560px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.oryn-module-heading > span {
+  padding: 5px 7px;
+  border: 1px solid var(--border-subtle);
+  color: var(--oryn-module-accent);
+  background: color-mix(in srgb, var(--oryn-module-accent) 5%, var(--bg-sunken));
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .12em;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .oryn-module-heading { align-items: flex-start; }
+  .oryn-module-heading > span { display: none; }
+}
