@@ -112,8 +112,7 @@ html[data-theme="blackout"] {
   --scrollbar-thumb-hover: #35353d;
 }
 
-html[data-theme="knightfall"],
-html.dark:not([data-theme="graphite"]):not([data-theme="blackout"]) {
+html[data-theme="knightfall"] {
   color-scheme: dark;
   --bg-canvas: #0a0a0b;
   --bg-surface: #0c0c0e;
@@ -477,7 +476,7 @@ button,
 }
 
 
-/* ORYN palette identities: one universal palette, plus two light/dark families. */
+/* ORYN palette identities: Universal is its own dark palette; Steel and Rose each own distinct light and dark palettes. */
 html[data-theme="universal"] {
   color-scheme: dark;
   --bg-canvas: #08090B;
