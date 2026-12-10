@@ -383,16 +383,20 @@ export function calculateFinanceSummary(entries: FinanceEntry[], monthPrefix: st
   };
 }
 
-export function calculateProjectProgress(project: ProjectOrGoal, tasks: TaskItem[]): number {
+export function getProjectActionStepIds(project: ProjectOrGoal): string[] {
+  return project.actionSteps.map((_, index) => project.actionStepIds?.[index] ?? `${project.id}-step-${index + 1}`);
+}
+
+/** Returns null when there is no measurable work; never invents a progress percentage. */
+export function calculateProjectProgress(project: ProjectOrGoal, tasks: TaskItem[]): number | null {
   if (project.status === 'completed') return 100;
-  const linked = tasks.filter((t) => t.projectId === project.id);
-  if (linked.length === 0) {
-    if (project.status === 'in_progress') return 35;
-    if (project.status === 'on_hold') return 15;
-    return 0;
-  }
-  const doneCount = linked.filter((t) => t.status === 'done').length;
-  return Math.round((doneCount / linked.length) * 100);
+  const linked = tasks.filter((task) => task.projectId === project.id);
+  const stepIds = getProjectActionStepIds(project);
+  const measurableUnits = linked.length + stepIds.length;
+  if (measurableUnits === 0) return null;
+  const doneTasks = linked.filter((task) => task.status === 'done').length;
+  const doneSteps = stepIds.filter((id) => project.completedActionStepIds?.includes(id)).length;
+  return Math.round(((doneTasks + doneSteps) / measurableUnits) * 100);
 }
 
 export interface AgencyMetricsSummary {
