@@ -108,7 +108,7 @@ const LEGACY_STORAGE_KEY = 'arcos_2027_workspace_v1';
 function workspaceStorageKey(uid: string | null): string {
   return uid ? `${STORAGE_KEY}:user:${uid}` : STORAGE_KEY;
 }
-const SIDEBAR_COLLAPSED_KEY = 'kairos_sidebar_collapsed_v1';
+const SIDEBAR_COLLAPSED_KEY = 'kairos_sidebar_collapsed_v2';
 const LEGACY_SIDEBAR_COLLAPSED_KEY = 'arcos_2027_sidebar_collapsed_v1';
 
 const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = {
@@ -181,10 +181,10 @@ function WorkspaceShell() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
-      const stored =
-        window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) ??
-        window.localStorage.getItem(LEGACY_SIDEBAR_COLLAPSED_KEY);
-      return stored === 'true';
+      const stored = window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
+      // Start in the compact rail so hover-to-expand is the default desktop behaviour.
+      // The v2 key intentionally avoids carrying forward the old expanded-by-default preference.
+      return stored === null ? true : stored === 'true';
     } catch {
       return false;
     }
