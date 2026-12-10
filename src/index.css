@@ -449,8 +449,9 @@ input, textarea, [contenteditable="true"] {
   }
 }
 @media (hover: none) {
-  .group .group-hover\\:opacity-100 {
+  .habit-row-actions {
     opacity: 1;
+    pointer-events: auto;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

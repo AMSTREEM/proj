@@ -448,11 +448,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
             <div className="max-h-[280px] space-y-2 overflow-y-auto pr-1">
               {LIFE_AREAS.map((area) => {
                 const rating = lifeRatings[area.id];
-                const label = radarPoints.find((point) => point.label === ({
-                  personal_dev: 'Growth', business_agency: 'Agency', studies: 'Studies',
-                  health_fitness: 'Health', finances: 'Finance', relationships: 'Social',
-                  environment: 'Space', knowledge: 'Knowledge',
-                }[area.id] ?? area.name))?.label ?? area.name;
+                const label = area.name;
                 return (
                   <label key={area.id} className="block space-y-1.5 border-b border-[var(--border-subtle)] pb-2 last:border-0">
                     <span className="flex items-center justify-between gap-2 text-xs">
