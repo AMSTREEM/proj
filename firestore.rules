@@ -51,7 +51,7 @@ service cloud.firestore {
     // Entity validation blueprints
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['ownerId', 'displayName', 'theme', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'email', 'displayName', 'theme', 'currencyCode', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'enabledModules', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'displayName', 'theme', 'currencyCode', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'lifeRatings', 'enabledModules', 'createdAt', 'updatedAt'])
         && data.ownerId == userId
         && isValidOptionalString(data, 'email', 200)
         && isValidOptionalString(data, 'currencyCode', 8)
@@ -60,6 +60,19 @@ service cloud.firestore {
         && data.gpaScale in ['4.0', '5.0_ph']
         && data.studyStreak is number && data.studyStreak >= 0 && data.studyStreak <= 5000
         && isValidStringList(data.weeklyResetDoneIds, 20)
+        && (!('lifeRatings' in data) || (
+          data.lifeRatings is map
+          && data.lifeRatings.size() <= 8
+          && data.lifeRatings.keys().hasOnly(['personal_dev', 'business_agency', 'studies', 'health_fitness', 'finances', 'relationships', 'environment', 'knowledge'])
+          && (!('personal_dev' in data.lifeRatings) || (data.lifeRatings.personal_dev is int && data.lifeRatings.personal_dev >= 1 && data.lifeRatings.personal_dev <= 10))
+          && (!('business_agency' in data.lifeRatings) || (data.lifeRatings.business_agency is int && data.lifeRatings.business_agency >= 1 && data.lifeRatings.business_agency <= 10))
+          && (!('studies' in data.lifeRatings) || (data.lifeRatings.studies is int && data.lifeRatings.studies >= 1 && data.lifeRatings.studies <= 10))
+          && (!('health_fitness' in data.lifeRatings) || (data.lifeRatings.health_fitness is int && data.lifeRatings.health_fitness >= 1 && data.lifeRatings.health_fitness <= 10))
+          && (!('finances' in data.lifeRatings) || (data.lifeRatings.finances is int && data.lifeRatings.finances >= 1 && data.lifeRatings.finances <= 10))
+          && (!('relationships' in data.lifeRatings) || (data.lifeRatings.relationships is int && data.lifeRatings.relationships >= 1 && data.lifeRatings.relationships <= 10))
+          && (!('environment' in data.lifeRatings) || (data.lifeRatings.environment is int && data.lifeRatings.environment >= 1 && data.lifeRatings.environment <= 10))
+          && (!('knowledge' in data.lifeRatings) || (data.lifeRatings.knowledge is int && data.lifeRatings.knowledge >= 1 && data.lifeRatings.knowledge <= 10))
+        ))
         && (!('enabledModules' in data) || isValidStringList(data.enabledModules, 6))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -194,7 +207,7 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'theme', 'currencyCode', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'enabledModules', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'theme', 'currencyCode', 'gpaScale', 'studyStreak', 'weeklyResetDoneIds', 'lifeRatings', 'enabledModules', 'updatedAt']);
       allow delete: if isValidId(userId) && isVerifiedOwner(userId);
 
       // Subcollection: Tasks
