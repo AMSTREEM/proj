@@ -10,6 +10,7 @@ import {
   ProjectOrGoal,
   TaskItem,
   TaskPriority,
+  TaskStatus,
   VaultEntry,
   WorkspaceData,
   WorkspaceView,
@@ -112,6 +113,8 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
   const [editTitle, setEditTitle] = useState('');
   const [editDueDate, setEditDueDate] = useState('');
   const [editDomain, setEditDomain] = useState<DomainType>('life');
+  const [editPriority, setEditPriority] = useState<TaskPriority>('normal');
+  const [editStatus, setEditStatus] = useState<TaskStatus>('todo');
   const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
   const [dragOverDateIso, setDragOverDateIso] = useState<string | null>(null);
   const [scratchpad, setScratchpad] = useState<string>(() => {
@@ -224,6 +227,8 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
     setEditTitle(task.title);
     setEditDueDate(task.dueDate);
     setEditDomain(task.domain);
+    setEditPriority(task.priority);
+    setEditStatus(task.status);
   };
 
   const saveEditTask = (taskId: string) => {
@@ -242,6 +247,8 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
       dueDate: editDueDate || todayIso,
       domain: editDomain,
       areaId: areaByDomain[editDomain],
+      priority: editPriority,
+      status: editStatus,
     });
     setEditingTaskId(null);
   };
