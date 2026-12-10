@@ -140,7 +140,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       if (previousFocusRef.current?.isConnected) previousFocusRef.current.focus();
     };
   }, [mobileOpen]);
-  const visuallyCollapsed = visuallyCollapsed && !hoverExpanded;
+  const visuallyCollapsed = collapsed && !hoverExpanded;
   const currencyMeta = getCurrencyMeta(currencyCode);
 
   const academicsEnabled = isModuleEnabled(enabledModules, 'academics');
