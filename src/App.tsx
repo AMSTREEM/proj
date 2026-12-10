@@ -158,9 +158,21 @@ function loadInitialThemeVariant(fallbackPolarity: 'dark' | 'light'): ThemeVaria
 
 function ModuleLoadingFallback() {
   return (
-    <div className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] rounded-md p-6 text-xs text-[var(--text-muted)] font-mono">
-      Loading module workspace...
-    </div>
+    <section role="status" aria-label="Loading workspace module" aria-busy="true" className="space-y-3 border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5">
+      <span className="sr-only">Loading workspace module…</span>
+      <div className="flex items-center justify-between gap-3">
+        <div className="h-4 w-36 animate-pulse bg-[var(--bg-sunken)]" />
+        <div className="h-7 w-20 animate-pulse bg-[var(--bg-sunken)]" />
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => <div key={index} className="h-20 animate-pulse bg-[var(--bg-sunken)]" />)}
+      </div>
+      <div className="h-48 animate-pulse bg-[var(--bg-sunken)]" />
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="h-16 animate-pulse bg-[var(--bg-sunken)]" />
+        <div className="h-16 animate-pulse bg-[var(--bg-sunken)]" />
+      </div>
+    </section>
   );
 }
 
@@ -1113,7 +1125,7 @@ function WorkspaceShell() {
           style={{
             gridTemplateColumns: `repeat(${mobileNavTabs.length + 1}, minmax(0, 1fr))`,
           }}
-          className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-13 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-sm grid overflow-hidden"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-[calc(3.25rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-sm grid overflow-hidden"
         >
           {mobileNavTabs.map((item) => {
             const Icon = item.icon;
