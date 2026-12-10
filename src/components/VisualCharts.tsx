@@ -90,6 +90,7 @@ interface ItemNodeData extends Record<string, unknown> {
   meta: string;
   dimmed: boolean;
   isHovered: boolean;
+  isSelected: boolean;
 }
 
 const ConstellationAnchorNode: React.FC<NodeProps<Node<AnchorNodeData>>> = ({ data }) => {
@@ -136,7 +137,11 @@ const ConstellationItemNode: React.FC<NodeProps<Node<ItemNodeData>>> = ({ data }
           height: isGoal ? 8 : isProject ? 6 : 4,
           backgroundColor: isGoal ? color : isProject ? 'var(--text-primary)' : 'var(--text-muted)',
           border: isProject ? `1.5px solid ${color}` : isGoal ? '1.5px solid var(--bg-surface)' : 'none',
-          boxShadow: data.isHovered ? `0 0 0 3px color-mix(in srgb, ${color} 30%, transparent)` : 'none',
+          boxShadow: data.isSelected
+            ? `0 0 0 5px color-mix(in srgb, ${color} 48%, transparent), 0 0 18px color-mix(in srgb, ${color} 35%, transparent)`
+            : data.isHovered
+              ? `0 0 0 3px color-mix(in srgb, ${color} 30%, transparent)`
+              : 'none',
         }}
       />
       <Handle type="source" position={Position.Bottom} className="!opacity-0 !w-1 !h-1" />
@@ -165,6 +170,14 @@ export const LifeConstellationMap: React.FC<{
     title: string;
     meta: string;
     domain: ConstellationDomain;
+  } | null>(null);
+  const [selectedNode, setSelectedNode] = useState<{
+    id: string;
+    title: string;
+    kind: 'goal' | 'project' | 'task';
+    meta: string;
+    domain: ConstellationDomain;
+    done: boolean;
   } | null>(null);
 
   const graph = useMemo(
@@ -208,6 +221,7 @@ export const LifeConstellationMap: React.FC<{
         meta: n.meta,
         dimmed: activeDomainFilter !== null && activeDomainFilter !== n.domain,
         isHovered: hoveredInfo?.title === n.title,
+        isSelected: selectedNode?.id === n.id,
       },
     }));
 
@@ -272,7 +286,7 @@ export const LifeConstellationMap: React.FC<{
     }
 
     return { flowNodes: [...anchorNodes, ...itemNodes], flowEdges: edges };
-  }, [graph, projects, tasks, activeDomainFilter, hoveredInfo?.title]);
+  }, [graph, projects, tasks, activeDomainFilter, hoveredInfo?.title, selectedNode?.id]);
 
   const totalItems = graph.nodes.length;
 
@@ -313,9 +327,23 @@ export const LifeConstellationMap: React.FC<{
             }}
             onNodeMouseLeave={() => setHoveredInfo(null)}
             onNodeClick={(_, node) => {
-              const d = node.data as { domain?: ConstellationDomain };
-              if (d?.domain) {
+              const d = node.data as Partial<AnchorNodeData & ItemNodeData>;
+              if (!d.domain) return;
+              if (node.type === 'anchor') {
+                setSelectedNode(null);
                 onSelectDomainFilter(activeDomainFilter === d.domain ? null : d.domain);
+                return;
+              }
+              if (d.title && d.kind && d.meta !== undefined) {
+                setSelectedNode({
+                  id: node.id,
+                  title: d.title,
+                  kind: d.kind,
+                  meta: d.meta,
+                  domain: d.domain,
+                  done: d.done === true,
+                });
+                onSelectDomainFilter(d.domain);
               }
             }}
           >
@@ -401,6 +429,34 @@ export const LifeConstellationMap: React.FC<{
           })}
         </div>
       )}
+
+      <AnimatePresence>
+        {selectedNode && (
+          <motion.div
+            initial={{ opacity: 0, y: 6, height: 0 }}
+            animate={{ opacity: 1, y: 0, height: 'auto' }}
+            exit={{ opacity: 0, y: -4, height: 0 }}
+            transition={{ duration: 0.18, ease: EASE_SETTLE }}
+            className="overflow-hidden"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-[var(--accent-primary)]/35 bg-[var(--accent-primary-soft)] px-3 py-2.5">
+              <div className="flex min-w-0 items-start gap-2.5">
+                <span className="mt-1 h-2.5 w-2.5 shrink-0 border border-[var(--bg-surface)]" style={{ backgroundColor: domainColorVar(selectedNode.domain) }} />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-[var(--text-primary)]">{selectedNode.title}</p>
+                  <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">
+                    {selectedNode.kind} · {domainLabel(selectedNode.domain)} · {selectedNode.done ? 'Completed' : 'Active'}
+                  </p>
+                  {selectedNode.meta && <p className="mt-1 text-[11px] text-[var(--text-secondary)]">{selectedNode.meta}</p>}
+                </div>
+              </div>
+              <button type="button" onClick={() => setSelectedNode(null)} className="inline-flex shrink-0 items-center gap-1 text-[10px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]">
+                <X className="h-3 w-3" /> Deselect
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Clean Legend, View Mode Toggle & Filter Reset Footer */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
