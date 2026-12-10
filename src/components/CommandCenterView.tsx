@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, GripVertical, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, GripVertical, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { LIFE_AREAS } from '../data/seedData';
 import {
@@ -103,6 +103,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
   const [taskTab, setTaskTab] = useState<TaskTab>('today');
   const [dailyTab, setDailyTab] = useState<DailyInboxTab>('habits');
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<string>(todayIso);
+  const [weekOffset, setWeekOffset] = useState(0);
   const [domainFilter, setDomainFilter] = useState<ConstellationDomain | null>(null);
   const [solarHour, setSolarHour] = useState<number>(() => currentLocalSolarHour());
   const [solarScrubbed, setSolarScrubbed] = useState(false);
@@ -164,7 +165,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
     () => calculateAgencyMetrics(data.clients),
     [data.clients],
   );
-  const weekDays = useMemo(() => getWeekDaysIso(todayIso), [todayIso]);
+  const weekDays = useMemo(() => getWeekDaysIso(addDaysIso(todayIso, weekOffset * 7)), [todayIso, weekOffset]);
   const solarWindow = useMemo(() => getSolarWindowInfo(solarHour), [solarHour]);
 
   const filteredTasks = useMemo(() => {
@@ -924,14 +925,26 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
 
       {/* Weekly Schedule Grid (7-Column Drag & Drop) */}
       <Surface aria-label="This Week Schedule" padding="none" className="overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <h2 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
-              This Week
-            </h2>
-            <span className="hidden sm:inline text-[11px] text-[var(--text-muted)]">
-              Drag tasks between days to reschedule
-            </span>
+        <div className="px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div>
+                <h2 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">Weekly schedule</h2>
+                <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                  {new Date(weekDays[0].iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – {new Date(weekDays[6].iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                </p>
+              </div>
+              <div className="flex items-center rounded-lg border border-[var(--border-subtle)] overflow-hidden">
+                <button type="button" aria-label="Previous week" onClick={() => setWeekOffset((v) => v - 1)} className="p-2 hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"><ArrowLeft className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => setWeekOffset(0)} className="px-2.5 py-1.5 text-[11px] font-medium border-x border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]">Today</button>
+                <button type="button" aria-label="Next week" onClick={() => setWeekOffset((v) => v + 1)} className="p-2 hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"><ArrowRight className="h-3.5 w-3.5" /></button>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 text-[11px] text-[var(--text-secondary)]">
+              <span><strong className="text-[var(--text-primary)] tabular-nums">{weekDays.reduce((n, day) => n + data.tasks.filter((t) => t.dueDate === day.iso && t.status !== 'done').length, 0)}</strong> open</span>
+              <span><strong className="text-[var(--text-primary)] tabular-nums">{weekDays.reduce((n, day) => n + data.tasks.filter((t) => t.dueDate === day.iso && t.status === 'done').length, 0)}</strong> done</span>
+              <span className="hidden sm:inline">Drag to reschedule</span>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-secondary)]">
             {data.projects
@@ -1000,17 +1013,24 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                       : ''
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-[var(--text-muted)]">
-                    {day.label}
-                  </span>
-                  <span
-                    className={`font-mono text-xs font-semibold tabular-nums ${
-                      isToday ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {day.dayNum}
-                  </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCalendarDate(day.iso);
+                    setTaskTab('today');
+                  }}
+                  aria-label={`View tasks for ${day.label} ${day.dayNum}`}
+                  className={`w-full flex items-center justify-between rounded-md px-1.5 py-1 -mx-1.5 text-left transition-colors hover:bg-[var(--bg-hover)] ${selectedCalendarDate === day.iso ? 'ring-1 ring-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/5' : ''}`}
+                >
+                  <span className="text-[11px] font-medium text-[var(--text-muted)]">{day.label}</span>
+                  <span className={`font-mono text-xs font-semibold tabular-nums ${isToday ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'}`}>{day.dayNum}</span>
+                </button>
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="text-[10px] text-[var(--text-muted)]">{dayTasks.length} {dayTasks.length === 1 ? 'task' : 'tasks'}</span>
+                  <span className="text-[10px] text-[var(--text-muted)]">{dayTasks.filter((t) => t.status === 'done').length} done</span>
+                </div>
+                <div className="h-1 rounded-full bg-[var(--bg-hover)] overflow-hidden">
+                  <div className="h-full rounded-full bg-[var(--accent-primary)] transition-all" style={{ width: `${dayTasks.length ? dayTasks.filter((t) => t.status === 'done').length / dayTasks.length * 100 : 0}%` }} />
                 </div>
                 <div className="space-y-1">
                   {dayTasks.length === 0 ? (
