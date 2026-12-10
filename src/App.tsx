@@ -36,6 +36,7 @@ import {
   FinanceEntry,
   GpaScale,
   HabitItem,
+  LifeArea,
   OptionalModuleId,
   ProjectOrGoal,
   ProjectStatus,
@@ -355,6 +356,25 @@ function WorkspaceShell() {
     if (data.theme !== nextPolarity) {
       setData((prev) => ({ ...prev, theme: nextPolarity }));
       if (uid) syncProfilePatch(uid, { theme: nextPolarity });
+    }
+  };
+
+  const handleAddArea = (area: LifeArea) => {
+    const current = data.customAreas ?? [];
+    if (current.length >= 20 || current.some((item) => item.id === area.id || item.name.toLowerCase() === area.name.toLowerCase())) return;
+    const nextAreas = [...current, area];
+    setData((prev) => ({ ...prev, customAreas: nextAreas }));
+    if (uid) syncProfilePatch(uid, { customAreas: nextAreas }).catch(() => setSyncNotice('Could not sync the new Area. It remains on this device for now.'));
+    showToast(`Created Area "${area.name}"`);
+  };
+
+  const handleUpdateArea = (areaId: string, patch: Partial<LifeArea>) => {
+    const nextAreas = (data.customAreas ?? []).map((area) => area.id === areaId ? { ...area, ...patch } : area);
+    if (nextAreas.length === (data.customAreas ?? []).length) {
+      setData((prev) => ({ ...prev, customAreas: nextAreas }));
+      if (uid) syncProfilePatch(uid, { customAreas: nextAreas }).catch(() => setSyncNotice('Could not sync the Area changes. They remain on this device for now.'));
+      const updated = nextAreas.find((area) => area.id === areaId);
+      if (updated) showToast(`Updated Area "${updated.name}"`);
     }
   };
 
@@ -1024,6 +1044,9 @@ function WorkspaceShell() {
                     tasks={data.tasks}
                     habits={data.habits}
                     vault={data.vault}
+                    customAreas={data.customAreas ?? []}
+                    onAddArea={handleAddArea}
+                    onUpdateArea={handleUpdateArea}
                     onAddProject={handleAddProject}
                     onUpdateProjectStatus={handleUpdateProjectStatus}
                     onUpdateProject={handleUpdateProject}
