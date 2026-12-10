@@ -1071,6 +1071,7 @@ function WorkspaceShell() {
                       onUpdateTask={handleUpdateTask}
                       onToggleHabitDate={handleToggleHabitDate}
                       onAddHealthEntry={handleAddVault}
+                      onUpdateHealthEntry={handleUpdateVault}
                       onNavigate={setActiveView}
                     />
                   </Suspense>
