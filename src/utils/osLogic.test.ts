@@ -6,6 +6,7 @@ import {
   calculateDailyProgress,
   calculateFinanceSummary,
   calculateGPA,
+  calculateHabitBehaviorInsights,
   calculateHabitStats,
   calculateHabitWeeklyInsight,
   calculateProjectProgress,
@@ -173,6 +174,71 @@ test('calculateHabitWeeklyInsight excludes unknown history and future sessions f
   assert.equal(insight.scheduled, 3);
   assert.equal(insight.classified, 0);
   assert.equal(insight.completionRate, null);
+});
+
+test('calculateHabitBehaviorInsights ranks habits and compares classified recent periods', () => {
+  const habits: HabitItem[] = [
+    {
+      id: 'steady',
+      title: 'Steady',
+      category: 'Fitness',
+      polarity: 'good',
+      targetDaysPerMonth: 20,
+      scheduleDays: [1, 2, 3, 4, 5, 6, 0],
+      trackingStartDate: '2026-11-13',
+      completedDates: ['2026-11-13', '2026-11-14', '2026-11-15', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'],
+    },
+    {
+      id: 'slipping',
+      title: 'Slipping',
+      category: 'Study',
+      polarity: 'good',
+      targetDaysPerMonth: 20,
+      scheduleDays: [1, 2, 3, 4, 5, 6, 0],
+      trackingStartDate: '2026-11-13',
+      completedDates: ['2026-11-13', '2026-11-14', '2026-11-15', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02'],
+      missedDates: ['2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'],
+    },
+  ];
+  const insights = calculateHabitBehaviorInsights(habits, '2026-12-10', 28);
+  assert.equal(insights.records.length, 2);
+  assert.equal(insights.mostConsistent?.habitId, 'steady');
+  assert.equal(insights.needsAttention?.habitId, 'slipping');
+  assert.equal(insights.mostConsistent?.completionRate, 100);
+  assert.equal(insights.needsAttention?.completionRate, 71);
+  assert.equal(insights.improving?.habitId, 'steady');
+  assert.equal(insights.declining?.habitId, 'slipping');
+  assert.equal(insights.improving?.trendDelta, 100);
+  assert.equal(insights.declining?.trendDelta, -100);
+});
+
+test('calculateHabitBehaviorInsights excludes unknown dates and unconfigured habits', () => {
+  const habits: HabitItem[] = [
+    {
+      id: 'unknown',
+      title: 'Unknown',
+      category: 'Study',
+      polarity: 'good',
+      targetDaysPerMonth: 20,
+      scheduleDays: [1, 2, 3, 4, 5, 6, 0],
+      trackingStartDate: '2026-12-01',
+      completedDates: [],
+    },
+    {
+      id: 'legacy',
+      title: 'Legacy',
+      category: 'Study',
+      polarity: 'good',
+      targetDaysPerMonth: 20,
+      completedDates: ['2026-12-10'],
+    },
+  ];
+  const insights = calculateHabitBehaviorInsights(habits, '2026-12-10', 28);
+  assert.equal(insights.records.length, 1);
+  assert.equal(insights.records[0].classified, 0);
+  assert.equal(insights.records[0].completionRate, null);
+  assert.equal(insights.mostConsistent, null);
+  assert.equal(insights.needsAttention, null);
 });
 
 test('calculateGPA computes weighted credit average and honors standing', () => {
