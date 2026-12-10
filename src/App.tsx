@@ -15,6 +15,7 @@ import {
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { auth, googleProvider, testFirestoreConnection } from './firebase';
+import { createSeedWorkspaceData } from './data/seedData';
 import {
   deleteSubDocRemote,
   loadOrInitializeUserWorkspace,
