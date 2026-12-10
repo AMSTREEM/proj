@@ -377,7 +377,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {section.items.map(renderNavItem)}
             </div>
           ))}
-          <div className="space-y-0.5">
+          <div className="oryn-nav-group space-y-1">
+            <p className="oryn-nav-heading px-2.5 pb-2">SYSTEM</p>
             <Tooltip content="Library & systems" side="right" disabled={!visuallyCollapsed}>
               <button
                 type="button"
