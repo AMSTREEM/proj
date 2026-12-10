@@ -149,7 +149,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
   const slipPath = activity.map((point, index) => `${xAt(index)},${yAt(point.slips)}`).join(' ');
 
   return (
-    <div className="space-y-3.5">
+    <div className="oryn-module oryn-module--habits space-y-3.5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="ui-section-label">Behavioural analytics</p>
