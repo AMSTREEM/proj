@@ -191,7 +191,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
   const activeCoord = nodeCoords[activeNode];
 
   return (
-    <div className="space-y-4">
+    <div className="oryn-module oryn-module--review space-y-4">
       {/* Flush 1px Hairline Review Summary KPIs */}
       <section
         aria-label="Review Summary Metrics"
