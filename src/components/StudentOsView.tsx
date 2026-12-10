@@ -231,6 +231,10 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
 
   return (
     <div className="oryn-module oryn-module--academics space-y-4">
+      <header className="oryn-module-heading">
+        <div><p className="ui-section-label">ACADEMIC SYSTEM / TERM OPERATIONS</p><h1>Academics</h1><p>Course load, GPA standing, assignments and exam cadence.</p></div>
+        <span>01 / STUDY</span>
+      </header>
       {/* Flush 1px Hairline Top 3-Column Academic Suite */}
       <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
         {/* Concentric Credit & GPA Ring */}
