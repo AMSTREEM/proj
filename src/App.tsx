@@ -251,24 +251,52 @@ function WorkspaceShell() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if (e.defaultPrevented || e.isComposing || e.repeat) return;
+
+      const target = e.target as HTMLElement | null;
+      const isEditable = Boolean(
+        target?.isContentEditable ||
+        target?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]'),
+      );
+      const hasModifier = e.metaKey || e.ctrlKey;
+      if (!hasModifier || e.altKey) return;
+
+      // Keep global shortcuts out of text-entry workflows. The command palette
+      // owns its own arrow/Enter/Escape handling while it is open.
+      if (isEditable) return;
+
+      if (e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setCommandOpen((prev) => !prev);
+        if (commandOpen) {
+          setCommandOpen(false);
+        } else if (!quickCaptureOpen && !dataModalOpen && !assistantOpen) {
+          setCommandOpen(true);
+        }
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key === ',') {
+      if (e.key.toLowerCase() === 'n' && e.shiftKey) {
+        e.preventDefault();
+        if (!quickCaptureOpen && !commandOpen && !dataModalOpen && !assistantOpen) {
+          handleOpenQuickCapture('task');
+        }
+        return;
+      }
+      if (e.key === ',' && !e.shiftKey) {
+        if (quickCaptureOpen || commandOpen || dataModalOpen || assistantOpen) return;
         e.preventDefault();
         setActiveView('settings');
+        setMobileNavOpen(false);
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
+      if (e.key === '\\\\' && !e.shiftKey) {
+        if (quickCaptureOpen || commandOpen || dataModalOpen || assistantOpen) return;
         e.preventDefault();
         setSidebarCollapsed((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [commandOpen, quickCaptureOpen, dataModalOpen, assistantOpen]);
 
   useEffect(() => {
     try {
@@ -1158,7 +1186,11 @@ function WorkspaceShell() {
                 key={item.id}
                 type="button"
                 whileTap={{ scale: 0.96 }}
-                onClick={() => setActiveView(item.id)}
+                onClick={() => {
+                  setActiveView(item.id);
+                  setMobileNavOpen(false);
+                }}
+                aria-current={active ? 'page' : undefined}
                 className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium whitespace-nowrap ${
                   active ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
                 }`}
