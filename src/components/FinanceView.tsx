@@ -478,6 +478,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               title="No transactions recorded"
               description="Use Log Entry above to capture income or expenses."
             />
+          ) : visibleTransactions.length === 0 ? (
+            <EmptyState icon={<Search className="h-4 w-4" />} title="No matching transactions" description="Adjust the search or activity filter." />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[500px] text-left border-collapse text-xs">
