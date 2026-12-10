@@ -51,6 +51,12 @@ export interface HabitItem {
   polarity: HabitPolarity;
   targetDaysPerMonth: number;
   completedDates: string[]; // YYYY-MM-DD[]
+  /** Optional weekly schedule (0=Sun..6=Sat); absent means legacy/unconfigured. */
+  scheduleDays?: number[];
+  /** First day schedule-based tracking is active; prevents backfilling unknown history. */
+  trackingStartDate?: string;
+  /** Explicitly classified missed sessions; empty dates remain unknown. */
+  missedDates?: string[];
 }
 
 export type ProjectKind = 'project' | 'goal' | 'milestone';
