@@ -485,33 +485,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           <div className="flex items-center gap-1">
-              {THEME_PRESETS.map((preset) => {
-                const selected = preset.id === themeVariant;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => onSelectThemeVariant(preset.id)}
-                    aria-label={`Switch to ${preset.label} theme`}
-                    title={preset.label}
-                    className={`h-4 w-4 rounded flex items-center justify-center border transition-transform ${
-                      selected
-                        ? 'scale-110 border-[var(--accent-primary)]'
-                        : 'border-[var(--border-default)] hover:scale-105'
-                    }`}
-                    style={{ backgroundColor: preset.swatches.canvas }}
-                  >
-                    <span
-                      className="h-1.5 w-1.5 rounded-xs"
-                      style={{ backgroundColor: preset.swatches.accent }}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1">
             <motion.button
               type="button"
               whileTap={{ scale: 0.98 }}
