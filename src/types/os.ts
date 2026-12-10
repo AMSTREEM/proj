@@ -17,6 +17,7 @@ export type WorkspaceView =
   | 'inbox'
   | 'projects'
   | 'habits'
+  | 'health'
   | 'student'
   | 'agency'
   | 'finance'
