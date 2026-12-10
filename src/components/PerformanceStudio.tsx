@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, CalendarDays, ChevronRight, Crosshair, Layers3, Target, TrendingUp } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, ChevronRight, Crosshair } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { OptionalModuleId, TaskItem, WorkspaceData, WorkspaceView } from '../types/os';
+import { OptionalModuleId, WorkspaceData, WorkspaceView } from '../types/os';
 import { addDaysIso, toLocalIsoDate } from '../utils/osLogic';
-import { ActionButton, SectionHeader, Surface } from './DesignSystem';
+import { ActionButton, SectionHeader } from './DesignSystem';
 
 type Scope = 'all' | 'life' | 'student' | 'agency';
 type Range = 7 | 14 | 30 | 90;
