@@ -190,6 +190,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
         id: makeSafeId('habit'),
         title: title.trim(),
         category: habitCategory.trim() || 'Productivity',
+        areaId,
         polarity,
         targetDaysPerMonth: polarity === 'good' ? 25 : 5,
         completedDates: [],
@@ -501,6 +502,10 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                         <option value="Career">Career</option>
                         <option value="Study">Study</option>
                       </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="qc-harea" className={labelClass}>Life Area</label>
+                      <select id="qc-harea" value={areaId} onChange={(e) => setAreaId(e.target.value)} className={inputClass}>{LIFE_AREAS.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</select>
                     </div>
                     <div className="space-y-1">
                       <label htmlFor="qc-hpol" className={labelClass}>
