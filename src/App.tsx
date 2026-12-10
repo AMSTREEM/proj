@@ -132,6 +132,10 @@ function loadInitialLocalWorkspace(): WorkspaceData {
         return {
           ...parsed,
           currencyCode: parsed.currencyCode ?? 'USD',
+          habits: parsed.habits.map((habit) => ({
+            ...habit,
+            areaId: habit.areaId ?? (['Fitness', 'Health', 'Sleep'].includes(habit.category) ? 'health_fitness' : habit.category === 'Study' ? 'studies' : habit.category === 'Career' ? 'business_agency' : 'personal_dev'),
+          })),
           enabledModules: normalizeEnabledModules(parsed.enabledModules),
         };
       }
