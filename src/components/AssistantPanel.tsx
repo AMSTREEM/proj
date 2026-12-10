@@ -357,7 +357,16 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
           ...(includeWorkspaceContext ? { workspaceContext: workspaceData } : {}),
         }),
       });
-      const payload = await response.json() as { response?: string; action?: AssistantActionProposal | null; provider?: string; error?: string };
+      const responseBody = await response.text();
+      let payload: { response?: string; action?: AssistantActionProposal | null; provider?: string; error?: string };
+      try {
+        payload = JSON.parse(responseBody) as typeof payload;
+      } catch {
+        if (responseBody.toLowerCase().includes('starting server')) {
+          throw new Error("ORYN's server is still starting. Wait a moment, then try again.");
+        }
+        throw new Error('ORYN returned an unexpected response. Refresh the workspace and try again.');
+      }
       if (!response.ok || !payload.response) throw new Error(payload.error || 'The assistant could not respond.');
       setProvider(payload.provider || '');
       let assistantText = payload.response!;
