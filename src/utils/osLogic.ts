@@ -527,6 +527,21 @@ export function validateImportedWorkspace(raw: unknown): WorkspaceData | null {
   };
 }
 
+
+export function reassignWorkspaceAreaReferences(
+  data: Pick<WorkspaceData, 'tasks' | 'projects' | 'habits' | 'vault'>,
+  fromAreaId: string,
+  toAreaId: string,
+): Pick<WorkspaceData, 'tasks' | 'projects' | 'habits' | 'vault'> {
+  if (!fromAreaId || !toAreaId || fromAreaId === toAreaId) return data;
+  return {
+    tasks: data.tasks.map((item) => item.areaId === fromAreaId ? { ...item, areaId: toAreaId } : item),
+    projects: data.projects.map((item) => item.areaId === fromAreaId ? { ...item, areaId: toAreaId } : item),
+    habits: data.habits.map((item) => item.areaId === fromAreaId ? { ...item, areaId: toAreaId } : item),
+    vault: data.vault.map((item) => item.areaId === fromAreaId ? { ...item, areaId: toAreaId } : item),
+  };
+}
+
 // ============================================================================
 // SURGICAL TELEMETRY INSTRUMENTS — PURE TESTABLE GEOMETRY & STATE LOGIC
 // ============================================================================
