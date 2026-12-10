@@ -557,6 +557,17 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                                 onChange={(e) => setEditDueDate(e.target.value)}
                                 className="ui-input px-2 py-1 text-xs font-mono"
                               />
+                              <select aria-label="Edit task priority" value={editPriority} onChange={(e) => setEditPriority(e.target.value as TaskPriority)} className="ui-input px-2 py-1 text-xs">
+                                <option value="now">Now</option>
+                                <option value="high">High</option>
+                                <option value="normal">Standard</option>
+                                <option value="quick">Quick</option>
+                              </select>
+                              <select aria-label="Edit task status" value={editStatus} onChange={(e) => setEditStatus(e.target.value as TaskStatus)} className="ui-input px-2 py-1 text-xs">
+                                <option value="todo">To do</option>
+                                <option value="doing">In progress</option>
+                                <option value="done">Done</option>
+                              </select>
                               <ActionButton type="submit" variant="primary" size="xs">
                                 Save
                               </ActionButton>
