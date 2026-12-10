@@ -3,7 +3,7 @@ import { Check, ChevronDown, ChevronUp, Pencil, Plus, Search, SlidersHorizontal,
 import { AnimatePresence, motion } from 'motion/react';
 import { HabitItem, HabitPolarity } from '../types/os';
 import { addDaysIso, computeHabitStreak, makeSafeId, toLocalIsoDate } from '../utils/osLogic';
-import { ActionButton } from './DesignSystem';
+import { ActionButton, SectionHeader } from './DesignSystem';
 
 type Range = 7 | 14 | 30 | 60 | 90;
 type PolarityFilter = 'all' | HabitPolarity;
