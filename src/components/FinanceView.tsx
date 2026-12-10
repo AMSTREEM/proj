@@ -250,6 +250,10 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
   return (
     <div className="oryn-module oryn-module--finance space-y-4">
+      <header className="oryn-module-heading">
+        <div><p className="ui-section-label">FINANCE / CASHFLOW &amp; LEDGER</p><h1>Finance</h1><p>Balances, income, spending and recurring commitments.</p></div>
+        <span>05 / RESOURCES</span>
+      </header>
       {/* Currency Control & Record Trigger */}
       <Surface padding="none" className="overflow-hidden divide-y divide-[var(--border-subtle)]">
         <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 bg-[var(--bg-elevated)]/40">
