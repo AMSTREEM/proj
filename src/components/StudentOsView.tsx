@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, Check, GraduationCap, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { BookOpen, Check, GraduationCap, Pencil, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { GpaScale, StudentCourse, TaskItem } from '../types/os';
 import {
@@ -85,10 +85,19 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
     [courses, gpaScale],
   );
   const [hoveredCourseId, setHoveredCourseId] = useState<string | null>(null);
+  const [assignmentSearch, setAssignmentSearch] = useState('');
+  const [assignmentScope, setAssignmentScope] = useState<'open' | 'all' | 'done'>('open');
 
   const studentTasks = tasks.filter((t) => t.domain === 'student');
   const exams = studentTasks.filter((t) => t.isExam);
   const assignments = studentTasks.filter((t) => !t.isExam);
+  const visibleAssignments = assignments.filter((task) => {
+    if (assignmentScope === 'open' && task.status === 'done') return false;
+    if (assignmentScope === 'done' && task.status !== 'done') return false;
+    const q = assignmentSearch.trim().toLowerCase();
+    const course = courses.find((item) => item.id === task.courseId);
+    return !q || (task.title + ' ' + (course?.code ?? '') + ' ' + (course?.name ?? '')).toLowerCase().includes(q);
+  });
 
   const [showCourseForm, setShowCourseForm] = useState(false);
   const [code, setCode] = useState('');
@@ -689,8 +698,12 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
       <Surface className="space-y-3.5">
         <SectionHeader
           title="Assignments & Deliverables"
-          subtitle="Coursework, labs, and exam prep milestones"
+          subtitle="Keep coursework moving with a focused queue of the next academic actions."
         />
+        <div className="flex flex-wrap gap-2">
+          <label className="relative min-w-[180px] flex-1"><Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" /><input type="search" aria-label="Search assignments" value={assignmentSearch} onChange={(e) => setAssignmentSearch(e.target.value)} placeholder="Search coursework…" className="ui-input w-full pl-8 pr-2.5 py-1.5 text-xs" /></label>
+          <select aria-label="Assignment status filter" value={assignmentScope} onChange={(e) => setAssignmentScope(e.target.value as 'open' | 'all' | 'done')} className="ui-input px-2.5 py-1.5 text-xs"><option value="open">Open items</option><option value="all">All items</option><option value="done">Completed</option></select>
+        </div>
         <form onSubmit={handleCreateStudentTask} className="flex flex-wrap items-center gap-2">
           <input
             type="text"
@@ -741,7 +754,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
           />
         ) : (
           <ul className="divide-y divide-[var(--border-subtle)]">
-            {assignments.map((task) => {
+            {visibleAssignments.map((task) => {
               const course = courses.find((c) => c.id === task.courseId);
               const done = task.status === 'done';
               const isEditingTask = editingTaskId === task.id;
