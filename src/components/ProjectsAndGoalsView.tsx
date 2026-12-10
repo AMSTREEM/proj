@@ -87,6 +87,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   };
 
   const quarters: ProjectQuarter[] = ['Q1', 'Q2', 'Q3', 'Q4'];
+  const todayIso = toLocalIsoDate();
   const visible = projects.filter((p) => {
     if (filterKind !== 'all' && p.kind !== filterKind) return false;
     if (areaFilter !== 'all' && p.areaId !== areaFilter) return false;
@@ -103,7 +104,6 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   });
   const activeCount = projects.filter((p) => p.status === 'in_progress').length;
   const completedCount = projects.filter((p) => p.status === 'completed').length;
-  const todayIso = toLocalIsoDate();
   const dueSoonDate = new Date(`${todayIso}T12:00:00`);
   dueSoonDate.setDate(dueSoonDate.getDate() + 14);
   const dueSoonIso = `${dueSoonDate.getFullYear()}-${String(dueSoonDate.getMonth() + 1).padStart(2, '0')}-${String(dueSoonDate.getDate()).padStart(2, '0')}`;
