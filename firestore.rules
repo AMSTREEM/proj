@@ -217,8 +217,7 @@ service cloud.firestore {
 
       // Subcollection: private ORYN assistant conversation history
       match /assistantHistory/{historyId} {
-        allow get: if isValidId(userId) && historyId == 'current' && isOwnerRead(userId)
-          && resource.data.ownerId == request.auth.uid;
+        allow get: if isValidId(userId) && historyId == 'current' && isOwnerRead(userId);
         allow list: if false;
         allow create: if isValidId(userId) && historyId == 'current'
           && isVerifiedOwner(userId)
