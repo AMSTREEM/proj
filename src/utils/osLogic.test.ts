@@ -186,7 +186,8 @@ test('calculateHabitBehaviorInsights ranks habits and compares classified recent
       targetDaysPerMonth: 20,
       scheduleDays: [1, 2, 3, 4, 5, 6, 0],
       trackingStartDate: '2026-11-13',
-      completedDates: ['2026-11-13', '2026-11-14', '2026-11-15', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'],
+      completedDates: ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'],
+      missedDates: ['2026-11-13', '2026-11-14', '2026-11-15'],
     },
     {
       id: 'slipping',
@@ -204,12 +205,12 @@ test('calculateHabitBehaviorInsights ranks habits and compares classified recent
   assert.equal(insights.records.length, 2);
   assert.equal(insights.mostConsistent?.habitId, 'steady');
   assert.equal(insights.needsAttention?.habitId, 'slipping');
-  assert.equal(insights.mostConsistent?.completionRate, 100);
+  assert.equal(insights.mostConsistent?.completionRate, 89);
   assert.equal(insights.needsAttention?.completionRate, 71);
   assert.equal(insights.improving?.habitId, 'steady');
   assert.equal(insights.declining?.habitId, 'slipping');
-  assert.equal(insights.improving?.trendDelta, 100);
-  assert.equal(insights.declining?.trendDelta, -100);
+  assert.equal(insights.improving?.trendDelta, 21);
+  assert.equal(insights.declining?.trendDelta, -57);
 });
 
 test('calculateHabitBehaviorInsights excludes unknown dates and unconfigured habits', () => {
