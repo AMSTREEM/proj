@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Pencil, Plus, Search, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HabitItem, HabitPolarity } from '../types/os';
-import { addDaysIso, computeHabitStreak, getMonthDaysIso, makeSafeId, toLocalIsoDate } from '../utils/osLogic';
+import { addDaysIso, computeHabitStreak, makeSafeId, toLocalIsoDate } from '../utils/osLogic';
 import { ActionButton, SectionHeader, Surface } from './DesignSystem';
 
 type Range = 7 | 14 | 30 | 60 | 90;
@@ -20,9 +20,6 @@ const CATEGORY_OPTIONS = ['Deen', 'Health', 'Fitness', 'Study', 'Productivity', 
 
 const dateLabel = (iso: string, options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }) =>
   new Date(iso + 'T12:00:00').toLocaleDateString('en', options);
-
-const shortWeekday = (iso: string) =>
-  new Date(iso + 'T12:00:00').toLocaleDateString('en', { weekday: 'short' });
 
 const daysBetween = (fromIso: string, toIso: string) => {
   const from = new Date(fromIso + 'T12:00:00').getTime();
@@ -51,7 +48,6 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
   const [formError, setFormError] = useState('');
 
   const days = useMemo(() => Array.from({ length: range }, (_, index) => addDaysIso(todayIso, index - range + 1)), [range, todayIso]);
-  const monthDays = useMemo(() => getMonthDaysIso(new Date().getFullYear(), new Date().getMonth()), []);
   const goodHabits = habits.filter((habit) => habit.polarity === 'good');
   const badHabits = habits.filter((habit) => habit.polarity === 'bad');
   const categories = Array.from(new Set(habits.map((habit) => habit.category).filter(Boolean))).sort();
@@ -232,7 +228,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                     const logged = habit.completedDates.includes(iso);
                     const future = iso > todayIso;
                     return <td key={iso} className="px-0 py-1 text-center">
-                      <motion.button type="button" disabled={future} whileTap={future ? undefined : { scale: 0.82 }} onClick={() => toggleLog(habit, iso)} onFocus={() => setSelectedHabitId(habit.id)} onMouseEnter={() => setSelectedDate(iso)} aria-label={`${habit.title}: ${logged ? (habit.polarity === 'good' ? 'completed' : 'slip recorded') : 'no record'} on ${iso}`} aria-pressed={logged} title={`${dateLabel(iso)} · ${logged ? (habit.polarity === 'good' ? 'Completed' : 'Slip recorded') : 'No record'}`}
+                      <motion.button type="button" disabled={future} whileTap={future ? undefined : { scale: 0.82 }} onClick={() => { setSelectedDate(iso); setSelectedHabitId(habit.id); toggleLog(habit, iso); }} onFocus={() => { setSelectedHabitId(habit.id); setSelectedDate(iso); }} onMouseEnter={() => setSelectedDate(iso)} aria-label={`${habit.title}: ${logged ? (habit.polarity === 'good' ? 'completed' : 'slip recorded') : 'no record'} on ${iso}`} aria-pressed={logged} title={`${dateLabel(iso)} · ${logged ? (habit.polarity === 'good' ? 'Completed' : 'Slip recorded') : 'No record'}`}
                         className={`mx-auto flex h-[19px] w-[19px] items-center justify-center border transition-colors disabled:cursor-not-allowed disabled:opacity-25 ${logged ? (habit.polarity === 'good' ? 'border-[var(--semantic-success)] bg-[var(--semantic-success)] text-white' : 'border-[var(--semantic-danger)] bg-[var(--semantic-danger)] text-white') : 'border-[var(--border-default)] bg-[var(--bg-sunken)] hover:border-[var(--accent-primary)]'} ${iso === todayIso ? 'outline outline-1 outline-offset-1 outline-[var(--accent-primary)]/55' : ''}`}>
                         {logged && <span className="text-[10px] leading-none">{habit.polarity === 'good' ? '✓' : '!'}</span>}
                       </motion.button>
