@@ -650,6 +650,16 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
+                          {!isDone && (
+                            <button
+                              type="button"
+                              onClick={() => onUpdateTask(task.id, { status: task.status === 'doing' ? 'todo' : 'doing' })}
+                              title={task.status === 'doing' ? 'Move back to to-do' : 'Start this task'}
+                              className="hidden sm:inline-flex px-1.5 py-0.5 rounded text-[10.5px] font-medium border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--accent-primary)] hover:border-[var(--accent-primary)]/40 transition-colors"
+                            >
+                              {task.status === 'doing' ? 'In progress' : 'Start'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => onCycleTaskPriority(task.id)}
