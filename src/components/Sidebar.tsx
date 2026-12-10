@@ -137,6 +137,53 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }, [mobileOpen]);
   const visuallyCollapsed = collapsed && !hoverExpanded;
   const currencyMeta = getCurrencyMeta(currencyCode);
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  useEffect(() => {
+    if (['vault', 'contacts', 'reset', 'settings', 'student', 'agency', 'finance'].includes(activeView)) {
+      setMoreOpen(true);
+    }
+  }, [activeView]);
+
+  const renderNavItem = (item: NavItem) => {
+    const Icon = item.icon;
+    const isActive = activeView === item.id;
+    const buttonEl = (
+      <motion.button
+        key={item.id}
+        type="button"
+        whileTap={{ scale: 0.99 }}
+        onClick={() => handleSelect(item.id)}
+        aria-current={isActive ? 'page' : undefined}
+        className={`relative w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded text-[13px] font-medium transition-colors whitespace-nowrap ${
+          visuallyCollapsed ? 'lg:justify-center lg:px-0 justify-between' : 'justify-between'
+        } ${
+          isActive
+            ? 'text-[var(--text-primary)]'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+        }`}
+      >
+        {isActive && (
+          <motion.span layoutId="sidebar-active-surface" transition={SPRING_SNAPPY} aria-hidden="true"
+            className="absolute inset-0 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
+        )}
+        {isActive && (
+          <motion.span layoutId="sidebar-active-rail" transition={SPRING_SNAPPY} aria-hidden="true"
+            className="absolute left-0 top-1 bottom-1 w-[2px] bg-[var(--accent-primary)] z-10" />
+        )}
+        <span className="relative z-10 flex items-center gap-2.5 min-w-0 pl-0.5">
+          <Icon className={`h-3.5 w-3.5 shrink-0 transition-colors ${isActive ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'}`} />
+          <span className={`truncate ${visuallyCollapsed ? 'lg:hidden' : ''}`}>{item.label}</span>
+        </span>
+        {item.count !== undefined && item.count > 0 && (
+          <span className={`relative z-10 px-1.5 py-0.5 rounded font-mono text-[10px] tabular-nums ${
+            isActive ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] font-semibold' : 'bg-[var(--bg-surface)] text-[var(--text-muted)]'
+          } ${visuallyCollapsed ? 'lg:hidden' : ''}`}>{item.count}</span>
+        )}
+      </motion.button>
+    );
+    return visuallyCollapsed ? <Tooltip key={item.id} content={item.label} side="right">{buttonEl}</Tooltip> : buttonEl;
+  };
 
   const academicsEnabled = isModuleEnabled(enabledModules, 'academics');
   const agencyEnabled = isModuleEnabled(enabledModules, 'agency');
@@ -150,36 +197,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const sections: { title: string; items: NavItem[] }[] = [
     {
-      title: 'Workspace',
+      title: 'Today',
       items: [
         { id: 'command', label: 'Overview', icon: LayoutDashboard, count: todayPendingCount },
-        { id: 'inbox', label: 'Inbox', icon: Inbox, count: inboxCount },
-        { id: 'projects', label: 'Projects & Goals', icon: FolderKanban },
-        { id: 'vault', label: 'Knowledge Vault', icon: BookOpen },
-        { id: 'contacts', label: 'Personal CRM', icon: Users },
-      ],
-    },
-    {
-      title: 'System',
-      items: [{ id: 'settings', label: 'Settings', icon: Settings }],
-    },
-    {
-      title: 'Discipline',
-      items: [
-        { id: 'habits', label: 'Habit Matrix', icon: CheckSquare },
+        { id: 'habits', label: 'Habits', icon: CheckSquare },
         { id: 'health', label: 'Gym', icon: Dumbbell },
         { id: 'calendar', label: 'Calendar', icon: Calendar },
-        { id: 'reset', label: 'Review Studio', icon: RefreshCw },
       ],
     },
-    ...(operationsItems.length > 0
-      ? [
-          {
-            title: 'Operations',
-            items: operationsItems,
-          },
-        ]
-      : []),
+    {
+      title: 'Organize',
+      items: [
+        { id: 'inbox', label: 'Inbox', icon: Inbox, count: inboxCount },
+        { id: 'projects', label: 'Projects & Goals', icon: FolderKanban },
+      ],
+    },
+  ];
+  const moreItems: NavItem[] = [
+    { id: 'vault', label: 'Knowledge Vault', icon: BookOpen },
+    { id: 'contacts', label: 'Personal CRM', icon: Users },
+    { id: 'reset', label: 'Review Studio', icon: RefreshCw },
+    { id: 'settings', label: 'Settings', icon: Settings },
+    ...operationsItems,
   ];
 
   const handleSelect = (view: WorkspaceView) => {
@@ -333,79 +372,39 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           {sections.map((section) => (
             <div key={section.title} className="space-y-0.5">
-              <p
-                className={`px-2.5 pb-1 ui-section-label ${
-                  visuallyCollapsed ? 'lg:hidden' : ''
-                }`}
-              >
-                {section.title}
-              </p>
-              {section.items.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeView === item.id;
-                const buttonEl = (
-                  <motion.button
-                    key={item.id}
-                    type="button"
-                    whileTap={{ scale: 0.99 }}
-                    onClick={() => handleSelect(item.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`relative w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded text-[13px] font-medium transition-colors whitespace-nowrap ${
-                      visuallyCollapsed ? 'lg:justify-center lg:px-0 justify-between' : 'justify-between'
-                    } ${
-                      isActive
-                        ? 'text-[var(--text-primary)]'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
-                    }`}
-                  >
-                    {isActive && (
-                      <motion.span
-                        layoutId="sidebar-active-surface"
-                        transition={SPRING_SNAPPY}
-                        aria-hidden="true"
-                        className="absolute inset-0 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]"
-                      />
-                    )}
-                    {isActive && (
-                      <motion.span
-                        layoutId="sidebar-active-rail"
-                        transition={SPRING_SNAPPY}
-                        aria-hidden="true"
-                        className="absolute left-0 top-1 bottom-1 w-[2px] bg-[var(--accent-primary)] z-10"
-                      />
-                    )}
-                    <span className="relative z-10 flex items-center gap-2.5 min-w-0 pl-0.5">
-                      <Icon
-                        className={`h-3.5 w-3.5 shrink-0 transition-colors ${
-                          isActive ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
-                        }`}
-                      />
-                      <span className={`truncate ${visuallyCollapsed ? 'lg:hidden' : ''}`}>{item.label}</span>
-                    </span>
-                    {item.count !== undefined && item.count > 0 && (
-                      <span
-                        className={`relative z-10 px-1.5 py-0.5 rounded font-mono text-[10px] tabular-nums ${
-                          isActive
-                            ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] font-semibold'
-                            : 'bg-[var(--bg-surface)] text-[var(--text-muted)]'
-                        } ${visuallyCollapsed ? 'lg:hidden' : ''}`}
-                      >
-                        {item.count}
-                      </span>
-                    )}
-                  </motion.button>
-                );
-
-                return visuallyCollapsed ? (
-                  <Tooltip key={item.id} content={item.label} side="right">
-                    {buttonEl}
-                  </Tooltip>
-                ) : (
-                  buttonEl
-                );
-              })}
+              <p className={`px-2.5 pb-1 ui-section-label ${visuallyCollapsed ? 'lg:hidden' : ''}`}>{section.title}</p>
+              {section.items.map(renderNavItem)}
             </div>
           ))}
+          <div className="space-y-0.5">
+            <Tooltip content="More" side="right" disabled={!visuallyCollapsed}>
+              <button
+                type="button"
+                onClick={() => setMoreOpen((open) => !open)}
+                aria-expanded={moreOpen}
+                className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors ${visuallyCollapsed ? 'lg:justify-center lg:px-0' : 'justify-between'}`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Globe2 className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                  <span className={visuallyCollapsed ? 'lg:hidden' : ''}>More</span>
+                </span>
+                <span className={visuallyCollapsed ? 'lg:hidden' : 'text-[var(--text-muted)]'}>{moreOpen ? '−' : '+'}</span>
+              </button>
+            </Tooltip>
+            <AnimatePresence initial={false}>
+              {moreOpen && !visuallyCollapsed && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.18, ease: EASE_SETTLE }}
+                  className="overflow-hidden space-y-0.5"
+                >
+                  {moreItems.map(renderNavItem)}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </nav>
 
         {/* Footer Telemetry, Currency, Themes & Sync */}
