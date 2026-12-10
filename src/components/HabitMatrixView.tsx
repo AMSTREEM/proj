@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Pencil, Plus, Search, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { LIFE_AREAS } from '../data/seedData';
 import { HabitItem, HabitPolarity } from '../types/os';
 import { addDaysIso, computeHabitStreak, makeSafeId, toLocalIsoDate } from '../utils/osLogic';
 import { ActionButton, SectionHeader } from './DesignSystem';
@@ -42,8 +43,10 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
   const [editingHabitId, setEditingHabitId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editCategory, setEditCategory] = useState('Productivity');
+  const [editAreaId, setEditAreaId] = useState('personal_dev');
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] = useState('Productivity');
+  const [newAreaId, setNewAreaId] = useState('personal_dev');
   const [newPolarity, setNewPolarity] = useState<HabitPolarity>('good');
   const [formError, setFormError] = useState('');
 
@@ -101,6 +104,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
       id: makeSafeId('habit'),
       title: clean.slice(0, 100),
       category: newCategory,
+      areaId: newAreaId,
       polarity: newPolarity,
       targetDaysPerMonth: newPolarity === 'good' ? 25 : 5,
       completedDates: [],
@@ -112,7 +116,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
 
   const saveEdit = (habit: HabitItem) => {
     const clean = editTitle.trim();
-    if (clean) onUpdateHabit(habit.id, { title: clean.slice(0, 100), category: editCategory });
+    if (clean) onUpdateHabit(habit.id, { title: clean.slice(0, 100), category: editCategory, areaId: editAreaId });
     setEditingHabitId(null);
   };
 
@@ -142,11 +146,12 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
         {showCreate && (
           <motion.form initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
             onSubmit={handleCreate} className="overflow-hidden border border-[var(--border-default)] bg-[var(--bg-elevated)] p-3">
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(180px,1fr)_170px_170px_auto]">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(180px,1fr)_145px_170px_170px_auto]">
               <input autoFocus value={newTitle} onChange={(event) => setNewTitle(event.target.value)} placeholder="Name the habit…" aria-label="New habit name" maxLength={100} className="ui-input min-w-0 border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 text-xs" />
               <select value={newCategory} onChange={(event) => setNewCategory(event.target.value)} aria-label="New habit category" className="ui-input border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-2 text-xs">
                 {CATEGORY_OPTIONS.map((category) => <option key={category}>{category}</option>)}
               </select>
+              <select value={newAreaId} onChange={(event) => setNewAreaId(event.target.value)} aria-label="Habit life area" className="ui-input border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-2 text-xs">{LIFE_AREAS.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</select>
               <select value={newPolarity} onChange={(event) => setNewPolarity(event.target.value as HabitPolarity)} aria-label="Habit direction" className="ui-input border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-2 text-xs">
                 <option value="good">Build / reinforce</option><option value="bad">Reduce / avoid</option>
               </select>
@@ -217,10 +222,10 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                 const logsInRange = inRange(habit).length;
                 return <tr key={habit.id} className={`group transition-colors ${selected ? 'bg-[var(--accent-primary-soft)]/35' : 'hover:bg-[var(--bg-hover)]'}`}>
                   <td className="sticky left-0 z-10 bg-[var(--bg-surface)] px-3 py-2.5">
-                    {isEditing ? <div className="flex min-w-[190px] items-center gap-1"><input autoFocus value={editTitle} onChange={(event) => setEditTitle(event.target.value)} aria-label="Edit habit name" onKeyDown={(event) => { if (event.key === 'Enter') saveEdit(habit); if (event.key === 'Escape') setEditingHabitId(null); }} className="ui-input min-w-0 flex-1 border border-[var(--border-default)] bg-[var(--bg-elevated)] px-1.5 py-1 text-xs" /><select value={editCategory} onChange={(event) => setEditCategory(event.target.value)} aria-label="Edit category" className="ui-input max-w-[92px] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-1 py-1 text-[10px]">{CATEGORY_OPTIONS.map((category) => <option key={category}>{category}</option>)}</select><button type="button" onClick={() => saveEdit(habit)} aria-label="Save habit" className="text-[var(--semantic-success)]"><Check className="h-3 w-3" /></button><button type="button" onClick={() => setEditingHabitId(null)} aria-label="Cancel edit" className="text-[var(--text-muted)]"><X className="h-3 w-3" /></button></div> : <div className="relative flex min-w-[200px] items-center gap-2">
+                    {isEditing ? <div className="flex min-w-[190px] items-center gap-1"><input autoFocus value={editTitle} onChange={(event) => setEditTitle(event.target.value)} aria-label="Edit habit name" onKeyDown={(event) => { if (event.key === 'Enter') saveEdit(habit); if (event.key === 'Escape') setEditingHabitId(null); }} className="ui-input min-w-0 flex-1 border border-[var(--border-default)] bg-[var(--bg-elevated)] px-1.5 py-1 text-xs" /><select value={editCategory} onChange={(event) => setEditCategory(event.target.value)} aria-label="Edit category" className="ui-input max-w-[92px] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-1 py-1 text-[10px]">{CATEGORY_OPTIONS.map((category) => <option key={category}>{category}</option>)}</select><select value={editAreaId} onChange={(event) => setEditAreaId(event.target.value)} aria-label="Edit habit life area" className="ui-input max-w-[120px] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-1 py-1 text-[10px]">{LIFE_AREAS.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</select><button type="button" onClick={() => saveEdit(habit)} aria-label="Save habit" className="text-[var(--semantic-success)]"><Check className="h-3 w-3" /></button><button type="button" onClick={() => setEditingHabitId(null)} aria-label="Cancel edit" className="text-[var(--text-muted)]"><X className="h-3 w-3" /></button></div> : <div className="relative flex min-w-[200px] items-center gap-2">
                       <span className={`h-2 w-2 shrink-0 ${habit.polarity === 'good' ? 'bg-[var(--semantic-success)]' : 'bg-[var(--semantic-danger)]'}`} />
                       <button type="button" onClick={() => setSelectedHabitId(habit.id)} className="min-w-0 flex-1 pr-12 text-left"><span className={`block truncate text-xs font-medium ${selected ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>{habit.title}</span><span className="block text-[10px] text-[var(--text-muted)]">{habit.category} · {habit.polarity === 'good' ? 'Build' : 'Reduce'}</span></button>
-                      <div className="habit-row-actions pointer-events-none absolute right-0 top-1/2 z-10 flex w-12 -translate-y-1/2 items-center justify-end gap-1 bg-[var(--bg-surface)] pl-1 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"><button type="button" onClick={() => { setEditingHabitId(habit.id); setEditTitle(habit.title); setEditCategory(habit.category); }} aria-label={`Edit ${habit.title}`} className="inline-flex h-6 w-6 items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"><Pencil className="h-3 w-3" /></button><button type="button" onClick={() => onDeleteHabit(habit.id)} aria-label={`Delete ${habit.title}`} className="inline-flex h-6 w-6 items-center justify-center text-[var(--text-muted)] hover:text-[var(--semantic-danger)]"><Trash2 className="h-3 w-3" /></button></div>
+                      <div className="habit-row-actions pointer-events-none absolute right-0 top-1/2 z-10 flex w-12 -translate-y-1/2 items-center justify-end gap-1 bg-[var(--bg-surface)] pl-1 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"><button type="button" onClick={() => { setEditingHabitId(habit.id); setEditTitle(habit.title); setEditCategory(habit.category); setEditAreaId(habit.areaId ?? 'personal_dev'); }} aria-label={`Edit ${habit.title}`} className="inline-flex h-6 w-6 items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"><Pencil className="h-3 w-3" /></button><button type="button" onClick={() => onDeleteHabit(habit.id)} aria-label={`Delete ${habit.title}`} className="inline-flex h-6 w-6 items-center justify-center text-[var(--text-muted)] hover:text-[var(--semantic-danger)]"><Trash2 className="h-3 w-3" /></button></div>
                     </div>}
                   </td>
                   <td className="px-2 py-2 text-right font-mono text-[10px] tabular-nums text-[var(--text-secondary)]">{habit.polarity === 'good' ? `${streak}d streak` : lastSlip ? `${daysBetween(lastSlip, todayIso)}d clear` : 'No slips'}</td>
