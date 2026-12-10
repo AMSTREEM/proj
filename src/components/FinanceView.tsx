@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Globe2, Pencil, Plus, Receipt, Trash2, Wallet, X } from 'lucide-react';
+import { Check, Globe2, Pencil, Plus, Receipt, Search, Trash2, Wallet, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { CurrencyCode, FinanceEntry, FinanceEntryType, FinanceTxType } from '../types/os';
 import {
@@ -175,6 +175,11 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const accounts = entries.filter((e) => e.entryType === 'account');
   const transactions = entries.filter((e) => e.entryType === 'transaction');
   const subscriptions = entries.filter((e) => e.entryType === 'subscription');
+  const visibleTransactions = transactions.filter((tx) => {
+    if (transactionFilter !== 'all' && tx.txType !== transactionFilter) return false;
+    const q = transactionSearch.trim().toLowerCase();
+    return !q || (tx.title + ' ' + tx.category + ' ' + tx.accountName).toLowerCase().includes(q);
+  });
 
   const [showRecordForm, setShowRecordForm] = useState(false);
   const [entryType, setEntryType] = useState<FinanceEntryType>('transaction');
@@ -185,6 +190,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [accountName] = useState(accounts[0]?.accountName ?? 'Main Checking');
   const [date] = useState(todayIso);
   const [err, setErr] = useState('');
+  const [transactionSearch, setTransactionSearch] = useState('');
+  const [transactionFilter, setTransactionFilter] = useState<'all' | 'income' | 'expense'>('all');
 
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -464,6 +471,13 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             subtitle="Click any description to edit inline"
             icon={<Receipt className="h-4 w-4 text-[var(--domain-finance)]" />}
           />
+          <div className="flex flex-col gap-2">
+            <SectionHeader title="Transaction Activity" subtitle="Search and inspect recorded cash movement. Select a row description to edit." icon={<Receipt className="h-4 w-4 text-[var(--domain-finance)]" />} />
+            <div className="flex flex-wrap gap-2">
+              <label className="relative min-w-[180px] flex-1"><Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" /><input type="search" aria-label="Search transactions" value={transactionSearch} onChange={(e) => setTransactionSearch(e.target.value)} placeholder="Search transactions…" className="ui-input w-full pl-8 pr-2.5 py-1.5 text-xs" /></label>
+              <select aria-label="Filter transaction type" value={transactionFilter} onChange={(e) => setTransactionFilter(e.target.value as 'all' | 'income' | 'expense')} className="ui-input px-2.5 py-1.5 text-xs"><option value="all">All activity</option><option value="income">Income only</option><option value="expense">Expenses only</option></select>
+            </div>
+          </div>
           {transactions.length === 0 ? (
             <EmptyState
               title="No transactions recorded"
@@ -482,7 +496,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]">
-                  {transactions.map((tx) => {
+                  {visibleTransactions.map((tx) => {
                     const isEditing = editingEntryId === tx.id;
                     return (
                       <tr key={tx.id} className="group hover:bg-[var(--bg-hover)]/60 transition-colors">
