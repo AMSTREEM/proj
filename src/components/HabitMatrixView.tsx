@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Pencil, Plus, Search, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Flame, Pencil, Plus, Search, SlidersHorizontal, Sparkles, Target, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HabitItem, HabitPolarity } from '../types/os';
 import { addDaysIso, computeHabitStreak, makeSafeId, toLocalIsoDate } from '../utils/osLogic';
@@ -45,6 +45,8 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] = useState('Productivity');
   const [newPolarity, setNewPolarity] = useState<HabitPolarity>('good');
+  const [newTarget, setNewTarget] = useState(25);
+  const [editTarget, setEditTarget] = useState(25);
   const [formError, setFormError] = useState('');
 
   const days = useMemo(() => Array.from({ length: range }, (_, index) => addDaysIso(todayIso, index - range + 1)), [range, todayIso]);
@@ -102,17 +104,18 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
       title: clean.slice(0, 100),
       category: newCategory,
       polarity: newPolarity,
-      targetDaysPerMonth: newPolarity === 'good' ? 25 : 5,
+      targetDaysPerMonth: Math.min(31, Math.max(1, newTarget)),
       completedDates: [],
     });
     setNewTitle('');
+    setNewTarget(newPolarity === 'good' ? 25 : 5);
     setFormError('');
     setShowCreate(false);
   };
 
   const saveEdit = (habit: HabitItem) => {
     const clean = editTitle.trim();
-    if (clean) onUpdateHabit(habit.id, { title: clean.slice(0, 100), category: editCategory });
+    if (clean) onUpdateHabit(habit.id, { title: clean.slice(0, 100), category: editCategory, targetDaysPerMonth: Math.min(31, Math.max(1, editTarget)) });
     setEditingHabitId(null);
   };
 
@@ -142,7 +145,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
         {showCreate && (
           <motion.form initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
             onSubmit={handleCreate} className="overflow-hidden border border-[var(--border-default)] bg-[var(--bg-elevated)] p-3">
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(180px,1fr)_170px_170px_auto]">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(180px,1fr)_150px_160px_110px_auto]">
               <input autoFocus value={newTitle} onChange={(event) => setNewTitle(event.target.value)} placeholder="Name the habit…" aria-label="New habit name" maxLength={100} className="ui-input min-w-0 border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 text-xs" />
               <select value={newCategory} onChange={(event) => setNewCategory(event.target.value)} aria-label="New habit category" className="ui-input border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-2 text-xs">
                 {CATEGORY_OPTIONS.map((category) => <option key={category}>{category}</option>)}
