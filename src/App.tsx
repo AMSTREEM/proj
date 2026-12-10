@@ -4,6 +4,7 @@ import {
   CalendarCheck2,
   Command,
   GraduationCap,
+  HeartPulse,
   LayoutDashboard,
   Menu,
   Plus,
@@ -83,6 +84,7 @@ import {
 } from './components/InboxAndVaultViews';
 import { ProjectsAndGoalsView } from './components/ProjectsAndGoalsView';
 import { HabitMatrixView } from './components/HabitMatrixView';
+const HealthFitnessView = lazy(() => import('./components/HealthFitnessView').then((m) => ({ default: m.HealthFitnessView })));
 import { WeeklyResetView } from './components/WeeklyResetView';
 import { SettingsView } from './components/SettingsView';
 import { AssistantPanel } from './components/AssistantPanel';
@@ -111,6 +113,7 @@ const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = 
   inbox: { title: 'Inbox', subtitle: 'Capture and route incoming notes, ideas, and tasks' },
   projects: { title: 'Projects & Goals', subtitle: '2027 quarterly roadmap and actionable deliverables' },
   habits: { title: 'Habit Matrix', subtitle: 'Monthly consistency and daily discipline log' },
+  health: { title: 'Health & Fitness', subtitle: 'Training, recovery, nutrition and physical capacity' },
   student: { title: 'Academics', subtitle: 'Semester courses, exams, and GPA projection' },
   agency: { title: 'Agency CRM', subtitle: 'Client pipeline, retainers, and deliverables' },
   finance: { title: 'Finance', subtitle: 'Account balances, cashflow, and multi-currency ledger' },
@@ -837,6 +840,7 @@ function WorkspaceShell() {
   }[] = [
     { id: 'command', label: 'Overview', icon: LayoutDashboard },
     { id: 'habits', label: 'Habits', icon: CalendarCheck2 },
+    { id: 'health', label: 'Health', icon: HeartPulse },
     ...(academicsEnabled ? [{ id: 'student' as const, label: 'Academics', icon: GraduationCap }] : []),
     ...(agencyEnabled
       ? [{ id: 'agency' as const, label: 'Agency', icon: Briefcase }]
@@ -1012,6 +1016,22 @@ function WorkspaceShell() {
                     onUpdateHabit={handleUpdateHabit}
                     onDeleteHabit={handleDeleteHabit}
                   />
+                )}
+
+                {activeView === 'health' && (
+                  <Suspense fallback={<ModuleLoadingFallback />}>
+                    <HealthFitnessView
+                      tasks={data.tasks}
+                      habits={data.habits}
+                      projects={data.projects}
+                      entries={data.vault}
+                      onAddTask={handleAddTask}
+                      onUpdateTask={handleUpdateTask}
+                      onToggleHabitDate={handleToggleHabitDate}
+                      onAddHealthEntry={handleAddVault}
+                      onNavigate={setActiveView}
+                    />
+                  </Suspense>
                 )}
 
                 {activeView === 'student' && academicsEnabled && (
