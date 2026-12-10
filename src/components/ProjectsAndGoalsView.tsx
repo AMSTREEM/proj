@@ -34,6 +34,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<'all' | ProjectStatus>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [areaFilter, setAreaFilter] = useState('all');
+  const [attentionOnly, setAttentionOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<'due' | 'recent' | 'title'>('due');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const currentYear = new Date().getFullYear();
@@ -90,7 +91,10 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
     if (filterKind !== 'all' && p.kind !== filterKind) return false;
     if (areaFilter !== 'all' && p.areaId !== areaFilter) return false;
     if (statusFilter !== 'all' && p.status !== statusFilter) return false;
-    if (searchQuery.trim() && !`${p.title} ${p.areaId} ${p.kind}`.toLowerCase().includes(searchQuery.trim().toLowerCase())) return false;
+    const hasNextAction = p.actionSteps.length > 0 || tasks.some((task) => task.projectId === p.id && task.status !== 'done');
+    const needsAttention = p.status !== 'completed' && (p.dueDate < todayIso || !hasNextAction);
+    if (attentionOnly && !needsAttention) return false;
+    if (searchQuery.trim() && !`${p.title} ${p.areaId} ${p.kind} ${p.purpose ?? ''} ${p.successCriteria ?? ''}`.toLowerCase().includes(searchQuery.trim().toLowerCase())) return false;
     return true;
   }).sort((a, b) => {
     if (sortOrder === 'title') return a.title.localeCompare(b.title);
@@ -196,6 +200,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               ]}
             />
             <select aria-label="Filter by life area" value={areaFilter} onChange={(e) => setAreaFilter(e.target.value)} className="ui-input px-2 py-1.5 text-xs"><option value="all">All areas</option>{LIFE_AREAS.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+            <button type="button" aria-pressed={attentionOnly} onClick={() => setAttentionOnly((value) => !value)} className={`rounded-md border px-2.5 py-1.5 text-xs transition-colors ${attentionOnly ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--text-primary)]' : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'}`}>Needs attention</button>
             <select aria-label="Sort goals and projects" value={sortOrder} onChange={(e) => setSortOrder(e.target.value as 'due' | 'recent' | 'title')} className="ui-input px-2 py-1.5 text-xs"><option value="due">Nearest due date</option><option value="recent">Furthest due date</option><option value="title">Title A–Z</option></select>
             <ActionButton
               variant="primary"
