@@ -178,7 +178,7 @@ function parseStructuredAssistantResponse(raw: string): StructuredAssistantRespo
       invalidAction = true;
     }
   }
-  const reply = invalidAction ? parsed.reply.slice(0, 5500) + '\\n\\nI could not safely prepare that workspace change. No changes were made.' : parsed.reply.slice(0, 6000);
+  const reply = invalidAction ? parsed.reply.slice(0, 5500) + '\n\nI could not safely prepare that workspace change. No changes were made.' : parsed.reply.slice(0, 6000);
   return { reply, action };
 }
 
