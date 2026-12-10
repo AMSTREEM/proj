@@ -408,6 +408,52 @@ export async function loadOrInitializeUserWorkspace(
   };
 }
 
+export interface AssistantHistoryMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export async function loadAssistantHistoryRemote(uid: string): Promise<AssistantHistoryMessage[]> {
+  const path = `users/${uid}/assistantHistory/current`;
+  try {
+    const snapshot = await getDoc(doc(db, 'users', uid, 'assistantHistory', 'current'));
+    if (!snapshot.exists() || snapshot.data().ownerId !== uid || !Array.isArray(snapshot.data().messages)) return [];
+    return snapshot.data().messages.slice(-50).filter((item: unknown): item is AssistantHistoryMessage => {
+      if (!item || typeof item !== 'object') return false;
+      const message = item as Record<string, unknown>;
+      return (message.role === 'user' || message.role === 'assistant')
+        && typeof message.content === 'string' && message.content.length <= 6000;
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveAssistantHistoryRemote(uid: string, messages: AssistantHistoryMessage[]): Promise<void> {
+  const path = `users/${uid}/assistantHistory/current`;
+  try {
+    const cleanMessages = messages.slice(-50).map((message) => ({
+      role: message.role,
+      content: sanitizeMultilineText(message.content, 6000),
+    }));
+    const reference = doc(db, 'users', uid, 'assistantHistory', 'current');
+    const existing = await getDoc(reference);
+    if (existing.exists()) {
+      if (existing.data().ownerId !== uid) throw new Error('Assistant history owner mismatch');
+      await updateDoc(reference, { messages: cleanMessages, updatedAt: serverTimestamp() });
+    } else {
+      await setDoc(reference, {
+        ownerId: uid,
+        messages: cleanMessages,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
 export async function syncProfilePatch(
   uid: string,
   patch: Partial<
