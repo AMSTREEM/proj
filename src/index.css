@@ -671,3 +671,124 @@ html[data-theme="rose-light"] {
   --scrollbar-thumb: #D9C4CD;
   --scrollbar-thumb-hover: #C4A6B3;
 }
+
+
+/* ==========================================================================
+   ORYN signature layer — a quiet instrument panel, not a template dashboard.
+   Keep the six theme palettes intact; these rules shape hierarchy and texture.
+   ========================================================================== */
+.oryn-shell {
+  background:
+    radial-gradient(ellipse at 50% -18%, color-mix(in srgb, var(--accent-primary) 5%, transparent), transparent 42%),
+    var(--bg-canvas);
+}
+.oryn-sidebar {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent-primary) 3%, var(--bg-sunken)) 0%, var(--bg-sunken) 36%, var(--bg-sunken) 100%);
+  box-shadow: 14px 0 38px -34px rgba(0,0,0,.9);
+  isolation: isolate;
+}
+.oryn-sidebar::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 68px;
+  right: -1px;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(180deg, var(--accent-primary), color-mix(in srgb, var(--border-subtle) 70%, transparent) 22%, transparent 78%);
+  opacity: .5;
+  pointer-events: none;
+}
+.oryn-sidebar-brand {
+  padding-inline: 14px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent-primary) 5%, transparent), transparent 75%);
+}
+.oryn-brand-mark {
+  position: relative;
+  border-radius: 3px !important;
+  box-shadow: inset 0 0 18px color-mix(in srgb, var(--accent-primary) 13%, transparent), 0 0 18px color-mix(in srgb, var(--accent-primary) 8%, transparent);
+}
+.oryn-brand-mark::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  background: var(--accent-primary);
+  box-shadow: 0 0 9px var(--accent-primary);
+}
+.oryn-nav-heading {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .19em;
+  line-height: 1.5;
+}
+.oryn-nav-group + .oryn-nav-group {
+  position: relative;
+}
+.oryn-nav-group + .oryn-nav-group::before {
+  content: "";
+  display: block;
+  height: 1px;
+  margin: -9px 10px 11px;
+  background: linear-gradient(90deg, var(--border-default), transparent);
+}
+.oryn-nav-item {
+  min-height: 34px;
+  border: 1px solid transparent;
+  letter-spacing: .005em;
+}
+.oryn-nav-item:hover {
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+}
+.oryn-nav-item [aria-hidden="true"] {
+  transition: opacity 180ms ease;
+}
+.oryn-nav-item:has([aria-current="page"]) {
+  color: var(--text-primary);
+}
+.oryn-nav-more {
+  border: 1px solid color-mix(in srgb, var(--border-default) 65%, transparent);
+  background: color-mix(in srgb, var(--bg-surface) 58%, transparent);
+}
+.oryn-nav-more:hover {
+  border-color: color-mix(in srgb, var(--accent-primary) 38%, var(--border-default));
+}
+.oryn-sidebar-metrics {
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--bg-surface) 42%, transparent);
+}
+.oryn-sidebar-footer {
+  background: linear-gradient(0deg, color-mix(in srgb, var(--accent-primary) 3%, transparent), transparent 80%);
+}
+.oryn-topbar {
+  background: color-mix(in srgb, var(--bg-canvas) 94%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--accent-primary) 18%, var(--border-subtle));
+  backdrop-filter: blur(18px);
+}
+.oryn-main {
+  max-width: 1640px;
+  padding-top: 22px;
+}
+.surface-card {
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-primary) 2%, transparent);
+}
+.surface-elevated {
+  border-radius: 3px;
+}
+.ui-section-label {
+  font-family: var(--font-mono);
+  letter-spacing: .14em;
+}
+@media (min-width: 1024px) {
+  .oryn-sidebar:has(.oryn-sidebar-nav) { min-height: 100vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oryn-brand-mark::after { box-shadow: none; }
+}
