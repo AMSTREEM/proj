@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
+  CalendarDays,
   Briefcase,
   Check,
   CheckSquare,
