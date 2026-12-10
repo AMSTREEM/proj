@@ -1,8 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Calendar, CheckCircle2, Circle, Dumbbell, FolderKanban, GraduationCap, HeartPulse, Wallet, Users, BookOpen, ListTodo, Clock3 } from 'lucide-react';
+import {
+  ArrowLeft, ArrowRight, Calendar, Check, CheckCircle2, Circle, Clock3,
+  Dumbbell, FolderKanban, GraduationCap, HeartPulse, Wallet, Users,
+  BookOpen, ListTodo, ChevronRight, CalendarCheck2
+} from 'lucide-react';
 import { AgencyClient, FinanceEntry, HabitItem, ProjectOrGoal, TaskItem, VaultEntry } from '../types/os';
 import { toLocalIsoDate } from '../utils/osLogic';
-import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem';
+import { ActionButton, EmptyState, Surface } from './DesignSystem';
 
 interface Props {
   tasks: TaskItem[];
@@ -14,16 +18,11 @@ interface Props {
   onUpdateTask: (id: string, patch: Partial<TaskItem>) => void;
 }
 
+type EventType = 'task' | 'exam' | 'project' | 'client' | 'finance' | 'habit' | 'gym' | 'knowledge' | 'followup';
 type CalendarEvent = {
-  id: string;
-  date: string;
-  title: string;
-  detail: string;
-  type: 'task' | 'exam' | 'project' | 'client' | 'finance' | 'habit' | 'gym' | 'knowledge' | 'followup';
-  completed?: boolean;
-  taskId?: string;
+  id: string; date: string; title: string; detail: string; type: EventType;
+  completed?: boolean; taskId?: string;
 };
-
 const keyOf = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 const parseDate = (iso: string) => new Date(iso + 'T12:00:00');
 const shiftDate = (iso: string, amount: number) => { const d = parseDate(iso); d.setDate(d.getDate() + amount); return keyOf(d); };
@@ -32,38 +31,42 @@ const monthEnd = (iso: string) => { const d = parseDate(iso); d.setMonth(d.getMo
 const formatDate = (iso: string, options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }) => parseDate(iso).toLocaleDateString(undefined, options);
 const validDate = (value?: string | null) => Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
 
-const eventMeta: Record<CalendarEvent['type'], { label: string; color: string; icon: React.ReactNode }> = {
-  task: { label: 'Task deadline', color: 'var(--accent-primary)', icon: <ListTodo className="h-3.5 w-3.5"/> },
-  exam: { label: 'Exam / submission', color: 'var(--domain-student)', icon: <GraduationCap className="h-3.5 w-3.5"/> },
-  project: { label: 'Project milestone', color: 'var(--domain-agency)', icon: <FolderKanban className="h-3.5 w-3.5"/> },
-  client: { label: 'Client follow-up', color: 'var(--domain-agency)', icon: <Users className="h-3.5 w-3.5"/> },
-  finance: { label: 'Financial record', color: 'var(--semantic-success)', icon: <Wallet className="h-3.5 w-3.5"/> },
-  habit: { label: 'Habit logged', color: 'var(--semantic-success)', icon: <HeartPulse className="h-3.5 w-3.5"/> },
-  gym: { label: 'Gym session', color: 'var(--accent-primary)', icon: <Dumbbell className="h-3.5 w-3.5"/> },
-  knowledge: { label: 'Knowledge captured', color: 'var(--text-muted)', icon: <BookOpen className="h-3.5 w-3.5"/> },
-  followup: { label: 'Personal follow-up', color: 'var(--accent-primary)', icon: <Clock3 className="h-3.5 w-3.5"/> },
+const meta: Record<EventType, { label: string; short: string; color: string; icon: React.ReactNode }> = {
+  task: { label: 'Tasks', short: 'Task', color: 'var(--accent-primary)', icon: <ListTodo className="h-4 w-4"/> },
+  exam: { label: 'Academics', short: 'Academic', color: 'var(--domain-student)', icon: <GraduationCap className="h-4 w-4"/> },
+  project: { label: 'Projects & goals', short: 'Project', color: 'var(--domain-agency)', icon: <FolderKanban className="h-4 w-4"/> },
+  client: { label: 'Agency follow-ups', short: 'Client', color: 'var(--domain-agency)', icon: <Users className="h-4 w-4"/> },
+  finance: { label: 'Finance', short: 'Finance', color: 'var(--semantic-success)', icon: <Wallet className="h-4 w-4"/> },
+  habit: { label: 'Habits', short: 'Habit', color: 'var(--semantic-success)', icon: <HeartPulse className="h-4 w-4"/> },
+  gym: { label: 'Gym', short: 'Gym', color: 'var(--accent-primary)', icon: <Dumbbell className="h-4 w-4"/> },
+  knowledge: { label: 'Vault activity', short: 'Vault', color: 'var(--text-muted)', icon: <BookOpen className="h-4 w-4"/> },
+  followup: { label: 'Personal follow-ups', short: 'Follow-up', color: 'var(--accent-primary)', icon: <Clock3 className="h-4 w-4"/> },
 };
+const allTypes = Object.keys(meta) as EventType[];
 
 export const CalendarView: React.FC<Props> = ({ tasks, projects, clients, finance, habits, entries, onUpdateTask }) => {
   const today = toLocalIsoDate();
   const [visibleMonth, setVisibleMonth] = useState(monthStart(today));
   const [selectedDate, setSelectedDate] = useState(today);
+  const [enabledTypes, setEnabledTypes] = useState<EventType[]>(allTypes);
+  const [showUpcoming, setShowUpcoming] = useState(true);
+
   const events = useMemo<CalendarEvent[]>(() => {
     const result: CalendarEvent[] = [];
-    const gymPlanEntry = entries.find(entry => entry.kind === 'health' && entry.areaId === 'health_fitness' && entry.topic === 'Gym Programme' && entry.status !== 'archived');
-    if (gymPlanEntry) {
+    const gymPlan = entries.find(entry => entry.kind === 'health' && entry.areaId === 'health_fitness' && entry.topic === 'Gym Programme' && entry.status !== 'archived');
+    if (gymPlan) {
       try {
-        const parsed = JSON.parse(gymPlanEntry.body);
+        const parsed = JSON.parse(gymPlan.body);
         if (Array.isArray(parsed.days)) {
           const first = parseDate(visibleMonth);
           const last = parseDate(monthEnd(visibleMonth));
           for (let cursor = new Date(first); cursor <= last; cursor.setDate(cursor.getDate() + 1)) {
             const iso = keyOf(cursor);
             const day = parsed.days[(cursor.getDay() + 6) % 7];
-            if (day) result.push({ id: 'gym-plan-' + iso, date: iso, title: day.rest ? 'Gym · Rest & recovery' : 'Gym · ' + (day.title || 'Workout'), detail: day.focus || (day.rest ? 'Recovery' : 'Training plan'), type: 'gym' });
+            if (day) result.push({ id: 'gym-plan-' + iso, date: iso, title: day.rest ? 'Rest & recovery' : (day.title || 'Training session'), detail: day.focus || (day.rest ? 'Recovery day' : 'Planned workout'), type: 'gym' });
           }
         }
-      } catch { /* Ignore invalid legacy programme payloads. */ }
+      } catch { /* Ignore invalid legacy programme data. */ }
     }
     tasks.forEach(task => {
       if (validDate(task.dueDate)) result.push({ id: 'task-' + task.id, taskId: task.id, date: task.dueDate, title: task.title, detail: task.domain === 'student' ? 'Academic deadline' : task.domain === 'agency' ? 'Agency task' : 'Life task', type: task.isExam ? 'exam' : 'task', completed: task.status === 'done' });
@@ -72,96 +75,138 @@ export const CalendarView: React.FC<Props> = ({ tasks, projects, clients, financ
       if (validDate(project.dueDate)) result.push({ id: 'project-' + project.id, date: project.dueDate, title: project.title, detail: project.kind === 'milestone' ? 'Milestone' : project.kind === 'goal' ? 'Goal target' : 'Project due date', type: 'project', completed: project.status === 'completed' });
     });
     clients.forEach(client => {
-      if (validDate(client.nextActionDate) && client.stage !== 'completed') result.push({ id: 'client-' + client.id, date: client.nextActionDate, title: client.nextAction || 'Client follow-up', detail: client.company + ' · ' + client.name, type: 'client' });
+      if (validDate(client.nextActionDate) && client.stage !== 'completed') result.push({ id: 'client-' + client.id, date: client.nextActionDate, title: client.nextAction || 'Client follow-up', detail: [client.company, client.name].filter(Boolean).join(' · '), type: 'client' });
     });
     finance.forEach(entry => {
-      if (validDate(entry.date)) result.push({ id: 'finance-' + entry.id, date: entry.date, title: entry.title, detail: entry.txType + ' · ' + entry.category, type: 'finance' });
+      if (validDate(entry.date)) result.push({ id: 'finance-' + entry.id, date: entry.date, title: entry.title, detail: [entry.txType, entry.category].filter(Boolean).join(' · '), type: 'finance' });
     });
     habits.forEach(habit => (habit.completedDates || []).forEach(date => {
       if (validDate(date)) result.push({ id: 'habit-' + habit.id + '-' + date, date, title: habit.title, detail: 'Habit check-in recorded', type: 'habit', completed: true });
     }));
     entries.forEach(entry => {
-      if (entry.kind === 'health' && entry.topic === 'Gym Session' && validDate(entry.createdDate)) result.push({ id: 'gym-' + entry.id, date: entry.createdDate, title: entry.title || 'Workout', detail: 'Completed training session', type: 'gym', completed: true });
+      if (entry.kind === 'health' && entry.topic === 'Gym Session' && validDate(entry.createdDate)) result.push({ id: 'gym-' + entry.id, date: entry.createdDate, title: entry.title || 'Workout completed', detail: 'Completed training session', type: 'gym', completed: true });
       if (entry.kind === 'contact' && validDate(entry.contactFollowUpDate)) result.push({ id: 'followup-' + entry.id, date: entry.contactFollowUpDate!, title: 'Follow up: ' + entry.title, detail: [entry.contactRole, entry.contactOrganization].filter(Boolean).join(' · ') || 'Personal CRM contact', type: 'followup' });
-      if (entry.kind !== 'health' && entry.kind !== 'contact' && validDate(entry.createdDate)) result.push({ id: 'knowledge-' + entry.id, date: entry.createdDate, title: entry.title, detail: entry.kind.charAt(0).toUpperCase() + entry.kind.slice(1) + ' added to the Vault', type: 'knowledge' });
+      if (entry.kind !== 'health' && entry.kind !== 'contact' && validDate(entry.createdDate)) result.push({ id: 'vault-' + entry.id, date: entry.createdDate, title: entry.title, detail: entry.kind.charAt(0).toUpperCase() + entry.kind.slice(1) + ' · Added to Vault', type: 'knowledge' });
     });
     return result.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
   }, [tasks, projects, clients, finance, habits, entries, visibleMonth]);
 
+  const visibleEvents = events.filter(event => enabledTypes.includes(event.type));
   const firstDay = parseDate(visibleMonth);
   const gridStart = shiftDate(visibleMonth, -((firstDay.getDay() + 6) % 7));
   const days = Array.from({ length: 42 }, (_, i) => shiftDate(gridStart, i));
-  const selectedEvents = events.filter(event => event.date === selectedDate);
-  const monthEvents = events.filter(event => event.date >= visibleMonth && event.date <= monthEnd(visibleMonth));
-  const upcoming = events.filter(event => event.date >= today && event.date <= shiftDate(today, 30)).slice(0, 8);
-  const counts = {
-    deadlines: events.filter(e => (e.type === 'task' || e.type === 'exam') && e.date >= today && !e.completed).length,
-    milestones: events.filter(e => e.type === 'project' && e.date >= today && !e.completed).length,
-    followups: events.filter(e => (e.type === 'client' || e.type === 'followup') && e.date >= today).length,
-    thisMonth: monthEvents.length,
-  };
+  const selectedEvents = visibleEvents.filter(event => event.date === selectedDate);
+  const monthEvents = visibleEvents.filter(event => event.date >= visibleMonth && event.date <= monthEnd(visibleMonth));
+  const upcoming = visibleEvents.filter(event => event.date >= today && event.date <= shiftDate(today, 30)).slice(0, 7);
+  const openDeadlines = visibleEvents.filter(e => (e.type === 'task' || e.type === 'exam') && e.date >= today && !e.completed).length;
   const moveMonth = (amount: number) => {
-    const d = parseDate(visibleMonth);
-    d.setMonth(d.getMonth() + amount, 1);
-    const next = keyOf(d);
-    setVisibleMonth(next);
-    setSelectedDate(next);
+    const d = parseDate(visibleMonth); d.setMonth(d.getMonth() + amount, 1);
+    const next = keyOf(d); setVisibleMonth(next); setSelectedDate(next);
   };
+  const toggleType = (type: EventType) => setEnabledTypes(current => current.includes(type) ? current.filter(item => item !== type) : [...current, type]);
+  const jumpToToday = () => { setVisibleMonth(monthStart(today)); setSelectedDate(today); };
 
-  return <div className="space-y-5">
-    <header className="relative overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-7">
-      <div className="pointer-events-none absolute inset-y-0 right-0 w-2/3 bg-gradient-to-l from-[var(--accent-primary-soft)] via-[var(--accent-primary-soft)]/20 to-transparent"/>
-      <div className="relative flex flex-wrap items-end justify-between gap-4">
-        <div><div className="mb-2 flex items-center gap-2 text-[var(--accent-primary)]"><Calendar className="h-4 w-4"/><span className="font-mono text-[10px] uppercase tracking-[.2em]">All systems · one timeline</span></div><h2 className="text-3xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-4xl">Calendar</h2><p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">A unified timeline of dated commitments across ORYN: academic deadlines, tasks, project targets, client follow-ups, finance records, habit logs, gym sessions and Vault activity.</p></div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {[{ label: 'Open deadlines', value: counts.deadlines }, { label: 'Project targets', value: counts.milestones }, { label: 'Follow-ups', value: counts.followups }, { label: 'This month', value: counts.thisMonth }].map(item => <div key={item.label} className="min-w-[105px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)]/80 p-3"><p className="ui-section-label">{item.label}</p><p className="mt-1 font-mono text-2xl text-[var(--text-primary)]">{item.value}</p></div>)}
-        </div>
+  return <div className="space-y-4">
+    <header className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <div className="mb-2 flex items-center gap-2 text-[var(--accent-primary)]"><Calendar className="h-4 w-4"/><span className="ui-section-label">ORYN · Unified schedule</span></div>
+        <h1 className="text-3xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-4xl">Calendar</h1>
+        <p className="mt-1 max-w-xl text-sm text-[var(--text-secondary)]">Every dated commitment and record, brought into one clear view.</p>
+      </div>
+      <div className="flex items-center gap-2">
+        <div className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2"><p className="ui-section-label">This month</p><p className="font-mono text-xl">{monthEvents.length}</p></div>
+        <div className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2"><p className="ui-section-label">Open deadlines</p><p className="font-mono text-xl">{openDeadlines}</p></div>
       </div>
     </header>
 
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,.8fr)]">
-      <Surface className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><p className="ui-section-label">All-system schedule</p><h3 className="mt-1 text-xl font-semibold">{formatDate(visibleMonth, { month: 'long', year: 'numeric' })}</h3></div>
-          <div className="flex gap-1"><ActionButton size="xs" variant="secondary" onClick={() => moveMonth(-1)}><ArrowLeft className="h-3.5 w-3.5"/> Previous</ActionButton><ActionButton size="xs" variant="secondary" onClick={() => { setVisibleMonth(monthStart(today)); setSelectedDate(today); }}>Today</ActionButton><ActionButton size="xs" variant="secondary" onClick={() => moveMonth(1)}>Next <ArrowRight className="h-3.5 w-3.5"/></ActionButton></div>
+    <Surface className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h2 className="min-w-[175px] text-xl font-semibold tracking-tight">{formatDate(visibleMonth, { month: 'long', year: 'numeric' })}</h2>
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={() => moveMonth(-1)} aria-label="Previous month" className="rounded border border-[var(--border-subtle)] p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"><ArrowLeft className="h-4 w-4"/></button>
+            <button type="button" onClick={jumpToToday} className="rounded border border-[var(--border-subtle)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]">Today</button>
+            <button type="button" onClick={() => moveMonth(1)} aria-label="Next month" className="rounded border border-[var(--border-subtle)] p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"><ArrowRight className="h-4 w-4"/></button>
+          </div>
         </div>
-        <div className="grid grid-cols-7 border-l border-t border-[var(--border-subtle)]">
-          {['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(day => <div key={day} className="border-b border-r border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-1 py-2 text-center text-[9px] font-semibold uppercase tracking-wider text-[var(--text-muted)] sm:text-[10px]">{day}</div>)}
-          {days.map(date => {
-            const dateEvents = events.filter(event => event.date === date);
-            const inMonth = date.slice(0, 7) === visibleMonth.slice(0, 7);
-            const selected = date === selectedDate;
-            return <button key={date} type="button" onClick={() => setSelectedDate(date)} aria-pressed={selected} className={'min-h-[82px] border-b border-r border-[var(--border-subtle)] p-1.5 text-left transition-colors sm:min-h-[112px] sm:p-2 ' + (selected ? 'bg-[var(--accent-primary-soft)] ring-1 ring-inset ring-[var(--accent-primary)]' : inMonth ? 'bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)]' : 'bg-[var(--bg-sunken)]/60 text-[var(--text-muted)]')}>
-              <div className="flex justify-between"><span className={'font-mono text-[11px] ' + (date === today ? 'rounded-full bg-[var(--accent-primary)] px-1.5 text-white' : inMonth ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]')}>{parseDate(date).getDate()}</span>{dateEvents.length > 0 && <span className="font-mono text-[9px] text-[var(--text-muted)]">{dateEvents.length}</span>}</div>
-              <div className="mt-1 space-y-1">
-                {dateEvents.slice(0, 3).map(event => <div key={event.id} className="truncate border-l-2 pl-1 text-[8px] leading-4 sm:text-[9px]" style={{ borderColor: eventMeta[event.type].color, color: eventMeta[event.type].color }}>{event.title}</div>)}
-                {dateEvents.length > 3 && <p className="text-[8px] text-[var(--text-muted)]">+{dateEvents.length - 3} more</p>}
+        <div className="text-xs text-[var(--text-muted)]">{monthEvents.length} items scheduled or recorded</div>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5 border-y border-[var(--border-subtle)] py-3">
+        {allTypes.map(type => {
+          const active = enabledTypes.includes(type);
+          const count = events.filter(event => event.type === type).length;
+          return <button key={type} type="button" onClick={() => toggleType(type)} aria-pressed={active} className={'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] transition-colors ' + (active ? 'border-[var(--border-strong)] bg-[var(--bg-hover)] text-[var(--text-primary)]' : 'border-transparent text-[var(--text-muted)] opacity-50')}>
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta[type].color }}/>{meta[type].label}<span className="font-mono opacity-60">{count}</span>
+          </button>;
+        })}
+        <button type="button" onClick={() => setEnabledTypes(enabledTypes.length === allTypes.length ? [] : allTypes)} className="ml-auto px-2 py-1 text-[10px] text-[var(--accent-primary)]">{enabledTypes.length === allTypes.length ? 'Clear filters' : 'Show all'}</button>
+      </div>
+
+      <div className="grid grid-cols-7">
+        {['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(day => <div key={day} className="pb-2 text-center text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">{day}</div>)}
+        {days.map(date => {
+          const dateEvents = visibleEvents.filter(event => event.date === date);
+          const inMonth = date.slice(0, 7) === visibleMonth.slice(0, 7);
+          const selected = date === selectedDate;
+          const types = Array.from(new Set(dateEvents.map(event => event.type)));
+          return <button key={date} type="button" onClick={() => setSelectedDate(date)} aria-pressed={selected} className={'group relative min-h-[68px] border-t border-l border-[var(--border-subtle)] p-1.5 text-left transition-colors last:border-r sm:min-h-[92px] sm:p-2 ' + (selected ? 'bg-[var(--accent-primary-soft)] ring-1 ring-inset ring-[var(--accent-primary)]' : inMonth ? 'hover:bg-[var(--bg-hover)]' : 'bg-[var(--bg-sunken)]/40 opacity-45')}>
+            <div className="flex items-center justify-between">
+              <span className={'inline-flex h-6 min-w-6 items-center justify-center rounded-full font-mono text-[11px] ' + (date === today ? 'bg-[var(--accent-primary)] text-white' : selected ? 'font-bold text-[var(--text-primary)]' : 'text-[var(--text-secondary)]')}>{parseDate(date).getDate()}</span>
+              {dateEvents.length > 0 && <span className="font-mono text-[9px] text-[var(--text-muted)]">{dateEvents.length}</span>}
+            </div>
+            <div className="mt-2 flex min-h-2 flex-wrap gap-1">
+              {types.slice(0, 5).map(type => <span key={type} className="h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2" style={{ backgroundColor: meta[type].color }}/>)}
+              {types.length > 5 && <span className="text-[8px] text-[var(--text-muted)]">+{types.length - 5}</span>}
+            </div>
+            <div className="mt-1 hidden space-y-0.5 sm:block">
+              {dateEvents.slice(0, 2).map(event => <p key={event.id} className="truncate text-[9px] leading-4 text-[var(--text-secondary)]">{event.title}</p>)}
+              {dateEvents.length > 2 && <p className="text-[8px] text-[var(--text-muted)]">+{dateEvents.length - 2} more</p>}
+            </div>
+          </button>;
+        })}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
+        <div className="flex items-center gap-3 text-[10px] text-[var(--text-muted)]"><span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[var(--accent-primary)]"/>Today</span><span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full border border-[var(--accent-primary)]"/>Selected day</span></div>
+        <span className="text-[10px] text-[var(--text-muted)]">Select a date to inspect its agenda</span>
+      </div>
+    </Surface>
+
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(280px,.75fr)]">
+      <Surface className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><p className="ui-section-label">Selected date</p><h3 className="mt-1 text-lg font-semibold">{formatDate(selectedDate, { weekday: 'long', month: 'long', day: 'numeric' })}</h3></div>
+          <span className="rounded-full bg-[var(--bg-sunken)] px-2.5 py-1 text-[10px] text-[var(--text-muted)]">{selectedEvents.length} {selectedEvents.length === 1 ? 'item' : 'items'}</span>
+        </div>
+        {selectedEvents.length === 0 ? <EmptyState title="Nothing on this date" description="There are no visible dated records for this day. Try another date or enable more categories."/> : <div className="divide-y divide-[var(--border-subtle)]">
+          {selectedEvents.map(event => {
+            const item = meta[event.type];
+            return <div key={event.id} className="flex items-center gap-3 py-3 first:pt-1">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-sunken)]" style={{ color: item.color }}>{item.icon}</span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2"><p className={'truncate text-sm font-medium ' + (event.completed ? 'text-[var(--text-muted)] line-through' : 'text-[var(--text-primary)]')}>{event.title}</p>{event.completed && <span className="text-[9px] text-[var(--semantic-success)]">Completed</span>}</div>
+                <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{item.short} · {event.detail}</p>
               </div>
-            </button>;
+              {event.taskId && <button type="button" onClick={() => onUpdateTask(event.taskId!, { status: event.completed ? 'todo' : 'done' })} aria-label={event.completed ? 'Reopen task' : 'Complete task'} className="rounded-full p-1.5 text-[var(--accent-primary)] hover:bg-[var(--bg-hover)]">{event.completed ? <CheckCircle2 className="h-5 w-5"/> : <Circle className="h-5 w-5"/>}</button>}
+            </div>;
           })}
-        </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-[var(--border-subtle)] pt-3">
-          {Object.entries(eventMeta).map(([type, meta]) => <span key={type} className="flex items-center gap-1.5 text-[9px] text-[var(--text-muted)]"><span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: meta.color }}/>{meta.label}</span>)}
-        </div>
+        </div>}
       </Surface>
 
-      <div className="space-y-4">
-        <Surface className="space-y-3">
-          <div><p className="ui-section-label">{formatDate(selectedDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p><h3 className="mt-1 text-lg font-semibold">Day agenda</h3><p className="mt-1 text-[10px] text-[var(--text-muted)]">{selectedEvents.length} dated records across your systems</p></div>
-          {selectedEvents.length === 0 ? <EmptyState title="No dated items" description="Nothing in your current systems is scheduled or recorded for this day."/> : <div className="space-y-2">{selectedEvents.map(event => {
-            const meta = eventMeta[event.type];
-            return <div key={event.id} className="flex items-start gap-2.5 border-b border-[var(--border-subtle)] pb-2.5 last:border-0">
-              <span className="mt-0.5" style={{ color: meta.color }}>{meta.icon}</span>
-              <div className="min-w-0 flex-1"><p className={'text-xs font-medium ' + (event.completed ? 'text-[var(--text-muted)] line-through' : 'text-[var(--text-primary)]')}>{event.title}</p><p className="mt-0.5 text-[10px] text-[var(--text-muted)]">{meta.label} · {event.detail}</p></div>
-              {event.taskId && <button type="button" onClick={() => onUpdateTask(event.taskId!, { status: event.completed ? 'todo' : 'done' })} aria-label={event.completed ? 'Reopen task' : 'Complete task'} className="text-[var(--accent-primary)]">{event.completed ? <CheckCircle2 className="h-4 w-4"/> : <Circle className="h-4 w-4"/>}</button>}
-            </div>;
-          })}</div>}
-        </Surface>
-        <Surface className="space-y-3">
-          <SectionHeader title="Next 30 days" subtitle="Upcoming dated items from every connected workspace"/>
-          {upcoming.length === 0 ? <EmptyState title="Clear horizon" description="No upcoming dated records were found."/> : upcoming.map(event => <div key={event.id} className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-2 last:border-0"><span style={{ color: eventMeta[event.type].color }}>{eventMeta[event.type].icon}</span><div className="min-w-0 flex-1"><p className="truncate text-xs font-medium">{event.title}</p><p className="text-[10px] text-[var(--text-muted)]">{eventMeta[event.type].label}</p></div><span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">{formatDate(event.date)}</span></div>)}
-        </Surface>
-      </div>
+      <Surface className="space-y-3">
+        <button type="button" onClick={() => setShowUpcoming(value => !value)} className="flex w-full items-center justify-between text-left">
+          <div><p className="ui-section-label">Looking ahead</p><h3 className="mt-1 text-lg font-semibold">Next 30 days</h3></div>
+          <ChevronRight className={'h-4 w-4 text-[var(--text-muted)] transition-transform ' + (showUpcoming ? 'rotate-90' : '')}/>
+        </button>
+        {showUpcoming && (upcoming.length === 0 ? <EmptyState title="Clear horizon" description="No upcoming dated items in the selected categories."/> : <div className="space-y-1">
+          {upcoming.map(event => <button key={event.id} type="button" onClick={() => { setSelectedDate(event.date); setVisibleMonth(monthStart(event.date)); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-[var(--bg-hover)]">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--bg-sunken)]" style={{ color: meta[event.type].color }}>{meta[event.type].icon}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium text-[var(--text-primary)]">{event.title}</span><span className="block text-[10px] text-[var(--text-muted)]">{meta[event.type].short}</span></span>
+            <span className="shrink-0 text-right"><span className="block font-mono text-[10px] text-[var(--text-secondary)]">{formatDate(event.date)}</span><span className="block text-[9px] text-[var(--text-muted)]">{event.date < today ? 'Past' : event.date === today ? 'Today' : 'Upcoming'}</span></span>
+          </button>)}
+        </div>)}
+        <div className="flex items-center gap-2 border-t border-[var(--border-subtle)] pt-3 text-[10px] text-[var(--text-muted)]"><CalendarCheck2 className="h-3.5 w-3.5"/>Items are drawn from records already saved in ORYN.</div>
+      </Surface>
     </div>
   </div>;
 };
