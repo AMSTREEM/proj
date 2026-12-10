@@ -18,6 +18,7 @@ export type WorkspaceView =
   | 'projects'
   | 'habits'
   | 'health'
+  | 'contacts'
   | 'student'
   | 'agency'
   | 'finance'
@@ -128,7 +129,7 @@ export interface FinanceEntry {
   cadence?: string;
 }
 
-export type VaultKind = 'inbox' | 'note' | 'resource' | 'idea' | 'book' | 'journal' | 'health';
+export type VaultKind = 'inbox' | 'note' | 'resource' | 'idea' | 'book' | 'journal' | 'health' | 'contact';
 export type VaultStatus = 'to_review' | 'active' | 'archived';
 
 export interface VaultEntry {
@@ -142,6 +143,14 @@ export interface VaultEntry {
   favorite: boolean;
   status: VaultStatus;
   createdDate: string;
+  /** Structured relationship details; populated only for contact records. */
+  contactEmail?: string;
+  contactPhone?: string;
+  contactOrganization?: string;
+  contactRole?: string;
+  contactLastContacted?: string;
+  contactFollowUpDate?: string;
+  contactTags?: string[];
 }
 
 export interface LifeArea {
