@@ -51,6 +51,9 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
   onAddTask,
 }) => {
   const todayIso = toLocalIsoDate();
+  const nextSevenDaysDate = new Date(`${todayIso}T00:00:00Z`);
+  nextSevenDaysDate.setUTCDate(nextSevenDaysDate.getUTCDate() + 7);
+  const nextSevenDaysIso = nextSevenDaysDate.toISOString().slice(0, 10);
   const currencyMeta = getCurrencyMeta(currencyCode);
   const metrics = useMemo(() => calculateAgencyMetrics(clients), [clients]);
   const agencyTasks = tasks.filter((t) => t.domain === 'agency');
@@ -160,7 +163,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
     .sort((a, b) => a.nextActionDate.localeCompare(b.nextActionDate)), [clients]);
   const overdueFollowUps = followUpClients.filter((client) => client.nextActionDate < todayIso);
   const dueTodayFollowUps = followUpClients.filter((client) => client.nextActionDate === todayIso);
-  const upcomingFollowUps = followUpClients.filter((client) => client.nextActionDate > todayIso && client.nextActionDate <= new Date(new Date(`${todayIso}T00:00:00`).getTime() + 7 * 86400000).toISOString().slice(0, 10));
+  const upcomingFollowUps = followUpClients.filter((client) => client.nextActionDate > todayIso && client.nextActionDate <= nextSevenDaysIso);
   const hasQueuedFollowUp = (client: AgencyClient) => agencyTasks.some((task) =>
     task.clientId === client.id && task.status !== 'done' && task.title === `${client.nextAction} — ${client.company}`
   );
@@ -487,12 +490,12 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
         <SectionHeader
           title="Client follow-up desk"
           subtitle="Turn the next commitment into a dated task. Existing queued follow-ups are not duplicated."
-          rightSlot={<span className="text-[10px] font-mono text-[var(--text-muted)]">${followUpClients.length} SCHEDULED</span>}
+          rightSlot={<span className="text-[10px] font-mono text-[var(--text-muted)]">{followUpClients.length} SCHEDULED</span>}
         />
         <div className="grid grid-cols-3 gap-2">
-          <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-2.5"><p className="ui-section-label">Overdue</p><p className="font-mono text-xl mt-1 text-[var(--semantic-danger)]">${overdueFollowUps.length}</p></div>
-          <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-2.5"><p className="ui-section-label">Due today</p><p className="font-mono text-xl mt-1">${dueTodayFollowUps.length}</p></div>
-          <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-2.5"><p className="ui-section-label">Next 7 days</p><p className="font-mono text-xl mt-1">${upcomingFollowUps.length}</p></div>
+          <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-2.5"><p className="ui-section-label">Overdue</p><p className="font-mono text-xl mt-1 text-[var(--semantic-danger)]">{overdueFollowUps.length}</p></div>
+          <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-2.5"><p className="ui-section-label">Due today</p><p className="font-mono text-xl mt-1">{dueTodayFollowUps.length}</p></div>
+          <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-2.5"><p className="ui-section-label">Next 7 days</p><p className="font-mono text-xl mt-1">{upcomingFollowUps.length}</p></div>
         </div>
         {followUpClients.length === 0 ? (
           <p className="text-xs text-[var(--text-muted)] py-3 text-center">No dated client follow-ups yet. Add a next action and date to a lead.</p>
@@ -940,6 +943,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
           <ul className="divide-y divide-[var(--border-subtle)]">
             {agencyTasks.map((t) => {
               const done = t.status === 'done';
+              const linkedClient = clients.find((client) => client.id === t.clientId);
               const isEditingTask = editingTaskId === t.id;
               return (
                 <li key={t.id} className="group py-2 flex items-center justify-between gap-3">
@@ -1003,7 +1007,8 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                               : 'text-[var(--text-primary)] font-medium'
                           }`}
                         >
-                          {t.title}
+                          <span className="block">{t.title}</span>
+                          {linkedClient && <span className="block text-[10px] font-normal text-[var(--text-muted)] mt-0.5">{linkedClient.company}</span>}
                         </button>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
