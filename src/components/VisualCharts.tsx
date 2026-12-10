@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, List, Network } from 'lucide-react';
+import { ChevronLeft, ChevronRight, List, Network, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Background,
