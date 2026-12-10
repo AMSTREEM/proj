@@ -100,7 +100,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   ];
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-8 pb-12">
+    <div className="oryn-module oryn-module--settings mx-auto w-full max-w-5xl space-y-8 pb-12">
       <header className="space-y-2">
         <p className="ui-section-label">System configuration</p>
         <h2 className="text-2xl font-semibold tracking-tight">Settings</h2>
