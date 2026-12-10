@@ -97,11 +97,12 @@ service cloud.firestore {
     }
 
     function isValidHabit(data, userId) {
-      return data.keys().hasAll(['ownerId', 'title', 'category', 'polarity', 'targetDaysPerMonth', 'completedDates', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'title', 'category', 'polarity', 'targetDaysPerMonth', 'completedDates', 'createdAt', 'updatedAt'])
+      return data.keys().hasAll(['ownerId', 'title', 'category', 'areaId', 'polarity', 'targetDaysPerMonth', 'completedDates', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'category', 'areaId', 'polarity', 'targetDaysPerMonth', 'completedDates', 'createdAt', 'updatedAt'])
         && data.ownerId == userId
         && isValidBoundedString(data.title, 1, 140)
         && isValidBoundedString(data.category, 1, 48)
+        && isValidBoundedString(data.areaId, 1, 64)
         && data.polarity in ['good', 'bad']
         && data.targetDaysPerMonth is number && data.targetDaysPerMonth >= 1 && data.targetDaysPerMonth <= 31
         && isValidStringList(data.completedDates, 62)
