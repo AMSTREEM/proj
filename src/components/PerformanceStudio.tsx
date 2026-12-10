@@ -159,12 +159,12 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
               <SectionHeader title="Scheduled workload · current status" subtitle="Tasks grouped by due date and current status; habit events grouped by log date" />
             </div>
             <div className="flex items-center gap-3 text-[10px] text-[var(--text-muted)]">
-              <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 bg-[var(--domain-student)]" /> Tasks</span>
-              <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 bg-[var(--accent-primary)]" /> Habits</span>
+              <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 bg-[var(--domain-student)]" /> Tasks due · done now</span>
+              <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 bg-[var(--accent-primary)]" /> Habit logs · all domains</span>
             </div>
           </div>
           <div className="relative h-[220px] w-full">
-            <svg viewBox={`0 0 ${chartWidth} ${chartHeight}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" role="img" aria-label="Daily counts of completed tasks and habit check-offs">
+            <svg viewBox={`0 0 ${chartWidth} ${chartHeight}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" role="img" aria-label="Tasks grouped by due date and current done status, and habit check-offs recorded on each date">
               {[0, 0.33, 0.66, 1].map((fraction) => {
                 const y = top + (bottom - top) * fraction;
                 return <g key={fraction}><line x1={left} x2={right} y1={y} y2={y} stroke="var(--border-subtle)" strokeDasharray="3 5" /><text x="0" y={y - 3} fill="var(--text-muted)" fontSize="9">{Math.round(maxActivity * (1 - fraction))}</text></g>;
