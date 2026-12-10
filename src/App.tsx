@@ -999,6 +999,7 @@ function WorkspaceShell() {
           <main className="oryn-main flex-1 px-3 sm:px-6 pt-3.5 pb-16 lg:py-5 w-full mx-auto">
             <AnimatePresence mode="wait">
               <motion.div
+                className="oryn-page-frame"
                 key={activeView}
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
