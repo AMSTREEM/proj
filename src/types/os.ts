@@ -18,6 +18,7 @@ export type WorkspaceView =
   | 'projects'
   | 'habits'
   | 'health'
+  | 'calendar'
   | 'contacts'
   | 'student'
   | 'agency'
