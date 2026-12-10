@@ -1110,6 +1110,7 @@ function WorkspaceShell() {
 
                 {activeView === 'settings' && (
                   <SettingsView
+                    data={data}
                     themeVariant={themeVariant}
                     onSelectTheme={handleSelectThemeVariant}
                     enabledModules={enabledModules}
