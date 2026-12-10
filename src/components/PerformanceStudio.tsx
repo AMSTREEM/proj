@@ -119,7 +119,7 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
               </button>
             ))}
           </div>
-          <select value={scope} onChange={(event) => setScope(event.target.value as Scope)} aria-label="Filter analytical data by domain"
+          <select value={scope} onChange={(event) => setScope(event.target.value as Scope)} aria-label="Filter task records by domain; habit logs remain workspace-wide because the current habit model has no domain link"
             className="ui-input border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] text-[var(--text-primary)]">
             <option value="all">All domains</option>
             <option value="life">Personal</option>
@@ -131,9 +131,9 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
 
       <div className="grid grid-cols-2 divide-x divide-y divide-[var(--border-subtle)] sm:grid-cols-4 sm:divide-y-0">
         <div className="px-4 py-3">
-          <p className="ui-section-label">Completed in period</p>
+          <p className="ui-section-label">Due in period · now done</p>
           <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">{totals.completed}</p>
-          <p className="mt-1 text-[10px] text-[var(--text-muted)]">Of {totals.datedCount} scheduled tasks</p>
+          <p className="mt-1 text-[10px] text-[var(--text-muted)]">{totals.datedCount} scheduled records</p>
         </div>
         <div className="px-4 py-3">
           <p className="ui-section-label">Open workload</p>
@@ -156,7 +156,7 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
         <div className="min-w-0 border-b border-[var(--border-subtle)] p-4 xl:border-b-0 xl:border-r">
           <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
             <div>
-              <SectionHeader title="Recorded execution" subtitle="Daily task completions and habit check-offs · select a point to inspect that day" />
+              <SectionHeader title="Scheduled workload · current status" subtitle="Tasks grouped by due date and current status; habit events grouped by log date" />
             </div>
             <div className="flex items-center gap-3 text-[10px] text-[var(--text-muted)]">
               <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 bg-[var(--domain-student)]" /> Tasks</span>
@@ -188,7 +188,7 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
             <div>
               <p className="text-xs font-semibold text-[var(--text-primary)]">{compactDate(selected.iso)} · Daily breakdown</p>
-              <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">{selected.tasksDone}/{selected.tasksDue} scheduled tasks completed · {selected.habitsLogged} habit check-offs</p>
+              <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">{selected.tasksDone}/{selected.tasksDue} scheduled tasks currently marked done · {selected.habitsLogged} habit check-offs</p>
             </div>
             <ActionButton size="xs" variant="ghost" onClick={() => onNavigate('habits')}>Open habit matrix <ChevronRight className="h-3 w-3" /></ActionButton>
           </div>
@@ -233,7 +233,7 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--border-subtle)] bg-[var(--bg-sunken)]/45 px-4 py-2 text-[10px] text-[var(--text-muted)]">
         <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" /> {range}-day observation window</span>
-        <span>•</span><span>Activity counts are recorded events, not inferred effort or productivity scores.</span>
+        <span>•</span><span>Task status is current, not a completion timestamp; task rows are grouped by due date. Habit counts use their recorded event dates.</span>
       </div>
     </section>
   );
