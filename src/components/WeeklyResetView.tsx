@@ -30,6 +30,7 @@ interface WeeklyResetViewProps {
   onToggleResetStep: (stepId: string) => void;
   onClearResetSteps: () => void;
   onNavigate: (view: WorkspaceView) => void;
+  onUpdateLifeRating: (areaId: string, rating: number) => void;
 }
 
 type SystemNode = 'gtd' | 'para' | 'wol';
@@ -50,6 +51,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
   onToggleResetStep,
   onClearResetSteps,
   onNavigate,
+  onUpdateLifeRating,
 }) => {
   const todayIso = toLocalIsoDate();
   const monthPrefix = todayIso.slice(0, 7);
@@ -62,22 +64,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
   const financeEnabled = isModuleEnabled(enabledModules, 'finance');
 
   const [activeNode, setActiveNode] = useState<SystemNode>('gtd');
-  const [lifeRatings, setLifeRatings] = useState<Record<string, number>>(() => {
-    try {
-      const raw = window.localStorage.getItem('oryn_wheel_ratings_v1');
-      return raw ? JSON.parse(raw) as Record<string, number> : {};
-    } catch {
-      return {};
-    }
-  });
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem('oryn_wheel_ratings_v1', JSON.stringify(lifeRatings));
-    } catch {
-      // Keep the review usable when storage is unavailable.
-    }
-  }, [lifeRatings]);
+  const lifeRatings = data.lifeRatings ?? {};
   const [reflection, setReflection] = useState<WeeklyReflectionState>(() => {
     try {
       const raw =
@@ -456,13 +443,13 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                       <span className="font-mono text-[11px] tabular-nums text-[var(--text-primary)]">{rating ? `${rating}/10` : 'Not rated'}</span>
                     </span>
                     <input type="range" min="1" max="10" step="1" value={rating ?? 5}
-                      onChange={(event) => setLifeRatings((current) => ({ ...current, [area.id]: Number(event.target.value) }))}
+                      onChange={(event) => onUpdateLifeRating(area.id, Number(event.target.value))}
                       aria-label={`Self-assess ${area.name} from 1 to 10`}
                       className="w-full accent-[var(--accent-primary)]" />
                   </label>
                 );
               })}
-              <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">Saved on this device. A neutral slider position is only a starting point; it is not recorded until you move it.</p>
+              <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">Saved to your signed-in workspace when connected. A neutral slider position is only a starting point; it is not recorded until you move it.</p>
             </div>
           </div>
 
