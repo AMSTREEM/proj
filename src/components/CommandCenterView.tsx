@@ -34,6 +34,7 @@ import { FocusPomodoroWidget } from './FocusPomodoroWidget';
 import { SegmentedControl, TactileCheckbox } from './MotionPrimitives';
 import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem';
 import { QuickCaptureTab } from './QuickCaptureModal';
+import { PerformanceStudio } from './PerformanceStudio';
 import {
   ExecutionMomentumChart,
   LifeConstellationMap,
@@ -426,6 +427,8 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
           </button>
         )}
       </section>
+
+      <PerformanceStudio data={data} enabledModules={enabledModules} onNavigate={onNavigate} />
 
       {/* Flush 1px Structural Split: Telemetry + Domain Topology */}
       <section
