@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpRight, BookMarked, Inbox, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
-import { LIFE_AREAS } from '../data/seedData';
+import { Archive, ArrowUpRight, BookMarked, Inbox, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
+import { LifeArea } from '../types/os';
 import { ProjectOrGoal, TaskItem, VaultEntry, VaultKind } from '../types/os';
 import { makeSafeId, toLocalIsoDate } from '../utils/osLogic';
 import { EASE_SETTLE, SPRING_SNAPPY } from '../utils/motionConfig';
@@ -10,6 +10,7 @@ import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem
 
 interface InboxViewProps {
   entries: VaultEntry[];
+  areas: LifeArea[];
   onAddVault: (entry: VaultEntry) => void;
   onPromoteToTask: (entry: VaultEntry) => void;
   onPromoteToProject: (entry: VaultEntry) => void;
@@ -19,6 +20,7 @@ interface InboxViewProps {
 
 export const InboxView: React.FC<InboxViewProps> = ({
   entries,
+  areas,
   onAddVault,
   onPromoteToTask,
   onPromoteToProject,
@@ -27,8 +29,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
 }) => {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [topic, setTopic] = useState('Agency');
-  const [areaId, setAreaId] = useState('business_agency');
+  const [topic, setTopic] = useState('General');
+  const [areaId, setAreaId] = useState('personal_dev');
   const [errorMsg, setErrorMsg] = useState('');
 
   const inboxItems = entries.filter((e) => e.kind === 'inbox');
@@ -79,7 +81,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
               onChange={(e) => setAreaId(e.target.value)}
               className="ui-input px-2.5 py-1.5 text-xs"
             >
-              {LIFE_AREAS.map((a) => (
+              {areas.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
                 </option>
@@ -150,7 +152,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                     )}
                     <p className="text-[11px] text-[var(--text-muted)]">
                       {item.topic || 'General'} ·{' '}
-                      {LIFE_AREAS.find((a) => a.id === item.areaId)?.name ?? item.areaId}
+                      {areas.find((a) => a.id === item.areaId)?.name ?? item.areaId}
                     </p>
                   </div>
 
@@ -185,6 +187,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
 interface VaultViewProps {
   entries: VaultEntry[];
+  areas: LifeArea[];
   onAddVault: (entry: VaultEntry) => void;
   onUpdateVault: (entryId: string, patch: Partial<VaultEntry>) => void;
   onToggleFavorite: (entryId: string) => void;
@@ -192,15 +195,18 @@ interface VaultViewProps {
 }
 
 type VaultFilter = 'all' | 'note' | 'book' | 'resource' | 'journal' | 'health' | 'idea';
+type VaultStatusFilter = 'active' | 'archived' | 'all';
 
 export const VaultView: React.FC<VaultViewProps> = ({
   entries,
+  areas,
   onAddVault,
   onUpdateVault,
   onToggleFavorite,
   onDeleteVault,
 }) => {
   const [filter, setFilter] = useState<VaultFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<VaultStatusFilter>('active');
   const [search, setSearch] = useState('');
   const [showAddVault, setShowAddVault] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -208,11 +214,13 @@ export const VaultView: React.FC<VaultViewProps> = ({
   const [editTopic, setEditTopic] = useState('');
   const [editBody, setEditBody] = useState('');
   const [editUrl, setEditUrl] = useState('');
+  const [editAreaId, setEditAreaId] = useState('knowledge');
   const [newKind, setNewKind] = useState<VaultKind>('note');
   const [newTitle, setNewTitle] = useState('');
   const [newTopic, setNewTopic] = useState('');
   const [newBody, setNewBody] = useState('');
   const [newUrl, setNewUrl] = useState('');
+  const [newAreaId, setNewAreaId] = useState('knowledge');
   const [errorMsg, setErrorMsg] = useState('');
 
   const filtered = useMemo(() => {
@@ -220,6 +228,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
     return entries
       .filter((e) => e.kind !== 'inbox')
       .filter((e) => (filter === 'all' ? true : e.kind === filter))
+      .filter((e) => statusFilter === 'all' || (statusFilter === 'archived' ? e.status === 'archived' : e.status !== 'archived'))
       .filter((e) => {
         if (!q) return true;
         return (
@@ -228,7 +237,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
           e.topic.toLowerCase().includes(q)
         );
       });
-  }, [entries, filter, search]);
+  }, [entries, filter, statusFilter, search]);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -244,7 +253,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
       body: newBody.trim(),
       topic: newTopic.trim() || 'General',
       url: newUrl.trim() || undefined,
-      areaId: newKind === 'health' ? 'health_fitness' : 'knowledge',
+      areaId: newAreaId,
       favorite: false,
       status: 'active',
       createdDate: toLocalIsoDate(),
@@ -253,6 +262,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
     setNewTopic('');
     setNewBody('');
     setNewUrl('');
+    setNewAreaId('knowledge');
     setShowAddVault(false);
   };
 
@@ -275,7 +285,13 @@ export const VaultView: React.FC<VaultViewProps> = ({
           ]}
         />
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as VaultStatusFilter)}
+            aria-label="Filter active or archived knowledge" className="ui-input min-w-0 px-2 py-1.5 text-xs">
+            <option value="active">Active</option>
+            <option value="archived">Archive</option>
+            <option value="all">All records</option>
+          </select>
           <input
             type="search"
             aria-label="Search knowledge vault"
@@ -323,6 +339,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 placeholder="Title..."
                 className="ui-input md:col-span-2 px-2.5 py-1.5 text-xs"
               />
+              <select aria-label="Knowledge entry life area" value={newAreaId} onChange={(e) => setNewAreaId(e.target.value)} className="ui-input px-2.5 py-1.5 text-xs">{areas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</select>
               <input
                 type="text"
                 aria-label="Entry topic"
@@ -392,6 +409,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                         topic: editTopic.trim() || 'General',
                         body: editBody.trim(),
                         url: editUrl.trim() || undefined,
+                        areaId: editAreaId,
                       });
                       setEditingId(null);
                     }}
@@ -416,6 +434,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                       </button>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <select aria-label="Edit knowledge life area" value={editAreaId} onChange={(e) => setEditAreaId(e.target.value)} className="ui-input px-2.5 py-1.5 text-xs">{areas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</select>
                       <input
                         type="text"
                         aria-label="Edit vault topic"
@@ -459,7 +478,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-[11px] font-medium text-[var(--text-muted)] capitalize">
-                        {entry.kind === 'book' ? 'Reading Log' : entry.kind} · {entry.topic || 'General'}
+                        {entry.kind === 'book' ? 'Reading Log' : entry.kind} · {areas.find((area) => area.id === entry.areaId)?.name ?? 'Unassigned'} · {entry.topic || 'General'}{entry.status === 'archived' ? ' · Archived' : ''}
                       </p>
                       <h3 className="font-display text-sm font-semibold text-[var(--text-primary)] mt-0.5">
                         {entry.title}
@@ -468,12 +487,21 @@ export const VaultView: React.FC<VaultViewProps> = ({
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
+                        onClick={() => onUpdateVault(entry.id, { status: entry.status === 'archived' ? 'active' : 'archived' })}
+                        aria-label={entry.status === 'archived' ? `Restore ${entry.title}` : `Archive ${entry.title}`}
+                        title={entry.status === 'archived' ? 'Restore to active library' : 'Move to archive'}
+                        className="p-1 text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition-colors">
+                        <Archive className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => {
                           setEditingId(entry.id);
                           setEditTitle(entry.title);
                           setEditTopic(entry.topic);
                           setEditBody(entry.body);
                           setEditUrl(entry.url ?? '');
+                          setEditAreaId(entry.areaId ?? 'knowledge');
                         }}
                         aria-label={`Edit ${entry.title}`}
                         className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
@@ -511,7 +539,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
                   <span className="flex items-center gap-1.5">
                     <BookMarked className="h-3.5 w-3.5" />
-                    <span>{LIFE_AREAS.find((a) => a.id === entry.areaId)?.name ?? 'Knowledge'}</span>
+                    <span>{areas.find((a) => a.id === entry.areaId)?.name ?? 'Knowledge'}</span>
                   </span>
                   {entry.url && (
                     <a

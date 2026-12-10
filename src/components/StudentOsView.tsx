@@ -173,7 +173,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
       credits: Math.max(0.5, Number(credits) || 3),
       gradePoints: pts,
       letterGrade: pts >= 3.9 ? 'A' : pts >= 3.6 ? 'A-' : pts >= 3.2 ? 'B+' : 'B',
-      semester: 'Spring 2027',
+      semester: `Spring ${new Date().getFullYear()}`,
     });
     setCode('');
     setName('');

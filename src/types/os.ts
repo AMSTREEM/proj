@@ -21,7 +21,8 @@ export type WorkspaceView =
   | 'agency'
   | 'finance'
   | 'vault'
-  | 'reset';
+  | 'reset'
+  | 'settings';
 
 export type DomainType = 'life' | 'student' | 'agency';
 export type TaskStatus = 'todo' | 'doing' | 'done';
@@ -47,6 +48,7 @@ export interface HabitItem {
   id: string;
   title: string;
   category: string;
+  areaId: string;
   polarity: HabitPolarity;
   targetDaysPerMonth: number;
   completedDates: string[]; // YYYY-MM-DD[]
@@ -89,6 +91,8 @@ export interface AgencyClient {
   serviceType: string;
   stage: ClientStage;
   monthlyValue: number;
+  originalMonthlyValue?: number;
+  originalCurrencyCode?: CurrencyCode;
   nextAction: string;
   nextActionDate: string;
 }
@@ -101,6 +105,8 @@ export interface FinanceEntry {
   entryType: FinanceEntryType;
   title: string;
   amount: number;
+  originalAmount?: number;
+  originalCurrencyCode?: CurrencyCode;
   txType: FinanceTxType;
   category: string;
   accountName: string;
@@ -141,7 +147,9 @@ export interface WorkspaceData {
   gpaScale: GpaScale;
   studyStreak: number;
   weeklyResetDoneIds: string[];
+  lifeRatings?: Record<string, number>;
   enabledModules?: OptionalModuleId[];
+  customAreas?: LifeArea[];
   tasks: TaskItem[];
   habits: HabitItem[];
   projects: ProjectOrGoal[];

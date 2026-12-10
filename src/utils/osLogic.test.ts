@@ -18,6 +18,7 @@ import {
   getSolarWindowInfo,
   isModuleEnabled,
   normalizeEnabledModules,
+  reassignWorkspaceAreaReferences,
   rescheduleTaskInList,
   sanitizeText,
   solarAngleToTime,
@@ -68,6 +69,7 @@ test('calculateDailyProgress aggregates tasks and good habits accurately', () =>
       id: 'h1',
       title: 'Deep Work',
       category: 'Productivity',
+      areaId: 'personal_dev',
       polarity: 'good',
       targetDaysPerMonth: 25,
       completedDates: [today],
@@ -76,6 +78,7 @@ test('calculateDailyProgress aggregates tasks and good habits accurately', () =>
       id: 'h2',
       title: 'Reading',
       category: 'Study',
+      areaId: 'studies',
       polarity: 'good',
       targetDaysPerMonth: 25,
       completedDates: [],
@@ -84,6 +87,7 @@ test('calculateDailyProgress aggregates tasks and good habits accurately', () =>
       id: 'h_bad',
       title: 'Doomscrolling',
       category: 'Sleep',
+      areaId: 'health_fitness',
       polarity: 'bad',
       targetDaysPerMonth: 5,
       completedDates: [today],
@@ -108,6 +112,7 @@ test('computeHabitStreak and calculateHabitStats calculate streak and category r
       id: 'h1',
       title: 'Run',
       category: 'Fitness',
+      areaId: 'health_fitness',
       polarity: 'good',
       targetDaysPerMonth: 20,
       completedDates: ['2026-12-06', '2026-12-07', '2026-12-08'],
@@ -411,12 +416,16 @@ test('computeStreakSegments links consecutive completed days and computeCourseRi
   assert.equal(Math.round(ring[1].endAngleDeg), 360);
 });
 
-test('themeTokens exposes 4 distinct theme variants and preserves Firestore dark/light polarity compatibility', () => {
-  assert.equal(THEME_PRESETS.length, 4);
+test('themeTokens exposes six themes including Nocturne and Rosé with correct polarity', () => {
+  assert.equal(THEME_PRESETS.length, 6);
   assert.equal(resolveThemePolarity('blackout'), 'dark');
   assert.equal(resolveThemePolarity('knightfall'), 'dark');
   assert.equal(resolveThemePolarity('graphite'), 'dark');
   assert.equal(resolveThemePolarity('porcelain'), 'light');
+  assert.equal(resolveThemePolarity('nocturne'), 'dark');
+  assert.equal(resolveThemePolarity('rose'), 'light');
+  assert.equal(normalizeThemeVariant('nocturne', 'dark'), 'nocturne');
+  assert.equal(normalizeThemeVariant('rose', 'light'), 'rose');
   assert.equal(normalizeThemeVariant('graphite', 'dark'), 'graphite');
   assert.equal(normalizeThemeVariant('graphite', 'light'), 'porcelain');
   assert.equal(normalizeThemeVariant('blackout', 'dark'), 'blackout');
@@ -507,5 +516,35 @@ test('normalizeEnabledModules, isModuleEnabled, and buildConstellationGraph resp
   assert.equal(tasks.length, 2);
 });
 
+test('validateImportedWorkspace preserves valid custom Areas and rejects malformed entries', () => {
+  const workspace = createBlankWorkspaceData();
+  const imported = validateImportedWorkspace({
+    ...workspace,
+    customAreas: [
+      { id: 'custom_area_personal', name: 'Creative Practice', domain: 'life', description: 'Long-term creative work', subfolders: ['Writing', 'Design'] },
+      { id: 'custom_bad', name: '', domain: 'unknown', description: '', subfolders: [] },
+      { id: 'personal_dev', name: 'Duplicate built-in ID', domain: 'life', description: '', subfolders: [] },
+    ],
+  });
+  assert.ok(imported);
+  assert.deepEqual(imported.customAreas, [
+    { id: 'custom_area_personal', name: 'Creative Practice', domain: 'life', description: 'Long-term creative work', subfolders: ['Writing', 'Design'] },
+  ]);
+});
 
-
+test('reassignWorkspaceAreaReferences moves every linked record without mutating source data', () => {
+  const source = {
+    tasks: [{ id: 't1', title: 'Task', domain: 'life' as const, status: 'todo' as const, priority: 'normal' as const, dueDate: '2026-12-10', areaId: 'custom_focus', isExam: false }],
+    projects: [{ id: 'p1', kind: 'project' as const, title: 'Project', domain: 'life' as const, areaId: 'custom_focus', quarter: 'Q1' as const, status: 'in_progress' as const, actionSteps: [], dueDate: '2027-03-31' }],
+    habits: [{ id: 'h1', title: 'Habit', category: 'Personal', areaId: 'custom_focus', polarity: 'good' as const, targetDaysPerMonth: 20, completedDates: ['2026-12-09'] }],
+    vault: [{ id: 'v1', kind: 'note' as const, title: 'Note', body: 'Body', topic: 'Topic', areaId: 'custom_focus', favorite: false, status: 'active' as const, createdDate: '2026-12-10' }],
+  };
+  const moved = reassignWorkspaceAreaReferences(source, 'custom_focus', 'personal_dev');
+  assert.equal(moved.tasks[0].areaId, 'personal_dev');
+  assert.equal(moved.projects[0].areaId, 'personal_dev');
+  assert.equal(moved.habits[0].areaId, 'personal_dev');
+  assert.equal(moved.vault[0].areaId, 'personal_dev');
+  assert.equal(moved.habits[0].completedDates[0], '2026-12-09');
+  assert.equal(source.tasks[0].areaId, 'custom_focus');
+  assert.equal(source.vault[0].areaId, 'custom_focus');
+});

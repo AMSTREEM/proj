@@ -109,7 +109,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'nav-projects',
         group: 'Navigate',
         label: 'Projects & Goals',
-        hint: '2027 quarterly roadmap',
+        hint: 'Outcomes, projects and next actions',
         icon: FolderKanban,
         onRun: () => onNavigate('projects'),
       },
@@ -241,7 +241,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'mod-academics',
         group: 'Modules',
         label: `${academicsEnabled ? 'Hide' : 'Enable'} Academics Module`,
-        hint: academicsEnabled ? 'Currently visible in Kairos' : 'Currently hidden (records preserved)',
+        hint: academicsEnabled ? 'Currently visible in ORYN' : 'Currently hidden (records preserved)',
         keywords: 'module toggle student academics gpa',
         icon: ToggleLeft,
         onRun: () => onToggleModule('academics'),
@@ -250,7 +250,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'mod-agency',
         group: 'Modules',
         label: `${agencyEnabled ? 'Hide' : 'Enable'} Agency CRM Module`,
-        hint: agencyEnabled ? 'Currently visible in Kairos' : 'Currently hidden (records preserved)',
+        hint: agencyEnabled ? 'Currently visible in ORYN' : 'Currently hidden (records preserved)',
         keywords: 'module toggle agency crm clients',
         icon: ToggleLeft,
         onRun: () => onToggleModule('agency'),
@@ -259,7 +259,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'mod-finance',
         group: 'Modules',
         label: `${financeEnabled ? 'Hide' : 'Enable'} Finance Module`,
-        hint: financeEnabled ? 'Currently visible in Kairos' : 'Currently hidden (records preserved)',
+        hint: financeEnabled ? 'Currently visible in ORYN' : 'Currently hidden (records preserved)',
         keywords: 'module toggle finance ledger money',
         icon: ToggleLeft,
         onRun: () => onToggleModule('finance'),
@@ -288,7 +288,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'export-backup-json',
         group: 'Workspace',
         label: 'Export JSON Backup Now',
-        hint: 'Download local Kairos snapshot',
+        hint: 'Download local ORYN snapshot',
         keywords: 'download backup json export',
         icon: Download,
         onRun: onExportBackup,
@@ -443,7 +443,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           className="fixed inset-0 z-50 flex items-start justify-center bg-[var(--bg-backdrop)] backdrop-blur-xs pt-[12vh] px-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Kairos Command Palette"
+          aria-label="ORYN Command Palette"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.98, y: -6 }}

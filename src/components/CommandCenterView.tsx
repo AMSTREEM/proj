@@ -34,8 +34,8 @@ import { FocusPomodoroWidget } from './FocusPomodoroWidget';
 import { SegmentedControl, TactileCheckbox } from './MotionPrimitives';
 import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem';
 import { QuickCaptureTab } from './QuickCaptureModal';
+import { PerformanceStudio } from './PerformanceStudio';
 import {
-  ExecutionMomentumChart,
   LifeConstellationMap,
   MiniMonthCalendar,
 } from './VisualCharts';
@@ -166,28 +166,6 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
   const weekDays = useMemo(() => getWeekDaysIso(todayIso), [todayIso]);
   const solarWindow = useMemo(() => getSolarWindowInfo(solarHour), [solarHour]);
 
-  const domainAllocation = useMemo(() => {
-    const open = data.tasks.filter((t) => {
-      if (t.status === 'done') return false;
-      if (t.domain === 'student' && !academicsEnabled) return false;
-      if (t.domain === 'agency' && !agencyEnabled) return false;
-      return true;
-    });
-    const total = Math.max(1, open.length);
-    const life = open.filter((t) => t.domain === 'life').length;
-    const student = open.filter((t) => t.domain === 'student').length;
-    const agencyCount = open.filter((t) => t.domain === 'agency').length;
-    return {
-      totalOpen: open.length,
-      life,
-      student,
-      agency: agencyCount,
-      lifePct: Math.round((life / total) * 100),
-      studentPct: Math.round((student / total) * 100),
-      agencyPct: Math.round((agencyCount / total) * 100),
-    };
-  }, [data.tasks, academicsEnabled, agencyEnabled]);
-
   const filteredTasks = useMemo(() => {
     let base: TaskItem[];
     if (selectedCalendarDate !== todayIso && taskTab === 'today') {
@@ -278,13 +256,13 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
 
   const visibleLifeAreas = useMemo(
     () =>
-      LIFE_AREAS.filter((area) => {
+      [...LIFE_AREAS, ...(data.customAreas ?? [])].filter((area) => {
         if (area.id === 'studies' && !academicsEnabled) return false;
         if (area.id === 'business_agency' && !agencyEnabled) return false;
         if (area.id === 'finances' && !financeEnabled) return false;
         return true;
       }),
-    [academicsEnabled, agencyEnabled, financeEnabled],
+    [academicsEnabled, agencyEnabled, financeEnabled, data.customAreas],
   );
 
   const handleAreaClick = (areaId: string) => {
@@ -427,79 +405,17 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
         )}
       </section>
 
-      {/* Flush 1px Structural Split: Telemetry + Domain Topology */}
-      <section
-        aria-label="Visual Telemetry"
-        className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden"
-      >
-        <div className="lg:col-span-7 p-3.5 flex flex-col justify-between gap-3">
-          <ExecutionMomentumChart habits={data.habits} tasks={data.tasks} daysCount={14} />
+      <PerformanceStudio data={data} enabledModules={enabledModules} onNavigate={onNavigate} />
 
-          <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                Open Workload ·{' '}
-                <span className="font-mono tabular-nums text-[var(--text-primary)]">
-                  {domainAllocation.totalOpen}
-                </span>{' '}
-                active
-              </span>
-              <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-xs bg-[var(--domain-life)]" />
-                  Personal {domainAllocation.life}
-                </span>
-                {academicsEnabled && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-xs bg-[var(--domain-student)]" />
-                    Academics {domainAllocation.student}
-                  </span>
-                )}
-                {agencyEnabled && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-xs bg-[var(--domain-agency)]" />
-                    Agency {domainAllocation.agency}
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="h-1 w-full rounded-xs bg-[var(--bg-sunken)] overflow-hidden flex">
-              <motion.div
-                initial={false}
-                animate={{ width: `${domainAllocation.lifePct}%` }}
-                transition={BAR_TRANSITION}
-                style={{ backgroundColor: 'var(--domain-life)' }}
-                title={`Personal: ${domainAllocation.lifePct}%`}
-              />
-              {academicsEnabled && (
-                <motion.div
-                  initial={false}
-                  animate={{ width: `${domainAllocation.studentPct}%` }}
-                  transition={BAR_TRANSITION}
-                  style={{ backgroundColor: 'var(--domain-student)' }}
-                  title={`Academics: ${domainAllocation.studentPct}%`}
-                />
-              )}
-              {agencyEnabled && (
-                <motion.div
-                  initial={false}
-                  animate={{ width: `${domainAllocation.agencyPct}%` }}
-                  transition={BAR_TRANSITION}
-                  style={{ backgroundColor: 'var(--domain-agency)' }}
-                  title={`Agency: ${domainAllocation.agencyPct}%`}
-                />
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="lg:col-span-5 p-3.5 flex flex-col justify-between gap-2.5">
+      {/* Primary relationship diagram */}
+      <section aria-label="Life systems relationship map" className="overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <div className="space-y-3 p-3.5 sm:p-4">
           <SectionHeader
-            title="Domain Topology"
-            subtitle="Live goals, projects, and active tasks"
+            title="Life systems topology"
+            subtitle="Explore how domains, goals, projects and execution records connect. Select a domain hub to isolate its network; drag nodes and zoom to inspect structure."
             rightSlot={
               <ActionButton variant="ghost" size="xs" onClick={() => onNavigate('projects')}>
-                Roadmap
+                Open roadmap <ArrowUpRight className="h-3 w-3" />
               </ActionButton>
             }
           />
@@ -509,6 +425,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             enabledModules={enabledModules}
             activeDomainFilter={domainFilter}
             onSelectDomainFilter={setDomainFilter}
+            height={380}
           />
         </div>
       </section>

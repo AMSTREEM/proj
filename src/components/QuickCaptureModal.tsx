@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { LIFE_AREAS } from '../data/seedData';
+import { LifeArea } from '../types/os';
 import {
   AgencyClient,
   ClientStage,
@@ -29,6 +29,7 @@ interface QuickCaptureModalProps {
   initialTab: QuickCaptureTab;
   currencyCode: CurrencyCode;
   enabledModules: OptionalModuleId[];
+  areas: LifeArea[];
   onClose: () => void;
   onAddTask: (task: TaskItem) => void;
   onAddVault: (entry: VaultEntry) => void;
@@ -42,6 +43,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
   initialTab,
   currencyCode,
   enabledModules,
+  areas,
   onClose,
   onAddTask,
   onAddVault,
@@ -190,6 +192,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
         id: makeSafeId('habit'),
         title: title.trim(),
         category: habitCategory.trim() || 'Productivity',
+        areaId,
         polarity,
         targetDaysPerMonth: polarity === 'good' ? 25 : 5,
         completedDates: [],
@@ -340,7 +343,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                         onChange={(e) => setAreaId(e.target.value)}
                         className={inputClass}
                       >
-                        {LIFE_AREAS.map((area) => (
+                        {areas.map((area) => (
                           <option key={area.id} value={area.id}>
                             {area.name}
                           </option>
@@ -501,6 +504,10 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                         <option value="Career">Career</option>
                         <option value="Study">Study</option>
                       </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="qc-harea" className={labelClass}>Life Area</label>
+                      <select id="qc-harea" value={areaId} onChange={(e) => setAreaId(e.target.value)} className={inputClass}>{areas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</select>
                     </div>
                     <div className="space-y-1">
                       <label htmlFor="qc-hpol" className={labelClass}>
