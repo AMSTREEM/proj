@@ -56,7 +56,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
   const agencyTasks = tasks.filter((t) => t.domain === 'agency');
   const mrrTarget = useMemo(() => convertCurrencyAmount(5000, 'USD', currencyCode), [currencyCode]);
 
-  const [pipelineMode, setPipelineMode] = useState<'board' | 'table'>('table');
+  const [pipelineMode, setPipelineMode] = useState<'board' | 'table'>('board');
   const [stageFilter, setStageFilter] = useState<'all' | ClientStage>('all');
   const [showClientForm, setShowClientForm] = useState(false);
   const [name, setName] = useState('');
