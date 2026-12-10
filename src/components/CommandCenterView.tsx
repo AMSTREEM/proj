@@ -387,12 +387,12 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             {formattedToday}
           </h2>
           <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-            {data.displayName} · Unified command across {activeScopeNames.join(', ')}
+            Keep today simple. Start with what matters most.
           </p>
         </div>
         <ActionButton variant="secondary" size="sm" onClick={() => onNavigate('reset')}>
           <span className="font-mono text-[11px] tabular-nums">
-            Weekly Audit ({data.weeklyResetDoneIds.length}/6)
+            Weekly reflection
           </span>
           <ArrowUpRight className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
         </ActionButton>
