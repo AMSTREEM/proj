@@ -131,7 +131,7 @@ test('calculateHabitWeeklyInsight measures only explicitly classified scheduled 
       targetDaysPerMonth: 20,
       completedDates: ['2026-12-07'],
       missedDates: ['2026-12-09'],
-      scheduleDays: [1, 3, 5],
+      scheduleDays: [1, 3, 4],
       trackingStartDate: '2026-12-07',
     },
     {
@@ -155,7 +155,7 @@ test('calculateHabitWeeklyInsight measures only explicitly classified scheduled 
   assert.equal(insight.completionRate, 50);
   assert.equal(insight.byDay[1].unknown, 0);
   assert.equal(insight.byDay[3].unknown, 0);
-  assert.equal(insight.byDay[5].unknown, 1);
+  assert.equal(insight.byDay[4].unknown, 1);
 });
 
 test('calculateHabitWeeklyInsight excludes unknown history and future sessions from rate', () => {
