@@ -668,6 +668,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                               {c.name}
                             </p>
                             <p className="text-[11px] text-[var(--text-muted)]">{c.instructor}</p>
+                            <p className="text-[10px] text-[var(--text-muted)]">{studentTasks.filter((task) => task.courseId === c.id && task.status !== 'done').length} open · {studentTasks.filter((task) => task.courseId === c.id && task.status === 'done').length} completed</p>
                           </button>
                         )}
                       </td>
@@ -908,14 +909,27 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                           </p>
                         </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => beginEditTask(task)}
-                        aria-label={`Edit assignment ${task.title}`}
-                        className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all shrink-0"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="inline-flex items-center gap-1 shrink-0">
+                        {!done && (
+                          <button
+                            type="button"
+                            onClick={() => onUpdateTask(task.id, { status: task.status === 'doing' ? 'todo' : 'doing' })}
+                            aria-label={task.status === 'doing' ? `Move ${task.title} back to to-do` : `Start ${task.title}`}
+                            title={task.status === 'doing' ? 'Move back to to-do' : 'Start working'}
+                            className="rounded border border-[var(--border-subtle)] px-2 py-1 text-[10px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] transition-colors"
+                          >
+                            {task.status === 'doing' ? 'Pause' : 'Start'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => beginEditTask(task)}
+                          aria-label={`Edit assignment ${task.title}`}
+                          className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </>
                   )}
                 </li>
