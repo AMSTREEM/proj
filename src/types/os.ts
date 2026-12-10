@@ -149,6 +149,7 @@ export interface WorkspaceData {
   weeklyResetDoneIds: string[];
   lifeRatings?: Record<string, number>;
   enabledModules?: OptionalModuleId[];
+  customAreas?: LifeArea[];
   tasks: TaskItem[];
   habits: HabitItem[];
   projects: ProjectOrGoal[];
