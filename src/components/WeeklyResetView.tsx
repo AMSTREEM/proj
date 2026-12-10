@@ -264,7 +264,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
               </span>
             </div>
             <p className="text-[11px] text-[var(--text-muted)]">
-              {weeklyHabitInsight.completed} completed · {weeklyHabitInsight.missed} explicitly missed · {weeklyHabitInsight.unknown} unclassified
+              {weeklyHabitInsight.completed} completed · {weeklyHabitInsight.missed} explicitly missed · {weeklyHabitInsight.scheduled - weeklyHabitInsight.classified} unclassified
             </p>
           </div>
           <div className="space-y-1">
