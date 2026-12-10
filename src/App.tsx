@@ -379,6 +379,35 @@ function WorkspaceShell() {
     }
   };
 
+  const handleDeleteArea = (areaId: string, reassignToAreaId: string) => {
+    const existingAreas = [...LIFE_AREAS, ...(data.customAreas ?? [])];
+    if (!(data.customAreas ?? []).some((area) => area.id === areaId)) return;
+    if (!existingAreas.some((area) => area.id === reassignToAreaId) || areaId === reassignToAreaId) return;
+    const nextAreas = (data.customAreas ?? []).filter((area) => area.id !== areaId);
+    const nextTasks = data.tasks.map((item) => item.areaId === areaId ? { ...item, areaId: reassignToAreaId } : item);
+    const nextProjects = data.projects.map((item) => item.areaId === areaId ? { ...item, areaId: reassignToAreaId } : item);
+    const nextHabits = data.habits.map((item) => item.areaId === areaId ? { ...item, areaId: reassignToAreaId } : item);
+    const nextVault = data.vault.map((item) => item.areaId === areaId ? { ...item, areaId: reassignToAreaId } : item);
+    const movedTasks = nextTasks.filter((item) => data.tasks.find((old) => old.id === item.id)?.areaId === areaId);
+    const movedProjects = nextProjects.filter((item) => data.projects.find((old) => old.id === item.id)?.areaId === areaId);
+    const movedHabits = nextHabits.filter((item) => data.habits.find((old) => old.id === item.id)?.areaId === areaId);
+    const movedVault = nextVault.filter((item) => data.vault.find((old) => old.id === item.id)?.areaId === areaId);
+    const movedCount = movedTasks.length + movedProjects.length + movedHabits.length + movedVault.length;
+    setData((prev) => ({ ...prev, customAreas: nextAreas, tasks: nextTasks, projects: nextProjects, habits: nextHabits, vault: nextVault }));
+    if (uid) {
+      const updates = [
+        ...movedTasks.map((item) => upsertTaskRemote(uid, item, false)),
+        ...movedProjects.map((item) => upsertProjectRemote(uid, item, false)),
+        ...movedHabits.map((item) => upsertHabitRemote(uid, item, false)),
+        ...movedVault.map((item) => upsertVaultRemote(uid, item, false)),
+        syncProfilePatch(uid, { customAreas: nextAreas }),
+      ];
+      Promise.all(updates).catch(() => setSyncNotice('The Area was removed locally, but some reassigned records could not sync. Please retry sync before switching devices.'));
+    }
+    const targetName = existingAreas.find((area) => area.id === reassignToAreaId)?.name ?? 'the selected Area';
+    showToast(`Removed Area and moved ${movedCount} linked records to ${targetName}`);
+  };
+
   const handleUpdateLifeRating = (areaId: string, rating: number) => {
     if (!Number.isInteger(rating) || rating < 1 || rating > 10) return;
     const nextRatings = { ...(data.lifeRatings ?? {}), [areaId]: rating };
@@ -1049,6 +1078,7 @@ function WorkspaceShell() {
                     customAreas={data.customAreas ?? []}
                     onAddArea={handleAddArea}
                     onUpdateArea={handleUpdateArea}
+                    onDeleteArea={handleDeleteArea}
                     onAddProject={handleAddProject}
                     onUpdateProjectStatus={handleUpdateProjectStatus}
                     onUpdateProject={handleUpdateProject}
