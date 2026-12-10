@@ -460,6 +460,7 @@ export function createBlankWorkspaceData(options?: {
     studyStreak: 0,
     weeklyResetDoneIds: [],
     enabledModules: normalizeEnabledModules(options?.enabledModules),
+    customAreas: [],
     tasks: [],
     habits: [],
     projects: [],
@@ -504,6 +505,18 @@ export function validateImportedWorkspace(raw: unknown): WorkspaceData | null {
           .slice(0, SCHEMA_LIMITS.weeklyResetMax)
       : [],
     enabledModules: normalizeEnabledModules(candidate.enabledModules),
+    customAreas: Array.isArray(candidate.customAreas)
+      ? candidate.customAreas.filter((area): area is import('../types/os').LifeArea => {
+          if (!area || typeof area !== 'object') return false;
+          const item = area as Record<string, unknown>;
+          return typeof item.id === 'string' && /^custom_[a-zA-Z0-9_-]{1,56}$/.test(item.id)
+            && typeof item.name === 'string' && item.name.trim().length > 0 && item.name.length <= 64
+            && ['life', 'student', 'agency'].includes(String(item.domain))
+            && typeof item.description === 'string' && item.description.length <= 240
+            && Array.isArray(item.subfolders) && item.subfolders.length <= 12
+            && item.subfolders.every((folder) => typeof folder === 'string' && folder.length <= 64);
+        }).slice(0, 20)
+      : [],
     tasks: candidate.tasks as TaskItem[],
     habits: candidate.habits as HabitItem[],
     projects: candidate.projects as ProjectOrGoal[],
