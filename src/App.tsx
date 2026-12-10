@@ -74,7 +74,7 @@ import { QuickCaptureModal, QuickCaptureTab } from './components/QuickCaptureMod
 import { CommandPalette } from './components/CommandPalette';
 import { ToastBanner, ToastMessage } from './components/ToastBanner';
 import { WorkspaceDataModal } from './components/WorkspaceDataModal';
-import { ActionButton, ThemeSwitcher } from './components/DesignSystem';
+import { ActionButton } from './components/DesignSystem';
 import { CommandCenterView } from './components/CommandCenterView';
 import {
   createPromotedProjectFromInbox,
@@ -898,8 +898,6 @@ function WorkspaceShell() {
           onUpdateDisplayName={handleUpdateDisplayName}
           currencyCode={currencyCode}
           onChangeCurrency={handleChangeCurrency}
-          themeVariant={themeVariant}
-          onSelectThemeVariant={handleSelectThemeVariant}
           enabledModules={enabledModules}
           inboxCount={inboxCount}
           todayPendingCount={todayPendingCount}
@@ -970,7 +968,6 @@ function WorkspaceShell() {
               <button type="button" onClick={() => setAssistantOpen(true)} title="Open ORYN Intelligence" aria-label="Open ORYN Intelligence" className="inline-flex items-center gap-1.5 px-2 py-1.5 border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-primary)] transition-colors">
                 <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" /><span className="hidden sm:inline">Ask ORYN</span>
               </button>
-              <ThemeSwitcher value={themeVariant} onChange={handleSelectThemeVariant} />
 
               <ActionButton
                 variant="primary"
