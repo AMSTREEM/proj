@@ -146,6 +146,7 @@ export interface WorkspaceData {
   gpaScale: GpaScale;
   studyStreak: number;
   weeklyResetDoneIds: string[];
+  lifeRatings?: Record<string, number>;
   enabledModules?: OptionalModuleId[];
   tasks: TaskItem[];
   habits: HabitItem[];
