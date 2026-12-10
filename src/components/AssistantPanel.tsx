@@ -255,10 +255,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       return;
     }
 
-    const renameMatch = content.match(/^(?:\\/)?(?:rename|retitle) task\\s*[:\\-]?\\s*(.+?)\\s+(?:to|->)\\s+(.+)$/i);
-    const rescheduleMatch = content.match(/^(?:\\/)?(?:reschedule|move) task\\s*[:\\-]?\\s*(.+?)\\s+(?:to|for)\\s+(\\d{4}-\\d{2}-\\d{2})$/i);
-    const priorityMatch = content.match(/^(?:\\/)?(?:set|change) task priority\\s*[:\\-]?\\s*(.+?)\\s+to\\s+(now|high|normal|quick)$/i);
-    const deleteMatch = content.match(/^(?:\\/)?(?:delete|remove) task\\s*[:\\-]?\\s*(.+)$/i);
+    const renameMatch = content.match(/^(?:\/)?(?:rename|retitle) task\s*[:\-]?\s*(.+?)\s+(?:to|->)\s+(.+)$/i);
+    const rescheduleMatch = content.match(/^(?:\/)?(?:reschedule|move) task\s*[:\-]?\s*(.+?)\s+(?:to|for)\s+(\d{4}-\d{2}-\d{2})$/i);
+    const priorityMatch = content.match(/^(?:\/)?(?:set|change) task priority\s*[:\-]?\s*(.+?)\s+to\s+(now|high|normal|quick)$/i);
+    const deleteMatch = content.match(/^(?:\/)?(?:delete|remove) task\s*[:\-]?\s*(.+)$/i);
 
     if (renameMatch || rescheduleMatch || priorityMatch || deleteMatch) {
       const query = (renameMatch?.[1] || rescheduleMatch?.[1] || priorityMatch?.[1] || deleteMatch?.[1] || '').trim().toLowerCase();
