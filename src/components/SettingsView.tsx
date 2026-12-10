@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Database, Eye, Lock, Palette, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { CurrencyCode, OptionalModuleId } from '../types/os';
+import { CurrencyCode, OptionalModuleId, WorkspaceData } from '../types/os';
 import { THEME_PRESETS, ThemeVariant } from '../utils/themeTokens';
 import { SUPPORTED_CURRENCIES } from '../utils/osLogic';
 
@@ -27,6 +27,7 @@ const DEFAULT_PREFERENCES: PreferenceState = {
 };
 
 interface SettingsViewProps {
+  data: WorkspaceData;
   themeVariant: ThemeVariant;
   onSelectTheme: (theme: ThemeVariant) => void;
   enabledModules: OptionalModuleId[];
@@ -56,7 +57,7 @@ const Toggle = ({ label, description, checked, onChange }: {
 );
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
-  themeVariant, onSelectTheme, enabledModules, onToggleModule, currencyCode,
+  data, themeVariant, onSelectTheme, enabledModules, onToggleModule, currencyCode,
   onChangeCurrency, displayName, onUpdateDisplayName, onOpenData, onExport,
   isSignedIn, userEmail, userId,
 }) => {
@@ -92,10 +93,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     window.setTimeout(() => setSaved(false), 1800);
   };
 
-  const moduleRows: { id: OptionalModuleId; label: string; description: string }[] = [
-    { id: 'academics', label: 'Academics', description: 'Courses, assignments, exams and GPA tracking.' },
-    { id: 'agency', label: 'Agency', description: 'Clients, pipeline and service delivery.' },
-    { id: 'finance', label: 'Finance', description: 'Accounts, transactions and cashflow.' },
+  const moduleRows: { id: OptionalModuleId; label: string; description: string; records: number }[] = [
+    { id: 'academics', label: 'Academics', description: 'Courses, assignments, exams and GPA tracking.', records: data.courses.length + data.tasks.filter((task) => task.domain === 'student').length },
+    { id: 'agency', label: 'Agency', description: 'Clients, pipeline and service delivery.', records: data.clients.length + data.tasks.filter((task) => task.domain === 'agency').length },
+    { id: 'finance', label: 'Finance', description: 'Accounts, transactions and cashflow.', records: data.finance.length },
   ];
 
   return (
@@ -105,6 +106,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <h2 className="text-2xl font-semibold tracking-tight">Settings</h2>
         <p className="text-sm text-[var(--text-muted)]">Shape the workspace around the way you think and work. Changes are saved automatically where possible.</p>
       </header>
+
+      <section className="grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Workspace data inventory">
+        {[
+          { label: "Tasks", value: data.tasks.length },
+          { label: "Habits", value: data.habits.length },
+          { label: "Projects & goals", value: data.projects.length },
+          { label: "Knowledge records", value: data.vault.length },
+        ].map((item) => (
+          <div key={item.label} className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-3">
+            <p className="font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)]">{item.value}</p>
+            <p className="mt-1 text-[11px] text-[var(--text-muted)]">{item.label}</p>
+          </div>
+        ))}
+      </section>
 
       <section className="space-y-3" aria-labelledby="appearance-heading">
         <div className="flex items-center gap-2"><Palette className="h-4 w-4 text-[var(--accent-primary)]" /><h3 id="appearance-heading" className="font-semibold">Appearance & themes</h3></div>
@@ -142,17 +157,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         <div className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
           <div className="flex items-center gap-2"><SlidersHorizontal className="h-4 w-4 text-[var(--accent-primary)]" /><h3 className="font-semibold">Modules</h3></div>
-          <p className="text-xs text-[var(--text-muted)]">Turn optional workspaces on or off. Disabling a module only hides it; its records remain stored.</p>
-          {moduleRows.map((module) => (
-            <Toggle key={module.id} label={module.label} description={module.description}
-              checked={enabledModules.includes(module.id)} onChange={() => onToggleModule(module.id)} />
-          ))}
+          <p className="text-xs text-[var(--text-muted)]">Control which specialist workspaces appear in navigation. Hiding a module never deletes its records or linked tasks.</p>
+          {moduleRows.map((module) => {
+            const enabled = enabledModules.includes(module.id);
+            return (
+              <div key={module.id} className="flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] last:border-0 py-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium text-[var(--text-primary)]">{module.label}</span>
+                    <span className="font-mono text-[10px] text-[var(--text-muted)]">{module.records} records</span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-[var(--text-muted)]">{module.description}</p>
+                  <p className="mt-1 text-[10px] text-[var(--text-muted)]">{enabled ? "Visible in navigation" : "Hidden · data preserved"}</p>
+                </div>
+                <input type="checkbox" aria-label={"Show " + module.label + " module"} checked={enabled}
+                  onChange={() => onToggleModule(module.id)}
+                  className="h-4 w-4 shrink-0 accent-[var(--accent-primary)]" />
+              </div>
+            );
+          })}
         </div>
       </section>
 
       <section className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
         <div className="flex items-center gap-2"><Eye className="h-4 w-4 text-[var(--accent-primary)]" /><h3 className="font-semibold">Notifications & focus</h3></div>
-        <p className="text-sm">Notification delivery is not configured in this repository yet. No inactive notification switches are presented.</p>
+        <p className="text-sm">Focus and motion behavior are controlled by the preferences above. ORYN does not currently send push or email notifications, so there are no misleading delivery controls here.</p>
       </section>
 
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -172,9 +201,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       <section className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2">
         <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-[var(--accent-primary)]" /><h3 className="font-semibold">Intelligence & integrations</h3></div>
-        <p className="text-sm">AI assistant: server endpoint included; deployment and provider keys are still required.</p>
+        <p className="text-sm">ORYN Intelligence uses the configured server endpoint and cloud provider keys. Workspace sharing is an explicit opt-in and remains off by default.</p>
         <Toggle label="Allow workspace context" description="When enabled, relevant workspace records are sent with your assistant prompts to the configured cloud AI provider. Off by default." checked={preferences.shareWorkspaceContext} onChange={(v) => updatePreference('shareWorkspaceContext', v)} />
-        <p className="text-xs text-[var(--text-muted)]">The server supports Gemini first, then Groq and OpenRouter as configured fallbacks. Provider keys remain server-side. Voice input is dictation only in this version; it does not execute workspace changes.</p>
+        <p className="text-xs text-[var(--text-muted)]">When enabled, the assistant request includes the workspace data payload. When disabled, it receives your message without that payload. Provider credentials remain server-side. Voice input is dictation only; it does not execute workspace changes.</p>
         <p className="text-xs text-[var(--text-muted)]">Typography uses the workspace's Inter and JetBrains Mono font stack.</p>
       </section>
     </div>
