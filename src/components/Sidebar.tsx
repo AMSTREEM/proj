@@ -92,6 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(displayName);
+  const [hoverExpanded, setHoverExpanded] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseMobileRef = useRef(onCloseMobile);
@@ -139,6 +140,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       if (previousFocusRef.current?.isConnected) previousFocusRef.current.focus();
     };
   }, [mobileOpen]);
+  const visuallyCollapsed = visuallyCollapsed && !hoverExpanded;
   const currencyMeta = getCurrencyMeta(currencyCode);
 
   const academicsEnabled = isModuleEnabled(enabledModules, 'academics');
@@ -217,11 +219,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       <aside
         ref={sidebarRef}
+        onMouseEnter={() => setHoverExpanded(true)}
+        onMouseLeave={() => setHoverExpanded(false)}
         role={mobileOpen ? 'dialog' : undefined}
         aria-modal={mobileOpen ? true : undefined}
         aria-label={mobileOpen ? 'Mobile workspace navigation' : 'Workspace navigation rail'}
         className={`fixed inset-y-0 left-0 z-50 w-[280px] max-w-[86vw] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sunken)] transition-[width,transform] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] lg:sticky lg:top-0 lg:h-screen ${
-          collapsed ? 'lg:w-[56px]' : 'lg:w-[250px]'
+          visuallyCollapsed ? 'lg:w-[56px]' : 'lg:w-[250px]'
         } lg:max-w-none lg:shrink-0 lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
@@ -229,7 +233,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Brand + Owner Header */}
         <div
           className={`h-12 flex items-center justify-between border-b border-[var(--border-subtle)] shrink-0 ${
-            collapsed ? 'lg:px-2 px-3' : 'px-3'
+            visuallyCollapsed ? 'lg:px-2 px-3' : 'px-3'
           }`}
         >
           <motion.button
@@ -238,13 +242,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => handleSelect('command')}
             title="ORYN · Overview"
             className={`flex items-center gap-2.5 text-left rounded min-w-0 ${
-              collapsed ? 'lg:mx-auto' : ''
+              visuallyCollapsed ? 'lg:mx-auto' : ''
             }`}
           >
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-[var(--border-default)] bg-[var(--bg-surface)] font-mono text-xs font-bold text-[var(--accent-primary)]">
               K
             </span>
-            <div className={`min-w-0 ${collapsed ? 'lg:hidden' : ''}`}>
+            <div className={`min-w-0 ${visuallyCollapsed ? 'lg:hidden' : ''}`}>
               <span className="block font-display text-[13px] font-semibold tracking-tight text-[var(--text-primary)] whitespace-nowrap">
                 ORYN
               </span>
@@ -254,7 +258,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           </motion.button>
 
-          <div className={`flex items-center gap-0.5 shrink-0 ${collapsed ? 'lg:hidden' : ''}`}>
+          <div className={`flex items-center gap-0.5 shrink-0 ${visuallyCollapsed ? 'lg:hidden' : ''}`}>
             <button
               type="button"
               onClick={() => {
@@ -287,7 +291,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
-        {collapsed && (
+        {visuallyCollapsed && (
           <div className="hidden lg:flex justify-center py-1.5 border-b border-[var(--border-subtle)]">
             <Tooltip content="Expand sidebar (⌘\)" side="right">
               <button
@@ -302,7 +306,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-        <CollapsiblePanel open={editingName && !collapsed}>
+        <CollapsiblePanel open={editingName && !visuallyCollapsed}>
           <form
             onSubmit={handleSaveName}
             className="flex items-center gap-1.5 px-3 py-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]"
@@ -330,13 +334,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Navigation Links */}
         <nav
           aria-label="Workspace Navigation"
-          className={`flex-1 overflow-y-auto py-3 space-y-4 ${collapsed ? 'lg:px-1.5 px-2' : 'px-2'}`}
+          className={`flex-1 overflow-y-auto py-3 space-y-4 ${visuallyCollapsed ? 'lg:px-1.5 px-2' : 'px-2'}`}
         >
           {sections.map((section) => (
             <div key={section.title} className="space-y-0.5">
               <p
                 className={`px-2.5 pb-1 ui-section-label ${
-                  collapsed ? 'lg:hidden' : ''
+                  visuallyCollapsed ? 'lg:hidden' : ''
                 }`}
               >
                 {section.title}
@@ -352,7 +356,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     onClick={() => handleSelect(item.id)}
                     aria-current={isActive ? 'page' : undefined}
                     className={`relative w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded text-[13px] font-medium transition-colors whitespace-nowrap ${
-                      collapsed ? 'lg:justify-center lg:px-0 justify-between' : 'justify-between'
+                      visuallyCollapsed ? 'lg:justify-center lg:px-0 justify-between' : 'justify-between'
                     } ${
                       isActive
                         ? 'text-[var(--text-primary)]'
@@ -381,7 +385,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           isActive ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
                         }`}
                       />
-                      <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>{item.label}</span>
+                      <span className={`truncate ${visuallyCollapsed ? 'lg:hidden' : ''}`}>{item.label}</span>
                     </span>
                     {item.count !== undefined && item.count > 0 && (
                       <span
@@ -389,7 +393,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           isActive
                             ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] font-semibold'
                             : 'bg-[var(--bg-surface)] text-[var(--text-muted)]'
-                        } ${collapsed ? 'lg:hidden' : ''}`}
+                        } ${visuallyCollapsed ? 'lg:hidden' : ''}`}
                       >
                         {item.count}
                       </span>
@@ -397,7 +401,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </motion.button>
                 );
 
-                return collapsed ? (
+                return visuallyCollapsed ? (
                   <Tooltip key={item.id} content={item.label} side="right">
                     {buttonEl}
                   </Tooltip>
@@ -412,13 +416,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Footer Telemetry, Currency, Themes & Sync */}
         <div
           className={`p-2.5 border-t border-[var(--border-subtle)] space-y-2 ${
-            collapsed ? 'lg:px-1.5' : ''
+            visuallyCollapsed ? 'lg:px-1.5' : ''
           }`}
         >
           {(financeEnabled || academicsEnabled) && (
             <div
               className={`rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 space-y-1 text-xs ${
-                collapsed ? 'lg:hidden' : ''
+                visuallyCollapsed ? 'lg:hidden' : ''
               }`}
             >
               {financeEnabled && (
@@ -446,7 +450,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           )}
 
-          {collapsed && (financeEnabled || agencyEnabled) ? (
+          {visuallyCollapsed && (financeEnabled || agencyEnabled) ? (
             <Tooltip content={`Currency: ${currencyMeta.code}`} side="right">
               <button
                 type="button"
@@ -460,7 +464,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           <div
             className={`flex items-center gap-2 px-2 py-1 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] ${
-              collapsed ? 'lg:hidden' : ''
+              visuallyCollapsed ? 'lg:hidden' : ''
             }`}
           >
             <Globe2 className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
@@ -488,7 +492,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           <div
             className={`flex items-center justify-between gap-1 px-0.5 ${
-              collapsed ? 'lg:hidden' : ''
+              visuallyCollapsed ? 'lg:hidden' : ''
             }`}
           >
             <span className="ui-section-label">Theme</span>
@@ -527,7 +531,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               disabled={isSyncing}
               title={userEmail ? `Synced: ${userEmail}` : 'Local Mode · Sync Cloud'}
               className={`flex-1 min-w-0 flex items-center gap-1.5 px-2 py-1 rounded text-[11px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors ${
-                collapsed ? 'lg:justify-center lg:px-1' : 'justify-between'
+                visuallyCollapsed ? 'lg:justify-center lg:px-1' : 'justify-between'
               }`}
             >
               <span className="flex items-center gap-1.5 min-w-0">
@@ -536,7 +540,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 ) : (
                   <CloudOff className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
                 )}
-                <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>
+                <span className={`truncate ${visuallyCollapsed ? 'lg:hidden' : ''}`}>
                   {isSyncing ? 'Syncing...' : userEmail ? userEmail : 'Local · Sync'}
                 </span>
               </span>
@@ -548,7 +552,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-label="Workspace settings, modules, and backups"
               title="Settings, Modules & Backups"
               className={`p-1.5 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors shrink-0 ${
-                collapsed ? 'lg:hidden' : ''
+                visuallyCollapsed ? 'lg:hidden' : ''
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
