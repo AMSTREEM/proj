@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Database, Eye, Lock, Palette, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Check, Database, Lock, Palette, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { CurrencyCode, OptionalModuleId, WorkspaceData } from '../types/os';
 import { THEME_PRESETS, ThemeVariant } from '../utils/themeTokens';
 import { SUPPORTED_CURRENCIES } from '../utils/osLogic';
@@ -122,21 +122,44 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </section>
 
       <section className="space-y-3" aria-labelledby="appearance-heading">
-        <div className="flex items-center gap-2"><Palette className="h-4 w-4 text-[var(--accent-primary)]" /><h3 id="appearance-heading" className="font-semibold">Appearance & themes</h3></div>
-        <p className="text-xs text-[var(--text-muted)]">Six carefully tuned palettes. Select any theme to preview it across the workspace immediately.</p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-          {THEME_PRESETS.map((theme) => (
-            <button key={theme.id} type="button" onClick={() => onSelectTheme(theme.id)}
-              aria-pressed={themeVariant === theme.id}
-              className={`text-left p-3 border transition-colors ${themeVariant === theme.id ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]' : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'}`}>
-              <div className="flex gap-1.5 mb-3">
-                {[theme.swatches.canvas, theme.swatches.surface, theme.swatches.accent].map((color, i) =>
-                  <span key={i} className="h-7 flex-1 border border-black/10" style={{ backgroundColor: color }} />)}
+        <div className="flex items-center gap-2"><Palette className="h-4 w-4 text-[var(--accent-primary)]" /><h3 id="appearance-heading" className="font-semibold">Appearance</h3></div>
+        <p className="text-xs text-[var(--text-muted)]">Three considered identities. Choose the look that feels right; Steel and Rose each support light and dark mode.</p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {([
+            { id: 'universal', title: 'Universal', description: 'Obsidian and restrained crimson.', variants: ['universal'] as ThemeVariant[] },
+            { id: 'steel', title: 'Steel', description: 'Cool graphite with muted blue.', variants: ['steel-light', 'steel-dark'] as ThemeVariant[] },
+            { id: 'rose', title: 'Rose', description: 'Warm neutrals with muted rose.', variants: ['rose-light', 'rose-dark'] as ThemeVariant[] },
+          ]).map((family) => {
+            const selected = family.variants.includes(themeVariant);
+            const preview = THEME_PRESETS.find((preset) => preset.id === themeVariant && family.variants.includes(preset.id))
+              ?? THEME_PRESETS.find((preset) => preset.id === family.variants[0])!;
+            return (
+              <div key={family.id} className={`rounded-lg border p-3 space-y-3 ${selected ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]/40' : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'}`}>
+                <div className="flex gap-1.5" aria-hidden="true">
+                  {[preview.swatches.canvas, preview.swatches.surface, preview.swatches.accent].map((color, i) =>
+                    <span key={i} className="h-7 flex-1 rounded-sm border border-black/10" style={{ backgroundColor: color }} />)}
+                </div>
+                <div>
+                  <h4 className="text-sm font-semibold text-[var(--text-primary)]">{family.title}</h4>
+                  <p className="mt-0.5 text-xs text-[var(--text-muted)]">{family.description}</p>
+                </div>
+                <div className="flex gap-2">
+                  {family.variants.map((variant) => {
+                    const option = THEME_PRESETS.find((preset) => preset.id === variant)!;
+                    const active = themeVariant === variant;
+                    return (
+                      <button key={variant} type="button" onClick={() => onSelectTheme(variant)}
+                        aria-pressed={active}
+                        className={`flex-1 rounded border px-2.5 py-2 text-xs font-medium transition-colors ${active ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white' : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'}`}>
+                        {family.id === 'universal' ? 'Use palette' : option.polarity === 'light' ? 'Light' : 'Dark'}
+                        {active && <Check className="ml-1 inline h-3 w-3" />}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <span className="flex items-center justify-between text-sm font-semibold">{theme.label}{themeVariant === theme.id && <Check className="h-4 w-4 text-[var(--accent-primary)]" />}</span>
-              <span className="block mt-1 text-xs text-[var(--text-muted)]">{theme.description}</span>
-            </button>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -179,25 +202,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </section>
 
-      <section className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-        <div className="flex items-center gap-2"><Eye className="h-4 w-4 text-[var(--accent-primary)]" /><h3 className="font-semibold">Notifications & focus</h3></div>
-        <p className="text-sm">Focus and motion behavior are controlled by the preferences above. ORYN does not currently send push or email notifications, so there are no misleading delivery controls here.</p>
-      </section>
+      <details className="group rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-[var(--text-primary)] marker:hidden">
+          Advanced settings
+          <span className="text-xs text-[var(--text-muted)] transition-transform group-open:rotate-180">⌄</span>
+        </summary>
+        <div className="space-y-4 border-t border-[var(--border-subtle)] p-4">
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
+            <div className="flex items-center gap-2"><Database className="h-4 w-4 text-[var(--accent-primary)]" /><h3 className="font-semibold">Data & privacy</h3></div>
+            <p className="text-xs text-[var(--text-muted)]">Export a portable workspace backup or manage the existing import and reset tools.</p>
+            <div className="flex flex-wrap gap-2"><button type="button" onClick={onExport} className="px-3 py-2 text-xs border border-[var(--border-default)] hover:border-[var(--accent-primary)]">Export workspace JSON</button><button type="button" onClick={onOpenData} className="px-3 py-2 text-xs border border-[var(--border-default)] hover:border-[var(--accent-primary)]">Open data manager</button></div>
+          </div>
+          <div className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
+            <div className="flex items-center gap-2"><Lock className="h-4 w-4 text-[var(--accent-primary)]" /><h3 className="font-semibold">Account & security</h3></div>
+            <p className="text-xs text-[var(--text-muted)]">Cloud account status</p>
+            <p className="text-sm font-medium">{isSignedIn ? 'Signed in' : 'Using local workspace'}</p>
+            <p className="text-xs text-[var(--text-muted)] break-all">{userEmail ?? 'No authenticated account'}</p>
+            <p className="text-xs text-[var(--text-muted)]">Authentication is handled by the configured Firebase provider. Password, MFA and session controls are managed by the identity provider.</p>
+          </div>
+        </section>
 
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-          <div className="flex items-center gap-2"><Database className="h-4 w-4 text-[var(--accent-primary)]" /><h3 className="font-semibold">Data & privacy</h3></div>
-          <p className="text-xs text-[var(--text-muted)]">Export a portable workspace backup or manage the existing import and reset tools.</p>
-          <div className="flex flex-wrap gap-2"><button type="button" onClick={onExport} className="px-3 py-2 text-xs border border-[var(--border-default)] hover:border-[var(--accent-primary)]">Export workspace JSON</button><button type="button" onClick={onOpenData} className="px-3 py-2 text-xs border border-[var(--border-default)] hover:border-[var(--accent-primary)]">Open data manager</button></div>
-        </div>
-        <div className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-          <div className="flex items-center gap-2"><Lock className="h-4 w-4 text-[var(--accent-primary)]" /><h3 className="font-semibold">Account & security</h3></div>
-          <p className="text-xs text-[var(--text-muted)]">Cloud account status</p>
-          <p className="text-sm font-medium">{isSignedIn ? 'Signed in' : 'Using local workspace'}</p>
-          <p className="text-xs text-[var(--text-muted)] break-all">{userEmail ?? 'No authenticated account'}</p>
-          <p className="text-xs text-[var(--text-muted)]">Authentication is handled by the configured Firebase provider. Password, MFA and session controls are managed by the identity provider.</p>
-        </div>
-      </section>
 
       <section className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2">
         <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-[var(--accent-primary)]" /><h3 className="font-semibold">Intelligence & integrations</h3></div>
@@ -206,6 +231,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <p className="text-xs text-[var(--text-muted)]">When enabled, the assistant request includes the workspace data payload. When disabled, it receives your message without that payload. Provider credentials remain server-side. Voice input is dictation only; it does not execute workspace changes.</p>
         <p className="text-xs text-[var(--text-muted)]">Typography uses the workspace's Inter and JetBrains Mono font stack.</p>
       </section>
+        </div>
+      </details>
     </div>
   );
 };
