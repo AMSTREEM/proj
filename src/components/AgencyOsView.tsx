@@ -226,7 +226,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Flush 1px Hairline KPI Overview + 2027 MRR Goal */}
+      {/* Flush 1px Hairline KPI Overview + MRR Goal */}
       <Surface aria-label="Agency Metrics" padding="none" className="overflow-hidden divide-y divide-[var(--border-subtle)]">
         <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
           <div className="px-4 py-3">
@@ -263,7 +263,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
 
         <div className="px-4 py-2.5 bg-[var(--bg-elevated)]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center justify-between sm:justify-start gap-3">
-            <span className="text-xs font-medium text-[var(--text-primary)]">2027 MRR Target</span>
+            <span className="text-xs font-medium text-[var(--text-primary)]">MRR Target</span>
             <span className="font-mono text-xs tabular-nums text-[var(--text-muted)] whitespace-nowrap shrink-0">
               {formatCurrency(metrics.monthlyRecurringRevenue, currencyCode)} /{' '}
               {formatCurrency(mrrTarget, currencyCode)}
