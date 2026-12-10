@@ -144,7 +144,7 @@ function loadInitialLocalWorkspace(): WorkspaceData {
       }
     }
   } catch {
-    // Fall back to deterministic seed
+    // Fall back to a clean workspace without invented activity
   }
   // A first-time workspace starts empty. Never present sample activity as if it
   // belonged to the user; the welcome experience helps them add one real step.
