@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowUpRight, CalendarPlus, Mail, Phone, Plus, Search, Users, X } from 'lucide-react';
+import { CalendarPlus, Mail, Phone, Plus, Search, Users, X } from 'lucide-react';
 import { TaskItem, VaultEntry } from '../types/os';
 import { makeSafeId, toLocalIsoDate } from '../utils/osLogic';
 import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem';
