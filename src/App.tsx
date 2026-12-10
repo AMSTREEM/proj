@@ -890,6 +890,253 @@ function WorkspaceShell() {
 
   const currentMeta = VIEW_TITLES[activeView];
 
+  type AssistantActionInput = { type: string; payload: Record<string, unknown> };
+  const executeAssistantAction = ({ type, payload }: AssistantActionInput): { ok: boolean; message: string } => {
+    const textValue = (value: unknown, max = 180): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
+    const optionalText = (value: unknown, max = 500): boolean => value === undefined || value === null || (typeof value === 'string' && value.length <= max);
+    const numeric = (value: unknown, min = 0, max = 1000000000): value is number => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+    const validDate = (value: unknown): value is string => {
+      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const date = new Date(value + 'T12:00:00');
+      return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+    };
+    const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object' && !Array.isArray(value));
+    const today = toLocalIsoDate();
+    const id = typeof payload.id === 'string' ? payload.id : '';
+    const confirm = (label: string) => window.confirm(label);
+    const patchFor = (allowed: string[], validate: (key: string, value: unknown) => boolean) => {
+      if (!isRecord(payload.patch)) return null;
+      const entries = Object.entries(payload.patch);
+      if (!entries.length || entries.some(([key, value]) => !allowed.includes(key) || !validate(key, value))) return null;
+      return Object.fromEntries(entries);
+    };
+    const validPatchValue = (key: string, value: unknown): boolean => {
+      if (key === 'favorite' || key === 'isExam') return typeof value === 'boolean';
+      if (key === 'amount') return numeric(value, 0, 100000000000);
+      if (key === 'monthlyValue') return numeric(value, 0, 1000000000);
+      if (key === 'credits') return numeric(value, 0, 30);
+      if (key === 'gradePoints') return numeric(value, 0, 5);
+      if (key === 'targetDaysPerMonth') return numeric(value, 1, 31);
+      if (['dueDate','nextActionDate','date','createdDate'].includes(key)) return validDate(value);
+      if (['trackingStartDate','contactLastContacted','contactFollowUpDate'].includes(key)) return value === '' || value === null || value === undefined || validDate(value);
+      if (key === 'domain') return ['life','student','agency'].includes(String(value));
+      if (key === 'priority') return ['now','high','normal','quick'].includes(String(value));
+      if (key === 'status') return ['todo','doing','done','not_started','in_progress','on_hold','completed','to_review','active','archived'].includes(String(value));
+      if (key === 'kind') return ['project','goal','milestone','inbox','note','resource','idea','book','journal','health','contact'].includes(String(value));
+      if (key === 'polarity') return value === 'good' || value === 'bad';
+      if (key === 'quarter') return ['Q1','Q2','Q3','Q4','2027'].includes(String(value));
+      if (key === 'stage') return ['lead','discovery','proposal','active','completed'].includes(String(value));
+      if (key === 'entryType') return ['account','transaction','subscription'].includes(String(value));
+      if (key === 'txType') return ['income','expense','balance'].includes(String(value));
+      if (key === 'scheduleDays') return Array.isArray(value) && value.length <= 7 && value.every((v) => Number.isInteger(v) && Number(v) >= 0 && Number(v) <= 6);
+      if (key === 'completedDates' || key === 'missedDates') return Array.isArray(value) && value.length <= 500 && value.every(validDate);
+      if (key === 'actionSteps' || key === 'contactTags' || key === 'completedActionStepIds' || key === 'actionStepIds') return Array.isArray(value) && value.length <= 100 && value.every((v) => typeof v === 'string' && v.length <= 180);
+      if (['purpose','successCriteria','url','contactEmail','contactPhone','contactOrganization','contactRole','projectId','courseId','clientId'].includes(key)) return optionalText(value, 500);
+      const max = key === 'body' ? 4000 : key === 'title' ? 180 : 500;
+      return textValue(value, max);
+    };
+    const getItem = <T extends { id: string }>(items: T[]) => items.find((item) => item.id === id);
+    const noMatch = (kind: string) => ({ ok: false, message: 'I could not find that ' + kind + ' in your workspace. No changes were made.' });
+    const invalid = () => ({ ok: false, message: 'I could not safely apply that change because required fields were missing or invalid. No changes were made.' });
+
+    switch (type) {
+      case 'create_task': {
+        if (!textValue(payload.title, 160)) return invalid();
+        const domain = payload.domain === 'student' || payload.domain === 'agency' ? payload.domain : 'life';
+        const priority = ['now', 'high', 'normal', 'quick'].includes(String(payload.priority)) ? payload.priority as TaskPriority : 'normal';
+        const dueDate = validDate(payload.dueDate) ? payload.dueDate : today;
+        const task: TaskItem = { id: makeSafeId('task'), title: payload.title.trim(), domain, status: 'todo', priority, dueDate, areaId: textValue(payload.areaId, 64) ? payload.areaId : 'personal_dev', isExam: payload.isExam === true };
+        handleAddTask(task);
+        return { ok: true, message: 'Added task "' + task.title + '" to your workspace.' };
+      }
+      case 'update_task': {
+        const current = getItem(data.tasks);
+        const patch = patchFor(['title', 'domain', 'status', 'priority', 'dueDate', 'areaId', 'projectId', 'courseId', 'clientId', 'isExam'], validPatchValue);
+        if (!current) return noMatch('task');
+        if (!patch) return invalid();
+        handleUpdateTask(id, patch as Partial<TaskItem>);
+        return { ok: true, message: 'Updated task "' + current.title + '".' };
+      }
+      case 'complete_task': {
+        const current = getItem(data.tasks);
+        if (!current) return noMatch('task');
+        if (current.status === 'done') return { ok: true, message: '"' + current.title + '" is already complete.' };
+        handleToggleTask(id);
+        return { ok: true, message: 'Marked "' + current.title + '" complete.' };
+      }
+      case 'delete_task': {
+        const current = getItem(data.tasks);
+        if (!current) return noMatch('task');
+        if (!confirm('Delete task "' + current.title + '"?')) return { ok: false, message: 'Deletion cancelled. The task is unchanged.' };
+        handleDeleteTask(id);
+        return { ok: true, message: 'Deleted task "' + current.title + '".' };
+      }
+      case 'create_habit': {
+        if (!textValue(payload.title, 120) || !textValue(payload.category, 64)) return invalid();
+        const habit: HabitItem = { id: makeSafeId('habit'), title: payload.title.trim(), category: payload.category, polarity: payload.polarity === 'bad' ? 'bad' : 'good', targetDaysPerMonth: numeric(payload.targetDaysPerMonth, 1, 31) ? payload.targetDaysPerMonth : 20, completedDates: [] };
+        handleAddHabit(habit);
+        return { ok: true, message: 'Created habit "' + habit.title + '".' };
+      }
+      case 'update_habit': {
+        const current = getItem(data.habits);
+        const patch = patchFor(['title', 'category', 'polarity', 'targetDaysPerMonth', 'scheduleDays', 'trackingStartDate', 'missedDates', 'completedDates'], validPatchValue);
+        if (!current) return noMatch('habit');
+        if (!patch) return invalid();
+        handleUpdateHabit(id, patch as Partial<HabitItem>);
+        return { ok: true, message: 'Updated habit "' + current.title + '".' };
+      }
+      case 'log_habit': {
+        const current = getItem(data.habits);
+        const date = validDate(payload.date) ? payload.date : today;
+        if (!current) return noMatch('habit');
+        handleToggleHabitDate(id, date);
+        return { ok: true, message: 'Updated the "' + current.title + '" check-off for ' + date + '.' };
+      }
+      case 'delete_habit': {
+        const current = getItem(data.habits);
+        if (!current) return noMatch('habit');
+        if (!confirm('Delete habit "' + current.title + '" and its tracking record?')) return { ok: false, message: 'Deletion cancelled. The habit is unchanged.' };
+        handleDeleteHabit(id);
+        return { ok: true, message: 'Deleted habit "' + current.title + '".' };
+      }
+      case 'create_project': {
+        if (!textValue(payload.title, 180) || !textValue(payload.areaId, 64) || !validDate(payload.dueDate)) return invalid();
+        const project: ProjectOrGoal = { id: makeSafeId('project'), kind: payload.kind === 'goal' || payload.kind === 'milestone' ? payload.kind : 'project', title: payload.title.trim(), domain: payload.domain === 'student' || payload.domain === 'agency' ? payload.domain : 'life', areaId: payload.areaId, quarter: ['Q1','Q2','Q3','Q4','2027'].includes(String(payload.quarter)) ? payload.quarter as ProjectOrGoal['quarter'] : 'Q4', status: 'not_started', actionSteps: Array.isArray(payload.actionSteps) ? payload.actionSteps.filter((v): v is string => typeof v === 'string').slice(0, 30) : [], dueDate: payload.dueDate, purpose: optionalText(payload.purpose, 500) ? String(payload.purpose || '') : undefined, successCriteria: optionalText(payload.successCriteria, 500) ? String(payload.successCriteria || '') : undefined };
+        handleAddProject(project);
+        return { ok: true, message: 'Created "' + project.title + '".' };
+      }
+      case 'update_project': {
+        const current = getItem(data.projects);
+        const patch = patchFor(['kind','title','purpose','successCriteria','domain','areaId','quarter','status','actionSteps','actionStepIds','completedActionStepIds','dueDate'], validPatchValue);
+        if (!current) return noMatch('project');
+        if (!patch) return invalid();
+        handleUpdateProject(id, patch as Partial<ProjectOrGoal>);
+        return { ok: true, message: 'Updated project "' + current.title + '".' };
+      }
+      case 'delete_project': {
+        const current = getItem(data.projects);
+        if (!current) return noMatch('project');
+        if (!confirm('Delete project or goal "' + current.title + '"?')) return { ok: false, message: 'Deletion cancelled. The project is unchanged.' };
+        handleDeleteProject(id);
+        return { ok: true, message: 'Deleted "' + current.title + '".' };
+      }
+      case 'create_course': {
+        if (!textValue(payload.code, 40) || !textValue(payload.name, 160)) return invalid();
+        const course: StudentCourse = { id: makeSafeId('course'), code: payload.code.trim(), name: payload.name.trim(), instructor: typeof payload.instructor === 'string' ? payload.instructor.slice(0, 120) : '', schedule: typeof payload.schedule === 'string' ? payload.schedule.slice(0, 120) : '', credits: numeric(payload.credits, 0, 30) ? payload.credits : 3, gradePoints: numeric(payload.gradePoints, 0, 5) ? payload.gradePoints : 0, letterGrade: typeof payload.letterGrade === 'string' ? payload.letterGrade.slice(0, 8) : 'N/A', semester: typeof payload.semester === 'string' ? payload.semester.slice(0, 80) : 'Current semester' };
+        handleAddCourse(course);
+        return { ok: true, message: 'Added course "' + course.code + ' — ' + course.name + '".' };
+      }
+      case 'update_course': {
+        const current = getItem(data.courses);
+        const patch = patchFor(['code','name','instructor','schedule','credits','gradePoints','letterGrade','semester'], validPatchValue);
+        if (!current) return noMatch('course');
+        if (!patch) return invalid();
+        handleUpdateCourse(id, patch as Partial<StudentCourse>);
+        return { ok: true, message: 'Updated course "' + current.code + '".' };
+      }
+      case 'delete_course': {
+        const current = getItem(data.courses);
+        if (!current) return noMatch('course');
+        if (!confirm('Delete course "' + current.code + '"?')) return { ok: false, message: 'Deletion cancelled. The course is unchanged.' };
+        handleDeleteCourse(id);
+        return { ok: true, message: 'Deleted course "' + current.code + '".' };
+      }
+      case 'create_client': {
+        if (!textValue(payload.name, 140) || !textValue(payload.company, 140)) return invalid();
+        const client: AgencyClient = { id: makeSafeId('client'), name: payload.name.trim(), company: payload.company.trim(), serviceType: typeof payload.serviceType === 'string' ? payload.serviceType.slice(0, 120) : '', stage: ['lead','discovery','proposal','active','completed'].includes(String(payload.stage)) ? payload.stage as ClientStage : 'lead', monthlyValue: numeric(payload.monthlyValue) ? payload.monthlyValue : 0, nextAction: typeof payload.nextAction === 'string' ? payload.nextAction.slice(0, 180) : '', nextActionDate: validDate(payload.nextActionDate) ? payload.nextActionDate : today };
+        handleAddClient(client);
+        return { ok: true, message: 'Added "' + client.company + '" to the agency pipeline.' };
+      }
+      case 'update_client': {
+        const current = getItem(data.clients);
+        const patch = patchFor(['name','company','serviceType','stage','monthlyValue','nextAction','nextActionDate'], validPatchValue);
+        if (!current) return noMatch('client');
+        if (!patch) return invalid();
+        handleUpdateClient(id, patch as Partial<AgencyClient>);
+        return { ok: true, message: 'Updated client "' + current.company + '".' };
+      }
+      case 'delete_client': {
+        const current = getItem(data.clients);
+        if (!current) return noMatch('client');
+        if (!confirm('Delete client "' + current.company + '" from the agency pipeline?')) return { ok: false, message: 'Deletion cancelled. The client is unchanged.' };
+        handleDeleteClient(id);
+        return { ok: true, message: 'Deleted client "' + current.company + '".' };
+      }
+      case 'create_finance': {
+        if (!textValue(payload.title, 160) || !numeric(payload.amount, 0, 100000000000) || !textValue(payload.category, 80) || !textValue(payload.accountName, 120)) return invalid();
+        if (!confirm('Record ' + String(payload.txType || 'transaction') + ' "' + payload.title + '" for ' + String(payload.amount) + ' ' + String(data.currencyCode || 'USD') + '?')) return { ok: false, message: 'Financial entry cancelled. No record was added.' };
+        const entry: FinanceEntry = { id: makeSafeId('finance'), entryType: ['account','subscription'].includes(String(payload.entryType)) ? payload.entryType as FinanceEntry['entryType'] : 'transaction', title: payload.title.trim(), amount: payload.amount, txType: ['income','expense','balance'].includes(String(payload.txType)) ? payload.txType as FinanceEntry['txType'] : 'expense', category: payload.category, accountName: payload.accountName, date: validDate(payload.date) ? payload.date : today, cadence: typeof payload.cadence === 'string' ? payload.cadence.slice(0, 40) : undefined };
+        handleAddFinance(entry);
+        return { ok: true, message: 'Recorded financial entry "' + entry.title + '".' };
+      }
+      case 'update_finance': {
+        const current = getItem(data.finance);
+        const patch = patchFor(['entryType','title','amount','txType','category','accountName','date','cadence'], validPatchValue);
+        if (!current) return noMatch('financial entry');
+        if (!patch) return invalid();
+        if (!confirm('Apply this financial change to "' + current.title + '"?')) return { ok: false, message: 'Financial change cancelled. The record is unchanged.' };
+        handleUpdateFinance(id, patch as Partial<FinanceEntry>);
+        return { ok: true, message: 'Updated financial entry "' + current.title + '".' };
+      }
+      case 'delete_finance': {
+        const current = getItem(data.finance);
+        if (!current) return noMatch('financial entry');
+        if (!confirm('Delete financial entry "' + current.title + '"?')) return { ok: false, message: 'Deletion cancelled. The entry is unchanged.' };
+        handleDeleteFinance(id);
+        return { ok: true, message: 'Deleted financial entry "' + current.title + '".' };
+      }
+      case 'create_vault': {
+        if (!textValue(payload.title, 180)) return invalid();
+        const entry: VaultEntry = { id: makeSafeId('vault'), kind: ['inbox','note','resource','idea','book','journal','health','contact'].includes(String(payload.kind)) ? payload.kind as VaultKind : 'note', title: payload.title.trim(), body: typeof payload.body === 'string' ? payload.body.slice(0, 4000) : '', topic: typeof payload.topic === 'string' ? payload.topic.slice(0, 64) : 'General', areaId: typeof payload.areaId === 'string' ? payload.areaId.slice(0, 64) : 'knowledge', favorite: payload.favorite === true, status: ['to_review','archived'].includes(String(payload.status)) ? payload.status as VaultEntry['status'] : 'active', createdDate: validDate(payload.createdDate) ? payload.createdDate : today };
+        handleAddVault(entry);
+        return { ok: true, message: 'Saved "' + entry.title + '" to your knowledge vault.' };
+      }
+      case 'update_vault': {
+        const current = getItem(data.vault);
+        const patch = patchFor(['kind','title','body','topic','url','areaId','favorite','status','createdDate','contactEmail','contactPhone','contactOrganization','contactRole','contactLastContacted','contactFollowUpDate','contactTags'], validPatchValue);
+        if (!current) return noMatch('vault entry');
+        if (!patch) return invalid();
+        handleUpdateVault(id, patch as Partial<VaultEntry>);
+        return { ok: true, message: 'Updated vault entry "' + current.title + '".' };
+      }
+      case 'delete_vault': {
+        const current = getItem(data.vault);
+        if (!current) return noMatch('vault entry');
+        if (!confirm('Delete vault entry "' + current.title + '"?')) return { ok: false, message: 'Deletion cancelled. The entry is unchanged.' };
+        handleDeleteVault(id);
+        return { ok: true, message: 'Deleted vault entry "' + current.title + '".' };
+      }
+      case 'set_display_name': {
+        if (!textValue(payload.name, 80)) return invalid();
+        handleUpdateDisplayName(payload.name.trim());
+        return { ok: true, message: 'Updated your workspace display name.' };
+      }
+      case 'set_currency': {
+        const code = payload.currencyCode;
+        if (!['USD','NGN','GBP','EUR','CAD','GHS','KES','ZAR','INR','JPY'].includes(String(code))) return invalid();
+        handleChangeCurrency(code as CurrencyCode);
+        return { ok: true, message: 'Changed workspace currency to ' + String(code) + '. Existing financial and agency values are converted using the stored original amounts.' };
+      }
+      case 'set_theme': {
+        const variant = payload.themeVariant;
+        if (!['universal','steel-light','steel-dark','rose-light','rose-dark'].includes(String(variant))) return invalid();
+        handleSelectThemeVariant(variant as ThemeVariant);
+        return { ok: true, message: 'Changed ORYN theme to ' + String(variant) + '.' };
+      }
+      case 'toggle_module': {
+        const moduleId = payload.moduleId;
+        if (!['academics','agency','finance'].includes(String(moduleId)) || typeof payload.enabled !== 'boolean') return invalid();
+        const isEnabled = enabledModules.includes(moduleId as OptionalModuleId);
+        if (payload.enabled !== isEnabled) handleToggleModule(moduleId as OptionalModuleId);
+        return { ok: true, message: 'Updated ' + String(moduleId) + ' module visibility. Existing records are preserved.' };
+      }
+      default:
+        return { ok: false, message: 'That workspace action is not supported. No changes were made.' };
+    }
+  };
+
+
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="oryn-shell min-h-screen flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
@@ -1303,251 +1550,6 @@ function WorkspaceShell() {
 }
 
 export default function App() {
-
-  type AssistantActionInput = { type: string; payload: Record<string, unknown> };
-  const executeAssistantAction = ({ type, payload }: AssistantActionInput): { ok: boolean; message: string } => {
-    const textValue = (value: unknown, max = 180): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
-    const optionalText = (value: unknown, max = 500): boolean => value === undefined || value === null || (typeof value === 'string' && value.length <= max);
-    const numeric = (value: unknown, min = 0, max = 1000000000): value is number => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
-    const validDate = (value: unknown): value is string => {
-      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-      const date = new Date(value + 'T12:00:00');
-      return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-    };
-    const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object' && !Array.isArray(value));
-    const today = toLocalIsoDate();
-    const id = typeof payload.id === 'string' ? payload.id : '';
-    const confirm = (label: string) => window.confirm(label);
-    const patchFor = (allowed: string[], validate: (key: string, value: unknown) => boolean) => {
-      if (!isRecord(payload.patch)) return null;
-      const entries = Object.entries(payload.patch);
-      if (!entries.length || entries.some(([key, value]) => !allowed.includes(key) || !validate(key, value))) return null;
-      return Object.fromEntries(entries);
-    };
-    const validPatchValue = (key: string, value: unknown): boolean => {
-      if (key === 'favorite' || key === 'isExam') return typeof value === 'boolean';
-      if (key === 'amount') return numeric(value, 0, 100000000000);
-      if (key === 'monthlyValue') return numeric(value, 0, 1000000000);
-      if (key === 'credits') return numeric(value, 0, 30);
-      if (key === 'gradePoints') return numeric(value, 0, 5);
-      if (key === 'targetDaysPerMonth') return numeric(value, 1, 31);
-      if (['dueDate','nextActionDate','date','createdDate'].includes(key)) return validDate(value);
-      if (['trackingStartDate','contactLastContacted','contactFollowUpDate'].includes(key)) return value === '' || value === null || value === undefined || validDate(value);
-      if (key === 'domain') return ['life','student','agency'].includes(String(value));
-      if (key === 'priority') return ['now','high','normal','quick'].includes(String(value));
-      if (key === 'status') return ['todo','doing','done','not_started','in_progress','on_hold','completed','to_review','active','archived'].includes(String(value));
-      if (key === 'kind') return ['project','goal','milestone','inbox','note','resource','idea','book','journal','health','contact'].includes(String(value));
-      if (key === 'polarity') return value === 'good' || value === 'bad';
-      if (key === 'quarter') return ['Q1','Q2','Q3','Q4','2027'].includes(String(value));
-      if (key === 'stage') return ['lead','discovery','proposal','active','completed'].includes(String(value));
-      if (key === 'entryType') return ['account','transaction','subscription'].includes(String(value));
-      if (key === 'txType') return ['income','expense','balance'].includes(String(value));
-      if (key === 'scheduleDays') return Array.isArray(value) && value.length <= 7 && value.every((v) => Number.isInteger(v) && Number(v) >= 0 && Number(v) <= 6);
-      if (key === 'completedDates' || key === 'missedDates') return Array.isArray(value) && value.length <= 500 && value.every(validDate);
-      if (key === 'actionSteps' || key === 'contactTags' || key === 'completedActionStepIds' || key === 'actionStepIds') return Array.isArray(value) && value.length <= 100 && value.every((v) => typeof v === 'string' && v.length <= 180);
-      if (['purpose','successCriteria','url','contactEmail','contactPhone','contactOrganization','contactRole','projectId','courseId','clientId'].includes(key)) return optionalText(value, 500);
-      const max = key === 'body' ? 4000 : key === 'title' ? 180 : 500;
-      return textValue(value, max);
-    };
-    const getItem = <T extends { id: string }>(items: T[]) => items.find((item) => item.id === id);
-    const noMatch = (kind: string) => ({ ok: false, message: 'I could not find that ' + kind + ' in your workspace. No changes were made.' });
-    const invalid = () => ({ ok: false, message: 'I could not safely apply that change because required fields were missing or invalid. No changes were made.' });
-
-    switch (type) {
-      case 'create_task': {
-        if (!textValue(payload.title, 160)) return invalid();
-        const domain = payload.domain === 'student' || payload.domain === 'agency' ? payload.domain : 'life';
-        const priority = ['now', 'high', 'normal', 'quick'].includes(String(payload.priority)) ? payload.priority as TaskPriority : 'normal';
-        const dueDate = validDate(payload.dueDate) ? payload.dueDate : today;
-        const task: TaskItem = { id: makeSafeId('task'), title: payload.title.trim(), domain, status: 'todo', priority, dueDate, areaId: textValue(payload.areaId, 64) ? payload.areaId : 'personal_dev', isExam: payload.isExam === true };
-        handleAddTask(task);
-        return { ok: true, message: 'Added task "' + task.title + '" to your workspace.' };
-      }
-      case 'update_task': {
-        const current = getItem(data.tasks);
-        const patch = patchFor(['title', 'domain', 'status', 'priority', 'dueDate', 'areaId', 'projectId', 'courseId', 'clientId', 'isExam'], validPatchValue);
-        if (!current) return noMatch('task');
-        if (!patch) return invalid();
-        handleUpdateTask(id, patch as Partial<TaskItem>);
-        return { ok: true, message: 'Updated task "' + current.title + '".' };
-      }
-      case 'complete_task': {
-        const current = getItem(data.tasks);
-        if (!current) return noMatch('task');
-        if (current.status === 'done') return { ok: true, message: '"' + current.title + '" is already complete.' };
-        handleToggleTask(id);
-        return { ok: true, message: 'Marked "' + current.title + '" complete.' };
-      }
-      case 'delete_task': {
-        const current = getItem(data.tasks);
-        if (!current) return noMatch('task');
-        if (!confirm('Delete task "' + current.title + '"?')) return { ok: false, message: 'Deletion cancelled. The task is unchanged.' };
-        handleDeleteTask(id);
-        return { ok: true, message: 'Deleted task "' + current.title + '".' };
-      }
-      case 'create_habit': {
-        if (!textValue(payload.title, 120) || !textValue(payload.category, 64)) return invalid();
-        const habit: HabitItem = { id: makeSafeId('habit'), title: payload.title.trim(), category: payload.category, polarity: payload.polarity === 'bad' ? 'bad' : 'good', targetDaysPerMonth: numeric(payload.targetDaysPerMonth, 1, 31) ? payload.targetDaysPerMonth : 20, completedDates: [] };
-        handleAddHabit(habit);
-        return { ok: true, message: 'Created habit "' + habit.title + '".' };
-      }
-      case 'update_habit': {
-        const current = getItem(data.habits);
-        const patch = patchFor(['title', 'category', 'polarity', 'targetDaysPerMonth', 'scheduleDays', 'trackingStartDate', 'missedDates', 'completedDates'], validPatchValue);
-        if (!current) return noMatch('habit');
-        if (!patch) return invalid();
-        handleUpdateHabit(id, patch as Partial<HabitItem>);
-        return { ok: true, message: 'Updated habit "' + current.title + '".' };
-      }
-      case 'log_habit': {
-        const current = getItem(data.habits);
-        const date = validDate(payload.date) ? payload.date : today;
-        if (!current) return noMatch('habit');
-        handleToggleHabitDate(id, date);
-        return { ok: true, message: 'Updated the "' + current.title + '" check-off for ' + date + '.' };
-      }
-      case 'delete_habit': {
-        const current = getItem(data.habits);
-        if (!current) return noMatch('habit');
-        if (!confirm('Delete habit "' + current.title + '" and its tracking record?')) return { ok: false, message: 'Deletion cancelled. The habit is unchanged.' };
-        handleDeleteHabit(id);
-        return { ok: true, message: 'Deleted habit "' + current.title + '".' };
-      }
-      case 'create_project': {
-        if (!textValue(payload.title, 180) || !textValue(payload.areaId, 64) || !validDate(payload.dueDate)) return invalid();
-        const project: ProjectOrGoal = { id: makeSafeId('project'), kind: payload.kind === 'goal' || payload.kind === 'milestone' ? payload.kind : 'project', title: payload.title.trim(), domain: payload.domain === 'student' || payload.domain === 'agency' ? payload.domain : 'life', areaId: payload.areaId, quarter: ['Q1','Q2','Q3','Q4','2027'].includes(String(payload.quarter)) ? payload.quarter as ProjectOrGoal['quarter'] : 'Q4', status: 'not_started', actionSteps: Array.isArray(payload.actionSteps) ? payload.actionSteps.filter((v): v is string => typeof v === 'string').slice(0, 30) : [], dueDate: payload.dueDate, purpose: optionalText(payload.purpose, 500) ? String(payload.purpose || '') : undefined, successCriteria: optionalText(payload.successCriteria, 500) ? String(payload.successCriteria || '') : undefined };
-        handleAddProject(project);
-        return { ok: true, message: 'Created "' + project.title + '".' };
-      }
-      case 'update_project': {
-        const current = getItem(data.projects);
-        const patch = patchFor(['kind','title','purpose','successCriteria','domain','areaId','quarter','status','actionSteps','actionStepIds','completedActionStepIds','dueDate'], validPatchValue);
-        if (!current) return noMatch('project');
-        if (!patch) return invalid();
-        handleUpdateProject(id, patch as Partial<ProjectOrGoal>);
-        return { ok: true, message: 'Updated project "' + current.title + '".' };
-      }
-      case 'delete_project': {
-        const current = getItem(data.projects);
-        if (!current) return noMatch('project');
-        if (!confirm('Delete project or goal "' + current.title + '"?')) return { ok: false, message: 'Deletion cancelled. The project is unchanged.' };
-        handleDeleteProject(id);
-        return { ok: true, message: 'Deleted "' + current.title + '".' };
-      }
-      case 'create_course': {
-        if (!textValue(payload.code, 40) || !textValue(payload.name, 160)) return invalid();
-        const course: StudentCourse = { id: makeSafeId('course'), code: payload.code.trim(), name: payload.name.trim(), instructor: typeof payload.instructor === 'string' ? payload.instructor.slice(0, 120) : '', schedule: typeof payload.schedule === 'string' ? payload.schedule.slice(0, 120) : '', credits: numeric(payload.credits, 0, 30) ? payload.credits : 3, gradePoints: numeric(payload.gradePoints, 0, 5) ? payload.gradePoints : 0, letterGrade: typeof payload.letterGrade === 'string' ? payload.letterGrade.slice(0, 8) : 'N/A', semester: typeof payload.semester === 'string' ? payload.semester.slice(0, 80) : 'Current semester' };
-        handleAddCourse(course);
-        return { ok: true, message: 'Added course "' + course.code + ' — ' + course.name + '".' };
-      }
-      case 'update_course': {
-        const current = getItem(data.courses);
-        const patch = patchFor(['code','name','instructor','schedule','credits','gradePoints','letterGrade','semester'], validPatchValue);
-        if (!current) return noMatch('course');
-        if (!patch) return invalid();
-        handleUpdateCourse(id, patch as Partial<StudentCourse>);
-        return { ok: true, message: 'Updated course "' + current.code + '".' };
-      }
-      case 'delete_course': {
-        const current = getItem(data.courses);
-        if (!current) return noMatch('course');
-        if (!confirm('Delete course "' + current.code + '"?')) return { ok: false, message: 'Deletion cancelled. The course is unchanged.' };
-        handleDeleteCourse(id);
-        return { ok: true, message: 'Deleted course "' + current.code + '".' };
-      }
-      case 'create_client': {
-        if (!textValue(payload.name, 140) || !textValue(payload.company, 140)) return invalid();
-        const client: AgencyClient = { id: makeSafeId('client'), name: payload.name.trim(), company: payload.company.trim(), serviceType: typeof payload.serviceType === 'string' ? payload.serviceType.slice(0, 120) : '', stage: ['lead','discovery','proposal','active','completed'].includes(String(payload.stage)) ? payload.stage as ClientStage : 'lead', monthlyValue: numeric(payload.monthlyValue) ? payload.monthlyValue : 0, nextAction: typeof payload.nextAction === 'string' ? payload.nextAction.slice(0, 180) : '', nextActionDate: validDate(payload.nextActionDate) ? payload.nextActionDate : today };
-        handleAddClient(client);
-        return { ok: true, message: 'Added "' + client.company + '" to the agency pipeline.' };
-      }
-      case 'update_client': {
-        const current = getItem(data.clients);
-        const patch = patchFor(['name','company','serviceType','stage','monthlyValue','nextAction','nextActionDate'], validPatchValue);
-        if (!current) return noMatch('client');
-        if (!patch) return invalid();
-        handleUpdateClient(id, patch as Partial<AgencyClient>);
-        return { ok: true, message: 'Updated client "' + current.company + '".' };
-      }
-      case 'delete_client': {
-        const current = getItem(data.clients);
-        if (!current) return noMatch('client');
-        if (!confirm('Delete client "' + current.company + '" from the agency pipeline?')) return { ok: false, message: 'Deletion cancelled. The client is unchanged.' };
-        handleDeleteClient(id);
-        return { ok: true, message: 'Deleted client "' + current.company + '".' };
-      }
-      case 'create_finance': {
-        if (!textValue(payload.title, 160) || !numeric(payload.amount, 0, 100000000000) || !textValue(payload.category, 80) || !textValue(payload.accountName, 120)) return invalid();
-        if (!confirm('Record ' + String(payload.txType || 'transaction') + ' "' + payload.title + '" for ' + String(payload.amount) + ' ' + String(data.currencyCode || 'USD') + '?')) return { ok: false, message: 'Financial entry cancelled. No record was added.' };
-        const entry: FinanceEntry = { id: makeSafeId('finance'), entryType: ['account','subscription'].includes(String(payload.entryType)) ? payload.entryType as FinanceEntry['entryType'] : 'transaction', title: payload.title.trim(), amount: payload.amount, txType: ['income','expense','balance'].includes(String(payload.txType)) ? payload.txType as FinanceEntry['txType'] : 'expense', category: payload.category, accountName: payload.accountName, date: validDate(payload.date) ? payload.date : today, cadence: typeof payload.cadence === 'string' ? payload.cadence.slice(0, 40) : undefined };
-        handleAddFinance(entry);
-        return { ok: true, message: 'Recorded financial entry "' + entry.title + '".' };
-      }
-      case 'update_finance': {
-        const current = getItem(data.finance);
-        const patch = patchFor(['entryType','title','amount','txType','category','accountName','date','cadence'], validPatchValue);
-        if (!current) return noMatch('financial entry');
-        if (!patch) return invalid();
-        if (!confirm('Apply this financial change to "' + current.title + '"?')) return { ok: false, message: 'Financial change cancelled. The record is unchanged.' };
-        handleUpdateFinance(id, patch as Partial<FinanceEntry>);
-        return { ok: true, message: 'Updated financial entry "' + current.title + '".' };
-      }
-      case 'delete_finance': {
-        const current = getItem(data.finance);
-        if (!current) return noMatch('financial entry');
-        if (!confirm('Delete financial entry "' + current.title + '"?')) return { ok: false, message: 'Deletion cancelled. The entry is unchanged.' };
-        handleDeleteFinance(id);
-        return { ok: true, message: 'Deleted financial entry "' + current.title + '".' };
-      }
-      case 'create_vault': {
-        if (!textValue(payload.title, 180)) return invalid();
-        const entry: VaultEntry = { id: makeSafeId('vault'), kind: ['inbox','note','resource','idea','book','journal','health','contact'].includes(String(payload.kind)) ? payload.kind as VaultKind : 'note', title: payload.title.trim(), body: typeof payload.body === 'string' ? payload.body.slice(0, 4000) : '', topic: typeof payload.topic === 'string' ? payload.topic.slice(0, 64) : 'General', areaId: typeof payload.areaId === 'string' ? payload.areaId.slice(0, 64) : 'knowledge', favorite: payload.favorite === true, status: ['to_review','archived'].includes(String(payload.status)) ? payload.status as VaultEntry['status'] : 'active', createdDate: validDate(payload.createdDate) ? payload.createdDate : today };
-        handleAddVault(entry);
-        return { ok: true, message: 'Saved "' + entry.title + '" to your knowledge vault.' };
-      }
-      case 'update_vault': {
-        const current = getItem(data.vault);
-        const patch = patchFor(['kind','title','body','topic','url','areaId','favorite','status','createdDate','contactEmail','contactPhone','contactOrganization','contactRole','contactLastContacted','contactFollowUpDate','contactTags'], validPatchValue);
-        if (!current) return noMatch('vault entry');
-        if (!patch) return invalid();
-        handleUpdateVault(id, patch as Partial<VaultEntry>);
-        return { ok: true, message: 'Updated vault entry "' + current.title + '".' };
-      }
-      case 'delete_vault': {
-        const current = getItem(data.vault);
-        if (!current) return noMatch('vault entry');
-        if (!confirm('Delete vault entry "' + current.title + '"?')) return { ok: false, message: 'Deletion cancelled. The entry is unchanged.' };
-        handleDeleteVault(id);
-        return { ok: true, message: 'Deleted vault entry "' + current.title + '".' };
-      }
-      case 'set_display_name': {
-        if (!textValue(payload.name, 80)) return invalid();
-        handleUpdateDisplayName(payload.name.trim());
-        return { ok: true, message: 'Updated your workspace display name.' };
-      }
-      case 'set_currency': {
-        const code = payload.currencyCode;
-        if (!['USD','NGN','GBP','EUR','CAD','GHS','KES','ZAR','INR','JPY'].includes(String(code))) return invalid();
-        handleChangeCurrency(code as CurrencyCode);
-        return { ok: true, message: 'Changed workspace currency to ' + String(code) + '. Existing financial and agency values are converted using the stored original amounts.' };
-      }
-      case 'set_theme': {
-        const variant = payload.themeVariant;
-        if (!['universal','steel-light','steel-dark','rose-light','rose-dark'].includes(String(variant))) return invalid();
-        handleSelectThemeVariant(variant as ThemeVariant);
-        return { ok: true, message: 'Changed ORYN theme to ' + String(variant) + '.' };
-      }
-      case 'toggle_module': {
-        const moduleId = payload.moduleId;
-        if (!['academics','agency','finance'].includes(String(moduleId)) || typeof payload.enabled !== 'boolean') return invalid();
-        const isEnabled = enabledModules.includes(moduleId as OptionalModuleId);
-        if (payload.enabled !== isEnabled) handleToggleModule(moduleId as OptionalModuleId);
-        return { ok: true, message: 'Updated ' + String(moduleId) + ' module visibility. Existing records are preserved.' };
-      }
-      default:
-        return { ok: false, message: 'That workspace action is not supported. No changes were made.' };
-    }
-  };
 
 
   return (
