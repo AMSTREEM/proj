@@ -53,10 +53,13 @@ const CHART_TONES = {
 
 function parseAssistantChart(content: string): { text: string; chart: AssistantChartSpec | null } {
   const fence = String.fromCharCode(96).repeat(3);
-  const match = content.match(new RegExp(fence + 'oryn-chart\\\\s*([\\\\s\\\\S]*?)' + fence, 'i'));
-  if (!match) return { text: content, chart: null };
+  const opening = fence + 'oryn-chart';
+  const start = content.indexOf(opening);
+  const end = start >= 0 ? content.indexOf(fence, start + opening.length) : -1;
+  if (start < 0 || end < 0) return { text: content, chart: null };
+  const jsonText = content.slice(start + opening.length, end).trim();
   try {
-    const value = JSON.parse(match[1]) as Partial<AssistantChartSpec>;
+    const value = JSON.parse(jsonText) as Partial<AssistantChartSpec>;
     const validType = value.type === 'line' || value.type === 'bar' || value.type === 'area';
     const validKey = typeof value.xKey === 'string' && /^[a-zA-Z0-9_-]{1,40}$/.test(value.xKey);
     if (!validType || typeof value.title !== 'string' || !validKey || !Array.isArray(value.series) || !Array.isArray(value.data)) return { text: content, chart: null };
@@ -64,7 +67,7 @@ function parseAssistantChart(content: string): { text: string; chart: AssistantC
     const data = value.data.slice(0, 20).filter((item) => item && typeof item === 'object' && typeof item[value.xKey!] !== 'undefined');
     if (series.length === 0 || data.length === 0 || data.some((row) => series.some((item) => typeof row[item.key] !== 'number' || !Number.isFinite(row[item.key] as number)))) return { text: content, chart: null };
     return {
-      text: content.replace(match[0], '').trim(),
+      text: (content.slice(0, start) + content.slice(end + fence.length)).trim(),
       chart: {
         type: value.type,
         title: value.title.slice(0, 100),
