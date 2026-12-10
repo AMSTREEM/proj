@@ -72,6 +72,10 @@ export interface ProjectOrGoal {
   quarter: ProjectQuarter;
   status: ProjectStatus;
   actionSteps: string[];
+  /** Stable IDs aligned with actionSteps; optional for legacy records. */
+  actionStepIds?: string[];
+  /** IDs of action steps explicitly marked complete. */
+  completedActionStepIds?: string[];
   dueDate: string;
 }
 
