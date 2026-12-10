@@ -507,7 +507,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                     </div>
                     <div className="space-y-1">
                       <label htmlFor="qc-harea" className={labelClass}>Life Area</label>
-                      <select id="qc-harea" value={areaId} onChange={(e) => setAreaId(e.target.value)} className={inputClass}>{LIFE_AREAS.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</select>
+                      <select id="qc-harea" value={areaId} onChange={(e) => setAreaId(e.target.value)} className={inputClass}>{areas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</select>
                     </div>
                     <div className="space-y-1">
                       <label htmlFor="qc-hpol" className={labelClass}>
