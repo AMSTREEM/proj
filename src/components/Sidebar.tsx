@@ -184,7 +184,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             whileTap={{ scale: 0.98 }}
             onClick={() => handleSelect('command')}
-            title="Kairos · Overview"
+            title="ORYN · Overview"
             className={`flex items-center gap-2.5 text-left rounded min-w-0 ${
               collapsed ? 'lg:mx-auto' : ''
             }`}
@@ -194,7 +194,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </span>
             <div className={`min-w-0 ${collapsed ? 'lg:hidden' : ''}`}>
               <span className="block font-display text-[13px] font-semibold tracking-tight text-[var(--text-primary)] whitespace-nowrap">
-                Kairos
+                ORYN
               </span>
               <span className="block text-[10px] text-[var(--text-muted)] truncate leading-tight">
                 {displayName}
