@@ -995,3 +995,51 @@ body {
   .oryn-page-frame { animation: none; }
   .oryn-action-button { transition: none; }
 }
+
+
+/* Module signatures: one visual system, distinct working disciplines. */
+.oryn-module {
+  --oryn-module-accent: var(--accent-primary);
+  position: relative;
+  min-width: 0;
+}
+.oryn-module::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 2px;
+  margin-bottom: 15px;
+  background: linear-gradient(90deg, var(--oryn-module-accent), color-mix(in srgb, var(--oryn-module-accent) 28%, transparent) 48%, transparent 88%);
+  opacity: .82;
+}
+.oryn-module .ui-section-label {
+  color: color-mix(in srgb, var(--oryn-module-accent) 78%, var(--text-muted));
+}
+.oryn-module .oryn-section-header > div:first-child > span:first-child {
+  color: var(--oryn-module-accent);
+  border-color: color-mix(in srgb, var(--oryn-module-accent) 30%, var(--border-subtle));
+  background: color-mix(in srgb, var(--oryn-module-accent) 8%, var(--bg-sunken));
+}
+.oryn-module--today { --oryn-module-accent: var(--accent-primary); }
+.oryn-module--habits { --oryn-module-accent: var(--semantic-success); }
+.oryn-module--gym { --oryn-module-accent: var(--accent-primary); }
+.oryn-module--academics { --oryn-module-accent: var(--domain-student); }
+.oryn-module--agency { --oryn-module-accent: var(--domain-agency); }
+.oryn-module--projects { --oryn-module-accent: var(--domain-life); }
+.oryn-module--review { --oryn-module-accent: var(--accent-secondary); }
+.oryn-module--settings { --oryn-module-accent: var(--text-secondary); }
+.oryn-module--contacts { --oryn-module-accent: var(--domain-agency); }
+.oryn-module--calendar { --oryn-module-accent: var(--domain-student); }
+.oryn-module--finance { --oryn-module-accent: var(--domain-finance); }
+.oryn-module--inbox { --oryn-module-accent: var(--accent-primary); }
+.oryn-module--vault { --oryn-module-accent: var(--domain-life); }
+.oryn-module--gym header {
+  border-color: color-mix(in srgb, var(--oryn-module-accent) 28%, var(--border-subtle));
+}
+.oryn-module--settings > header {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.oryn-module--today > :first-child:not(header) {
+  border-color: color-mix(in srgb, var(--oryn-module-accent) 24%, var(--border-subtle));
+}
