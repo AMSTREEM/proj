@@ -412,3 +412,56 @@ html[data-text-size="normal"] { font-size: 16px; }
 html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
   animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important;
 }
+
+
+/* ORYN interaction and device ergonomics */
+:root {
+  font-optical-sizing: auto;
+  font-kerning: normal;
+  font-feature-settings: "kern" 1, "liga" 1, "tnum" 1;
+}
+html {
+  scroll-padding-top: 1rem;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  min-width: 320px;
+  overscroll-behavior-y: none;
+}
+button, a, input, select, textarea {
+  touch-action: manipulation;
+}
+button, [role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input, textarea, [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+:focus-visible {
+  scroll-margin-block: 1rem;
+}
+@supports (padding: max(0px)) {
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+}
+@media (hover: none) {
+  .group .group-hover\\:opacity-100 {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 220ms;
+    animation-timing-function: cubic-bezier(.2,.8,.2,1);
+  }
+}
+@media (max-width: 640px) {
+  .ui-section-label {
+    letter-spacing: .065em;
+  }
+}

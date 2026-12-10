@@ -103,32 +103,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const sections: { title: string; items: NavItem[] }[] = [
     {
-      title: 'Workspace',
+      title: 'Execute',
       items: [
-        { id: 'command', label: 'Overview', icon: LayoutDashboard, count: todayPendingCount },
-        { id: 'inbox', label: 'Inbox', icon: Inbox, count: inboxCount },
+        { id: 'command', label: 'Today', icon: LayoutDashboard, count: todayPendingCount },
         { id: 'projects', label: 'Projects & Goals', icon: FolderKanban },
-        { id: 'vault', label: 'Knowledge Vault', icon: BookOpen },
       ],
     },
     {
-      title: 'System',
+      title: 'Capture',
+      items: [{ id: 'inbox', label: 'Inbox', icon: Inbox, count: inboxCount }],
+    },
+    {
+      title: 'Knowledge · PARA',
+      items: [{ id: 'vault', label: 'Library', icon: BookOpen }],
+    },
+    {
+      title: 'Reflect',
+      items: [
+        { id: 'habits', label: 'Habits', icon: CheckSquare },
+        { id: 'reset', label: 'Life Review', icon: RefreshCw },
+      ],
+    },
+    {
+      title: 'Preferences',
       items: [{ id: 'settings', label: 'Settings', icon: Settings }],
     },
-    {
-      title: 'Discipline',
-      items: [
-        { id: 'habits', label: 'Habit Matrix', icon: CheckSquare },
-        { id: 'reset', label: 'Review Studio', icon: RefreshCw },
-      ],
-    },
     ...(operationsItems.length > 0
-      ? [
-          {
-            title: 'Operations',
-            items: operationsItems,
-          },
-        ]
+      ? [{ title: 'Modules', items: operationsItems }]
       : []),
   ];
 
@@ -180,7 +181,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             whileTap={{ scale: 0.98 }}
             onClick={() => handleSelect('command')}
-            title="Kairos · Overview"
+            title="ORYN · Today"
             className={`flex items-center gap-2.5 text-left rounded min-w-0 ${
               collapsed ? 'lg:mx-auto' : ''
             }`}
@@ -190,7 +191,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </span>
             <div className={`min-w-0 ${collapsed ? 'lg:hidden' : ''}`}>
               <span className="block font-display text-[13px] font-semibold tracking-tight text-[var(--text-primary)] whitespace-nowrap">
-                Kairos
+                ORYN
               </span>
               <span className="block text-[10px] text-[var(--text-muted)] truncate leading-tight">
                 {displayName}

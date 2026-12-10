@@ -40,7 +40,7 @@ interface WeeklyReflectionState {
   nextWeekFocus: string;
 }
 
-const REFLECTION_STORAGE_KEY = 'kairos_weekly_reflection_v1';
+const REFLECTION_STORAGE_KEY = 'oryn_weekly_reflection_v1';
 const LEGACY_REFLECTION_STORAGE_KEY = 'arcos_2027_weekly_reflection_v1';
 
 export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
@@ -62,6 +62,22 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
   const financeEnabled = isModuleEnabled(enabledModules, 'finance');
 
   const [activeNode, setActiveNode] = useState<SystemNode>('gtd');
+  const [lifeRatings, setLifeRatings] = useState<Record<string, number>>(() => {
+    try {
+      const raw = window.localStorage.getItem('oryn_wheel_ratings_v1');
+      return raw ? JSON.parse(raw) as Record<string, number> : {};
+    } catch {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('oryn_wheel_ratings_v1', JSON.stringify(lifeRatings));
+    } catch {
+      // Keep the review usable when storage is unavailable.
+    }
+  }, [lifeRatings]);
   const [reflection, setReflection] = useState<WeeklyReflectionState>(() => {
     try {
       const raw =
@@ -78,11 +94,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
     } catch {
       // Ignore parse failure
     }
-    return {
-      wins: 'Protected morning deep work block and moved primary agency deliverables forward.',
-      bottleneck: 'Late afternoon context switching between coursework and outreach.',
-      nextWeekFocus: 'Close proposal follow-ups and finish CS problem set 48h early.',
-    };
+    return { wins: '', bottleneck: '', nextWeekFocus: '' };
   });
 
   useEffect(() => {
@@ -121,23 +133,13 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
       finances: 'Finance',
       relationships: 'Social',
       environment: 'Space',
-      knowledge: 'Vault',
+      knowledge: 'Knowledge',
     };
-    return LIFE_AREAS.slice(0, 6).map((area) => {
-      const areaTasks = data.tasks.filter((t) => t.areaId === area.id);
-      const areaProjects = data.projects.filter((p) => p.areaId === area.id);
-      const doneRatio =
-        areaTasks.length === 0
-          ? 0.65
-          : areaTasks.filter((t) => t.status === 'done').length / areaTasks.length;
-      const projectBonus = Math.min(25, areaProjects.length * 14);
-      const base = Math.round(45 + doneRatio * 30 + projectBonus);
-      return {
-        label: shortLabels[area.id] ?? area.name,
-        score: Math.min(96, Math.max(35, base)),
-      };
-    });
-  }, [data.tasks, data.projects]);
+    return LIFE_AREAS.map((area) => ({
+      label: shortLabels[area.id] ?? area.name,
+      score: (lifeRatings[area.id] ?? 0) * 10,
+    }));
+  }, [lifeRatings]);
 
   const nodeDetail: Record<
     SystemNode,
@@ -146,22 +148,22 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
     gtd: {
       title: 'GTD · Getting Things Done',
       role: 'Execution Engine',
-      summary: `Captures loose thoughts into your Inbox (${inboxWaiting} waiting) and turns them into dated Priority, Quick, and Deep Work actions (${overdueTasks} overdue).`,
+      summary: `Capture everything once, clarify what it means, then route it into a next action, a project, a reference, or the archive. There are ${inboxWaiting} items waiting for clarification and ${overdueTasks} overdue actions.`,
       ctaLabel: 'Open Inbox Triage',
       target: 'inbox',
     },
     para: {
       title: 'PARA · Projects, Areas, Resources, Archives',
       role: 'Structural Memory',
-      summary: `Organizes ${data.projects.length} active goals & quarterly projects across 8 life areas and stores searchable notes in your Knowledge Vault.`,
-      ctaLabel: 'Open Projects & Areas',
+      summary: `Keeps commitments in Projects, ongoing responsibilities in Areas, useful material in Resources, and inactive material in Archives. Your workspace currently contains ${data.projects.length} projects and ${data.vault.filter((entry) => entry.kind !== 'inbox').length} library entries.`,
+      ctaLabel: 'Open Projects',
       target: 'projects',
     },
     wol: {
       title: 'WoL · Wheel of Life Equilibrium',
       role: 'Balance & Discipline',
-      summary: `Monitors whether active goals, personal routines, and habits (${habitStats.overallPercent}% monthly consistency) stay aligned without burnout.`,
-      ctaLabel: 'Open Habit Matrix',
+      summary: `A deliberate 1–10 check-in across your life areas. These are your own assessments—not scores inferred from task counts or habit check-offs. ${Object.keys(lifeRatings).length} of ${LIFE_AREAS.length} areas rated.`,
+      ctaLabel: 'Open Habit Records',
       target: 'habits',
     },
   };
@@ -222,8 +224,8 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
       <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
         <div className="lg:col-span-6 p-4 flex flex-col justify-between gap-3.5">
           <SectionHeader
-            title="GTD + PARA + Wheel of Life"
-            subtitle="Interactive second-brain architecture connecting capture, memory, and balance"
+            title="One system · three connected practices"
+            subtitle="Capture and clarify → organize commitments and knowledge → review life balance."
             icon={<Compass className="h-4 w-4 text-[var(--accent-primary)]" />}
             rightSlot={
               <SegmentedControl<SystemNode>
@@ -436,28 +438,35 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
         {/* Wheel of Life Radar + Live Domain Scores */}
         <div className="lg:col-span-6 p-4 flex flex-col justify-between gap-3.5">
           <SectionHeader
-            title="Wheel of Life Balance Breakdown"
-            subtitle="Live equilibrium scores derived from tasks, projects, and life areas"
+            title="Wheel of Life · self-assessment"
+            subtitle="Rate each area honestly from 1–10. Unrated areas stay visibly unrated."
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
             <WheelOfLifeRadar points={radarPoints} />
 
-            <div className="space-y-2.5">
-              {radarPoints.map((pt) => (
-                <div key={pt.label} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-[var(--text-secondary)]">{pt.label}</span>
-                    <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--text-primary)]">
-                      {pt.score}%
+            <div className="max-h-[280px] space-y-2 overflow-y-auto pr-1">
+              {LIFE_AREAS.map((area) => {
+                const rating = lifeRatings[area.id];
+                const label = radarPoints.find((point) => point.label === ({
+                  personal_dev: 'Growth', business_agency: 'Agency', studies: 'Studies',
+                  health_fitness: 'Health', finances: 'Finance', relationships: 'Social',
+                  environment: 'Space', knowledge: 'Knowledge',
+                }[area.id] ?? area.name))?.label ?? area.name;
+                return (
+                  <label key={area.id} className="block space-y-1.5 border-b border-[var(--border-subtle)] pb-2 last:border-0">
+                    <span className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-[var(--text-secondary)]">{label}</span>
+                      <span className="font-mono text-[11px] tabular-nums text-[var(--text-primary)]">{rating ? `${rating}/10` : 'Not rated'}</span>
                     </span>
-                  </div>
-                  <MotionProgressBar
-                    percent={pt.score}
-                    accent={pt.score >= 80 ? 'crimson' : 'neutral'}
-                  />
-                </div>
-              ))}
+                    <input type="range" min="1" max="10" step="1" value={rating ?? 5}
+                      onChange={(event) => setLifeRatings((current) => ({ ...current, [area.id]: Number(event.target.value) }))}
+                      aria-label={`Self-assess ${area.name} from 1 to 10`}
+                      className="w-full accent-[var(--accent-primary)]" />
+                  </label>
+                );
+              })}
+              <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">Saved on this device. A neutral slider position is only a starting point; it is not recorded until you move it.</p>
             </div>
           </div>
 
