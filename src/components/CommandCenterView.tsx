@@ -479,6 +479,17 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
               />
               <div className="flex gap-2">
                 <select
+                  aria-label="Quick add task priority"
+                  value={inlineTaskPriority}
+                  onChange={(e) => setInlineTaskPriority(e.target.value as TaskPriority)}
+                  className="ui-input px-2.5 py-1.5 text-xs"
+                >
+                  <option value="now">Now</option>
+                  <option value="high">High</option>
+                  <option value="normal">Standard</option>
+                  <option value="quick">Quick</option>
+                </select>
+                <select
                   aria-label="Quick add task domain"
                   value={domainFilter ?? inlineTaskDomain}
                   onChange={(e) => {
