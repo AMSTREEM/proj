@@ -620,22 +620,21 @@ test('computeStreakSegments links consecutive completed days and computeCourseRi
   assert.equal(Math.round(ring[1].endAngleDeg), 360);
 });
 
-test('themeTokens exposes six themes including Nocturne and Rosé with correct polarity', () => {
-  assert.equal(THEME_PRESETS.length, 6);
-  assert.equal(resolveThemePolarity('blackout'), 'dark');
-  assert.equal(resolveThemePolarity('knightfall'), 'dark');
-  assert.equal(resolveThemePolarity('graphite'), 'dark');
-  assert.equal(resolveThemePolarity('porcelain'), 'light');
-  assert.equal(resolveThemePolarity('nocturne'), 'dark');
-  assert.equal(resolveThemePolarity('rose'), 'light');
-  assert.equal(normalizeThemeVariant('nocturne', 'dark'), 'nocturne');
-  assert.equal(normalizeThemeVariant('rose', 'light'), 'rose');
-  assert.equal(normalizeThemeVariant('graphite', 'dark'), 'graphite');
-  assert.equal(normalizeThemeVariant('graphite', 'light'), 'porcelain');
-  assert.equal(normalizeThemeVariant('blackout', 'dark'), 'blackout');
-  assert.equal(normalizeThemeVariant('studio', 'light'), 'porcelain');
-  assert.equal(normalizeThemeVariant('invalid', 'dark'), 'knightfall');
-  assert.equal(getThemePreset('blackout').swatches.accent, '#DC2626');
+test('themeTokens exposes three palette identities with light and dark modes where available', () => {
+  assert.equal(THEME_PRESETS.length, 5);
+  assert.equal(resolveThemePolarity('universal'), 'dark');
+  assert.equal(resolveThemePolarity('steel-light'), 'light');
+  assert.equal(resolveThemePolarity('steel-dark'), 'dark');
+  assert.equal(resolveThemePolarity('rose-light'), 'light');
+  assert.equal(resolveThemePolarity('rose-dark'), 'dark');
+  assert.equal(normalizeThemeVariant('nocturne', 'dark'), 'rose-dark');
+  assert.equal(normalizeThemeVariant('rose', 'light'), 'rose-light');
+  assert.equal(normalizeThemeVariant('graphite', 'dark'), 'steel-dark');
+  assert.equal(normalizeThemeVariant('porcelain', 'light'), 'steel-light');
+  assert.equal(normalizeThemeVariant('blackout', 'dark'), 'universal');
+  assert.equal(normalizeThemeVariant('studio', 'light'), 'steel-light');
+  assert.equal(normalizeThemeVariant('invalid', 'dark'), 'universal');
+  assert.equal(getThemePreset('universal').swatches.accent, '#B51F32');
 });
 
 test('normalizeEnabledModules, isModuleEnabled, and buildConstellationGraph respect optional module toggles without mutating data', () => {
