@@ -354,6 +354,15 @@ function WorkspaceShell() {
     }
   };
 
+  const handleUpdateLifeRating = (areaId: string, rating: number) => {
+    if (!Number.isInteger(rating) || rating < 1 || rating > 10) return;
+    const nextRatings = { ...(data.lifeRatings ?? {}), [areaId]: rating };
+    setData((prev) => ({ ...prev, lifeRatings: nextRatings }));
+    if (uid) syncProfilePatch(uid, { lifeRatings: nextRatings }).catch(() => {
+      setSyncNotice('Could not sync your Life Review rating. It remains on this device for now.');
+    });
+  };
+
   const handleUpdateDisplayName = (name: string) => {
     const clean = name.trim().slice(0, 80);
     if (!clean) return;
@@ -1112,6 +1121,7 @@ function WorkspaceShell() {
                     onToggleResetStep={handleToggleResetStep}
                     onClearResetSteps={handleClearResetSteps}
                     onNavigate={setActiveView}
+                    onUpdateLifeRating={handleUpdateLifeRating}
                   />
                 )}
               </motion.div>
