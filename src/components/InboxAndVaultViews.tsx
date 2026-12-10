@@ -152,7 +152,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                     )}
                     <p className="text-[11px] text-[var(--text-muted)]">
                       {item.topic || 'General'} ·{' '}
-                      {LIFE_AREAS.find((a) => a.id === item.areaId)?.name ?? item.areaId}
+                      {areas.find((a) => a.id === item.areaId)?.name ?? item.areaId}
                     </p>
                   </div>
 
@@ -339,7 +339,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 placeholder="Title..."
                 className="ui-input md:col-span-2 px-2.5 py-1.5 text-xs"
               />
-              <select aria-label="Knowledge entry life area" value={newAreaId} onChange={(e) => setNewAreaId(e.target.value)} className="ui-input px-2.5 py-1.5 text-xs">{LIFE_AREAS.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</select>
+              <select aria-label="Knowledge entry life area" value={newAreaId} onChange={(e) => setNewAreaId(e.target.value)} className="ui-input px-2.5 py-1.5 text-xs">{areas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</select>
               <input
                 type="text"
                 aria-label="Entry topic"
@@ -434,7 +434,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                       </button>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <select aria-label="Edit knowledge life area" value={editAreaId} onChange={(e) => setEditAreaId(e.target.value)} className="ui-input px-2.5 py-1.5 text-xs">{LIFE_AREAS.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</select>
+                      <select aria-label="Edit knowledge life area" value={editAreaId} onChange={(e) => setEditAreaId(e.target.value)} className="ui-input px-2.5 py-1.5 text-xs">{areas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</select>
                       <input
                         type="text"
                         aria-label="Edit vault topic"
@@ -478,7 +478,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-[11px] font-medium text-[var(--text-muted)] capitalize">
-                        {entry.kind === 'book' ? 'Reading Log' : entry.kind} · {LIFE_AREAS.find((area) => area.id === entry.areaId)?.name ?? 'Unassigned'} · {entry.topic || 'General'}{entry.status === 'archived' ? ' · Archived' : ''}
+                        {entry.kind === 'book' ? 'Reading Log' : entry.kind} · {areas.find((area) => area.id === entry.areaId)?.name ?? 'Unassigned'} · {entry.topic || 'General'}{entry.status === 'archived' ? ' · Archived' : ''}
                       </p>
                       <h3 className="font-display text-sm font-semibold text-[var(--text-primary)] mt-0.5">
                         {entry.title}
@@ -539,7 +539,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
                   <span className="flex items-center gap-1.5">
                     <BookMarked className="h-3.5 w-3.5" />
-                    <span>{LIFE_AREAS.find((a) => a.id === entry.areaId)?.name ?? 'Knowledge'}</span>
+                    <span>{areas.find((a) => a.id === entry.areaId)?.name ?? 'Knowledge'}</span>
                   </span>
                   {entry.url && (
                     <a
