@@ -515,5 +515,18 @@ test('normalizeEnabledModules, isModuleEnabled, and buildConstellationGraph resp
   assert.equal(tasks.length, 2);
 });
 
-
-
+test('validateImportedWorkspace preserves valid custom Areas and rejects malformed entries', () => {
+  const workspace = createBlankWorkspaceData();
+  const imported = validateImportedWorkspace({
+    ...workspace,
+    customAreas: [
+      { id: 'custom_area_personal', name: 'Creative Practice', domain: 'life', description: 'Long-term creative work', subfolders: ['Writing', 'Design'] },
+      { id: 'custom_bad', name: '', domain: 'unknown', description: '', subfolders: [] },
+      { id: 'personal_dev', name: 'Duplicate built-in ID', domain: 'life', description: '', subfolders: [] },
+    ],
+  });
+  assert.ok(imported);
+  assert.deepEqual(imported.customAreas, [
+    { id: 'custom_area_personal', name: 'Creative Practice', domain: 'life', description: 'Long-term creative work', subfolders: ['Writing', 'Design'] },
+  ]);
+});
