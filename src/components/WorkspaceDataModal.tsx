@@ -62,6 +62,8 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) {
@@ -76,7 +78,7 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -104,7 +106,7 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
       window.removeEventListener('keydown', handleKey);
       if (previouslyFocusedRef.current?.isConnected) previouslyFocusedRef.current.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
