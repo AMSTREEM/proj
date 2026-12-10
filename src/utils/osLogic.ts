@@ -782,6 +782,66 @@ export function getSolarWindowInfo(hourFloat: number): SolarWindowInfo {
   };
 }
 
+export interface HabitWeeklyInsight {
+  scheduled: number;
+  classified: number;
+  completed: number;
+  missed: number;
+  completionRate: number | null;
+  byDay: { day: string; scheduled: number; completed: number; missed: number; unknown: number }[];
+}
+
+/**
+ * Summarizes only scheduled sessions inside the habit's explicit tracking window.
+ * Unknown dates are not treated as misses; legacy habits without schedule metadata
+ * are excluded until the owner configures a schedule and start date.
+ */
+export function calculateHabitWeeklyInsight(
+  habits: HabitItem[],
+  weekDays: string[],
+  anchorIso: string,
+): HabitWeeklyInsight {
+  const labels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const byDay = labels.map((day) => ({ day, scheduled: 0, completed: 0, missed: 0, unknown: 0 }));
+  let scheduled = 0;
+  let classified = 0;
+  let completed = 0;
+  let missed = 0;
+
+  for (const habit of habits) {
+    if (habit.polarity !== 'good' || !habit.scheduleDays?.length || !habit.trackingStartDate) continue;
+    const done = new Set(habit.completedDates);
+    const missedSet = new Set(habit.missedDates ?? []);
+    for (const iso of weekDays) {
+      if (iso > anchorIso || iso < habit.trackingStartDate) continue;
+      const weekday = new Date(iso + 'T12:00:00').getDay();
+      if (!habit.scheduleDays.includes(weekday)) continue;
+      scheduled += 1;
+      byDay[weekday].scheduled += 1;
+      if (done.has(iso)) {
+        completed += 1;
+        classified += 1;
+        byDay[weekday].completed += 1;
+      } else if (missedSet.has(iso)) {
+        missed += 1;
+        classified += 1;
+        byDay[weekday].missed += 1;
+      } else {
+        byDay[weekday].unknown += 1;
+      }
+    }
+  }
+
+  return {
+    scheduled,
+    classified,
+    completed,
+    missed,
+    completionRate: classified === 0 ? null : Math.round((completed / classified) * 100),
+    byDay,
+  };
+}
+
 export interface HabitStreakCell {
   iso: string;
   done: boolean;
