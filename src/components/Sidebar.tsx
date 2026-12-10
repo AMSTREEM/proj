@@ -385,7 +385,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors ${visuallyCollapsed ? 'lg:justify-center lg:px-0' : 'justify-between'}`}
               >
                 <span className="flex items-center gap-2.5">
-                  <Globe2 className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                  <MoreHorizontal className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                   <span className={visuallyCollapsed ? 'lg:hidden' : ''}>More</span>
                 </span>
                 <span className={visuallyCollapsed ? 'lg:hidden' : 'text-[var(--text-muted)]'}>{moreOpen ? '−' : '+'}</span>
