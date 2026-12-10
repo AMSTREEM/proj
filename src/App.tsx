@@ -57,6 +57,7 @@ import {
   isModuleEnabled,
   makeSafeId,
   normalizeEnabledModules,
+  reassignWorkspaceAreaReferences,
   rescheduleTaskInList,
   toLocalIsoDate,
 } from './utils/osLogic';
@@ -384,10 +385,11 @@ function WorkspaceShell() {
     if (!(data.customAreas ?? []).some((area) => area.id === areaId)) return;
     if (!existingAreas.some((area) => area.id === reassignToAreaId) || areaId === reassignToAreaId) return;
     const nextAreas = (data.customAreas ?? []).filter((area) => area.id !== areaId);
-    const nextTasks = data.tasks.map((item) => item.areaId === areaId ? { ...item, areaId: reassignToAreaId } : item);
-    const nextProjects = data.projects.map((item) => item.areaId === areaId ? { ...item, areaId: reassignToAreaId } : item);
-    const nextHabits = data.habits.map((item) => item.areaId === areaId ? { ...item, areaId: reassignToAreaId } : item);
-    const nextVault = data.vault.map((item) => item.areaId === areaId ? { ...item, areaId: reassignToAreaId } : item);
+    const reassigned = reassignWorkspaceAreaReferences(data, areaId, reassignToAreaId);
+    const nextTasks = reassigned.tasks;
+    const nextProjects = reassigned.projects;
+    const nextHabits = reassigned.habits;
+    const nextVault = reassigned.vault;
     const movedTasks = nextTasks.filter((item) => data.tasks.find((old) => old.id === item.id)?.areaId === areaId);
     const movedProjects = nextProjects.filter((item) => data.projects.find((old) => old.id === item.id)?.areaId === areaId);
     const movedHabits = nextHabits.filter((item) => data.habits.find((old) => old.id === item.id)?.areaId === areaId);
