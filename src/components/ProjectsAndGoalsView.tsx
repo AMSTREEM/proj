@@ -24,6 +24,7 @@ interface ProjectsAndGoalsViewProps {
   customAreas: LifeArea[];
   onAddArea: (area: LifeArea) => void;
   onUpdateArea: (areaId: string, patch: Partial<LifeArea>) => void;
+  onDeleteArea: (areaId: string, reassignToAreaId: string) => void;
   onAddProject: (project: ProjectOrGoal) => void;
   onUpdateProjectStatus: (projectId: string, status: ProjectStatus) => void;
   onUpdateProject: (projectId: string, patch: Partial<ProjectOrGoal>) => void;
@@ -38,6 +39,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   customAreas,
   onAddArea,
   onUpdateArea,
+  onDeleteArea,
   onAddProject,
   onUpdateProjectStatus,
   onUpdateProject,
@@ -51,6 +53,8 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   const [areaName, setAreaName] = useState('');
   const [areaDescription, setAreaDescription] = useState('');
   const [areaDomain, setAreaDomain] = useState<DomainType>('life');
+  const [deletingAreaId, setDeletingAreaId] = useState<string | null>(null);
+  const [reassignAreaId, setReassignAreaId] = useState('personal_dev');
   const currentYear = new Date().getFullYear();
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -103,6 +107,18 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
     setAreaName(''); setAreaDescription(''); setAreaDomain('life'); setEditingAreaId(null); setShowAreaForm(false);
   };
 
+  const handleConfirmDeleteArea = () => {
+    if (!deletingAreaId || !areas.some((area) => area.id === reassignAreaId && area.id !== deletingAreaId)) return;
+    onDeleteArea(deletingAreaId, reassignAreaId);
+    if (selectedAreaId === deletingAreaId) setSelectedAreaId('all');
+    setDeletingAreaId(null);
+  };
+  const deletingArea = areas.find((area) => area.id === deletingAreaId);
+  const linkedRecordCount = deletingAreaId ? tasks.filter((item) => item.areaId === deletingAreaId).length
+    + projects.filter((item) => item.areaId === deletingAreaId).length
+    + habits.filter((item) => item.areaId === deletingAreaId).length
+    + vault.filter((item) => item.areaId === deletingAreaId).length : 0;
+
   const quarters: ProjectQuarter[] = ['Q1', 'Q2', 'Q3', 'Q4'];
   const visible = projects.filter((p) => (filterKind === 'all' ? true : p.kind === filterKind) && (selectedAreaId === 'all' || p.areaId === selectedAreaId));
 
@@ -141,7 +157,8 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
             );
           })}
         </div>
-        {customAreas.length > 0 && <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] px-3 py-2">{customAreas.map((area) => <button key={area.id} type="button" onClick={() => { setEditingAreaId(area.id); setAreaName(area.name); setAreaDescription(area.description); setAreaDomain(area.domain); setShowAreaForm(true); }} className="inline-flex items-center gap-1 border border-[var(--border-subtle)] px-2 py-1 text-[10px] text-[var(--text-secondary)] hover:border-[var(--accent-primary)]"><Pencil className="h-2.5 w-2.5" />Edit {area.name}</button>)}</div>}
+        {customAreas.length > 0 && <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] px-3 py-2">{customAreas.map((area) => <div key={area.id} className="inline-flex items-center gap-1"><button type="button" onClick={() => { setEditingAreaId(area.id); setAreaName(area.name); setAreaDescription(area.description); setAreaDomain(area.domain); setShowAreaForm(true); }} className="inline-flex items-center gap-1 border border-[var(--border-subtle)] px-2 py-1 text-[10px] text-[var(--text-secondary)] hover:border-[var(--accent-primary)]"><Pencil className="h-2.5 w-2.5" />Edit {area.name}</button><button type="button" onClick={() => { setDeletingAreaId(area.id); setReassignAreaId(areas.find((candidate) => candidate.id !== area.id)?.id ?? 'personal_dev'); }} aria-label={`Delete Area ${area.name}`} className="inline-flex items-center border border-[var(--border-subtle)] px-1.5 py-1 text-[var(--text-muted)] hover:border-[var(--semantic-danger)] hover:text-[var(--semantic-danger)]"><Trash2 className="h-2.5 w-2.5" /></button></div>)}</div>}
+        {deletingArea && <div className="flex flex-col gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="text-xs font-medium text-[var(--text-primary)]">Delete {deletingArea.name}?</p><p className="text-[10px] text-[var(--text-muted)]">{linkedRecordCount} linked records will be reassigned. Nothing will be deleted.</p></div><div className="flex flex-wrap items-center gap-2"><select value={reassignAreaId} onChange={(event) => setReassignAreaId(event.target.value)} aria-label="Move linked records to Area" className="ui-input max-w-[190px] px-2 py-1.5 text-xs">{areas.filter((area) => area.id !== deletingArea.id).map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</select><button type="button" onClick={handleConfirmDeleteArea} className="border border-[var(--semantic-danger)] px-2.5 py-1.5 text-xs text-[var(--semantic-danger)]">Move & delete</button><button type="button" onClick={() => setDeletingAreaId(null)} className="border border-[var(--border-default)] px-2.5 py-1.5 text-xs text-[var(--text-muted)]">Cancel</button></div></div>}
         {selectedAreaId !== 'all' && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-4 py-2.5">
             <p className="text-xs text-[var(--text-secondary)]">Showing projects and goals for <strong>{areas.find((area) => area.id === selectedAreaId)?.name}</strong>.</p>
