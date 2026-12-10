@@ -68,7 +68,7 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
       <SectionHeader
         title="Personal CRM"
         subtitle="RELATIONSHIPS / DIRECTORY · Keep the context that helps you show up for people. Follow-ups are explicit; no interaction history is invented."
-        rightSlot={<ActionButton variant="primary" onClick={() => setShowForm((value) => !value)}><Plus className="h-3.5 w-3.5" /> Add person</ActionButton>}
+        rightSlot={<ActionButton variant="primary" aria-expanded={showForm} onClick={() => setShowForm((value) => !value)}><Plus className="h-3.5 w-3.5" /> Add person</ActionButton>}
       />
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
         <Surface className="p-3"><p className="ui-section-label">People tracked</p><p className="mt-2 font-mono text-2xl">{contacts.length}</p></Surface>
@@ -78,7 +78,7 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
       </div>
 
       {showForm && <Surface className="p-4">
-        <div className="flex items-center justify-between mb-3"><h3 className="font-display font-semibold">New relationship record</h3><button onClick={resetForm} aria-label="Close form"><X className="h-4 w-4" /></button></div>
+        <div className="flex items-center justify-between mb-3"><h3 className="font-display font-semibold">New relationship record</h3><button type="button" onClick={resetForm} aria-label="Close form"><X className="h-4 w-4" /></button></div>
         <form onSubmit={save} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
           <label className="text-xs text-[var(--text-secondary)]">Name *<input required value={name} onChange={(e) => setName(e.target.value)} className="ui-input mt-1 w-full px-3 py-2" placeholder="Full name" /></label>
           <label className="text-xs text-[var(--text-secondary)]">Organization<input value={organization} onChange={(e) => setOrganization(e.target.value)} className="ui-input mt-1 w-full px-3 py-2" placeholder="Company, school, community..." /></label>
@@ -95,7 +95,7 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
 
       <div className="flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between">
         <div><h3 className="font-display text-base font-semibold">People directory</h3><p className="text-xs text-[var(--text-muted)] mt-1">Sorted by the next recorded follow-up.</p></div>
-        <div className="relative w-full sm:max-w-xs"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" /><input value={search} onChange={(e) => setSearch(e.target.value)} className="ui-input w-full pl-9 pr-3 py-2 text-xs" placeholder="Search people, roles, tags..." /></div>
+        <div className="relative w-full sm:max-w-xs"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" /><input type="search" aria-label="Search personal contacts" value={search} onChange={(e) => setSearch(e.target.value)} className="ui-input w-full pl-9 pr-3 py-2 text-xs" placeholder="Search people, roles, tags..." /></div>
       </div>
 
       {visible.length === 0 ? <EmptyState title={contacts.length ? 'No matching people' : 'Start with one meaningful connection'} description={contacts.length ? 'Try another name, organization or tag.' : 'Add a person and preserve the context you would otherwise have to remember.'} /> :
