@@ -107,9 +107,11 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
     [data.finance, monthPrefix],
   );
   const avgGoalProgress = useMemo(() => {
-    if (data.projects.length === 0) return 0;
-    const sum = data.projects.reduce((acc, p) => acc + calculateProjectProgress(p, data.tasks), 0);
-    return Math.round(sum / data.projects.length);
+    const measured = data.projects
+      .map((project) => calculateProjectProgress(project, data.tasks))
+      .filter((value): value is number => value !== null);
+    if (measured.length === 0) return null;
+    return Math.round(measured.reduce((sum, value) => sum + value, 0) / measured.length);
   }, [data.projects, data.tasks]);
 
   const radarPoints = useMemo<RadarPoint[]>(() => {
@@ -211,7 +213,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
         <div className="px-4 py-3">
           <p className="ui-section-label">Avg Roadmap Progress</p>
           <p className="font-mono text-xl font-semibold tabular-nums text-[var(--accent-primary)] mt-1">
-            {avgGoalProgress}%
+            {avgGoalProgress === null ? '—' : avgGoalProgress + '%'}
           </p>
         </div>
       </section>
