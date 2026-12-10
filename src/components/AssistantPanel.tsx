@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUp, Bot, Mic, MicOff, Trash2, X } from 'lucide-react';
+import { Activity, ArrowUp, Bot, Mic, MicOff, Trash2, X } from 'lucide-react';
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import { auth } from '../firebase';
 import { TaskItem, WorkspaceData } from '../types/os';
 import { makeSafeId } from '../utils/osLogic';
@@ -32,6 +33,103 @@ interface AssistantPanelProps {
   onSignIn: () => void;
   onAddTask: (task: TaskItem) => void;
   onToggleTask: (taskId: string) => void;
+}
+
+
+type AssistantChartSpec = {
+  type: 'line' | 'bar' | 'area';
+  title: string;
+  subtitle?: string;
+  xKey: string;
+  series: { key: string; label: string; tone?: 'accent' | 'student' | 'agency' | 'success' }[];
+  data: Record<string, string | number>[];
+};
+const CHART_TONES = {
+  accent: 'var(--accent-primary)',
+  student: 'var(--domain-student)',
+  agency: 'var(--domain-agency)',
+  success: 'var(--semantic-success)',
+} as const;
+
+function parseAssistantChart(content: string): { text: string; chart: AssistantChartSpec | null } {
+  const fence = String.fromCharCode(96).repeat(3);
+  const match = content.match(new RegExp(fence + 'oryn-chart\\\\s*([\\\\s\\\\S]*?)' + fence, 'i'));
+  if (!match) return { text: content, chart: null };
+  try {
+    const value = JSON.parse(match[1]) as Partial<AssistantChartSpec>;
+    const validType = value.type === 'line' || value.type === 'bar' || value.type === 'area';
+    const validKey = typeof value.xKey === 'string' && /^[a-zA-Z0-9_-]{1,40}$/.test(value.xKey);
+    if (!validType || typeof value.title !== 'string' || !validKey || !Array.isArray(value.series) || !Array.isArray(value.data)) return { text: content, chart: null };
+    const series = value.series.slice(0, 3).filter((item) => item && typeof item.key === 'string' && /^[a-zA-Z0-9_-]{1,40}$/.test(item.key) && typeof item.label === 'string');
+    const data = value.data.slice(0, 20).filter((item) => item && typeof item === 'object' && typeof item[value.xKey!] !== 'undefined');
+    if (series.length === 0 || data.length === 0 || data.some((row) => series.some((item) => typeof row[item.key] !== 'number' || !Number.isFinite(row[item.key] as number)))) return { text: content, chart: null };
+    return {
+      text: content.replace(match[0], '').trim(),
+      chart: {
+        type: value.type,
+        title: value.title.slice(0, 100),
+        subtitle: typeof value.subtitle === 'string' ? value.subtitle.slice(0, 180) : undefined,
+        xKey: value.xKey,
+        series: series.map((item) => ({ key: item.key, label: item.label.slice(0, 50), tone: item.tone && item.tone in CHART_TONES ? item.tone : 'accent' })),
+        data,
+      },
+    };
+  } catch {
+    return { text: content, chart: null };
+  }
+}
+
+const AssistantChart: React.FC<{ spec: AssistantChartSpec }> = ({ spec }) => (
+  <div className="mt-3 border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-3">
+    <div className="mb-2 flex items-start gap-2"><Activity className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" /><div><h4 className="text-xs font-semibold text-[var(--text-primary)]">{spec.title}</h4>{spec.subtitle && <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">{spec.subtitle}</p>}</div></div>
+    <div className="h-[190px] w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        {spec.type === 'bar' ? (
+          <BarChart data={spec.data} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--border-subtle)" strokeDasharray="3 4" />
+            <XAxis dataKey={spec.xKey} tick={{ fill: 'var(--text-muted)', fontSize: 9 }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 9 }} axisLine={false} tickLine={false} />
+            <ChartTooltip contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', borderRadius: 2, fontSize: 11 }} />
+            {spec.series.map((item) => <Bar key={item.key} dataKey={item.key} name={item.label} fill={CHART_TONES[item.tone ?? 'accent']} radius={[2, 2, 0, 0]} isAnimationActive />)}
+          </BarChart>
+        ) : spec.type === 'area' ? (
+          <AreaChart data={spec.data} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--border-subtle)" strokeDasharray="3 4" />
+            <XAxis dataKey={spec.xKey} tick={{ fill: 'var(--text-muted)', fontSize: 9 }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 9 }} axisLine={false} tickLine={false} />
+            <ChartTooltip contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', borderRadius: 2, fontSize: 11 }} />
+            {spec.series.map((item) => <Area key={item.key} type="monotone" dataKey={item.key} name={item.label} stroke={CHART_TONES[item.tone ?? 'accent']} fill={CHART_TONES[item.tone ?? 'accent']} fillOpacity={0.12} strokeWidth={2} isAnimationActive />)}
+          </AreaChart>
+        ) : (
+          <LineChart data={spec.data} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--border-subtle)" strokeDasharray="3 4" />
+            <XAxis dataKey={spec.xKey} tick={{ fill: 'var(--text-muted)', fontSize: 9 }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 9 }} axisLine={false} tickLine={false} />
+            <ChartTooltip contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', borderRadius: 2, fontSize: 11 }} />
+            {spec.series.map((item) => <Line key={item.key} type="monotone" dataKey={item.key} name={item.label} stroke={CHART_TONES[item.tone ?? 'accent']} strokeWidth={2} dot={{ r: 2 }} activeDot={{ r: 4 }} isAnimationActive />)}
+          </LineChart>
+        )}
+      </ResponsiveContainer>
+    </div>
+    <div className="mt-2 flex flex-wrap gap-3">{spec.series.map((item) => <span key={item.key} className="flex items-center gap-1.5 text-[10px] text-[var(--text-muted)]"><i className="h-2 w-2" style={{ backgroundColor: CHART_TONES[item.tone ?? 'accent'] }} />{item.label}</span>)}</div>
+  </div>
+);
+
+const ANALYTICAL_PROMPTS = [
+  'Audit my last 30 days. Separate recorded facts from unknowns.',
+  'Which tasks have I repeatedly postponed, and what patterns are visible?',
+  'Compare my activity across personal, academic and agency work.',
+  'What has improved, declined or remained unchanged in my records?',
+];
+
+function renderAssistantContent(content: string) {
+  const parsed = parseAssistantChart(content);
+  return (
+    <>
+      {parsed.text && <div className="whitespace-pre-wrap break-words">{parsed.text}</div>}
+      {parsed.chart && <AssistantChart spec={parsed.chart} />}
+    </>
+  );
 }
 
 const readContextPreference = (userId: string | null) => {
@@ -246,7 +344,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                 <div className="mx-auto mt-12 max-w-sm text-center space-y-3">
                   <span className="mx-auto flex h-12 w-12 items-center justify-center border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--accent-primary)]"><Bot className="h-5 w-5" /></span>
                   <h3 className="text-base font-semibold">Think clearly. Act deliberately.</h3>
-                  <p className="text-xs leading-5 text-[var(--text-muted)]">Ask for help planning your day or reviewing your progress. You can also use commands: “add task: …”, “study session: …”, or “mark done: …”.</p>
+                  <p className="text-xs leading-5 text-[var(--text-muted)]">Ask ORYN to audit your records, find patterns, compare domains and decide what deserves attention. When shared records support it, answers can include interactive charts. Use one of these starting points:</p><div className="grid gap-1.5 text-left">{ANALYTICAL_PROMPTS.map((prompt) => <button key={prompt} type="button" onClick={() => setDraft(prompt)} className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-left text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]">{prompt}</button>)}</div><p className="mt-2 text-[10px] text-[var(--text-muted)]">Task commands: “add task: …”, “study session: …”, or “mark done: …”.</p>
                 </div>
               )}
               {visibleMessages.map((message, index) => (
