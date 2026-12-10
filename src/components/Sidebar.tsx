@@ -19,6 +19,7 @@ import {
   SlidersHorizontal,
   Settings,
   Wallet,
+  Users,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -110,6 +111,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'inbox', label: 'Inbox', icon: Inbox, count: inboxCount },
         { id: 'projects', label: 'Projects & Goals', icon: FolderKanban },
         { id: 'vault', label: 'Knowledge Vault', icon: BookOpen },
+        { id: 'contacts', label: 'Personal CRM', icon: Users },
       ],
     },
     {
