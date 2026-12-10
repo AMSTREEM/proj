@@ -8,6 +8,7 @@ import {
   ProjectQuarter,
   ProjectStatus,
   HabitItem,
+  LifeArea,
   TaskItem,
   VaultEntry,
 } from '../types/os';
@@ -20,6 +21,9 @@ interface ProjectsAndGoalsViewProps {
   tasks: TaskItem[];
   habits: HabitItem[];
   vault: VaultEntry[];
+  customAreas: LifeArea[];
+  onAddArea: (area: LifeArea) => void;
+  onUpdateArea: (areaId: string, patch: Partial<LifeArea>) => void;
   onAddProject: (project: ProjectOrGoal) => void;
   onUpdateProjectStatus: (projectId: string, status: ProjectStatus) => void;
   onUpdateProject: (projectId: string, patch: Partial<ProjectOrGoal>) => void;
@@ -31,6 +35,9 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   tasks,
   habits,
   vault,
+  customAreas,
+  onAddArea,
+  onUpdateArea,
   onAddProject,
   onUpdateProjectStatus,
   onUpdateProject,
@@ -39,6 +46,11 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   const [filterKind, setFilterKind] = useState<'all' | ProjectKind>('all');
   const [selectedAreaId, setSelectedAreaId] = useState<string>('all');
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showAreaForm, setShowAreaForm] = useState(false);
+  const [editingAreaId, setEditingAreaId] = useState<string | null>(null);
+  const [areaName, setAreaName] = useState('');
+  const [areaDescription, setAreaDescription] = useState('');
+  const [areaDomain, setAreaDomain] = useState<DomainType>('life');
   const currentYear = new Date().getFullYear();
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -76,6 +88,21 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
     setShowCreateForm(false);
   };
 
+  const areas = [...LIFE_AREAS, ...customAreas];
+  const handleSaveArea = (event: React.FormEvent) => {
+    event.preventDefault();
+    const cleanName = areaName.trim().slice(0, 64);
+    const cleanDescription = areaDescription.trim().slice(0, 240);
+    if (!cleanName) return;
+    if (areas.some((area) => area.id !== editingAreaId && area.name.toLowerCase() === cleanName.toLowerCase())) return;
+    if (editingAreaId) {
+      onUpdateArea(editingAreaId, { name: cleanName, description: cleanDescription, domain: areaDomain });
+    } else {
+      onAddArea({ id: `custom_${makeSafeId('area')}`, name: cleanName, domain: areaDomain, description: cleanDescription, subfolders: [] });
+    }
+    setAreaName(''); setAreaDescription(''); setAreaDomain('life'); setEditingAreaId(null); setShowAreaForm(false);
+  };
+
   const quarters: ProjectQuarter[] = ['Q1', 'Q2', 'Q3', 'Q4'];
   const visible = projects.filter((p) => (filterKind === 'all' ? true : p.kind === filterKind) && (selectedAreaId === 'all' || p.areaId === selectedAreaId));
 
@@ -85,10 +112,11 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
       <Surface aria-label="Areas of responsibility" padding="none" className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3">
           <SectionHeader title="Areas of Responsibility" subtitle="Ongoing parts of life to maintain — not projects with an end date." />
-          <button type="button" onClick={() => setSelectedAreaId('all')} className={`text-xs px-2.5 py-1.5 border transition-colors ${selectedAreaId === 'all' ? 'border-[var(--accent-primary)] text-[var(--text-primary)] bg-[var(--bg-hover)]' : 'border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>All areas</button>
-        </div>
+          <div className="flex items-center gap-2"><button type="button" onClick={() => { setEditingAreaId(null); setAreaName(''); setAreaDescription(''); setAreaDomain('life'); setShowAreaForm((value) => !value); }} className="inline-flex items-center gap-1.5 border border-[var(--border-default)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"><Plus className="h-3 w-3" />New area</button>
+          <button type="button" onClick={() => setSelectedAreaId('all')} className={`text-xs px-2.5 py-1.5 border transition-colors ${selectedAreaId === 'all' ? 'border-[var(--accent-primary)] text-[var(--text-primary)] bg-[var(--bg-hover)]' : 'border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>All areas</button></div>
+        {showAreaForm && <form onSubmit={handleSaveArea} className="grid grid-cols-1 gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-3 sm:grid-cols-[1fr_1.4fr_140px_auto]"><input autoFocus value={areaName} onChange={(event) => setAreaName(event.target.value)} maxLength={64} placeholder="Area name" aria-label="Area name" className="ui-input px-2.5 py-2 text-xs" required /><input value={areaDescription} onChange={(event) => setAreaDescription(event.target.value)} maxLength={240} placeholder="What does this area cover?" aria-label="Area description" className="ui-input px-2.5 py-2 text-xs" /><select value={areaDomain} onChange={(event) => setAreaDomain(event.target.value as DomainType)} aria-label="Area domain" className="ui-input px-2.5 py-2 text-xs"><option value="life">Life</option><option value="student">Student</option><option value="agency">Agency</option></select><div className="flex gap-1"><button type="submit" className="border border-[var(--accent-primary)] px-3 py-2 text-xs text-[var(--text-primary)]">{editingAreaId ? 'Save' : 'Create'}</button><button type="button" onClick={() => { setShowAreaForm(false); setEditingAreaId(null); }} className="border border-[var(--border-default)] px-2 py-2 text-xs text-[var(--text-muted)]">Cancel</button></div></form>}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
-          {LIFE_AREAS.map((area) => {
+          {areas.map((area) => {
             const areaProjects = projects.filter((item) => item.areaId === area.id);
             const openTasks = tasks.filter((item) => item.areaId === area.id && item.status !== 'done');
             const areaHabits = habits.filter((item) => item.areaId === area.id);
@@ -113,9 +141,10 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
             );
           })}
         </div>
+        {customAreas.length > 0 && <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] px-3 py-2">{customAreas.map((area) => <button key={area.id} type="button" onClick={() => { setEditingAreaId(area.id); setAreaName(area.name); setAreaDescription(area.description); setAreaDomain(area.domain); setShowAreaForm(true); }} className="inline-flex items-center gap-1 border border-[var(--border-subtle)] px-2 py-1 text-[10px] text-[var(--text-secondary)] hover:border-[var(--accent-primary)]"><Pencil className="h-2.5 w-2.5" />Edit {area.name}</button>)}</div>}
         {selectedAreaId !== 'all' && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-4 py-2.5">
-            <p className="text-xs text-[var(--text-secondary)]">Showing projects and goals for <strong>{LIFE_AREAS.find((area) => area.id === selectedAreaId)?.name}</strong>.</p>
+            <p className="text-xs text-[var(--text-secondary)]">Showing projects and goals for <strong>{areas.find((area) => area.id === selectedAreaId)?.name}</strong>.</p>
             <button type="button" onClick={() => setSelectedAreaId('all')} className="text-xs text-[var(--accent-primary)] hover:underline">Clear area filter</button>
           </div>
         )}
