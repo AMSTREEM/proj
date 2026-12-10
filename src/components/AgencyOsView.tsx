@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Briefcase, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowRight, Briefcase, Check, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { AgencyClient, ClientStage, CurrencyCode, TaskItem } from '../types/os';
 import {
@@ -58,6 +58,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
 
   const [pipelineMode, setPipelineMode] = useState<'board' | 'table'>('board');
   const [stageFilter, setStageFilter] = useState<'all' | ClientStage>('all');
+  const [clientSearch, setClientSearch] = useState('');
   const [showClientForm, setShowClientForm] = useState(false);
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
@@ -128,7 +129,11 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
     setEditingTaskId(null);
   };
 
-  const visibleClients = clients.filter((c) => (stageFilter === 'all' ? true : c.stage === stageFilter));
+  const visibleClients = clients.filter((c) => {
+    if (stageFilter !== 'all' && c.stage !== stageFilter) return false;
+    const q = clientSearch.trim().toLowerCase();
+    return !q || (c.company + ' ' + c.name + ' ' + c.serviceType + ' ' + c.nextAction).toLowerCase().includes(q);
+  });
   const mrrProgressPct = Math.min(
     100,
     mrrTarget <= 0 ? 0 : Math.round((metrics.monthlyRecurringRevenue / mrrTarget) * 100),
@@ -466,6 +471,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <label className="relative min-w-[160px] flex-1 sm:flex-none"><Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" /><input type="search" aria-label="Search clients" value={clientSearch} onChange={(e) => setClientSearch(e.target.value)} placeholder="Find a client…" className="ui-input w-full pl-8 pr-2.5 py-1.5 text-xs" /></label>
             {pipelineMode === 'table' && (
               <SegmentedControl
                 layoutId="agency-stage-filter"
@@ -563,7 +569,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
         {pipelineMode === 'board' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 xl:divide-x divide-[var(--border-subtle)]">
             {FUNNEL_STAGES.map((col) => {
-              const colClients = clients.filter((c) => c.stage === col.id);
+              const colClients = visibleClients.filter((c) => c.stage === col.id);
               const colTotal = colClients.reduce((sum, c) => sum + c.monthlyValue, 0);
               return (
                 <div key={col.id} className="p-3.5 space-y-2.5 flex flex-col">
