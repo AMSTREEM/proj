@@ -156,6 +156,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       title: 'Workspace',
       items: [
         { id: 'command', label: 'Overview', icon: LayoutDashboard, count: todayPendingCount },
+        { id: 'calendar', label: 'Calendar', icon: Calendar },
         { id: 'inbox', label: 'Inbox', icon: Inbox, count: inboxCount },
         { id: 'projects', label: 'Projects & Goals', icon: FolderKanban },
         { id: 'vault', label: 'Knowledge Vault', icon: BookOpen },
@@ -171,7 +172,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         { id: 'habits', label: 'Habit Matrix', icon: CheckSquare },
         { id: 'health', label: 'Gym', icon: HeartPulse },
-        { id: 'calendar', label: 'Calendar', icon: Calendar },
         { id: 'reset', label: 'Review Studio', icon: RefreshCw },
       ],
     },
