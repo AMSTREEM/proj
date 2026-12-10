@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pencil, Plus, Trash2, X } from 'lucide-react';
+import { CalendarClock, CheckCircle2, CircleDashed, Pencil, Plus, Search, Target, Trash2, X } from 'lucide-react';
 import { LIFE_AREAS, VISION_BOARD_CARDS } from '../data/seedData';
 import {
   DomainType,
@@ -31,6 +31,8 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   onDeleteProject,
 }) => {
   const [filterKind, setFilterKind] = useState<'all' | ProjectKind>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | ProjectStatus>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const currentYear = new Date().getFullYear();
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
@@ -70,7 +72,15 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   };
 
   const quarters: ProjectQuarter[] = ['Q1', 'Q2', 'Q3', 'Q4'];
-  const visible = projects.filter((p) => (filterKind === 'all' ? true : p.kind === filterKind));
+  const visible = projects.filter((p) => {
+    if (filterKind !== 'all' && p.kind !== filterKind) return false;
+    if (statusFilter !== 'all' && p.status !== statusFilter) return false;
+    if (searchQuery.trim() && !`${p.title} ${p.areaId} ${p.kind}`.toLowerCase().includes(searchQuery.trim().toLowerCase())) return false;
+    return true;
+  });
+  const activeCount = projects.filter((p) => p.status === 'in_progress').length;
+  const completedCount = projects.filter((p) => p.status === 'completed').length;
+  const dueSoonCount = projects.filter((p) => p.status !== 'completed' && p.dueDate >= new Date().toISOString().slice(0, 10) && p.dueDate <= new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)).length;
 
   return (
     <div className="space-y-4">
@@ -347,7 +357,8 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1">
-                        <p className="text-[11px] font-medium text-[var(--text-muted)] capitalize">
+                        <p className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)] capitalize">
+                          {proj.status === 'completed' ? <CheckCircle2 className="h-3 w-3 text-[var(--semantic-success)]" /> : proj.status === 'on_hold' ? <CircleDashed className="h-3 w-3 text-[var(--semantic-warning)]" /> : <Target className="h-3 w-3 text-[var(--accent-primary)]" />}
                           {proj.kind} · {proj.quarter} ·{' '}
                           {LIFE_AREAS.find((a) => a.id === proj.areaId)?.name ?? proj.areaId}
                         </p>
@@ -383,7 +394,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
 
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-[var(--text-muted)]">Progress</span>
+                        <span className="text-[var(--text-muted)]">Task completion</span>
                         <span className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">
                           {pct}%
                         </span>
@@ -410,7 +421,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
 
                   <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
                     <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
-                      Target {proj.dueDate}
+                      <CalendarClock className="mr-1 inline h-3 w-3" />Due {proj.dueDate}
                     </span>
                     <select
                       aria-label={`Status for ${proj.title}`}
