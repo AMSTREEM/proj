@@ -135,6 +135,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
             title="Inbox Zero Achieved"
             description="Capture raw thoughts above whenever inspiration strikes."
           />
+        ) : visibleInboxItems.length === 0 ? (
+          <EmptyState icon={<Search className="h-4 w-4" />} title="No matching captures" description="Try a different search term." />
         ) : (
           <ul className="divide-y divide-[var(--border-subtle)]">
             <AnimatePresence initial={false}>
