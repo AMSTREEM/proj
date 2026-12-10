@@ -113,7 +113,7 @@ const LEGACY_SIDEBAR_COLLAPSED_KEY = 'arcos_2027_sidebar_collapsed_v1';
 const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = {
   command: { title: 'Overview', subtitle: 'Daily execution, momentum charts, and domain balance' },
   inbox: { title: 'Inbox', subtitle: 'Capture and route incoming notes, ideas, and tasks' },
-  projects: { title: 'Projects & Goals', subtitle: '2027 quarterly roadmap and actionable deliverables' },
+  projects: { title: 'Projects & Goals', subtitle: 'Long-range planning and actionable deliverables' },
   habits: { title: 'Habit Matrix', subtitle: 'Monthly consistency and daily discipline log' },
   health: { title: 'Health & Fitness', subtitle: 'Training, recovery, nutrition and physical capacity' },
   contacts: { title: 'Personal CRM', subtitle: 'People, context, meaningful follow-ups and relationship continuity' },
@@ -813,7 +813,7 @@ function WorkspaceShell() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast('Exported Kairos JSON backup');
+      showToast('Exported ORYN JSON backup');
     } catch {
       showToast('Could not export backup in this browser');
     }
