@@ -69,7 +69,6 @@ const LEGACY_THEME_MAP: Record<string, ThemeVariant> = {
   graphite: 'steel-dark',
   nocturne: 'rose-dark',
   rose: 'rose-light',
-  studio: 'universal',
 };
 
 export function isThemeVariant(value: unknown): value is ThemeVariant {
@@ -94,6 +93,7 @@ export function normalizeThemeVariant(
   rawVariant: unknown,
   fallbackPolarity: ThemeMode = 'dark',
 ): ThemeVariant {
+  if (rawVariant === 'studio') return fallbackPolarity === 'light' ? 'steel-light' : 'universal';
   if (isThemeVariant(rawVariant)) return rawVariant;
   if (typeof rawVariant === 'string' && LEGACY_THEME_MAP[rawVariant]) {
     return LEGACY_THEME_MAP[rawVariant];
