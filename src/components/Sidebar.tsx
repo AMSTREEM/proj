@@ -166,11 +166,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       >
         {isActive && (
           <motion.span layoutId="sidebar-active-surface" transition={SPRING_SNAPPY} aria-hidden="true"
-            className="absolute inset-0 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
+            className="oryn-nav-active-surface absolute inset-0 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
         )}
         {isActive && (
           <motion.span layoutId="sidebar-active-rail" transition={SPRING_SNAPPY} aria-hidden="true"
-            className="absolute left-0 top-1 bottom-1 w-[2px] bg-[var(--accent-primary)] z-10" />
+            className="oryn-nav-active-rail absolute left-0 top-1 bottom-1 w-[2px] bg-[var(--accent-primary)] z-10" />
         )}
         <span className="relative z-10 flex items-center gap-2.5 min-w-0 pl-0.5">
           <Icon className={`h-3.5 w-3.5 shrink-0 transition-colors ${isActive ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'}`} />
@@ -410,7 +410,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Footer Telemetry, Currency, Themes & Sync */}
         <div
-          className={`p-2.5 border-t border-[var(--border-subtle)] space-y-2 ${
+          className={`oryn-sidebar-footer p-3 border-t border-[var(--border-subtle)] space-y-2.5 ${
             visuallyCollapsed ? 'lg:px-1.5' : ''
           }`}
         >
