@@ -212,6 +212,7 @@ interface VaultViewProps {
 
 type VaultFilter = 'all' | 'note' | 'book' | 'resource' | 'journal' | 'health' | 'idea';
 type VaultScope = 'active' | 'favorites' | 'archived' | 'all';
+type VaultSort = 'recent' | 'oldest' | 'title';
 
 export const VaultView: React.FC<VaultViewProps> = ({
   entries,
@@ -223,17 +224,22 @@ export const VaultView: React.FC<VaultViewProps> = ({
   const [filter, setFilter] = useState<VaultFilter>('all');
   const [scope, setScope] = useState<VaultScope>('active');
   const [search, setSearch] = useState('');
+  const [areaFilter, setAreaFilter] = useState('all');
+  const [sort, setSort] = useState<VaultSort>('recent');
+  const [expandedIds, setExpandedIds] = useState<string[]>([]);
   const [showAddVault, setShowAddVault] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editTopic, setEditTopic] = useState('');
   const [editBody, setEditBody] = useState('');
   const [editUrl, setEditUrl] = useState('');
+  const [editAreaId, setEditAreaId] = useState('knowledge');
   const [newKind, setNewKind] = useState<VaultKind>('note');
   const [newTitle, setNewTitle] = useState('');
   const [newTopic, setNewTopic] = useState('');
   const [newBody, setNewBody] = useState('');
   const [newUrl, setNewUrl] = useState('');
+  const [newAreaId, setNewAreaId] = useState('knowledge');
   const [errorMsg, setErrorMsg] = useState('');
 
   const filtered = useMemo(() => {
@@ -247,6 +253,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
         return true;
       })
       .filter((e) => (filter === 'all' ? true : e.kind === filter))
+      .filter((e) => areaFilter === 'all' || e.areaId === areaFilter)
       .filter((e) => {
         if (!q) return true;
         return (
@@ -255,8 +262,13 @@ export const VaultView: React.FC<VaultViewProps> = ({
           e.topic.toLowerCase().includes(q) ||
           (e.url ?? '').toLowerCase().includes(q)
         );
+      })
+      .sort((a, b) => {
+        if (sort === 'title') return a.title.localeCompare(b.title);
+        const order = b.createdDate.localeCompare(a.createdDate);
+        return sort === 'recent' ? order : -order;
       });
-  }, [entries, filter, scope, search]);
+  }, [entries, filter, scope, search, areaFilter, sort]);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -272,7 +284,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
       body: newBody.trim(),
       topic: newTopic.trim() || 'General',
       url: newUrl.trim() || undefined,
-      areaId: newKind === 'health' ? 'health_fitness' : 'knowledge',
+      areaId: newKind === 'health' ? 'health_fitness' : newAreaId,
       favorite: false,
       status: 'active',
       createdDate: toLocalIsoDate(),
@@ -281,6 +293,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
     setNewTopic('');
     setNewBody('');
     setNewUrl('');
+    setNewAreaId('knowledge');
     setShowAddVault(false);
   };
 
@@ -333,6 +346,16 @@ export const VaultView: React.FC<VaultViewProps> = ({
             { id: 'idea', label: 'Ideas' },
           ]}
         />
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Filter by life area" value={areaFilter} onChange={(e) => setAreaFilter(e.target.value)} className="ui-input px-2 py-1.5 text-xs">
+            <option value="all">Every life area</option>
+            {LIFE_AREAS.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
+          </select>
+          <select aria-label="Sort knowledge entries" value={sort} onChange={(e) => setSort(e.target.value as VaultSort)} className="ui-input px-2 py-1.5 text-xs">
+            <option value="recent">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option>
+          </select>
+          <span className="text-[11px] text-[var(--text-muted)] tabular-nums">{filtered.length} shown / {knowledgeEntries.length} total</span>
+        </div>
 
         </div>
 
@@ -371,6 +394,9 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 placeholder="Topic (e.g. CS 301, Agency)"
                 className="ui-input px-2.5 py-1.5 text-xs"
               />
+              <select aria-label="Entry life area" value={newAreaId} onChange={(e) => setNewAreaId(e.target.value)} disabled={newKind === 'health'} className="ui-input px-2.5 py-1.5 text-xs">
+                {LIFE_AREAS.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
+              </select>
             </div>
             <div className="flex flex-col sm:flex-row gap-2">
               <textarea
@@ -432,6 +458,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                         topic: editTopic.trim() || 'General',
                         body: editBody.trim(),
                         url: editUrl.trim() || undefined,
+                        areaId: editAreaId,
                       });
                       setEditingId(null);
                     }}
@@ -464,6 +491,9 @@ export const VaultView: React.FC<VaultViewProps> = ({
                         placeholder="Topic"
                         className="ui-input px-2.5 py-1.5 text-xs"
                       />
+                      <select aria-label="Edit life area" value={editAreaId} onChange={(e) => setEditAreaId(e.target.value)} className="ui-input px-2.5 py-1.5 text-xs">
+                        {LIFE_AREAS.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
+                      </select>
                       <input
                         type="url"
                         aria-label="Edit vault URL"
@@ -514,6 +544,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                           setEditTopic(entry.topic);
                           setEditBody(entry.body);
                           setEditUrl(entry.url ?? '');
+                          setEditAreaId(entry.areaId || 'knowledge');
                         }}
                         aria-label={`Edit ${entry.title}`}
                         className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
@@ -553,7 +584,12 @@ export const VaultView: React.FC<VaultViewProps> = ({
                       </button>
                     </div>
                   </div>
-                  {entry.body ? <p className="text-xs text-[var(--text-secondary)] leading-relaxed whitespace-pre-line line-clamp-5">{entry.body}</p> : <p className="text-xs italic text-[var(--text-muted)]">No content yet. Edit this entry to add details.</p>}
+                  {entry.body ? (
+                    <div>
+                      <p className={`text-xs text-[var(--text-secondary)] leading-relaxed whitespace-pre-line ${expandedIds.includes(entry.id) ? '' : 'line-clamp-5'}`}>{entry.body}</p>
+                      {entry.body.length > 260 && <button type="button" onClick={() => setExpandedIds((ids) => ids.includes(entry.id) ? ids.filter((id) => id !== entry.id) : [...ids, entry.id])} className="mt-1 text-[11px] font-medium text-[var(--accent-primary)] hover:underline">{expandedIds.includes(entry.id) ? 'Collapse note' : 'Read full note'}</button>}
+                    </div>
+                  ) : <p className="text-xs italic text-[var(--text-muted)]">No content yet. Edit this entry to add details.</p>}
                 </div>
                 <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
                   <span className="flex items-center gap-1.5">
