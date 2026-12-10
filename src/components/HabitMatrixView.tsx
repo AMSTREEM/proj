@@ -3,7 +3,7 @@ import { Check, ChevronDown, ChevronUp, Pencil, Plus, Search, SlidersHorizontal,
 import { AnimatePresence, motion } from 'motion/react';
 import { HabitItem, HabitPolarity } from '../types/os';
 import { addDaysIso, computeHabitStreak, makeSafeId, toLocalIsoDate } from '../utils/osLogic';
-import { ActionButton, SectionHeader, Surface } from './DesignSystem';
+import { ActionButton } from './DesignSystem';
 
 type Range = 7 | 14 | 30 | 60 | 90;
 type PolarityFilter = 'all' | HabitPolarity;
@@ -86,7 +86,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
     ? computeHabitStreak(selectedHabit.completedDates, todayIso)
     : 0;
   const lastPositiveLog = selectedHabit?.polarity === 'bad'
-    ? [...selectedHabit.completedDates].filter((iso) => iso <= todayIso).sort().at(-1) ?? null
+    ? [...selectedHabit.completedDates].filter((iso) => iso <= todayIso).sort().slice(-1)[0] ?? null
     : null;
   const daysSinceSlip = lastPositiveLog ? daysBetween(lastPositiveLog, todayIso) : null;
 
@@ -212,7 +212,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
               {filteredHabits.map((habit) => {
                 const selected = selectedHabit?.id === habit.id;
                 const streak = habit.polarity === 'good' ? computeHabitStreak(habit.completedDates, todayIso) : null;
-                const lastSlip = habit.polarity === 'bad' ? [...habit.completedDates].filter((iso) => iso <= todayIso).sort().at(-1) : null;
+                const lastSlip = habit.polarity === 'bad' ? [...habit.completedDates].filter((iso) => iso <= todayIso).sort().slice(-1)[0] : null;
                 const isEditing = editingHabitId === habit.id;
                 const logsInRange = inRange(habit).length;
                 return <tr key={habit.id} className={`group transition-colors ${selected ? 'bg-[var(--accent-primary-soft)]/35' : 'hover:bg-[var(--bg-hover)]'}`}>
