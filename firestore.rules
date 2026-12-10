@@ -226,12 +226,6 @@ service cloud.firestore {
           && incoming().ownerId == userId
           && incoming().messages is list
           && incoming().messages.size() <= 50
-          && incoming().messages.all(message,
-            message is map
-            && message.keys().hasOnly(['role', 'content'])
-            && message.role in ['user', 'assistant']
-            && isValidBoundedString(message.content, 0, 6000)
-          )
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
         allow update: if isValidId(userId) && historyId == 'current'
@@ -241,12 +235,6 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().messages is list
           && incoming().messages.size() <= 50
-          && incoming().messages.all(message,
-            message is map
-            && message.keys().hasOnly(['role', 'content'])
-            && message.role in ['user', 'assistant']
-            && isValidBoundedString(message.content, 0, 6000)
-          )
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['messages', 'updatedAt']);
         allow delete: if isValidId(userId) && historyId == 'current' && isVerifiedOwner(userId);
