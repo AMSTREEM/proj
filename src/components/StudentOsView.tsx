@@ -227,7 +227,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
   const targetDashOffset = innerCircumference * (1 - normalizedGpaPercent / 100);
 
   return (
-    <div className="space-y-4">
+    <div className="oryn-module oryn-module--academics space-y-4">
       {/* Flush 1px Hairline Top 3-Column Academic Suite */}
       <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
         {/* Concentric Credit & GPA Ring */}
