@@ -1326,9 +1326,13 @@ export default function App() {
     };
     const validPatchValue = (key: string, value: unknown): boolean => {
       if (key === 'favorite' || key === 'isExam') return typeof value === 'boolean';
-      if (['amount','monthlyValue','credits','gradePoints','targetDaysPerMonth'].includes(key)) return numeric(value, 0, 1000000000);
-      if (key === 'dueDate' || key === 'nextActionDate' || key === 'date' || key === 'createdDate') return validDate(value);
-      if (key === 'trackingStartDate' || key === 'contactLastContacted' || key === 'contactFollowUpDate') return value === '' || value === null || value === undefined || validDate(value);
+      if (key === 'amount') return numeric(value, 0, 100000000000);
+      if (key === 'monthlyValue') return numeric(value, 0, 1000000000);
+      if (key === 'credits') return numeric(value, 0, 30);
+      if (key === 'gradePoints') return numeric(value, 0, 5);
+      if (key === 'targetDaysPerMonth') return numeric(value, 1, 31);
+      if (['dueDate','nextActionDate','date','createdDate'].includes(key)) return validDate(value);
+      if (['trackingStartDate','contactLastContacted','contactFollowUpDate'].includes(key)) return value === '' || value === null || value === undefined || validDate(value);
       if (key === 'domain') return ['life','student','agency'].includes(String(value));
       if (key === 'priority') return ['now','high','normal','quick'].includes(String(value));
       if (key === 'status') return ['todo','doing','done','not_started','in_progress','on_hold','completed','to_review','active','archived'].includes(String(value));
@@ -1341,7 +1345,9 @@ export default function App() {
       if (key === 'scheduleDays') return Array.isArray(value) && value.length <= 7 && value.every((v) => Number.isInteger(v) && Number(v) >= 0 && Number(v) <= 6);
       if (key === 'completedDates' || key === 'missedDates') return Array.isArray(value) && value.length <= 500 && value.every(validDate);
       if (key === 'actionSteps' || key === 'contactTags' || key === 'completedActionStepIds' || key === 'actionStepIds') return Array.isArray(value) && value.length <= 100 && value.every((v) => typeof v === 'string' && v.length <= 180);
-      return optionalText(value, key === 'body' ? 4000 : 500);
+      if (['purpose','successCriteria','url','contactEmail','contactPhone','contactOrganization','contactRole','projectId','courseId','clientId'].includes(key)) return optionalText(value, 500);
+      const max = key === 'body' ? 4000 : key === 'title' ? 180 : 500;
+      return textValue(value, max);
     };
     const getItem = <T extends { id: string }>(items: T[]) => items.find((item) => item.id === id);
     const noMatch = (kind: string) => ({ ok: false, message: 'I could not find that ' + kind + ' in your workspace. No changes were made.' });
