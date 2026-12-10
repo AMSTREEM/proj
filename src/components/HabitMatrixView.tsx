@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Pencil, Plus, Search, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { LIFE_AREAS } from '../data/seedData';
-import { HabitItem, HabitPolarity } from '../types/os';
+import { LifeArea, HabitItem, HabitPolarity } from '../types/os';
+
 import { addDaysIso, computeHabitStreak, makeSafeId, toLocalIsoDate } from '../utils/osLogic';
 import { ActionButton, SectionHeader } from './DesignSystem';
 
@@ -11,6 +11,7 @@ type PolarityFilter = 'all' | HabitPolarity;
 
 interface HabitMatrixViewProps {
   habits: HabitItem[];
+  areas: LifeArea[];
   onToggleHabitDate: (habitId: string, dateIso: string) => void;
   onAddHabit: (habit: HabitItem) => void;
   onUpdateHabit: (habitId: string, patch: Partial<HabitItem>) => void;
@@ -29,7 +30,7 @@ const daysBetween = (fromIso: string, toIso: string) => {
 };
 
 export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
-  habits, onToggleHabitDate, onAddHabit, onUpdateHabit, onDeleteHabit,
+  habits, areas, onToggleHabitDate, onAddHabit, onUpdateHabit, onDeleteHabit,
 }) => {
   const todayIso = toLocalIsoDate();
   const [range, setRange] = useState<Range>(30);
@@ -60,7 +61,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
     if (polarityFilter !== 'all' && habit.polarity !== polarityFilter) return false;
     if (categoryFilter !== 'all' && habit.category !== categoryFilter) return false;
     if (areaFilter !== 'all' && habit.areaId !== areaFilter) return false;
-    const areaName = LIFE_AREAS.find((area) => area.id === habit.areaId)?.name ?? '';
+    const areaName = areas.find((area) => area.id === habit.areaId)?.name ?? '';
     if (search.trim() && !`${habit.title} ${habit.category} ${areaName}`.toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   }), [habits, polarityFilter, categoryFilter, areaFilter, search]);
