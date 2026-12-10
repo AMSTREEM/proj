@@ -79,9 +79,9 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
       // Ignore parse failure
     }
     return {
-      wins: 'Protected morning deep work block and moved primary agency deliverables forward.',
-      bottleneck: 'Late afternoon context switching between coursework and outreach.',
-      nextWeekFocus: 'Close proposal follow-ups and finish CS problem set 48h early.',
+      wins: '',
+      bottleneck: '',
+      nextWeekFocus: '',
     };
   });
 
@@ -128,10 +128,9 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
       const areaProjects = data.projects.filter((p) => p.areaId === area.id);
       const doneRatio =
         areaTasks.length === 0
-          ? 0.65
+          ? 0
           : areaTasks.filter((t) => t.status === 'done').length / areaTasks.length;
-      const projectBonus = Math.min(25, areaProjects.length * 14);
-      const base = Math.round(45 + doneRatio * 30 + projectBonus);
+      const base = Math.round(doneRatio * 100);
       return {
         label: shortLabels[area.id] ?? area.name,
         score: Math.min(96, Math.max(35, base)),
@@ -433,11 +432,11 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
           </AnimatePresence>
         </div>
 
-        {/* Wheel of Life Radar + Live Domain Scores */}
+        {/* Recorded execution by life area — no inferred balance scores */}
         <div className="lg:col-span-6 p-4 flex flex-col justify-between gap-3.5">
           <SectionHeader
-            title="Wheel of Life Balance Breakdown"
-            subtitle="Live equilibrium scores derived from tasks, projects, and life areas"
+            title="Execution by life area"
+            subtitle="Completion rates from tasks you have actually logged. Areas without task history remain at 0%."
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
