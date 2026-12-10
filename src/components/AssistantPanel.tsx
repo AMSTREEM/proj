@@ -60,20 +60,40 @@ function parseAssistantChart(content: string): { text: string; chart: AssistantC
   const jsonText = content.slice(start + opening.length, end).trim();
   try {
     const value = JSON.parse(jsonText) as Partial<AssistantChartSpec>;
-    const validType = value.type === 'line' || value.type === 'bar' || value.type === 'area';
-    const validKey = typeof value.xKey === 'string' && /^[a-zA-Z0-9_-]{1,40}$/.test(value.xKey);
-    if (!validType || typeof value.title !== 'string' || !validKey || !Array.isArray(value.series) || !Array.isArray(value.data)) return { text: content, chart: null };
-    const series = value.series.slice(0, 3).filter((item) => item && typeof item.key === 'string' && /^[a-zA-Z0-9_-]{1,40}$/.test(item.key) && typeof item.label === 'string');
-    const data = value.data.slice(0, 20).filter((item) => item && typeof item === 'object' && typeof item[value.xKey!] !== 'undefined');
-    if (series.length === 0 || data.length === 0 || data.some((row) => series.some((item) => typeof row[item.key] !== 'number' || !Number.isFinite(row[item.key] as number)))) return { text: content, chart: null };
+    const type = value.type;
+    const xKey = value.xKey;
+    if ((type !== 'line' && type !== 'bar' && type !== 'area') ||
+        typeof value.title !== 'string' ||
+        typeof xKey !== 'string' || !/^[a-zA-Z0-9_-]{1,40}$/.test(xKey) ||
+        !Array.isArray(value.series) || !Array.isArray(value.data)) {
+      return { text: content, chart: null };
+    }
+    const series = value.series.slice(0, 3).filter((item) =>
+      item && typeof item.key === 'string' &&
+      /^[a-zA-Z0-9_-]{1,40}$/.test(item.key) &&
+      typeof item.label === 'string',
+    );
+    const data = value.data.slice(0, 20).filter((item) =>
+      item && typeof item === 'object' && typeof item[xKey] !== 'undefined',
+    );
+    if (series.length === 0 || data.length === 0 ||
+        data.some((row) => series.some((item) =>
+          typeof row[item.key] !== 'number' || !Number.isFinite(row[item.key] as number),
+        ))) {
+      return { text: content, chart: null };
+    }
     return {
       text: (content.slice(0, start) + content.slice(end + fence.length)).trim(),
       chart: {
-        type: value.type,
+        type,
         title: value.title.slice(0, 100),
         subtitle: typeof value.subtitle === 'string' ? value.subtitle.slice(0, 180) : undefined,
-        xKey: value.xKey,
-        series: series.map((item) => ({ key: item.key, label: item.label.slice(0, 50), tone: item.tone && item.tone in CHART_TONES ? item.tone : 'accent' })),
+        xKey,
+        series: series.map((item) => ({
+          key: item.key,
+          label: item.label.slice(0, 50),
+          tone: item.tone && item.tone in CHART_TONES ? item.tone : 'accent',
+        })),
         data,
       },
     };
