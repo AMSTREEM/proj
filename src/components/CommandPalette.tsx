@@ -10,6 +10,7 @@ import {
   FolderKanban,
   Globe2,
   GraduationCap,
+  HeartPulse,
   Inbox,
   LayoutDashboard,
   Palette,
@@ -17,7 +18,9 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Settings,
   ToggleLeft,
+  Users,
   Wallet,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -109,7 +112,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'nav-projects',
         group: 'Navigate',
         label: 'Projects & Goals',
-        hint: '2027 quarterly roadmap',
+        hint: 'Long-range planning & active outcomes',
         icon: FolderKanban,
         onRun: () => onNavigate('projects'),
       },
@@ -136,6 +139,30 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         hint: 'Diagrams, heatmap & audit',
         icon: RefreshCw,
         onRun: () => onNavigate('reset'),
+      },
+      {
+        id: 'nav-health',
+        group: 'Navigate',
+        label: 'Health & Fitness',
+        hint: 'Training, recovery & health log',
+        icon: HeartPulse,
+        onRun: () => onNavigate('health'),
+      },
+      {
+        id: 'nav-contacts',
+        group: 'Navigate',
+        label: 'Personal CRM',
+        hint: 'People, context & follow-ups',
+        icon: Users,
+        onRun: () => onNavigate('contacts'),
+      },
+      {
+        id: 'nav-settings',
+        group: 'Navigate',
+        label: 'Settings',
+        hint: 'Appearance, modules & system controls',
+        icon: Settings,
+        onRun: () => onNavigate('settings'),
       },
       ...(academicsEnabled
         ? [
@@ -241,7 +268,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'mod-academics',
         group: 'Modules',
         label: `${academicsEnabled ? 'Hide' : 'Enable'} Academics Module`,
-        hint: academicsEnabled ? 'Currently visible in Kairos' : 'Currently hidden (records preserved)',
+        hint: academicsEnabled ? 'Currently visible in ORYN' : 'Currently hidden (records preserved)',
         keywords: 'module toggle student academics gpa',
         icon: ToggleLeft,
         onRun: () => onToggleModule('academics'),
@@ -250,7 +277,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'mod-agency',
         group: 'Modules',
         label: `${agencyEnabled ? 'Hide' : 'Enable'} Agency CRM Module`,
-        hint: agencyEnabled ? 'Currently visible in Kairos' : 'Currently hidden (records preserved)',
+        hint: agencyEnabled ? 'Currently visible in ORYN' : 'Currently hidden (records preserved)',
         keywords: 'module toggle agency crm clients',
         icon: ToggleLeft,
         onRun: () => onToggleModule('agency'),
@@ -259,7 +286,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'mod-finance',
         group: 'Modules',
         label: `${financeEnabled ? 'Hide' : 'Enable'} Finance Module`,
-        hint: financeEnabled ? 'Currently visible in Kairos' : 'Currently hidden (records preserved)',
+        hint: financeEnabled ? 'Currently visible in ORYN' : 'Currently hidden (records preserved)',
         keywords: 'module toggle finance ledger money',
         icon: ToggleLeft,
         onRun: () => onToggleModule('finance'),
@@ -288,7 +315,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'export-backup-json',
         group: 'Workspace',
         label: 'Export JSON Backup Now',
-        hint: 'Download local Kairos snapshot',
+        hint: 'Download local ORYN snapshot',
         keywords: 'download backup json export',
         icon: Download,
         onRun: onExportBackup,
@@ -443,7 +470,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           className="fixed inset-0 z-50 flex items-start justify-center bg-[var(--bg-backdrop)] backdrop-blur-xs pt-[12vh] px-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Kairos Command Palette"
+          aria-label="ORYN Command Palette"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.98, y: -6 }}
