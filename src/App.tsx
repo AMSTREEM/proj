@@ -892,7 +892,7 @@ function WorkspaceShell() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <div className="oryn-shell min-h-screen flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         <Sidebar
           activeView={activeView}
           onSelectView={setActiveView}
@@ -916,7 +916,7 @@ function WorkspaceShell() {
         />
 
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="sticky top-0 z-30 h-12 flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-5 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm">
+          <header className="oryn-topbar sticky top-0 z-30 h-14 flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm">
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0">
               <button
                 type="button"
@@ -996,9 +996,10 @@ function WorkspaceShell() {
             </div>
           )}
 
-          <main className="flex-1 px-3 sm:px-5 pt-3.5 pb-16 lg:py-4 max-w-[1480px] w-full mx-auto">
+          <main className="oryn-main flex-1 px-3 sm:px-6 pt-3.5 pb-16 lg:py-5 w-full mx-auto">
             <AnimatePresence mode="wait">
               <motion.div
+                className="oryn-page-frame"
                 key={activeView}
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
