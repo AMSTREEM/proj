@@ -1249,6 +1249,7 @@ function WorkspaceShell() {
           onSignIn={handleAuthAction}
           onAddTask={handleAddTask}
           onToggleTask={handleToggleTask}
+          onExecuteAction={executeAssistantAction}
           onUpdateTask={handleUpdateTask}
           onDeleteTask={handleDeleteTask}
         />
