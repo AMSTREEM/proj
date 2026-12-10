@@ -730,87 +730,66 @@ export const FinanceAreaChart: React.FC<{
   currencyCode: CurrencyCode;
 }> = ({ currentBalance, monthlyIncome, monthlyExpense, currencyCode }) => {
   const currencyMeta = getCurrencyMeta(currencyCode);
-
-  const series = useMemo(() => {
-    const netStep = Math.max(100, Math.round((monthlyIncome - monthlyExpense) * 0.68));
-    const base = Math.max(0, currentBalance - netStep * 5);
-    const months = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const multipliers = [0, 0.9, 1.85, 2.7, 3.85, 5];
-    return months.map((m, idx) => ({
-      month: m,
-      value: idx === 5 ? Math.round(currentBalance) : Math.round(base + netStep * multipliers[idx]),
-    }));
-  }, [currentBalance, monthlyIncome, monthlyExpense]);
+  const monthlyNet = monthlyIncome - monthlyExpense;
+  const bars = [
+    { label: 'Income', amount: Math.max(0, monthlyIncome), fill: 'var(--semantic-success)' },
+    { label: 'Expenses', amount: Math.max(0, monthlyExpense), fill: 'var(--semantic-danger)' },
+  ];
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
-            Net Worth Trajectory ({currencyMeta.code})
+            Monthly cash flow ({currencyMeta.code})
           </h3>
-          <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-            6-month accumulation curve across linked accounts
+          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+            Recorded income and expenses for the selected month
           </p>
         </div>
         <div className="text-right">
           <span className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
             {formatCurrency(currentBalance, currencyCode)}
           </span>
-          <p className="text-[11px] text-[var(--text-muted)]">Current Net</p>
+          <p className="text-[11px] text-[var(--text-muted)]">Current balance</p>
         </div>
       </div>
 
-      <div className="w-full h-[180px] min-w-0">
-        <ResponsiveContainer width="100%" height={180}>
-          <AreaChart data={series} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-            <defs>
-              <linearGradient id="kairosFinanceGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity={0.14} />
-                <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="var(--border-subtle)" />
+      <div className="h-[170px] w-full min-w-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={bars} layout="vertical" margin={{ top: 8, right: 16, left: 4, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 4" horizontal={false} stroke="var(--border-subtle)" />
             <XAxis
-              dataKey="month"
-              tick={{ fill: 'var(--text-muted)', fontSize: 10 }}
+              type="number"
+              tickFormatter={(value: number) => formatCurrency(value, currencyCode, { compact: true })}
+              tick={{ fill: 'var(--text-muted)', fontSize: 9, fontFamily: 'var(--font-mono)' }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
-              width={56}
-              tickFormatter={(v: number) => formatCurrency(v, currencyCode, { compact: true })}
-              tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'var(--font-mono)' }}
+              type="category"
+              dataKey="label"
+              width={62}
+              tick={{ fill: 'var(--text-secondary)', fontSize: 10 }}
               axisLine={false}
               tickLine={false}
             />
             <RechartsTooltip
-              cursor={{ stroke: 'var(--accent-primary)', strokeWidth: 1, strokeDasharray: '2 2' }}
-              content={({ active, payload }) => {
-                if (!active || !payload?.length) return null;
-                const pt = payload[0].payload as { month: string; value: number };
-                return (
-                  <div className="px-2.5 py-1 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-[11px] tabular-nums">
-                    <span className="text-[var(--text-muted)]">{pt.month} · </span>
-                    <span className="text-[var(--text-primary)] font-semibold">
-                      {formatCurrency(pt.value, currencyCode)}
-                    </span>
-                  </div>
-                );
-              }}
+              cursor={{ fill: 'var(--bg-hover)' }}
+              formatter={(value) => formatCurrency(Number(value), currencyCode)}
+              contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', borderRadius: 2, fontSize: 11 }}
             />
-            <Area
-              type="monotone"
-              dataKey="value"
-              isAnimationActive={false}
-              stroke="var(--accent-primary)"
-              strokeWidth={1.5}
-              fill="url(#kairosFinanceGrad)"
-              dot={{ r: 2.5, fill: 'var(--bg-surface)', stroke: 'var(--accent-primary)', strokeWidth: 1.5 }}
-              activeDot={{ r: 4, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }}
-            />
-          </AreaChart>
+            <Bar dataKey="amount" barSize={20} radius={[0, 2, 2, 0]} isAnimationActive>
+              {bars.map((bar) => <Cell key={bar.label} fill={bar.fill} />)}
+            </Bar>
+          </ComposedChart>
         </ResponsiveContainer>
+      </div>
+      <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2">
+        <span className="text-[11px] text-[var(--text-muted)]">Recorded monthly net</span>
+        <span className={`font-mono text-xs font-semibold tabular-nums ${monthlyNet >= 0 ? 'text-[var(--semantic-success)]' : 'text-[var(--semantic-danger)]'}`}>
+          {formatCurrency(monthlyNet, currencyCode, { signed: true })}
+        </span>
       </div>
     </div>
   );
