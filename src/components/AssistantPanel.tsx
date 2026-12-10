@@ -362,8 +362,13 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       setProvider(payload.provider || '');
       let assistantText = payload.response!;
       if (payload.action && typeof payload.action.type === 'string' && payload.action.payload && typeof payload.action.payload === 'object' && !Array.isArray(payload.action.payload)) {
-        const actionResult = onExecuteAction(payload.action);
-        assistantText = [assistantText, actionResult.message].filter(Boolean).join('\n\n');
+        const existingRecordAction = /^(update|complete|delete|log)_/.test(payload.action.type);
+        if (existingRecordAction && !includeWorkspaceContext) {
+          assistantText = [assistantText, 'To safely identify an existing record, enable workspace context in ORYN Settings → AI & privacy. No change was made.'].join('\n\n');
+        } else {
+          const actionResult = onExecuteAction(payload.action);
+          assistantText = [assistantText, actionResult.message].filter(Boolean).join('\n\n');
+        }
       }
       setMessages((current) => [...current, { role: 'assistant', content: assistantText }]);
     } catch (err) {
