@@ -170,6 +170,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         { id: 'habits', label: 'Habit Matrix', icon: CheckSquare },
         { id: 'health', label: 'Gym', icon: HeartPulse },
+        { id: 'calendar', label: 'Calendar', icon: CalendarDays },
         { id: 'reset', label: 'Review Studio', icon: RefreshCw },
       ],
     },
