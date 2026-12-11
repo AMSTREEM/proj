@@ -7,10 +7,12 @@ import {
   HabitItem,
   OptionalModuleId,
   ProjectOrGoal,
+  SmartCaptureDefaults,
   StudentCourse,
   TaskItem,
   TaskPriority,
   VaultEntry,
+  VaultKind,
   WorkspaceData,
   WorkspaceView,
 } from '../types/os';
@@ -1263,6 +1265,317 @@ export function getSmartTaskDefaults(options: {
 
   return { domain, priority, dueDate, dueLabel };
 }
+
+// ============================================================================
+// SYNC IDEMPOTENCY & CONTEXTUAL QUICK-CAPTURE DEFAULTS
+// ============================================================================
+
+const FIRESTORE_DOC_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+
+function stableSerialize(value: unknown): string {
+  if (value === null || value === undefined) return 'null';
+  if (typeof value === 'string') return JSON.stringify(value);
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) {
+    return `[${value.map((entry) => stableSerialize(entry)).join(',')}]`;
+  }
+  if (typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableSerialize(v)}`).join(',')}}`;
+  }
+  return JSON.stringify(String(value));
+}
+
+/** Dual 32-bit FNV-1a hash encoded in base36 for deterministic client-side idempotency keys. */
+export function hashIdempotencyInput(input: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < input.length; i += 1) {
+    const code = input.charCodeAt(i);
+    h1 ^= code;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= code ^ (i & 0xff);
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  const part1 = (h1 >>> 0).toString(36).padStart(7, '0');
+  const part2 = (h2 >>> 0).toString(36).padStart(7, '0');
+  return `${part1}${part2}`;
+}
+
+export function buildIdempotencyKey(parts: ReadonlyArray<unknown>): string {
+  const serialized = parts.map((part) => stableSerialize(part)).join('|');
+  return `idem_${hashIdempotencyInput(serialized)}`;
+}
+
+/** Generates a deterministic Firestore-rules-compliant ID matching ^[a-zA-Z0-9_-]{1,128}$. */
+export function makeIdempotentDocId(prefix: string, seed: string): string {
+  const safePrefix = prefix.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'doc';
+  const digest = hashIdempotencyInput(seed);
+  return `${safePrefix}_${digest}`.slice(0, 128);
+}
+
+/** Preserves valid Firestore doc IDs and deterministically rewrites invalid/oversized ones. */
+export function ensureValidFirestoreId(prefix: string, candidateId: string, fallbackSeed: string): string {
+  const trimmed = candidateId.trim();
+  if (FIRESTORE_DOC_ID_RE.test(trimmed)) return trimmed;
+  return makeIdempotentDocId(prefix, `${trimmed}|${fallbackSeed}`);
+}
+
+export interface IdempotencyRegistry {
+  run<T>(
+    key: string,
+    operation: () => Promise<T>,
+    options?: { ttlMs?: number; resourceKey?: string },
+  ): Promise<T>;
+  isPending(key: string): boolean;
+  clear(key?: string): void;
+}
+
+/**
+ * Deduplicates concurrent writes and rapid duplicate retries by client idempotency key.
+ * When a different mutation touches the same resourceKey, the prior completed key for that
+ * resource is cleared so quick state reversals (toggle/undo/re-delete) always propagate.
+ * Failed promises are evicted immediately so recovery retries always execute.
+ */
+export function createIdempotencyRegistry(
+  defaultTtlMs = 15_000,
+  nowFn: () => number = () => Date.now(),
+): IdempotencyRegistry {
+  const inFlight = new Map<string, Promise<unknown>>();
+  const completedAt = new Map<string, number>();
+  const lastResourceKey = new Map<string, string>();
+
+  const pruneCompleted = (now: number) => {
+    if (completedAt.size <= 400) return;
+    for (const [entryKey, timestamp] of completedAt.entries()) {
+      if (now - timestamp >= defaultTtlMs) {
+        completedAt.delete(entryKey);
+      }
+    }
+    if (completedAt.size > 500) {
+      const oldest = Array.from(completedAt.keys()).slice(0, completedAt.size - 400);
+      for (const oldKey of oldest) completedAt.delete(oldKey);
+    }
+  };
+
+  return {
+    run<T>(
+      key: string,
+      operation: () => Promise<T>,
+      options?: { ttlMs?: number; resourceKey?: string },
+    ): Promise<T> {
+      const resourceKey = options?.resourceKey;
+      if (resourceKey) {
+        const previousKey = lastResourceKey.get(resourceKey);
+        if (previousKey && previousKey !== key) {
+          completedAt.delete(previousKey);
+        }
+        lastResourceKey.set(resourceKey, key);
+      }
+
+      const existing = inFlight.get(key);
+      if (existing) {
+        return existing as Promise<T>;
+      }
+      const ttlMs = options?.ttlMs ?? defaultTtlMs;
+      const now = nowFn();
+      const finished = completedAt.get(key);
+      if (finished !== undefined && ttlMs > 0 && now - finished < ttlMs) {
+        return Promise.resolve(undefined as T);
+      }
+
+      let rawPromise: Promise<T>;
+      try {
+        rawPromise = Promise.resolve(operation());
+      } catch (syncError) {
+        return Promise.reject(syncError);
+      }
+
+      const promise = rawPromise.then(
+          (result) => {
+            inFlight.delete(key);
+            const doneAt = nowFn();
+            completedAt.set(key, doneAt);
+            pruneCompleted(doneAt);
+            return result;
+          },
+          (error) => {
+            inFlight.delete(key);
+            completedAt.delete(key);
+            throw error;
+          },
+        );
+
+      inFlight.set(key, promise);
+      return promise;
+    },
+    isPending(key: string): boolean {
+      return inFlight.has(key);
+    },
+    clear(key?: string): void {
+      if (key === undefined) {
+        inFlight.clear();
+        completedAt.clear();
+        lastResourceKey.clear();
+        return;
+      }
+      inFlight.delete(key);
+      completedAt.delete(key);
+    },
+  };
+}
+
+export function getDefaultAreaForDomain(domain: DomainType): string {
+  if (domain === 'student') return 'studies';
+  if (domain === 'agency') return 'agency';
+  return 'personal_dev';
+}
+
+const DOMAIN_DISPLAY_LABELS: Record<DomainType, string> = {
+  life: 'Personal',
+  student: 'Academics',
+  agency: 'Agency',
+};
+
+const PRIORITY_DISPLAY_LABELS: Record<TaskPriority, string> = {
+  now: 'Now',
+  high: 'High',
+  normal: 'Normal',
+  quick: 'Quick',
+};
+
+export function getSmartQuickCaptureDefaults(options: {
+  activeView?: WorkspaceView;
+  requestedTab?: SmartCaptureDefaults['tab'];
+  useViewTab?: boolean;
+  tasks?: TaskItem[];
+  enabledModules?: OptionalModuleId[];
+  fallbackPriority?: TaskPriority;
+  todayIso?: string;
+  hour?: number;
+}): SmartCaptureDefaults {
+  const {
+    activeView = 'command',
+    requestedTab,
+    useViewTab = false,
+    tasks = [],
+    enabledModules,
+    fallbackPriority = 'normal',
+    todayIso = toLocalIsoDate(),
+    hour = new Date().getHours(),
+  } = options;
+
+  const academicsEnabled = isModuleEnabled(enabledModules, 'academics');
+  const agencyEnabled = isModuleEnabled(enabledModules, 'agency');
+  const financeEnabled = isModuleEnabled(enabledModules, 'finance');
+
+  const isTabAllowed = (candidate: SmartCaptureDefaults['tab']): boolean => {
+    if (candidate === 'client') return agencyEnabled;
+    if (candidate === 'finance') return financeEnabled;
+    return true;
+  };
+
+  const solarWindow = getSolarWindowInfo(clampNumber(hour, SOLAR_MIN_HOUR, SOLAR_MAX_HOUR));
+
+  let domainFilter: DomainType | null = null;
+  let areaOverride: string | null = null;
+  let viewTab: SmartCaptureDefaults['tab'] = 'task';
+  let vaultKind: VaultKind = 'inbox';
+  let habitCategory = 'Productivity';
+
+  switch (activeView) {
+    case 'student':
+      if (academicsEnabled) {
+        domainFilter = 'student';
+        areaOverride = 'studies';
+      }
+      break;
+    case 'agency':
+      if (agencyEnabled) {
+        domainFilter = 'agency';
+        areaOverride = 'agency';
+      }
+      break;
+    case 'finance':
+      domainFilter = 'life';
+      areaOverride = 'finance';
+      viewTab = financeEnabled ? 'finance' : 'task';
+      break;
+    case 'habits':
+      domainFilter = 'life';
+      areaOverride = 'personal_dev';
+      viewTab = 'habit';
+      break;
+    case 'inbox':
+      domainFilter = 'life';
+      areaOverride = 'personal_dev';
+      viewTab = 'inbox';
+      vaultKind = 'inbox';
+      break;
+    case 'vault':
+      domainFilter = 'life';
+      areaOverride = 'knowledge';
+      viewTab = 'inbox';
+      vaultKind = 'note';
+      break;
+    case 'health':
+      domainFilter = 'life';
+      areaOverride = 'health';
+      vaultKind = 'health';
+      habitCategory = 'Health';
+      break;
+    case 'contacts':
+      domainFilter = 'life';
+      areaOverride = 'relationships';
+      vaultKind = 'contact';
+      break;
+    default:
+      break;
+  }
+
+  const tomorrowIso = addDaysIso(todayIso, 1);
+  const taskDefaults = getSmartTaskDefaults({
+    tasks,
+    activeTab: 'today',
+    domainFilter,
+    enabledModules,
+    solarPreferredDomain: solarWindow.preferredDomain,
+    solarHour: hour,
+    todayIso,
+    tomorrowIso,
+    selectedDate: todayIso,
+    fallbackPriority,
+  });
+
+  const preferredTab = useViewTab ? viewTab : (requestedTab ?? viewTab);
+  const tab: SmartCaptureDefaults['tab'] = isTabAllowed(preferredTab) ? preferredTab : 'task';
+  const areaId = areaOverride ?? getDefaultAreaForDomain(taskDefaults.domain);
+
+  const summaryLabel =
+    tab === 'task'
+      ? `Today · ${DOMAIN_DISPLAY_LABELS[taskDefaults.domain]} · ${PRIORITY_DISPLAY_LABELS[taskDefaults.priority]}`
+      : tab === 'finance'
+        ? 'Today · Transaction ledger'
+        : tab === 'habit'
+          ? `${habitCategory} · Daily tracker`
+          : tab === 'client'
+            ? 'Today · Agency pipeline'
+            : `Today · ${vaultKind === 'inbox' ? 'Inbox' : vaultKind === 'note' ? 'Knowledge Vault' : vaultKind}`;
+
+  return {
+    tab,
+    domain: taskDefaults.domain,
+    areaId,
+    priority: taskDefaults.priority,
+    dueDate: todayIso,
+    vaultKind,
+    habitCategory,
+    summaryLabel,
+  };
+}
+
 
 
 

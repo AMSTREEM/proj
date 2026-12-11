@@ -187,7 +187,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                       type="button"
                       onClick={() => onDeleteVault(item.id)}
                       aria-label={`Delete inbox item ${item.title}`}
-                      className="p-1.5 rounded-[2px] text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--bg-hover)] transition-colors"
+                      className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--bg-hover)] transition-colors"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -307,8 +307,8 @@ export const VaultView: React.FC<VaultViewProps> = ({
       <div className="px-4 pt-4 pb-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] font-semibold text-[var(--text-muted)]">Knowledge system</p>
-            <h2 className="font-display text-xl font-normal tracking-tight text-[var(--text-primary)] mt-1">Knowledge Vault</h2>
+            <p className="font-mono text-[11px] uppercase tracking-[0.18em] font-semibold text-[var(--text-muted)]">Knowledge system</p>
+            <h2 className="font-semibold text-xl font-normal tracking-tight text-[var(--text-primary)] mt-1">Knowledge Vault</h2>
             <p className="text-xs text-[var(--text-secondary)] mt-1">A searchable library for the information worth keeping.</p>
           </div>
           <div className="flex items-center gap-2">
@@ -320,13 +320,13 @@ export const VaultView: React.FC<VaultViewProps> = ({
         </div>
         <div className="flex flex-col sm:flex-row border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
           <button type="button" onClick={() => setScope('active')} className={'flex-1 px-3 py-2 text-left transition-colors ' + (scope === 'active' ? 'bg-[var(--bg-elevated)] font-medium' : 'hover:bg-[var(--bg-hover)]')}>
-            <span className="block font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">{activeCount}</span><span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Active</span>
+            <span className="block font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">{activeCount}</span><span className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">Active</span>
           </button>
           <button type="button" onClick={() => setScope('favorites')} className={'flex-1 px-3 py-2 text-left transition-colors ' + (scope === 'favorites' ? 'bg-[var(--bg-elevated)] font-medium' : 'hover:bg-[var(--bg-hover)]')}>
-            <span className="block font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">{favoriteCount}</span><span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Favorites</span>
+            <span className="block font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">{favoriteCount}</span><span className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">Favorites</span>
           </button>
           <button type="button" onClick={() => setScope('archived')} className={'flex-1 px-3 py-2 text-left transition-colors ' + (scope === 'archived' ? 'bg-[var(--bg-elevated)] font-medium' : 'hover:bg-[var(--bg-hover)]')}>
-            <span className="block font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">{archivedCount}</span><span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Archived</span>
+            <span className="block font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">{archivedCount}</span><span className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">Archived</span>
           </button>
         </div>
       </div>
@@ -477,7 +477,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                         type="button"
                         onClick={() => setEditingId(null)}
                         aria-label="Cancel vault edit"
-                        className="p-1 rounded-[2px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                        className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       >
                         <X className="h-4 w-4" />
                       </button>
@@ -531,7 +531,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                       <p className="text-[11px] font-medium text-[var(--text-muted)] capitalize">
                         {entry.kind === 'book' ? 'Reading Log' : entry.kind} · {entry.topic || 'General'}
                       </p>
-                      <h3 className="font-display text-base font-normal text-[var(--text-primary)] mt-0.5">
+                      <h3 className="font-semibold text-base font-normal text-[var(--text-primary)] mt-0.5">
                         {entry.title}
                       </h3>
                     </div>

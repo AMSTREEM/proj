@@ -57,7 +57,7 @@ const DonutChart: React.FC<{
   return (
     <div className="p-3.5 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-display text-base font-normal text-[var(--text-primary)]">{title}</h3>
+        <h3 className="font-semibold text-base font-normal text-[var(--text-primary)]">{title}</h3>
         {hoveredItem && (
           <span className="font-mono text-[11px] font-medium text-[var(--text-primary)] tabular-nums">
             {hoveredItem.category} · {hoveredItem.percent}%
@@ -122,7 +122,7 @@ const DonutChart: React.FC<{
                 <li
                   key={item.category}
                   onMouseEnter={() => setHoveredIdx(idx)}
-                  className={`flex items-center justify-between gap-2 px-2 py-1 rounded-[8px] cursor-pointer transition-colors ${
+                  className={`flex items-center justify-between gap-2 px-2 py-1 rounded-md cursor-pointer transition-colors ${
                     isHovered ? 'bg-[var(--bg-hover)]' : ''
                   }`}
                 >
@@ -132,7 +132,7 @@ const DonutChart: React.FC<{
                     }`}
                   >
                     <span
-                      className="h-2 w-2 rounded-[2px] shrink-0"
+                      className="h-2 w-2 rounded shrink-0"
                       style={{ backgroundColor: color }}
                     />
                     <span className="truncate">{item.category}</span>
@@ -258,7 +258,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       <Surface padding="none" className="overflow-hidden divide-y divide-[var(--border-subtle)]">
         <div className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-elevated)]/40">
           <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-            <div className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)]">
+            <div className="flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-sunken)]">
               <Globe2 className="h-3.5 w-3.5 text-[var(--domain-finance)]" />
             </div>
             <div>
@@ -488,7 +488,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           ) : visibleTransactions.length === 0 ? (
             <EmptyState icon={<Search className="h-4 w-4" />} title="No matching transactions" description="Adjust the search or activity filter." />
           ) : (
-            <div className="overflow-x-auto rounded-[10px] border border-[var(--border-subtle)]">
+            <div className="overflow-x-auto rounded-md border border-[var(--border-subtle)]">
               <table className="w-full min-w-[540px] text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 text-[11px] font-medium text-[var(--text-muted)]">
@@ -588,7 +588,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                                 type="button"
                                 onClick={() => saveEditEntry(tx.id)}
                                 aria-label={`Save transaction ${tx.title}`}
-                                className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors"
+                                className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors"
                               >
                                 <Check className="h-3.5 w-3.5" />
                               </button>
@@ -596,7 +596,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                                 type="button"
                                 onClick={() => setEditingEntryId(null)}
                                 aria-label={`Cancel editing ${tx.title}`}
-                                className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                                className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
                               >
                                 <X className="h-3.5 w-3.5" />
                               </button>
@@ -607,7 +607,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                                 type="button"
                                 onClick={() => beginEditEntry(tx)}
                                 aria-label={`Edit transaction ${tx.title}`}
-                                className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                                className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
                               >
                                 <Pencil className="h-3.5 w-3.5" />
                               </button>
@@ -615,7 +615,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                                 type="button"
                                 onClick={() => onDeleteFinance(tx.id)}
                                 aria-label={`Delete transaction ${tx.title}`}
-                                className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--semantic-danger-soft)] transition-colors"
+                                className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--semantic-danger-soft)] transition-colors"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -685,7 +685,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                             type="button"
                             onClick={() => saveEditEntry(sub.id)}
                             aria-label={`Save subscription ${sub.title}`}
-                            className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors shrink-0"
+                            className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors shrink-0"
                           >
                             <Check className="h-3.5 w-3.5" />
                           </button>
@@ -693,7 +693,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                             type="button"
                             onClick={() => setEditingEntryId(null)}
                             aria-label={`Cancel editing subscription ${sub.title}`}
-                            className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors shrink-0"
+                            className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors shrink-0"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
@@ -722,7 +722,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                             type="button"
                             onClick={() => beginEditEntry(sub)}
                             aria-label={`Edit subscription ${sub.title}`}
-                            className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                            className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -730,7 +730,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                             type="button"
                             onClick={() => onDeleteFinance(sub.id)}
                             aria-label={`Delete subscription ${sub.title}`}
-                            className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--semantic-danger-soft)] transition-colors"
+                            className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--semantic-danger-soft)] transition-colors"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

@@ -143,7 +143,7 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
                 className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] touch-none sm:touch-auto select-none sm:select-auto shrink-0"
               >
                 <div>
-                  <h2 className="font-display text-base font-normal tracking-tight text-[var(--text-primary)]">
+                  <h2 className="font-semibold text-base font-normal tracking-tight text-[var(--text-primary)]">
                     Workspace Settings, Modules &amp; Backups
                   </h2>
                   <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
@@ -154,7 +154,7 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
                   type="button"
                   onClick={onClose}
                   aria-label="Close workspace settings dialog"
-                  className="p-1 rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                  className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -172,7 +172,7 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <p className="ui-section-label">Optional Modules</p>
-                  <span className="text-[10px] text-[var(--text-muted)]">
+                  <span className="text-[11px] text-[var(--text-muted)]">
                     Hidden modules keep all stored records safe
                   </span>
                 </div>
@@ -206,7 +206,7 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
                           aria-checked={enabled}
                           aria-label={`Toggle ${mod.label} module`}
                           onClick={() => onToggleModule(mod.id)}
-                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-[2px] border transition-colors ${
+                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded border transition-colors ${
                             enabled
                               ? 'bg-[var(--text-primary)] border-[var(--text-primary)]'
                               : 'bg-[var(--bg-sunken)] border-[var(--border-default)]'

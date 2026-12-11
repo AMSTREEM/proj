@@ -18,6 +18,7 @@ import { User } from 'firebase/auth';
 import { db } from '../firebase';
 import {
   AgencyClient,
+  CachedWorkspaceEnvelope,
   FinanceEntry,
   CurrencyCode,
   HabitItem,
@@ -27,7 +28,117 @@ import {
   VaultEntry,
   WorkspaceData,
 } from '../types/os';
-import { clampNumber, convertCurrencyAmount, normalizeEnabledModules, sanitizeMultilineText, sanitizeText, SCHEMA_LIMITS } from '../utils/osLogic';
+import {
+  buildIdempotencyKey,
+  clampNumber,
+  convertCurrencyAmount,
+  createIdempotencyRegistry,
+  ensureValidFirestoreId,
+  normalizeEnabledModules,
+  sanitizeMultilineText,
+  sanitizeText,
+  SCHEMA_LIMITS,
+  validateImportedWorkspace,
+} from '../utils/osLogic';
+
+export { buildIdempotencyKey, makeIdempotentDocId } from '../utils/osLogic';
+
+const WORKSPACE_CACHE_PREFIX = 'oryn_workspace_swr_v1';
+const LEGACY_STORAGE_KEY = 'kairos_workspace_v1';
+const OLD_LEGACY_STORAGE_KEY = 'arcos_2027_workspace_v1';
+
+const writeIdempotency = createIdempotencyRegistry(15_000);
+
+export function clearSyncIdempotencyCache(): void {
+  writeIdempotency.clear();
+}
+
+function getCacheStorageKeys(uid: string | null): string[] {
+  if (uid) {
+    return [`${WORKSPACE_CACHE_PREFIX}:user:${uid}`, `${LEGACY_STORAGE_KEY}:user:${uid}`];
+  }
+  return [`${WORKSPACE_CACHE_PREFIX}:local`, LEGACY_STORAGE_KEY, OLD_LEGACY_STORAGE_KEY];
+}
+
+/**
+ * Reads the last cached workspace snapshot scoped strictly to the given user UID
+ * (or local anonymous workspace when uid is null). Never leaks local anonymous data
+ * into a signed-in user session.
+ */
+export function readCachedWorkspace(uid: string | null): CachedWorkspaceEnvelope | null {
+  if (typeof window === 'undefined') return null;
+  for (const key of getCacheStorageKeys(uid)) {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as unknown;
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        (parsed as CachedWorkspaceEnvelope).version === 1 &&
+        'data' in parsed
+      ) {
+        const envelope = parsed as CachedWorkspaceEnvelope;
+        const validated = validateImportedWorkspace(envelope.data);
+        if (validated) {
+          return {
+            version: 1,
+            cachedAt: Number.isFinite(envelope.cachedAt) ? envelope.cachedAt : Date.now(),
+            data: validated,
+          };
+        }
+      } else {
+        const validated = validateImportedWorkspace(parsed);
+        if (validated) {
+          return { version: 1, cachedAt: Date.now(), data: validated };
+        }
+      }
+    } catch {
+      // Ignore malformed cache entries and inspect fallback key
+    }
+  }
+  return null;
+}
+
+export function writeCachedWorkspace(uid: string | null, data: WorkspaceData): void {
+  if (typeof window === 'undefined') return;
+  const primaryKey = getCacheStorageKeys(uid)[0];
+  const envelope: CachedWorkspaceEnvelope = {
+    version: 1,
+    cachedAt: Date.now(),
+    data,
+  };
+  try {
+    window.localStorage.setItem(primaryKey, JSON.stringify(envelope));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export function formatSyncErrorMessage(
+  error: unknown,
+  fallback = 'Could not save changes. Restored previous state.',
+): string {
+  const raw = error instanceof Error ? error.message : String(error ?? '');
+  let inner = raw;
+  try {
+    const parsed = JSON.parse(raw) as Partial<FirestoreErrorInfo>;
+    if (typeof parsed.error === 'string') inner = parsed.error;
+  } catch {
+    // Message is not JSON-wrapped
+  }
+  const lower = inner.toLowerCase();
+  if (lower.includes('permission') || lower.includes('insufficient')) {
+    return 'Sync permission denied. Reverted change locally.';
+  }
+  if (lower.includes('offline') || lower.includes('unavailable') || lower.includes('network')) {
+    return 'Connection unavailable. Reverted change locally.';
+  }
+  if (lower.includes('not-found') || lower.includes('no document to update')) {
+    return 'Record changed elsewhere. Reverted change locally.';
+  }
+  return fallback;
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -452,26 +563,34 @@ export async function syncProfilePatch(
       'displayName' | 'theme' | 'themeVariant' | 'currencyCode' | 'gpaScale' | 'studyStreak' | 'weeklyResetDoneIds' | 'enabledModules'
     >
   >,
+  idempotencyKey?: string,
 ): Promise<void> {
   const path = `users/${uid}`;
-  try {
-    const cleanPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
-    if (patch.displayName !== undefined) cleanPatch.displayName = sanitizeText(patch.displayName, 120);
-    if (patch.theme !== undefined) cleanPatch.theme = patch.theme;
-    if (patch.themeVariant !== undefined) cleanPatch.themeVariant = patch.themeVariant;
-    if (patch.currencyCode !== undefined) cleanPatch.currencyCode = sanitizeText(patch.currencyCode, 8);
-    if (patch.gpaScale !== undefined) cleanPatch.gpaScale = patch.gpaScale;
-    if (patch.studyStreak !== undefined) cleanPatch.studyStreak = clampNumber(patch.studyStreak, 0, 5000);
-    if (patch.weeklyResetDoneIds !== undefined) {
-      cleanPatch.weeklyResetDoneIds = patch.weeklyResetDoneIds.slice(0, SCHEMA_LIMITS.weeklyResetMax);
-    }
-    if (patch.enabledModules !== undefined) {
-      cleanPatch.enabledModules = normalizeEnabledModules(patch.enabledModules);
-    }
-    await updateDoc(doc(db, 'users', uid), cleanPatch);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
+  const key = idempotencyKey ?? buildIdempotencyKey([uid, 'profilePatch', patch]);
+  return writeIdempotency.run(
+    key,
+    async () => {
+      try {
+        const cleanPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+        if (patch.displayName !== undefined) cleanPatch.displayName = sanitizeText(patch.displayName, 120);
+        if (patch.theme !== undefined) cleanPatch.theme = patch.theme;
+        if (patch.themeVariant !== undefined) cleanPatch.themeVariant = patch.themeVariant;
+        if (patch.currencyCode !== undefined) cleanPatch.currencyCode = sanitizeText(patch.currencyCode, 8);
+        if (patch.gpaScale !== undefined) cleanPatch.gpaScale = patch.gpaScale;
+        if (patch.studyStreak !== undefined) cleanPatch.studyStreak = clampNumber(patch.studyStreak, 0, 5000);
+        if (patch.weeklyResetDoneIds !== undefined) {
+          cleanPatch.weeklyResetDoneIds = patch.weeklyResetDoneIds.slice(0, SCHEMA_LIMITS.weeklyResetMax);
+        }
+        if (patch.enabledModules !== undefined) {
+          cleanPatch.enabledModules = normalizeEnabledModules(patch.enabledModules);
+        }
+        await updateDoc(doc(db, 'users', uid), cleanPatch);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    { resourceKey: `${path}:profile:${Object.keys(patch).sort().join(',')}` },
+  );
 }
 
 export async function syncCurrencyChangeRemote(
@@ -479,237 +598,395 @@ export async function syncCurrencyChangeRemote(
   currencyCode: string,
   finance: FinanceEntry[],
   clients: AgencyClient[],
+  idempotencyKey?: string,
 ): Promise<void> {
   const path = `users/${uid}`;
-  try {
-    // Keep every write batch below Firestore's 500-operation limit.
-    const operations: Array<(batch: WriteBatch) => void> = [];
-    for (const entry of finance) {
-      operations.push((batch) => batch.update(doc(db, 'users', uid, 'finance', entry.id), {
-        amount: clampNumber(entry.amount, -1000000000, 1000000000),
-        originalAmount: clampNumber(entry.originalAmount ?? entry.amount, -1000000000, 1000000000),
-        originalCurrencyCode: entry.originalCurrencyCode ?? (currencyCode as CurrencyCode),
-        updatedAt: serverTimestamp(),
-      }));
-    }
-    for (const client of clients) {
-      operations.push((batch) => batch.update(doc(db, 'users', uid, 'clients', client.id), {
-        monthlyValue: clampNumber(client.monthlyValue, 0, 1000000000),
-        originalMonthlyValue: clampNumber(client.originalMonthlyValue ?? client.monthlyValue, 0, 1000000000),
-        originalCurrencyCode: client.originalCurrencyCode ?? (currencyCode as CurrencyCode),
-        updatedAt: serverTimestamp(),
-      }));
-    }
-    for (let index = 0; index < operations.length; index += 400) {
-      const batch = writeBatch(db);
-      operations.slice(index, index + 400).forEach((operation) => operation(batch));
-      await batch.commit();
-    }
-
-    // Publish the new workspace currency only after all record conversions succeed.
-    const profileBatch = writeBatch(db);
-    profileBatch.update(doc(db, 'users', uid), {
-      currencyCode: sanitizeText(currencyCode, 8),
-      updatedAt: serverTimestamp(),
-    });
-    await profileBatch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-  }
-}
-
-export async function upsertTaskRemote(uid: string, item: TaskItem, isCreate: boolean): Promise<void> {
-  const path = `users/${uid}/tasks/${item.id}`;
-  try {
-    if (isCreate) {
-      await setDoc(doc(db, 'users', uid, 'tasks', item.id), buildTaskPayload(uid, item, true));
-    } else {
-      const payload = buildTaskPayload(uid, item, false);
-      delete payload.ownerId;
-      await updateDoc(doc(db, 'users', uid, 'tasks', item.id), payload);
-    }
-  } catch (error) {
-    handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
-  }
-}
-
-export async function updateTaskStatusRemote(uid: string, taskId: string, status: TaskItem['status']): Promise<void> {
-  const path = `users/${uid}/tasks/${taskId}`;
-  try {
-    await updateDoc(doc(db, 'users', uid, 'tasks', taskId), {
-      status,
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
-}
-
-export async function deleteSubDocRemote(uid: string, subCollection: string, docId: string): Promise<void> {
-  const path = `users/${uid}/${subCollection}/${docId}`;
-  try {
-    await deleteDoc(doc(db, 'users', uid, subCollection, docId));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
-}
-
-export async function upsertHabitRemote(uid: string, item: HabitItem, isCreate: boolean): Promise<void> {
-  const path = `users/${uid}/habits/${item.id}`;
-  try {
-    if (isCreate) {
-      await setDoc(doc(db, 'users', uid, 'habits', item.id), buildHabitPayload(uid, item, true));
-    } else {
-      const payload = buildHabitPayload(uid, item, false);
-      delete payload.ownerId;
-      await updateDoc(doc(db, 'users', uid, 'habits', item.id), payload);
-    }
-  } catch (error) {
-    handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
-  }
-}
-
-export async function upsertProjectRemote(uid: string, item: ProjectOrGoal, isCreate: boolean): Promise<void> {
-  const path = `users/${uid}/projects/${item.id}`;
-  try {
-    if (isCreate) {
-      await setDoc(doc(db, 'users', uid, 'projects', item.id), buildProjectPayload(uid, item, true));
-    } else {
-      const payload = buildProjectPayload(uid, item, false);
-      delete payload.ownerId;
-      await updateDoc(doc(db, 'users', uid, 'projects', item.id), payload);
-    }
-  } catch (error) {
-    handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
-  }
-}
-
-export async function upsertCourseRemote(uid: string, item: StudentCourse, isCreate: boolean): Promise<void> {
-  const path = `users/${uid}/courses/${item.id}`;
-  try {
-    if (isCreate) {
-      await setDoc(doc(db, 'users', uid, 'courses', item.id), buildCoursePayload(uid, item, true));
-    } else {
-      const payload = buildCoursePayload(uid, item, false);
-      delete payload.ownerId;
-      await updateDoc(doc(db, 'users', uid, 'courses', item.id), payload);
-    }
-  } catch (error) {
-    handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
-  }
-}
-
-export async function upsertClientRemote(uid: string, item: AgencyClient, isCreate: boolean): Promise<void> {
-  const path = `users/${uid}/clients/${item.id}`;
-  try {
-    if (isCreate) {
-      await setDoc(doc(db, 'users', uid, 'clients', item.id), buildClientPayload(uid, item, true));
-    } else {
-      const payload = buildClientPayload(uid, item, false);
-      delete payload.ownerId;
-      await updateDoc(doc(db, 'users', uid, 'clients', item.id), payload);
-    }
-  } catch (error) {
-    handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
-  }
-}
-
-export async function upsertFinanceRemote(uid: string, item: FinanceEntry, isCreate: boolean): Promise<void> {
-  const path = `users/${uid}/finance/${item.id}`;
-  try {
-    if (isCreate) {
-      await setDoc(doc(db, 'users', uid, 'finance', item.id), buildFinancePayload(uid, item, true));
-    } else {
-      const payload = buildFinancePayload(uid, item, false);
-      delete payload.ownerId;
-      await updateDoc(doc(db, 'users', uid, 'finance', item.id), payload);
-    }
-  } catch (error) {
-    handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
-  }
-}
-
-export async function upsertVaultRemote(uid: string, item: VaultEntry, isCreate: boolean): Promise<void> {
-  const path = `users/${uid}/vault/${item.id}`;
-  try {
-    if (isCreate) {
-      await setDoc(doc(db, 'users', uid, 'vault', item.id), buildVaultPayload(uid, item, true));
-    } else {
-      const payload = buildVaultPayload(uid, item, false);
-      delete payload.ownerId;
-      await updateDoc(doc(db, 'users', uid, 'vault', item.id), payload);
-    }
-  } catch (error) {
-    handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
-  }
-}
-
-export async function replaceWorkspaceRemote(uid: string, nextData: WorkspaceData): Promise<void> {
-  const path = `users/${uid}`;
-  try {
-    const subNames = ['tasks', 'habits', 'projects', 'courses', 'clients', 'finance', 'vault'] as const;
-    const desiredIds = new Map<string, Set<string>>();
-    const upsertOperations: Array<(batch: WriteBatch) => void> = [];
-
-    const registerCollection = <T extends { id: string }>(
-      subName: (typeof subNames)[number],
-      items: T[],
-      build: (item: T) => Record<string, unknown>,
-    ) => {
-      desiredIds.set(subName, new Set(items.map((item) => item.id)));
-      for (const item of items) {
-        upsertOperations.push((batch) => {
-          batch.set(doc(db, 'users', uid, subName, item.id), build(item));
-        });
-      }
-    };
-
-    registerCollection('tasks', nextData.tasks.slice(0, 80), (item) => buildTaskPayload(uid, item, true));
-    registerCollection('habits', nextData.habits.slice(0, 40), (item) => buildHabitPayload(uid, item, true));
-    registerCollection('projects', nextData.projects.slice(0, 40), (item) => buildProjectPayload(uid, item, true));
-    registerCollection('courses', nextData.courses.slice(0, 30), (item) => buildCoursePayload(uid, item, true));
-    registerCollection('clients', nextData.clients.slice(0, 40), (item) => buildClientPayload(uid, item, true));
-    registerCollection('finance', nextData.finance.slice(0, 80), (item) => buildFinancePayload(uid, item, true));
-    registerCollection('vault', nextData.vault.slice(0, 80), (item) => buildVaultPayload(uid, item, true));
-
-    // Upsert the replacement data first. Existing records are not deleted until all new writes succeed.
-    for (let index = 0; index < upsertOperations.length; index += 400) {
-      const batch = writeBatch(db);
-      upsertOperations.slice(index, index + 400).forEach((operation) => operation(batch));
-      await batch.commit();
-    }
-
-    // Remove only stale documents, paginating reads and keeping each delete batch bounded.
-    for (const subName of subNames) {
-      let cursor: QueryDocumentSnapshot | undefined;
-      while (true) {
-        const baseQuery = query(collection(db, 'users', uid, subName), where('ownerId', '==', uid), limit(400));
-        const pageQuery = cursor ? query(baseQuery, startAfter(cursor)) : baseQuery;
-        const snap = await getDocs(pageQuery);
-        if (snap.empty) break;
-        const staleDocs = snap.docs.filter((item) => !desiredIds.get(subName)?.has(item.id));
-        for (let index = 0; index < staleDocs.length; index += 400) {
+  const key =
+    idempotencyKey ??
+    buildIdempotencyKey([
+      uid,
+      'currencyChange',
+      currencyCode,
+      finance.length,
+      clients.length,
+    ]);
+  return writeIdempotency.run(
+    key,
+    async () => {
+      try {
+        // Keep every write batch below Firestore's 500-operation limit.
+        const operations: Array<(batch: WriteBatch) => void> = [];
+        for (const entry of finance) {
+          const safeId = ensureValidFirestoreId('fin', entry.id, `${entry.title}|${entry.date}`);
+          operations.push((batch) =>
+            batch.update(doc(db, 'users', uid, 'finance', safeId), {
+              amount: clampNumber(entry.amount, -1000000000, 1000000000),
+              originalAmount: clampNumber(entry.originalAmount ?? entry.amount, -1000000000, 1000000000),
+              originalCurrencyCode: entry.originalCurrencyCode ?? (currencyCode as CurrencyCode),
+              updatedAt: serverTimestamp(),
+            }),
+          );
+        }
+        for (const client of clients) {
+          const safeId = ensureValidFirestoreId('client', client.id, `${client.company}|${client.name}`);
+          operations.push((batch) =>
+            batch.update(doc(db, 'users', uid, 'clients', safeId), {
+              monthlyValue: clampNumber(client.monthlyValue, 0, 1000000000),
+              originalMonthlyValue: clampNumber(
+                client.originalMonthlyValue ?? client.monthlyValue,
+                0,
+                1000000000,
+              ),
+              originalCurrencyCode: client.originalCurrencyCode ?? (currencyCode as CurrencyCode),
+              updatedAt: serverTimestamp(),
+            }),
+          );
+        }
+        for (let index = 0; index < operations.length; index += 400) {
           const batch = writeBatch(db);
-          staleDocs.slice(index, index + 400).forEach((item) => batch.delete(item.ref));
+          operations.slice(index, index + 400).forEach((operation) => operation(batch));
           await batch.commit();
         }
-        if (snap.docs.length < 400) break;
-        cursor = snap.docs[snap.docs.length - 1];
-      }
-    }
 
-    await updateDoc(doc(db, 'users', uid), {
-      displayName: sanitizeText(nextData.displayName, 120) || 'Workspace Owner',
-      theme: nextData.theme,
-      ...(nextData.themeVariant ? { themeVariant: nextData.themeVariant } : {}),
-      currencyCode: sanitizeText(nextData.currencyCode || 'USD', 8),
-      gpaScale: nextData.gpaScale,
-      studyStreak: clampNumber(nextData.studyStreak, 0, 5000),
-      weeklyResetDoneIds: nextData.weeklyResetDoneIds.slice(0, SCHEMA_LIMITS.weeklyResetMax),
-      enabledModules: normalizeEnabledModules(nextData.enabledModules),
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-  }
+        // Publish the new workspace currency only after all record conversions succeed.
+        const profileBatch = writeBatch(db);
+        profileBatch.update(doc(db, 'users', uid), {
+          currencyCode: sanitizeText(currencyCode, 8),
+          updatedAt: serverTimestamp(),
+        });
+        await profileBatch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, path);
+      }
+    },
+    { resourceKey: `${path}:currency` },
+  );
+}
+
+export async function upsertTaskRemote(
+  uid: string,
+  item: TaskItem,
+  isCreate: boolean,
+  idempotencyKey?: string,
+): Promise<void> {
+  const safeId = ensureValidFirestoreId('task', item.id, `${item.title}|${item.dueDate}`);
+  const path = `users/${uid}/tasks/${safeId}`;
+  const key = idempotencyKey ?? buildIdempotencyKey([uid, isCreate ? 'create' : 'update', path, item]);
+  return writeIdempotency.run(
+    key,
+    async () => {
+      try {
+        if (isCreate) {
+          await setDoc(doc(db, 'users', uid, 'tasks', safeId), buildTaskPayload(uid, item, true));
+        } else {
+          const payload = buildTaskPayload(uid, item, false);
+          delete payload.ownerId;
+          await updateDoc(doc(db, 'users', uid, 'tasks', safeId), payload);
+        }
+      } catch (error) {
+        handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+      }
+    },
+    { resourceKey: path },
+  );
+}
+
+export async function updateTaskStatusRemote(
+  uid: string,
+  taskId: string,
+  status: TaskItem['status'],
+  idempotencyKey?: string,
+): Promise<void> {
+  const safeId = ensureValidFirestoreId('task', taskId, status);
+  const path = `users/${uid}/tasks/${safeId}`;
+  const key = idempotencyKey ?? buildIdempotencyKey([uid, 'taskStatus', path, status]);
+  return writeIdempotency.run(
+    key,
+    async () => {
+      try {
+        await updateDoc(doc(db, 'users', uid, 'tasks', safeId), {
+          status,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    { resourceKey: path },
+  );
+}
+
+export async function deleteSubDocRemote(
+  uid: string,
+  subCollection: string,
+  docId: string,
+  idempotencyKey?: string,
+): Promise<void> {
+  const safeId = ensureValidFirestoreId(subCollection, docId, subCollection);
+  const path = `users/${uid}/${subCollection}/${safeId}`;
+  const key = idempotencyKey ?? buildIdempotencyKey([uid, 'delete', path]);
+  return writeIdempotency.run(
+    key,
+    async () => {
+      try {
+        await deleteDoc(doc(db, 'users', uid, subCollection, safeId));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    { resourceKey: path },
+  );
+}
+
+export async function upsertHabitRemote(
+  uid: string,
+  item: HabitItem,
+  isCreate: boolean,
+  idempotencyKey?: string,
+): Promise<void> {
+  const safeId = ensureValidFirestoreId('habit', item.id, item.title);
+  const path = `users/${uid}/habits/${safeId}`;
+  const key = idempotencyKey ?? buildIdempotencyKey([uid, isCreate ? 'create' : 'update', path, item]);
+  return writeIdempotency.run(
+    key,
+    async () => {
+      try {
+        if (isCreate) {
+          await setDoc(doc(db, 'users', uid, 'habits', safeId), buildHabitPayload(uid, item, true));
+        } else {
+          const payload = buildHabitPayload(uid, item, false);
+          delete payload.ownerId;
+          await updateDoc(doc(db, 'users', uid, 'habits', safeId), payload);
+        }
+      } catch (error) {
+        handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+      }
+    },
+    { resourceKey: path },
+  );
+}
+
+export async function upsertProjectRemote(
+  uid: string,
+  item: ProjectOrGoal,
+  isCreate: boolean,
+  idempotencyKey?: string,
+): Promise<void> {
+  const safeId = ensureValidFirestoreId('proj', item.id, `${item.title}|${item.quarter}`);
+  const path = `users/${uid}/projects/${safeId}`;
+  const key = idempotencyKey ?? buildIdempotencyKey([uid, isCreate ? 'create' : 'update', path, item]);
+  return writeIdempotency.run(
+    key,
+    async () => {
+      try {
+        if (isCreate) {
+          await setDoc(doc(db, 'users', uid, 'projects', safeId), buildProjectPayload(uid, item, true));
+        } else {
+          const payload = buildProjectPayload(uid, item, false);
+          delete payload.ownerId;
+          await updateDoc(doc(db, 'users', uid, 'projects', safeId), payload);
+        }
+      } catch (error) {
+        handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+      }
+    },
+    { resourceKey: path },
+  );
+}
+
+export async function upsertCourseRemote(
+  uid: string,
+  item: StudentCourse,
+  isCreate: boolean,
+  idempotencyKey?: string,
+): Promise<void> {
+  const safeId = ensureValidFirestoreId('course', item.id, `${item.code}|${item.semester}`);
+  const path = `users/${uid}/courses/${safeId}`;
+  const key = idempotencyKey ?? buildIdempotencyKey([uid, isCreate ? 'create' : 'update', path, item]);
+  return writeIdempotency.run(
+    key,
+    async () => {
+      try {
+        if (isCreate) {
+          await setDoc(doc(db, 'users', uid, 'courses', safeId), buildCoursePayload(uid, item, true));
+        } else {
+          const payload = buildCoursePayload(uid, item, false);
+          delete payload.ownerId;
+          await updateDoc(doc(db, 'users', uid, 'courses', safeId), payload);
+        }
+      } catch (error) {
+        handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+      }
+    },
+    { resourceKey: path },
+  );
+}
+
+export async function upsertClientRemote(
+  uid: string,
+  item: AgencyClient,
+  isCreate: boolean,
+  idempotencyKey?: string,
+): Promise<void> {
+  const safeId = ensureValidFirestoreId('client', item.id, `${item.company}|${item.name}`);
+  const path = `users/${uid}/clients/${safeId}`;
+  const key = idempotencyKey ?? buildIdempotencyKey([uid, isCreate ? 'create' : 'update', path, item]);
+  return writeIdempotency.run(
+    key,
+    async () => {
+      try {
+        if (isCreate) {
+          await setDoc(doc(db, 'users', uid, 'clients', safeId), buildClientPayload(uid, item, true));
+        } else {
+          const payload = buildClientPayload(uid, item, false);
+          delete payload.ownerId;
+          await updateDoc(doc(db, 'users', uid, 'clients', safeId), payload);
+        }
+      } catch (error) {
+        handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+      }
+    },
+    { resourceKey: path },
+  );
+}
+
+export async function upsertFinanceRemote(
+  uid: string,
+  item: FinanceEntry,
+  isCreate: boolean,
+  idempotencyKey?: string,
+): Promise<void> {
+  const safeId = ensureValidFirestoreId('fin', item.id, `${item.title}|${item.date}`);
+  const path = `users/${uid}/finance/${safeId}`;
+  const key = idempotencyKey ?? buildIdempotencyKey([uid, isCreate ? 'create' : 'update', path, item]);
+  return writeIdempotency.run(
+    key,
+    async () => {
+      try {
+        if (isCreate) {
+          await setDoc(doc(db, 'users', uid, 'finance', safeId), buildFinancePayload(uid, item, true));
+        } else {
+          const payload = buildFinancePayload(uid, item, false);
+          delete payload.ownerId;
+          await updateDoc(doc(db, 'users', uid, 'finance', safeId), payload);
+        }
+      } catch (error) {
+        handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+      }
+    },
+    { resourceKey: path },
+  );
+}
+
+export async function upsertVaultRemote(
+  uid: string,
+  item: VaultEntry,
+  isCreate: boolean,
+  idempotencyKey?: string,
+): Promise<void> {
+  const safeId = ensureValidFirestoreId('vault', item.id, `${item.title}|${item.kind}`);
+  const path = `users/${uid}/vault/${safeId}`;
+  const key = idempotencyKey ?? buildIdempotencyKey([uid, isCreate ? 'create' : 'update', path, item]);
+  return writeIdempotency.run(
+    key,
+    async () => {
+      try {
+        if (isCreate) {
+          await setDoc(doc(db, 'users', uid, 'vault', safeId), buildVaultPayload(uid, item, true));
+        } else {
+          const payload = buildVaultPayload(uid, item, false);
+          delete payload.ownerId;
+          await updateDoc(doc(db, 'users', uid, 'vault', safeId), payload);
+        }
+      } catch (error) {
+        handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+      }
+    },
+    { resourceKey: path },
+  );
+}
+
+export async function replaceWorkspaceRemote(
+  uid: string,
+  nextData: WorkspaceData,
+  idempotencyKey?: string,
+): Promise<void> {
+  const path = `users/${uid}`;
+  const key = idempotencyKey ?? buildIdempotencyKey([uid, 'replaceWorkspace', nextData]);
+  return writeIdempotency.run(
+    key,
+    async () => {
+      try {
+        const subNames = ['tasks', 'habits', 'projects', 'courses', 'clients', 'finance', 'vault'] as const;
+        const desiredIds = new Map<string, Set<string>>();
+        const upsertOperations: Array<(batch: WriteBatch) => void> = [];
+
+        const registerCollection = <T extends { id: string }>(
+          subName: (typeof subNames)[number],
+          items: T[],
+          build: (item: T) => Record<string, unknown>,
+        ) => {
+          const safeEntries = items.map((item) => ({
+            safeId: ensureValidFirestoreId(subName, item.id, subName),
+            item,
+          }));
+          desiredIds.set(subName, new Set(safeEntries.map((entry) => entry.safeId)));
+          for (const { safeId, item } of safeEntries) {
+            upsertOperations.push((batch) => {
+              batch.set(doc(db, 'users', uid, subName, safeId), build(item));
+            });
+          }
+        };
+
+        registerCollection('tasks', nextData.tasks.slice(0, 80), (item) => buildTaskPayload(uid, item, true));
+        registerCollection('habits', nextData.habits.slice(0, 40), (item) => buildHabitPayload(uid, item, true));
+        registerCollection('projects', nextData.projects.slice(0, 40), (item) => buildProjectPayload(uid, item, true));
+        registerCollection('courses', nextData.courses.slice(0, 30), (item) => buildCoursePayload(uid, item, true));
+        registerCollection('clients', nextData.clients.slice(0, 40), (item) => buildClientPayload(uid, item, true));
+        registerCollection('finance', nextData.finance.slice(0, 80), (item) => buildFinancePayload(uid, item, true));
+        registerCollection('vault', nextData.vault.slice(0, 80), (item) => buildVaultPayload(uid, item, true));
+
+        // Upsert the replacement data first. Existing records are not deleted until all new writes succeed.
+        for (let index = 0; index < upsertOperations.length; index += 400) {
+          const batch = writeBatch(db);
+          upsertOperations.slice(index, index + 400).forEach((operation) => operation(batch));
+          await batch.commit();
+        }
+
+        // Remove only stale documents, paginating reads and keeping each delete batch bounded.
+        for (const subName of subNames) {
+          let cursor: QueryDocumentSnapshot | undefined;
+          while (true) {
+            const baseQuery = query(collection(db, 'users', uid, subName), where('ownerId', '==', uid), limit(400));
+            const pageQuery = cursor ? query(baseQuery, startAfter(cursor)) : baseQuery;
+            const snap = await getDocs(pageQuery);
+            if (snap.empty) break;
+            const staleDocs = snap.docs.filter((item) => !desiredIds.get(subName)?.has(item.id));
+            for (let index = 0; index < staleDocs.length; index += 400) {
+              const batch = writeBatch(db);
+              staleDocs.slice(index, index + 400).forEach((item) => batch.delete(item.ref));
+              await batch.commit();
+            }
+            if (snap.docs.length < 400) break;
+            cursor = snap.docs[snap.docs.length - 1];
+          }
+        }
+
+        await updateDoc(doc(db, 'users', uid), {
+          displayName: sanitizeText(nextData.displayName, 120) || 'Workspace Owner',
+          theme: nextData.theme,
+          ...(nextData.themeVariant ? { themeVariant: nextData.themeVariant } : {}),
+          currencyCode: sanitizeText(nextData.currencyCode || 'USD', 8),
+          gpaScale: nextData.gpaScale,
+          studyStreak: clampNumber(nextData.studyStreak, 0, 5000),
+          weeklyResetDoneIds: nextData.weeklyResetDoneIds.slice(0, SCHEMA_LIMITS.weeklyResetMax),
+          enabledModules: normalizeEnabledModules(nextData.enabledModules),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, path);
+      }
+    },
+    { resourceKey: `${path}:workspace` },
+  );
 }

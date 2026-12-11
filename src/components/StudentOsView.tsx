@@ -243,7 +243,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <GraduationCap className="h-4 w-4 text-[var(--domain-student)] shrink-0" />
-                <h2 className="font-display text-base font-normal text-[var(--text-primary)]">
+                <h2 className="font-semibold text-base font-normal text-[var(--text-primary)]">
                   Credit &amp; GPA Ring
                 </h2>
               </div>
@@ -334,7 +334,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                 >
                   {gpa.gpa.toFixed(2)}
                 </span>
-                <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                   {normalizedGpaPercent}%
                 </span>
               </div>
@@ -342,9 +342,9 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
 
             <div className="w-full min-w-0 flex-1 space-y-1.5">
               {activeSegment ? (
-                <div className="surface-elevated space-y-1 rounded-[10px] border border-[var(--border-strong)] p-2.5">
+                <div className="surface-elevated space-y-1 rounded-md border border-[var(--border-strong)] p-2.5">
                   <div className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-[2px] bg-[var(--text-primary)]" aria-hidden="true" />
+                    <span className="h-2 w-2 rounded bg-[var(--text-primary)]" aria-hidden="true" />
                     <p className="font-mono text-[11px] font-semibold text-[var(--text-primary)]">
                       {activeSegment.course.code}
                     </p>
@@ -363,11 +363,11 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                       key={seg.course.id}
                       onMouseEnter={() => setHoveredCourseId(seg.course.id)}
                       onMouseLeave={() => setHoveredCourseId(null)}
-                      className="flex cursor-pointer items-center justify-between gap-2 rounded-[8px] px-1.5 py-1 text-xs transition-colors hover:bg-[var(--bg-hover)]"
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-1 text-xs transition-colors hover:bg-[var(--bg-hover)]"
                     >
                       <span className="flex items-center gap-2 truncate text-[var(--text-secondary)] font-mono text-[11px]">
                         <span
-                          className="h-2 w-2 shrink-0 rounded-[2px]"
+                          className="h-2 w-2 shrink-0 rounded"
                           style={{ backgroundColor: SEGMENT_COLORS[idx % SEGMENT_COLORS.length] }}
                         />
                         {seg.course.code}
@@ -468,24 +468,24 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
           title="Academic workload"
           subtitle="A live view of recorded coursework and deadlines — no estimated grades or invented study hours."
         />
-        <div className="surface-sunken grid grid-cols-2 overflow-hidden rounded-[10px] border border-[var(--border-subtle)] xl:grid-cols-4">
+        <div className="surface-sunken grid grid-cols-2 overflow-hidden rounded-md border border-[var(--border-subtle)] xl:grid-cols-4">
           <div className="border-b border-r border-[var(--border-subtle)] p-3 xl:border-b-0">
-            <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Open work</p>
+            <p className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">Open work</p>
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">{openStudentTasks.length}</p>
             <p className="text-[11px] text-[var(--text-muted)]">Across assignments and exams</p>
           </div>
           <div className="border-b border-[var(--border-subtle)] p-3 xl:border-b-0 xl:border-r">
-            <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Overdue</p>
+            <p className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">Overdue</p>
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--semantic-danger)]">{overdueStudentTasks.length}</p>
             <p className="text-[11px] text-[var(--text-muted)]">Open items past their due date</p>
           </div>
           <div className="border-r border-[var(--border-subtle)] p-3">
-            <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Due in 7 days</p>
+            <p className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">Due in 7 days</p>
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">{dueSoonStudentTasks.length}</p>
             <p className="text-[11px] text-[var(--text-muted)]">Including today</p>
           </div>
           <div className="p-3">
-            <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">In progress</p>
+            <p className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">In progress</p>
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">{inProgressStudentTasks.length}</p>
             <p className="text-[11px] text-[var(--text-muted)]">Explicitly marked as underway</p>
           </div>
@@ -494,10 +494,10 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
           <div className="min-w-0">
             <div className="flex items-center justify-between gap-2 mb-2">
               <h3 className="text-xs font-semibold text-[var(--text-primary)]">Next deadlines</h3>
-              <span className="text-[10px] font-mono text-[var(--text-muted)]">EARLIEST FIRST</span>
+              <span className="text-[11px] font-mono text-[var(--text-muted)]">EARLIEST FIRST</span>
             </div>
             {upcomingStudentTasks.length === 0 ? (
-              <p className="rounded-[10px] border border-dashed border-[var(--border-subtle)] p-3.5 text-xs text-[var(--text-muted)]">No open academic deadlines. Add coursework when it is assigned.</p>
+              <p className="rounded-md border border-dashed border-[var(--border-subtle)] p-3.5 text-xs text-[var(--text-muted)]">No open academic deadlines. Add coursework when it is assigned.</p>
             ) : (
               <ul className="divide-y divide-[var(--border-subtle)]">
                 {upcomingStudentTasks.map((task) => {
@@ -507,9 +507,9 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                     <li key={task.id} className="flex items-center justify-between gap-2.5 py-2">
                       <div className="min-w-0">
                         <p className="truncate text-xs font-medium text-[var(--text-primary)]">{task.title}</p>
-                        <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">{course?.code ?? 'Unassigned course'} · {task.isExam ? 'Exam' : 'Coursework'} · {task.status === 'doing' ? 'In progress' : 'To do'}</p>
+                        <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{course?.code ?? 'Unassigned course'} · {task.isExam ? 'Exam' : 'Coursework'} · {task.status === 'doing' ? 'In progress' : 'To do'}</p>
                       </div>
-                      <span className={`shrink-0 font-mono text-[10px] tabular-nums ${overdue ? 'text-[var(--semantic-danger)]' : 'text-[var(--text-secondary)]'}`}>
+                      <span className={`shrink-0 font-mono text-[11px] tabular-nums ${overdue ? 'text-[var(--semantic-danger)]' : 'text-[var(--text-secondary)]'}`}>
                         {overdue ? 'OVERDUE · ' : ''}{task.dueDate}
                       </span>
                     </li>
@@ -518,7 +518,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
               </ul>
             )}
           </div>
-          <div className="surface-sunken rounded-[10px] border border-[var(--border-subtle)] p-3">
+          <div className="surface-sunken rounded-md border border-[var(--border-subtle)] p-3">
             <h3 className="text-xs font-semibold text-[var(--text-primary)]">Attention required</h3>
             {overdueStudentTasks.length === 0 ? (
               <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">No overdue academic work is recorded. Keep due dates current to make this signal useful.</p>
@@ -554,7 +554,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
         <CollapsiblePanel open={showCourseForm}>
           <form
             onSubmit={handleCreateCourse}
-            className="surface-sunken grid grid-cols-1 gap-2 rounded-[10px] border border-[var(--border-subtle)] p-3 sm:grid-cols-6"
+            className="surface-sunken grid grid-cols-1 gap-2 rounded-md border border-[var(--border-subtle)] p-3 sm:grid-cols-6"
           >
             <input
               type="text"
@@ -610,7 +610,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
             description="Add your current semester courses to calculate weighted GPA and credit share."
           />
         ) : (
-          <div className="overflow-x-auto rounded-[10px] border border-[var(--border-subtle)]">
+          <div className="overflow-x-auto rounded-md border border-[var(--border-subtle)]">
             <table className="w-full min-w-[600px] text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[11px] font-medium text-[var(--text-muted)]">
@@ -687,7 +687,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                               {c.name}
                             </p>
                             <p className="text-[11px] text-[var(--text-muted)]">{c.instructor}</p>
-                            <p className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">{studentTasks.filter((task) => task.courseId === c.id && task.status !== 'done').length} open · {studentTasks.filter((task) => task.courseId === c.id && task.status === 'done').length} completed</p>
+                            <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">{studentTasks.filter((task) => task.courseId === c.id && task.status !== 'done').length} open · {studentTasks.filter((task) => task.courseId === c.id && task.status === 'done').length} completed</p>
                           </button>
                         )}
                       </td>
@@ -746,7 +746,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                               type="button"
                               onClick={() => saveEditCourse(c.id)}
                               aria-label={`Save course ${c.code}`}
-                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors"
+                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors"
                             >
                               <Check className="h-3.5 w-3.5" />
                             </button>
@@ -754,7 +754,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                               type="button"
                               onClick={() => setEditingCourseId(null)}
                               aria-label={`Cancel editing ${c.code}`}
-                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
                             >
                               <X className="h-3.5 w-3.5" />
                             </button>
@@ -765,7 +765,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                               type="button"
                               onClick={() => beginEditCourse(c)}
                               aria-label={`Edit course ${c.code}`}
-                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -773,7 +773,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                               type="button"
                               onClick={() => onDeleteCourse(c.id)}
                               aria-label={`Delete course ${c.code}`}
-                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--semantic-danger-soft)] transition-colors"
+                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--semantic-danger-soft)] transition-colors"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -827,7 +827,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
             onChange={(e) => setTaskDue(e.target.value)}
             className="ui-input px-2.5 py-1.5 font-mono text-xs"
           />
-          <label className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] cursor-pointer select-none">
+          <label className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] cursor-pointer select-none">
             <input
               type="checkbox"
               checked={isExam}
@@ -886,7 +886,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                         type="button"
                         onClick={() => saveEditTask(task.id)}
                         aria-label={`Save assignment ${task.title}`}
-                        className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors"
+                        className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors"
                       >
                         <Check className="h-3.5 w-3.5" />
                       </button>
@@ -894,7 +894,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                         type="button"
                         onClick={() => setEditingTaskId(null)}
                         aria-label={`Cancel editing assignment ${task.title}`}
-                        className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                        className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -935,7 +935,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                             onClick={() => onUpdateTask(task.id, { status: task.status === 'doing' ? 'todo' : 'doing' })}
                             aria-label={task.status === 'doing' ? `Move ${task.title} back to to-do` : `Start ${task.title}`}
                             title={task.status === 'doing' ? 'Move back to to-do' : 'Start working'}
-                            className="inline-flex min-h-[32px] items-center rounded-[8px] border border-[var(--border-subtle)] px-2.5 py-1 font-mono text-[10px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors"
+                            className="inline-flex min-h-[32px] items-center rounded-md border border-[var(--border-subtle)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors"
                           >
                             {task.status === 'doing' ? 'Pause' : 'Start'}
                           </button>
@@ -944,7 +944,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                           type="button"
                           onClick={() => beginEditTask(task)}
                           aria-label={`Edit assignment ${task.title}`}
-                          className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                          className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>

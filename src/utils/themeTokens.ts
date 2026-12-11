@@ -7,11 +7,15 @@ export type ThemeVariant =
   | 'rose-light'
   | 'rose-dark';
 
-export interface ThemeTactileSurface {
-  highlightInset: string;
-  elevationShadow: string;
-  recessShadow: string;
-  elevationStep: string;
+export interface ThemeSurfaceScale {
+  shell: string;
+  canvas: string;
+  recessed: string;
+  surface: string;
+  elevated: string;
+  floating: string;
+  borderSubtle: string;
+  borderDefault: string;
 }
 
 export interface ThemePreset {
@@ -21,41 +25,65 @@ export interface ThemePreset {
   polarity: ThemeMode;
   description: string;
   swatches: { canvas: string; surface: string; accent: string };
-  tactile: ThemeTactileSurface;
+  surfaces: ThemeSurfaceScale;
 }
+
+export const THEME_SWATCH_CSS_VARS = {
+  canvas: '--bg-canvas',
+  surface: '--bg-floating',
+  accent: '--accent-primary',
+} as const;
+
+export const RADIUS_SCALE = {
+  control: 6,
+  surface: 6,
+  panel: 12,
+  pill: 999,
+} as const;
+
+export const MICRO_SPACE_SCALE = {
+  tight: 6,
+  base: 8,
+} as const;
 
 export const THEME_VARIANT_STORAGE_KEY = 'oryn_theme_variant_v2';
 export const LEGACY_THEME_VARIANT_STORAGE_KEY = 'kairos_theme_variant_v1';
 
 export const THEME_PRESETS: ThemePreset[] = [
   {
-    id: 'steel-light',
-    label: 'Porcelain · Light',
-    shortLabel: 'Porcelain',
-    polarity: 'light',
-    description:
-      'Tactile #FAFAFA canvas, pure #FFFFFF surfaces, 1px #E5E5E5 hairlines, and crisp inner top-edge bevels.',
-    swatches: { canvas: '#FAFAFA', surface: '#FFFFFF', accent: '#E11D48' },
-    tactile: {
-      highlightInset: 'inset 0 1px 0 rgba(255, 255, 255, 0.85)',
-      elevationShadow: '0 1px 1px rgba(17, 17, 17, 0.03)',
-      recessShadow: 'inset 0 1px 2px rgba(17, 17, 17, 0.04)',
-      elevationStep: '#F4F4F5',
-    },
-  },
-  {
     id: 'universal',
     label: 'Universal · Dark',
     shortLabel: 'Universal',
     polarity: 'dark',
-    description:
-      'Obsidian monochrome dark workspace with crisp 1px structural hairlines and inset top-edge illumination.',
-    swatches: { canvas: '#08090B', surface: '#111317', accent: '#B51F32' },
-    tactile: {
-      highlightInset: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
-      elevationShadow: '0 1px 2px rgba(0, 0, 0, 0.35)',
-      recessShadow: 'inset 0 1px 2px rgba(0, 0, 0, 0.32)',
-      elevationStep: '#17191E',
+    description: 'Flat matte charcoal workspace with hairline dividers and muted teal accents.',
+    swatches: { canvas: '#111215', surface: '#18191D', accent: '#2EB8B0' },
+    surfaces: {
+      shell: '#0C0D0F',
+      canvas: '#111215',
+      recessed: '#0C0D0F',
+      surface: '#111215',
+      elevated: '#18191D',
+      floating: '#18191D',
+      borderSubtle: 'rgba(255, 255, 255, 0.07)',
+      borderDefault: 'rgba(255, 255, 255, 0.07)',
+    },
+  },
+  {
+    id: 'steel-light',
+    label: 'Porcelain · Light',
+    shortLabel: 'Porcelain',
+    polarity: 'light',
+    description: 'Flat neutral light canvas with quiet shell contrast and 1px hairlines.',
+    swatches: { canvas: '#FBFBFC', surface: '#FFFFFF', accent: '#0F948C' },
+    surfaces: {
+      shell: '#F3F3F4',
+      canvas: '#FBFBFC',
+      recessed: '#F3F3F4',
+      surface: '#FBFBFC',
+      elevated: '#FFFFFF',
+      floating: '#FFFFFF',
+      borderSubtle: 'rgba(0, 0, 0, 0.08)',
+      borderDefault: 'rgba(0, 0, 0, 0.08)',
     },
   },
   {
@@ -63,29 +91,35 @@ export const THEME_PRESETS: ThemePreset[] = [
     label: 'Slate · Dark',
     shortLabel: 'Slate',
     polarity: 'dark',
-    description:
-      'Cool graphite surfaces with Linear hairline dividers and tactile top-edge highlights.',
-    swatches: { canvas: '#0D1218', surface: '#141C25', accent: '#8298AE' },
-    tactile: {
-      highlightInset: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
-      elevationShadow: '0 1px 2px rgba(0, 0, 0, 0.34)',
-      recessShadow: 'inset 0 1px 2px rgba(0, 0, 0, 0.3)',
-      elevationStep: '#1C2530',
+    description: 'Cool slate-tinted matte dark workspace with muted cyan accents.',
+    swatches: { canvas: '#101419', surface: '#161C24', accent: '#4DA6B8' },
+    surfaces: {
+      shell: '#0B0E12',
+      canvas: '#101419',
+      recessed: '#0B0E12',
+      surface: '#101419',
+      elevated: '#161C24',
+      floating: '#161C24',
+      borderSubtle: 'rgba(215, 230, 248, 0.08)',
+      borderDefault: 'rgba(215, 230, 248, 0.08)',
     },
   },
   {
     id: 'rose-light',
-    label: 'Paper · Warm',
-    shortLabel: 'Paper',
+    label: 'Rosé · Light',
+    shortLabel: 'Rosé',
     polarity: 'light',
-    description:
-      'Warm ivory paper plates with dusty rose-umber hairlines and crisp specular top edges.',
-    swatches: { canvas: '#F7F0F2', surface: '#FFFAFB', accent: '#9B6277' },
-    tactile: {
-      highlightInset: 'inset 0 1px 0 rgba(255, 255, 255, 0.88)',
-      elevationShadow: '0 1px 1px rgba(48, 37, 43, 0.035)',
-      recessShadow: 'inset 0 1px 2px rgba(48, 37, 43, 0.04)',
-      elevationStep: '#F1E9EA',
+    description: 'Warm neutral paper canvas with quiet rose-tinted accents.',
+    swatches: { canvas: '#FAF8F9', surface: '#FFFFFF', accent: '#9E5269' },
+    surfaces: {
+      shell: '#F2EFF0',
+      canvas: '#FAF8F9',
+      recessed: '#F2EFF0',
+      surface: '#FAF8F9',
+      elevated: '#FFFFFF',
+      floating: '#FFFFFF',
+      borderSubtle: 'rgba(32, 20, 26, 0.08)',
+      borderDefault: 'rgba(32, 20, 26, 0.08)',
     },
   },
   {
@@ -93,14 +127,17 @@ export const THEME_PRESETS: ThemePreset[] = [
     label: 'Nocturne · Dark',
     shortLabel: 'Nocturne',
     polarity: 'dark',
-    description:
-      'Deep plum charcoal plates with subtle rose hairlines and tactile inset highlights.',
-    swatches: { canvas: '#151014', surface: '#211820', accent: '#B87991' },
-    tactile: {
-      highlightInset: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
-      elevationShadow: '0 1px 2px rgba(0, 0, 0, 0.36)',
-      recessShadow: 'inset 0 1px 2px rgba(0, 0, 0, 0.34)',
-      elevationStep: '#281F27',
+    description: 'Warm plum charcoal matte workspace with dusty rose accents.',
+    swatches: { canvas: '#141013', surface: '#1C161B', accent: '#BD7B92' },
+    surfaces: {
+      shell: '#0F0C0E',
+      canvas: '#141013',
+      recessed: '#0F0C0E',
+      surface: '#141013',
+      elevated: '#1C161B',
+      floating: '#1C161B',
+      borderSubtle: 'rgba(246, 224, 234, 0.08)',
+      borderDefault: 'rgba(246, 224, 234, 0.08)',
     },
   },
 ];
@@ -135,7 +172,7 @@ export function getThemePreset(variant: ThemeVariant): ThemePreset {
 
 export function normalizeThemeVariant(
   rawVariant: unknown,
-  fallbackPolarity: ThemeMode = 'light',
+  fallbackPolarity: ThemeMode = 'dark',
 ): ThemeVariant {
   if (rawVariant === 'studio') return fallbackPolarity === 'light' ? 'steel-light' : 'universal';
   if (isThemeVariant(rawVariant)) return rawVariant;
@@ -143,4 +180,23 @@ export function normalizeThemeVariant(
     return LEGACY_THEME_MAP[rawVariant];
   }
   return fallbackPolarity === 'light' ? 'steel-light' : 'universal';
+}
+
+export function readThemeSwatchesFromCss(variant: ThemeVariant): {
+  canvas: string;
+  surface: string;
+  accent: string;
+} {
+  const fallback = getThemePreset(variant).swatches;
+  if (typeof document === 'undefined' || typeof window === 'undefined') return fallback;
+  const probe = document.createElement('span');
+  probe.setAttribute('data-theme', variant);
+  probe.style.display = 'none';
+  document.documentElement.appendChild(probe);
+  const cs = window.getComputedStyle(probe);
+  const canvas = cs.getPropertyValue(THEME_SWATCH_CSS_VARS.canvas).trim() || fallback.canvas;
+  const surface = cs.getPropertyValue(THEME_SWATCH_CSS_VARS.surface).trim() || fallback.surface;
+  const accent = cs.getPropertyValue(THEME_SWATCH_CSS_VARS.accent).trim() || fallback.accent;
+  probe.remove();
+  return { canvas, surface, accent };
 }

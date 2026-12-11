@@ -117,7 +117,7 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
           <span className="flex h-8 w-8 items-center justify-center border border-[var(--border-default)] bg-[var(--bg-sunken)] text-[var(--text-primary)]"><Crosshair className="h-4 w-4" /></span>
           <div>
             <p className="ui-section-label">Performance telemetry</p>
-            <h2 className="font-display text-lg font-normal text-[var(--text-primary)]">Execution telemetry</h2>
+            <h2 className="font-semibold text-lg font-normal text-[var(--text-primary)]">Execution telemetry</h2>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -144,22 +144,22 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
         <div className="px-4 py-3">
           <p className="ui-section-label">Due in period · now done</p>
           <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">{totals.completed}</p>
-          <p className="mt-1 text-[10px] text-[var(--text-muted)]">{totals.datedCount} scheduled records</p>
+          <p className="mt-1 text-[11px] text-[var(--text-muted)]">{totals.datedCount} scheduled records</p>
         </div>
         <div className="px-4 py-3">
           <p className="ui-section-label">Open workload</p>
           <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">{totals.open}</p>
-          <p className="mt-1 text-[10px] text-[var(--text-muted)]">{totals.overdue} overdue</p>
+          <p className="mt-1 text-[11px] text-[var(--text-muted)]">{totals.overdue} overdue</p>
         </div>
         <div className="px-4 py-3">
           <p className="ui-section-label">Habit check-offs</p>
           <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">{totals.logs}</p>
-          <p className="mt-1 text-[10px] text-[var(--text-muted)]">Recorded events · {range} days</p>
+          <p className="mt-1 text-[11px] text-[var(--text-muted)]">Recorded events · {range} days</p>
         </div>
         <div className="px-4 py-3">
           <p className="ui-section-label">Project portfolio</p>
           <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">{activeProjects.length}</p>
-          <p className="mt-1 text-[10px] text-[var(--text-muted)]">{completedProjects.length} marked complete</p>
+          <p className="mt-1 text-[11px] text-[var(--text-muted)]">{completedProjects.length} marked complete</p>
         </div>
       </div>
 
@@ -169,7 +169,7 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
             <div>
               <SectionHeader title="Scheduled workload · current status" subtitle="Tasks grouped by due date and current status; habit events grouped by log date" />
             </div>
-            <div className="flex items-center gap-3 text-[10px] text-[var(--text-muted)]">
+            <div className="flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
               <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 bg-[var(--domain-student)]" /> Tasks due · done now</span>
               <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 bg-[var(--text-primary)]" /> Habit logs · all domains</span>
             </div>
@@ -193,7 +193,7 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
                 className={`h-full flex-1 border-x border-transparent transition-colors hover:bg-[var(--bg-hover)] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--border-strong)] ${selected.iso === point.iso ? 'bg-[var(--bg-elevated)]/70' : ''}`} />)}
             </div>
           </div>
-          <div className="mt-1 flex justify-between font-mono text-[9px] text-[var(--text-muted)]">
+          <div className="mt-1 flex justify-between font-mono text-[11px] text-[var(--text-muted)]">
             <span>{series[0]?.label}</span><span>{series[Math.floor(series.length / 2)]?.label}</span><span>{series[series.length - 1]?.label}</span>
           </div>
 
@@ -228,18 +228,18 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
                   <span className="block h-1 w-full overflow-hidden bg-[var(--bg-sunken)]">
                     <motion.span initial={false} animate={{ width: `${(area.load / maxAreaLoad) * 100}%` }} transition={{ duration: 0.32 }} className="block h-full" style={{ backgroundColor: domainColor(area.domain) }} />
                   </span>
-                  <span className="flex justify-between text-[9px] text-[var(--text-muted)]"><span>{area.openTasks.length} open tasks</span><span>{area.activeProjects.length} active projects</span></span>
+                  <span className="flex justify-between text-[11px] text-[var(--text-muted)]"><span>{area.openTasks.length} open tasks</span><span>{area.activeProjects.length} active projects</span></span>
                 </button>
               ))}
             </div>
             <AnimatePresence mode="wait">
               {selectedArea && (
                 <motion.div key={selectedArea.id} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3 }} className="border border-[var(--border-default)] bg-[var(--bg-sunken)] p-2.5">
-                  <div className="mb-2 flex items-center justify-between gap-2"><p className="truncate text-[11px] font-semibold text-[var(--text-primary)]">{selectedArea.name}</p><button type="button" onClick={() => setSelectedAreaId(null)} aria-label="Close area detail" className="font-mono text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)]">Close</button></div>
-                  {selectedArea.openTasks.slice(0, 4).map((task) => <p key={task.id} className="truncate py-0.5 text-[10px] text-[var(--text-secondary)]">○ {task.title}</p>)}
-                  {selectedArea.activeProjects.slice(0, 3).map((project) => <p key={project.id} className="truncate py-0.5 text-[10px] text-[var(--text-secondary)]">◇ {project.title}</p>)}
-                  {selectedArea.load === 0 && <p className="text-[10px] text-[var(--text-muted)]">No open tasks or active projects are linked to this area.</p>}
-                  <button type="button" onClick={() => onNavigate('projects')} className="mt-2 inline-flex items-center gap-1 font-mono text-[10px] font-medium text-[var(--text-primary)] hover:underline">Open project workspace <ArrowUpRight className="h-3 w-3" /></button>
+                  <div className="mb-2 flex items-center justify-between gap-2"><p className="truncate text-[11px] font-semibold text-[var(--text-primary)]">{selectedArea.name}</p><button type="button" onClick={() => setSelectedAreaId(null)} aria-label="Close area detail" className="font-mono text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]">Close</button></div>
+                  {selectedArea.openTasks.slice(0, 4).map((task) => <p key={task.id} className="truncate py-0.5 text-[11px] text-[var(--text-secondary)]">○ {task.title}</p>)}
+                  {selectedArea.activeProjects.slice(0, 3).map((project) => <p key={project.id} className="truncate py-0.5 text-[11px] text-[var(--text-secondary)]">◇ {project.title}</p>)}
+                  {selectedArea.load === 0 && <p className="text-[11px] text-[var(--text-muted)]">No open tasks or active projects are linked to this area.</p>}
+                  <button type="button" onClick={() => onNavigate('projects')} className="mt-2 inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[var(--text-primary)] hover:underline">Open project workspace <ArrowUpRight className="h-3 w-3" /></button>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -247,11 +247,11 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
           <div className="border-t border-[var(--border-subtle)] pt-3">
             <div className="flex items-center justify-between gap-2"><span className="text-[11px] text-[var(--text-muted)]">Portfolio completion</span><span className="font-mono text-xs tabular-nums text-[var(--text-primary)]">{data.projects.length === 0 ? '—' : Math.round((completedProjects.length / data.projects.length) * 100) + '%'}</span></div>
             <div className="mt-1.5 h-1 overflow-hidden bg-[var(--bg-sunken)]"><motion.div initial={false} animate={{ width: `${data.projects.length ? (completedProjects.length / data.projects.length) * 100 : 0}%` }} transition={{ duration: 0.4 }} className="h-full bg-[var(--text-primary)]" /></div>
-            <button type="button" onClick={() => onNavigate('projects')} className="mt-2 inline-flex items-center gap-1 font-mono text-[10px] font-medium text-[var(--text-primary)] hover:underline">Inspect projects <ArrowUpRight className="h-3 w-3" /></button>
+            <button type="button" onClick={() => onNavigate('projects')} className="mt-2 inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[var(--text-primary)] hover:underline">Inspect projects <ArrowUpRight className="h-3 w-3" /></button>
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--border-subtle)] bg-[var(--bg-sunken)]/45 px-4 py-2 text-[10px] text-[var(--text-muted)]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--border-subtle)] bg-[var(--bg-sunken)]/45 px-4 py-2 text-[11px] text-[var(--text-muted)]">
         <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" /> {range}-day observation window</span>
         <span>•</span><span>Task status is current, not a completion timestamp; task rows are grouped by due date. Habit counts use their recorded event dates.</span>
       </div>

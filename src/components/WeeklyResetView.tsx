@@ -255,7 +255,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
             <div key={metric.label} className="px-4 py-3">
               <p className="ui-section-label">{metric.label}</p>
               <p className="font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)] mt-1">{metric.value}</p>
-              <p className="text-[10px] text-[var(--text-muted)] mt-0.5">{metric.detail}</p>
+              <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{metric.detail}</p>
             </div>
           ))}
         </div>
@@ -475,7 +475,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 <span className="text-xs font-semibold text-[var(--text-primary)]">
                   {activeNodeInfo.title}
                 </span>
-                <span className="px-2 py-0.5 rounded-none border border-[var(--border-default)] bg-[var(--bg-sunken)] font-mono text-[10px] font-medium text-[var(--text-primary)]">
+                <span className="px-2 py-0.5 rounded-none border border-[var(--border-default)] bg-[var(--bg-sunken)] font-mono text-[11px] font-medium text-[var(--text-primary)]">
                   {activeNodeInfo.role}
                 </span>
               </div>
@@ -505,7 +505,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
             {radarPoints.length >= 3 ? <WheelOfLifeRadar points={radarPoints} /> : (
               <div className="min-h-[190px] flex flex-col items-center justify-center text-center px-4">
-                <span className="font-display text-2xl text-[var(--text-muted)]">—</span>
+                <span className="font-semibold text-2xl text-[var(--text-muted)]">—</span>
                 <p className="text-xs text-[var(--text-secondary)] mt-2">Not enough tracked areas</p>
                 <p className="text-[11px] text-[var(--text-muted)] mt-1">Record work in at least three areas to compare execution.</p>
               </div>
@@ -658,7 +658,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                     className="w-full flex items-start gap-3 text-left group"
                   >
                     <span
-                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border transition-colors ${
+                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
                         checked
                           ? 'bg-[var(--text-primary)] border-[var(--text-primary)] text-[var(--bg-surface)]'
                           : 'border-[var(--border-default)] bg-[var(--bg-surface)] group-hover:border-[var(--border-strong)]'

@@ -1,24 +1,58 @@
 <!doctype html>
-<html lang="en" data-theme="steel-light" data-font-preset="editorial" data-radius-mode="crisp">
+<html lang="en" data-theme="universal" class="dark" data-font-preset="editorial" data-radius-mode="crisp">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#fbfbfc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c0d0f" media="(prefers-color-scheme: dark)" />
     <title>ORYN — Personal Operations Ledger</title>
     <meta
       name="description"
-      content="ORYN is an editorial personal operations system for daily execution, habits, coursework, client work, and financial tracking."
+      content="ORYN is a personal operations workspace for daily execution, habits, coursework, client work, and financial tracking."
     />
     <meta property="og:title" content="ORYN — Personal Operations Ledger" />
     <meta
       property="og:description"
-      content="Structured daily execution, habit tracking, academic planning, client operations, and financial ledger in a tactile hairline workspace."
+      content="Structured daily execution, habit tracking, academic planning, client operations, and financial ledger in a calm hairline workspace."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      (function () {
+        try {
+          var raw =
+            window.localStorage.getItem('oryn_theme_variant_v2') ||
+            window.localStorage.getItem('kairos_theme_variant_v1') ||
+            window.localStorage.getItem('arcos_2027_theme_variant_v1');
+          var legacy = {
+            blackout: 'universal',
+            knightfall: 'universal',
+            porcelain: 'steel-light',
+            swiss: 'steel-light',
+            graphite: 'steel-dark',
+            nocturne: 'rose-dark',
+            rose: 'rose-light',
+          };
+          var valid = {
+            universal: true,
+            'steel-light': true,
+            'steel-dark': true,
+            'rose-light': true,
+            'rose-dark': true,
+          };
+          var mapped = raw && legacy[raw] ? legacy[raw] : raw;
+          var theme = mapped && valid[mapped] ? mapped : 'universal';
+          var isDark = theme !== 'steel-light' && theme !== 'rose-light';
+          var root = document.documentElement;
+          root.setAttribute('data-theme', theme);
+          root.classList.toggle('dark', isDark);
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
   </head>

@@ -111,6 +111,7 @@ const VALID_VIEWS: ReadonlySet<WorkspaceView> = new Set([
   'projects',
   'habits',
   'health',
+  'calendar',
   'contacts',
   'student',
   'agency',

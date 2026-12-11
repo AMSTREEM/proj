@@ -60,6 +60,8 @@ interface AssistantPanelProps {
   onExecuteActions: (actions: AssistantActionInput[]) => AssistantExecutionResult;
   onUpdateTask: (taskId: string, patch: Partial<TaskItem>) => void;
   onDeleteTask: (taskId: string) => void;
+  initialPrompt?: string | null;
+  initialPromptNonce?: number;
 }
 
 
@@ -131,7 +133,7 @@ function parseAssistantChart(content: string): { text: string; chart: AssistantC
 
 const AssistantChart: React.FC<{ spec: AssistantChartSpec }> = ({ spec }) => (
   <div className="mt-3 border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-3">
-    <div className="mb-2 flex items-start gap-2"><Activity className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-primary)]" /><div><h4 className="text-xs font-semibold text-[var(--text-primary)]">{spec.title}</h4>{spec.subtitle && <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">{spec.subtitle}</p>}</div></div>
+    <div className="mb-2 flex items-start gap-2"><Activity className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-primary)]" /><div><h4 className="text-xs font-semibold text-[var(--text-primary)]">{spec.title}</h4>{spec.subtitle && <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{spec.subtitle}</p>}</div></div>
     <div className="h-[190px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         {spec.type === 'bar' ? (
@@ -161,7 +163,7 @@ const AssistantChart: React.FC<{ spec: AssistantChartSpec }> = ({ spec }) => (
         )}
       </ResponsiveContainer>
     </div>
-    <div className="mt-2 flex flex-wrap gap-3">{spec.series.map((item) => <span key={item.key} className="flex items-center gap-1.5 text-[10px] text-[var(--text-muted)]"><i className="h-2 w-2" style={{ backgroundColor: CHART_TONES[item.tone ?? 'accent'] }} />{item.label}</span>)}</div>
+    <div className="mt-2 flex flex-wrap gap-3">{spec.series.map((item) => <span key={item.key} className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]"><i className="h-2 w-2" style={{ backgroundColor: CHART_TONES[item.tone ?? 'accent'] }} />{item.label}</span>)}</div>
   </div>
 );
 
@@ -197,6 +199,8 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   onExecuteActions,
   onUpdateTask,
   onDeleteTask,
+  initialPrompt = null,
+  initialPromptNonce = 0,
 }) => {
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [historyUserId, setHistoryUserId] = useState<string | null>(null);
@@ -209,6 +213,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
     () => readPreferences(userId).shareWorkspaceContext,
   );
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const handledPromptNonceRef = useRef<number>(0);
 
   React.useEffect(() => {
     setContextShared(readPreferences(userId).shareWorkspaceContext);
@@ -292,8 +297,8 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
     }
   };
 
-  const sendMessage = async () => {
-    const content = draft.trim();
+  const sendMessage = async (overrideContent?: string) => {
+    const content = (overrideContent ?? draft).trim();
     if (!content || loading || historyUserId !== userId) return;
 
     const localDate = (offset: number) => {
@@ -514,6 +519,19 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
     recognition.start();
   };
 
+  const sendMessageRef = useRef(sendMessage);
+  sendMessageRef.current = sendMessage;
+
+  React.useEffect(() => {
+    const clean = initialPrompt?.trim() ?? '';
+    if (!open || !clean || initialPromptNonce <= 0) return;
+    if (handledPromptNonceRef.current === initialPromptNonce) return;
+    if (historyUserId !== userId) return;
+    handledPromptNonceRef.current = initialPromptNonce;
+    setDraft(clean);
+    void sendMessageRef.current(clean);
+  }, [historyUserId, initialPrompt, initialPromptNonce, open, userId]);
+
   return (
     <AnimatePresence>
       {open && (
@@ -530,7 +548,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
               >
               <div className="flex items-center gap-3 min-w-0">
                 <span className="flex h-9 w-9 items-center justify-center border border-[var(--border-default)] bg-[var(--bg-sunken)] text-[var(--text-primary)]"><Bot className="h-4 w-4" /></span>
-                <div className="min-w-0"><h2 className="font-display text-lg font-normal text-[var(--text-primary)]">Workspace Assistant</h2><p className="font-mono text-[10px] text-[var(--text-muted)]">{provider ? `Connected · ${provider}` : isSignedIn ? 'Authenticated workspace session' : 'Local full-access mode'}</p></div>
+                <div className="min-w-0"><h2 className="font-semibold text-lg font-normal text-[var(--text-primary)]">Workspace Assistant</h2><p className="font-mono text-[11px] text-[var(--text-muted)]">{provider ? `Connected · ${provider}` : isSignedIn ? 'Authenticated workspace session' : 'Local full-access mode'}</p></div>
               </div>
               <div className="flex items-center gap-1">
                 <button type="button" onClick={clearHistory} aria-label="Clear assistant history" title="Clear assistant history" className="p-2 text-[var(--text-muted)] hover:text-[var(--semantic-danger)]"><Trash2 className="h-4 w-4" /></button>
@@ -551,7 +569,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                     const next = updatePreferences(userId, { shareWorkspaceContext: true });
                     setContextShared(next.shareWorkspaceContext);
                   }}
-                  className="shrink-0 rounded-[8px] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                  className="shrink-0 rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
                 >
                   Enable full access
                 </button>
@@ -561,17 +579,17 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
             <div className="flex-1 space-y-3 overflow-y-auto p-4">
               {visibleMessages.length === 0 && (
                 <div className="mx-auto mt-10 max-w-sm text-center space-y-3">
-                  <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)]"><Bot className="h-5 w-5" /></span>
-                  <h3 className="font-display text-2xl font-normal text-[var(--text-primary)]">Full-access workspace assistant</h3>
+                  <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)]"><Bot className="h-5 w-5" /></span>
+                  <h3 className="font-semibold text-2xl font-normal text-[var(--text-primary)]">Full-access workspace assistant</h3>
                   <p className="text-xs leading-5 text-[var(--text-muted)]">Query or update tasks, habits, courses, projects, pipeline, gym logs, cashflow, contacts, and settings directly.</p>
                   <div className="grid gap-1.5 text-left">
                     {ANALYTICAL_PROMPTS.map((prompt) => (
-                      <button key={prompt} type="button" onClick={() => setDraft(prompt)} className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-left text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]">
+                      <button key={prompt} type="button" onClick={() => setDraft(prompt)} className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-left text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]">
                         {prompt}
                       </button>
                     ))}
                   </div>
-                  <p className="mt-2 font-mono text-[10px] text-[var(--text-muted)]">Commands: “add task: …”, “study session: …”, or ask naturally.</p>
+                  <p className="mt-2 font-mono text-[11px] text-[var(--text-muted)]">Commands: “add task: …”, “study session: …”, or ask naturally.</p>
                 </div>
               )}
               {visibleMessages.map((message, index) => (
@@ -581,10 +599,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
               ))}
               {loading && (
                 <div className="flex justify-start" role="status" aria-label="Generating assistant response">
-                  <div className="w-4/5 max-w-[340px] rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-3 space-y-2">
-                    <Skeleton className="h-3 w-3/4 rounded-[4px]" />
-                    <Skeleton className="h-3 w-full rounded-[4px]" />
-                    <Skeleton className="h-3 w-1/2 rounded-[4px]" />
+                  <div className="w-4/5 max-w-[340px] rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-3 space-y-2">
+                    <Skeleton className="h-3 w-3/4 rounded" />
+                    <Skeleton className="h-3 w-full rounded" />
+                    <Skeleton className="h-3 w-1/2 rounded" />
                   </div>
                 </div>
               )}
@@ -600,14 +618,14 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                   <button
                     type="button"
                     onClick={onSignIn}
-                    className="shrink-0 rounded-[8px] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[10px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                    className="shrink-0 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
                   >
                     Sign in with Google
                   </button>
                 </div>
               )}
               <form onSubmit={(event) => { event.preventDefault(); void sendMessage(); }} className="p-3">
-                <div className="flex items-end gap-2 rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-canvas)] p-2 focus-within:border-[var(--border-strong)]">
+                <div className="flex items-end gap-2 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] p-2 focus-within:border-[var(--border-strong)]">
                   <textarea
                     aria-label="Ask about workspace records or enter a command"
                     value={draft}
@@ -624,10 +642,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                     className="max-h-36 min-h-[44px] flex-1 resize-y bg-transparent px-1 py-1 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
                   />
                   <button type="button" onClick={startDictation} title={listening ? 'Stop dictation' : 'Dictate a message'} aria-label={listening ? 'Stop voice dictation' : 'Start voice dictation'}
-                    className={`mb-1 rounded-[8px] p-2 ${listening ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>{listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}</button>
-                  <button type="submit" disabled={!draft.trim() || loading} aria-label="Send message" className="mb-1 rounded-[8px] bg-[var(--accent-primary)] p-2 text-[var(--text-on-accent)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-40"><ArrowUp className="h-4 w-4" /></button>
+                    className={`mb-1 rounded-md p-2 ${listening ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>{listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}</button>
+                  <button type="submit" disabled={!draft.trim() || loading} aria-label="Send message" className="mb-1 rounded-md bg-[var(--accent-primary)] p-2 text-[var(--text-on-accent)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-40"><ArrowUp className="h-4 w-4" /></button>
                 </div>
-                <p className="mt-2 text-[10px] text-[var(--text-muted)]">Enter sends · Shift+Enter for new line. Voice dictation converts speech into commands or chat.</p>
+                <p className="mt-2 text-[11px] text-[var(--text-muted)]">Enter sends · Shift+Enter for new line. Voice dictation converts speech into commands or chat.</p>
               </form>
             </div>
             </>

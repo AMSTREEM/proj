@@ -3,22 +3,25 @@ import {
   Briefcase,
   Users,
   CalendarCheck2,
-  Command,
   GraduationCap,
   HeartPulse,
   LayoutDashboard,
   Menu,
   Plus,
+  Search,
   Sparkles,
   Wallet,
 } from 'lucide-react';
-import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { motion, MotionConfig } from 'motion/react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { auth, googleProvider, testFirestoreConnection } from './firebase';
 import { createSeedWorkspaceData } from './data/seedData';
 import {
+  clearSyncIdempotencyCache,
   deleteSubDocRemote,
+  formatSyncErrorMessage,
   loadOrInitializeUserWorkspace,
+  readCachedWorkspace,
   replaceWorkspaceRemote,
   syncCurrencyChangeRemote,
   syncProfilePatch,
@@ -30,6 +33,7 @@ import {
   upsertProjectRemote,
   upsertTaskRemote,
   upsertVaultRemote,
+  writeCachedWorkspace,
 } from './services/firestoreSync';
 import {
   AgencyClient,
@@ -50,6 +54,7 @@ import {
   WorkspaceView,
 } from './types/os';
 import {
+  buildIdempotencyKey,
   calculateFinanceSummary,
   convertCurrencyAmount,
   createBlankWorkspaceData,
@@ -81,12 +86,24 @@ import {
 } from './utils/preferences';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Sidebar } from './components/Sidebar';
-import { PAGE_TRANSITION, SPRING_SNAPPY } from './utils/motionConfig';
+import { isReducedMotionActive, SPRING_SNAPPY } from './utils/motionConfig';
 import { QuickCaptureModal, QuickCaptureTab } from './components/QuickCaptureModal';
 import { CommandPalette } from './components/CommandPalette';
-import { ToastBanner, ToastMessage } from './components/ToastBanner';
+import {
+  DEFAULT_TOAST_DURATION_MS,
+  ToastBanner,
+  ToastMessage,
+  ToastTone,
+} from './components/ToastBanner';
 import { WorkspaceDataModal } from './components/WorkspaceDataModal';
-import { ActionButton, Keycap, ModuleWorkspaceSkeleton } from './components/DesignSystem';
+import {
+  ActionButton,
+  CalendarWorkspaceSkeleton,
+  IconButton,
+  Keycap,
+  ModuleWorkspaceSkeleton,
+  PageHeader,
+} from './components/DesignSystem';
 import { CommandCenterView } from './components/CommandCenterView';
 import {
   createPromotedProjectFromInbox,
@@ -113,14 +130,7 @@ const FinanceView = lazy(() =>
   import('./components/FinanceView').then((m) => ({ default: m.FinanceView })),
 );
 
-const STORAGE_KEY = 'kairos_workspace_v1';
-const LEGACY_STORAGE_KEY = 'arcos_2027_workspace_v1';
-
-function workspaceStorageKey(uid: string | null): string {
-  return uid ? `${STORAGE_KEY}:user:${uid}` : STORAGE_KEY;
-}
 const SIDEBAR_COLLAPSED_KEY = 'kairos_sidebar_collapsed_v2';
-const LEGACY_SIDEBAR_COLLAPSED_KEY = 'arcos_2027_sidebar_collapsed_v1';
 
 const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = {
   command: { title: 'Overview', subtitle: 'Daily queue, recurring schedule, and recorded metrics' },
@@ -141,31 +151,28 @@ const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = 
 const PRIORITY_ORDER: TaskPriority[] = ['normal', 'high', 'now', 'quick'];
 
 function loadInitialLocalWorkspace(): WorkspaceData {
-  try {
-    const raw =
-      window.localStorage.getItem(STORAGE_KEY) ??
-      window.localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as WorkspaceData;
-      if (parsed && Array.isArray(parsed.tasks) && Array.isArray(parsed.habits)) {
-        return {
-          ...parsed,
-          currencyCode: parsed.currencyCode ?? 'USD',
-          enabledModules: normalizeEnabledModules(parsed.enabledModules),
-        };
-      }
-    }
-  } catch {
-    // Fall back to a clean workspace without invented activity
+  const cached = readCachedWorkspace(null);
+  if (cached) {
+    return {
+      ...cached.data,
+      currencyCode: cached.data.currencyCode ?? 'USD',
+      enabledModules: normalizeEnabledModules(cached.data.enabledModules),
+    };
   }
   // A first-time workspace starts empty. Never present sample activity as if it
   // belonged to the user; the welcome experience helps them add one real step.
   return createBlankWorkspaceData({
     displayName: 'Workspace Owner',
-    theme: 'light',
+    theme: 'dark',
     currencyCode: 'USD',
     enabledModules: DEFAULT_ENABLED_MODULES,
   });
+}
+
+function insertAtIndex<T>(items: T[], item: T, index: number): T[] {
+  const without = items.filter((entry) => entry !== item);
+  const clamped = Math.max(0, Math.min(index, without.length));
+  return [...without.slice(0, clamped), item, ...without.slice(clamped)];
 }
 
 function loadInitialThemeVariant(fallbackPolarity: 'dark' | 'light'): ThemeVariant {
@@ -196,21 +203,35 @@ function WorkspaceShell() {
       const stored = window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
       // Start in the compact rail so hover-to-expand is the default desktop behaviour.
       // The v2 key intentionally avoids carrying forward the old expanded-by-default preference.
-      return stored === null ? true : stored === 'true';
+      return stored === null ? false : stored === 'true';
     } catch {
       return false;
     }
   });
+  const [favoriteViews, setFavoriteViews] = useState<WorkspaceView[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('oryn_favorite_views_v1');
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((v): v is WorkspaceView => typeof v === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
   const [quickCaptureTab, setQuickCaptureTab] = useState<QuickCaptureTab>('task');
+  const [quickCaptureUseViewTab, setQuickCaptureUseViewTab] = useState(true);
   const [commandOpen, setCommandOpen] = useState(false);
   const [dataModalOpen, setDataModalOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantSeed, setAssistantSeed] = useState<{ prompt: string; nonce: number }>({ prompt: '', nonce: 0 });
   const [toast, setToast] = useState<ToastMessage | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
   const authLoadGeneration = useRef(0);
+  const resourceVersionRef = useRef<Map<string, number>>(new Map());
+  const localMutationEpochRef = useRef(0);
   const [user, setUser] = useState<User | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [hasHydratedRemoteCache, setHasHydratedRemoteCache] = useState(true);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const dataRef = useRef<WorkspaceData>(data);
   dataRef.current = data;
@@ -218,7 +239,6 @@ function WorkspaceShell() {
   const todayIso = toLocalIsoDate();
   const monthPrefix = todayIso.slice(0, 7);
   const currencyCode: CurrencyCode = data.currencyCode ?? 'USD';
-  const currencyMeta = getCurrencyMeta(currencyCode);
   const enabledModules = useMemo(
     () => normalizeEnabledModules(data.enabledModules),
     [data.enabledModules],
@@ -234,14 +254,22 @@ function WorkspaceShell() {
     return () => window.removeEventListener(PREFERENCES_UPDATED_EVENT, syncDocPrefs);
   }, [user?.uid]);
 
-  const showToast = (text: string, onUndo?: () => void) => {
-    if (toastTimerRef.current) {
-      window.clearTimeout(toastTimerRef.current);
+  const showToast = (
+    text: string,
+    onUndo?: () => void,
+    options?: { durationMs?: number; tone?: ToastTone },
+  ) => {
+    const tone: ToastTone = options?.tone ?? (onUndo ? 'undo' : 'default');
+    if (tone === 'default' && !onUndo && !readPreferences(user?.uid ?? null).toastFeedbackEnabled) {
+      return;
     }
-    setToast({ id: makeSafeId('toast'), text, onUndo });
-    toastTimerRef.current = window.setTimeout(() => {
-      setToast(null);
-    }, 5000);
+    setToast({
+      id: makeSafeId('toast'),
+      text,
+      onUndo,
+      durationMs: options?.durationMs ?? DEFAULT_TOAST_DURATION_MS,
+      tone,
+    });
   };
 
   useEffect(() => {
@@ -298,7 +326,7 @@ function WorkspaceShell() {
         if (e.key.toLowerCase() === 'n' && e.shiftKey) {
           e.preventDefault();
           if (!anyModalOpen) {
-            handleOpenQuickCapture('task');
+            handleOpenQuickCapture();
           }
           return;
         }
@@ -323,7 +351,7 @@ function WorkspaceShell() {
       const lower = e.key.toLowerCase();
       if (lower === 'c') {
         e.preventDefault();
-        handleOpenQuickCapture('task');
+        handleOpenQuickCapture();
         return;
       }
       if (lower === 'a') {
@@ -346,42 +374,54 @@ function WorkspaceShell() {
   }, [commandOpen, quickCaptureOpen, dataModalOpen, assistantOpen, enabledModules]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(workspaceStorageKey(user?.uid ?? null), JSON.stringify(data));
-    } catch {
-      // Ignore storage quota errors
-    }
+    writeCachedWorkspace(user?.uid ?? null, data);
   }, [data, user?.uid]);
 
   useEffect(() => {
     testFirestoreConnection();
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       const generation = ++authLoadGeneration.current;
+      clearSyncIdempotencyCache();
       setUser(nextUser);
       if (nextUser) {
-        // Never seed a newly authenticated account from another account's anonymous/local workspace.
+        // Stale-while-revalidate: hydrate this user's isolated cached snapshot immediately
+        // if present, never carrying over another account's or anonymous workspace data.
+        const cachedEnvelope = readCachedWorkspace(nextUser.uid);
         const isolatedFallback = createBlankWorkspaceData({
           displayName: nextUser.displayName || 'Workspace Owner',
           theme: 'light',
           currencyCode: 'USD',
         });
-        setData(isolatedFallback);
+        const initialUserState = cachedEnvelope ? cachedEnvelope.data : isolatedFallback;
+        dataRef.current = initialUserState;
+        setData(initialUserState);
+        setHasHydratedRemoteCache(Boolean(cachedEnvelope));
         setIsSyncing(true);
+        const epochAtStart = localMutationEpochRef.current;
         try {
           const remoteData = await loadOrInitializeUserWorkspace(nextUser, isolatedFallback);
           if (generation !== authLoadGeneration.current) return;
-          setData(remoteData);
+          writeCachedWorkspace(nextUser.uid, remoteData);
+          if (localMutationEpochRef.current === epochAtStart) {
+            dataRef.current = remoteData;
+            setData(remoteData);
+          }
+          setHasHydratedRemoteCache(true);
           setSyncNotice(null);
         } catch (err) {
           if (generation === authLoadGeneration.current) {
-            setSyncNotice(err instanceof Error ? err.message : 'Cloud sync unavailable');
+            setHasHydratedRemoteCache(true);
+            setSyncNotice(formatSyncErrorMessage(err, 'Cloud sync unavailable. Showing cached workspace.'));
           }
         } finally {
           if (generation === authLoadGeneration.current) setIsSyncing(false);
         }
       } else {
+        const localWorkspace = loadInitialLocalWorkspace();
+        dataRef.current = localWorkspace;
+        setData(localWorkspace);
+        setHasHydratedRemoteCache(true);
         setIsSyncing(false);
-        setData(loadInitialLocalWorkspace());
         setSyncNotice(null);
       }
     });
@@ -396,6 +436,62 @@ function WorkspaceShell() {
   }, [activeView, academicsEnabled, agencyEnabled, financeEnabled]);
 
   const uid = user?.uid ?? null;
+
+  const commitWorkspace = (nextData: WorkspaceData, targetUid: string | null = uid) => {
+    dataRef.current = nextData;
+    setData(nextData);
+    writeCachedWorkspace(targetUid, nextData);
+  };
+
+  /**
+   * Applies workspace updates synchronously (0ms) across ref, React state, and SWR cache,
+   * attaches a deterministic client idempotency key to the Firestore write, and performs a
+   * scoped rollback ONLY if the remote write rejects without being superseded by a newer edit.
+   */
+  const runOptimisticMutation = (options: {
+    resourceKey: string;
+    updater: (current: WorkspaceData) => WorkspaceData;
+    rollback?: (current: WorkspaceData, previous: WorkspaceData) => WorkspaceData;
+    remote?: (
+      userId: string,
+      idempotencyKey: string,
+      nextData: WorkspaceData,
+      previousData: WorkspaceData,
+    ) => Promise<void>;
+    keySeed: ReadonlyArray<unknown>;
+    errorMessage?: string;
+  }): { previous: WorkspaceData; next: WorkspaceData } | null => {
+    const previous = dataRef.current;
+    const next = options.updater(previous);
+    if (next === previous) return null;
+
+    const nextVersion = (resourceVersionRef.current.get(options.resourceKey) ?? 0) + 1;
+    resourceVersionRef.current.set(options.resourceKey, nextVersion);
+    localMutationEpochRef.current += 1;
+
+    const activeUid = uid;
+    commitWorkspace(next, activeUid);
+
+    if (activeUid && options.remote) {
+      const idempotencyKey = buildIdempotencyKey([activeUid, options.resourceKey, ...options.keySeed]);
+      void options
+        .remote(activeUid, idempotencyKey, next, previous)
+        .catch((error) => {
+          if (resourceVersionRef.current.get(options.resourceKey) === nextVersion) {
+            const restored = options.rollback
+              ? options.rollback(dataRef.current, previous)
+              : previous;
+            commitWorkspace(restored, activeUid);
+          }
+          showToast(formatSyncErrorMessage(error, options.errorMessage), undefined, {
+            tone: 'error',
+            durationMs: 5500,
+          });
+        });
+    }
+
+    return { previous, next };
+  };
 
   const handleAuthAction = async () => {
     if (user) {
@@ -415,19 +511,35 @@ function WorkspaceShell() {
   };
 
   const handleSelectThemeVariant = (variant: ThemeVariant) => {
+    const prevVariant = themeVariant;
     const nextPolarity = resolveThemePolarity(variant);
     setThemeVariant(variant);
-    if (data.theme !== nextPolarity) {
-      setData((prev) => ({ ...prev, theme: nextPolarity }));
-      if (uid) syncProfilePatch(uid, { theme: nextPolarity });
+    if (dataRef.current.theme !== nextPolarity) {
+      runOptimisticMutation({
+        resourceKey: 'profile:theme',
+        updater: (prev) => ({ ...prev, theme: nextPolarity }),
+        rollback: (current, previous) => {
+          setThemeVariant(prevVariant);
+          return { ...current, theme: previous.theme };
+        },
+        remote: (userId, key) => syncProfilePatch(userId, { theme: nextPolarity }, key),
+        keySeed: [nextPolarity],
+        errorMessage: 'Could not save theme preference.',
+      });
     }
   };
 
   const handleUpdateDisplayName = (name: string) => {
     const clean = name.trim().slice(0, 80);
     if (!clean) return;
-    setData((prev) => ({ ...prev, displayName: clean }));
-    if (uid) syncProfilePatch(uid, { displayName: clean });
+    runOptimisticMutation({
+      resourceKey: 'profile:displayName',
+      updater: (prev) => ({ ...prev, displayName: clean }),
+      rollback: (current, previous) => ({ ...current, displayName: previous.displayName }),
+      remote: (userId, key) => syncProfilePatch(userId, { displayName: clean }, key),
+      keySeed: [clean],
+      errorMessage: 'Could not update workspace owner name.',
+    });
     showToast(`Workspace owner updated to ${clean}`);
   };
 
@@ -437,8 +549,14 @@ function WorkspaceShell() {
       ? enabledModules.filter((m) => m !== moduleId)
       : normalizeEnabledModules([...enabledModules, moduleId]);
 
-    setData((prev) => ({ ...prev, enabledModules: nextModules }));
-    if (uid) syncProfilePatch(uid, { enabledModules: nextModules });
+    runOptimisticMutation({
+      resourceKey: 'profile:enabledModules',
+      updater: (prev) => ({ ...prev, enabledModules: nextModules }),
+      rollback: (current, previous) => ({ ...current, enabledModules: previous.enabledModules }),
+      remote: (userId, key) => syncProfilePatch(userId, { enabledModules: nextModules }, key),
+      keySeed: [nextModules],
+      errorMessage: 'Could not save module settings.',
+    });
 
     const label =
       moduleId === 'academics' ? 'Academics' : moduleId === 'agency' ? 'Agency CRM' : 'Finance';
@@ -446,10 +564,11 @@ function WorkspaceShell() {
   };
 
   const handleChangeCurrency = (nextCode: CurrencyCode) => {
-    const prevCode: CurrencyCode = data.currencyCode ?? 'USD';
+    const snapshot = dataRef.current;
+    const prevCode: CurrencyCode = snapshot.currencyCode ?? 'USD';
     if (prevCode === nextCode) return;
     // Always convert from the immutable original amount to prevent rounding drift across repeated switches.
-    const nextFinance = data.finance.map((entry) => {
+    const nextFinance = snapshot.finance.map((entry) => {
       const originalAmount = entry.originalAmount ?? entry.amount;
       const originalCurrencyCode = entry.originalCurrencyCode ?? prevCode;
       return {
@@ -459,7 +578,7 @@ function WorkspaceShell() {
         amount: convertCurrencyAmount(originalAmount, originalCurrencyCode, nextCode),
       };
     });
-    const nextClients = data.clients.map((client) => {
+    const nextClients = snapshot.clients.map((client) => {
       const originalMonthlyValue = client.originalMonthlyValue ?? client.monthlyValue;
       const originalCurrencyCode = client.originalCurrencyCode ?? prevCode;
       return {
@@ -469,410 +588,967 @@ function WorkspaceShell() {
         monthlyValue: convertCurrencyAmount(originalMonthlyValue, originalCurrencyCode, nextCode),
       };
     });
-    setData((prev) => ({
-      ...prev,
-      currencyCode: nextCode,
-      finance: nextFinance,
-      clients: nextClients,
-    }));
-    if (uid) syncCurrencyChangeRemote(uid, nextCode, nextFinance, nextClients);
+    runOptimisticMutation({
+      resourceKey: 'profile:currency',
+      updater: (prev) => ({
+        ...prev,
+        currencyCode: nextCode,
+        finance: nextFinance,
+        clients: nextClients,
+      }),
+      rollback: (current, previous) => ({
+        ...current,
+        currencyCode: previous.currencyCode,
+        finance: previous.finance,
+        clients: previous.clients,
+      }),
+      remote: (userId, key) => syncCurrencyChangeRemote(userId, nextCode, nextFinance, nextClients, key),
+      keySeed: [nextCode, nextFinance.length, nextClients.length],
+      errorMessage: 'Could not update display currency.',
+    });
     showToast(`Display currency switched to ${nextCode}; original values are retained`);
   };
 
-  const handleOpenQuickCapture = (tab: QuickCaptureTab) => {
-    setQuickCaptureTab(tab);
+  const handleOpenQuickCapture = (tab?: QuickCaptureTab) => {
+    setQuickCaptureUseViewTab(tab === undefined);
+    setQuickCaptureTab(tab ?? 'task');
     setQuickCaptureOpen(true);
   };
 
   // Tasks handlers
   const handleAddTask = (task: TaskItem) => {
-    setData((prev) => ({ ...prev, tasks: [task, ...prev.tasks] }));
-    if (uid) upsertTaskRemote(uid, task, true);
+    if (dataRef.current.tasks.some((existing) => existing.id === task.id)) return;
+    runOptimisticMutation({
+      resourceKey: `task:${task.id}`,
+      updater: (prev) => ({ ...prev, tasks: [task, ...prev.tasks] }),
+      rollback: (current) => ({
+        ...current,
+        tasks: current.tasks.filter((item) => item.id !== task.id),
+      }),
+      remote: (userId, key) => upsertTaskRemote(userId, task, true, key),
+      keySeed: ['create', task],
+      errorMessage: `Could not add "${task.title}".`,
+    });
     showToast(`Added task "${task.title}"`);
   };
 
   const handleToggleTask = (taskId: string) => {
-    const currentTask = data.tasks.find((task) => task.id === taskId);
+    const currentTask = dataRef.current.tasks.find((task) => task.id === taskId);
     if (!currentTask) return;
     const nextStatus: TaskItem['status'] = currentTask.status === 'done' ? 'todo' : 'done';
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((task) => task.id === taskId ? { ...task, status: nextStatus } : task),
-    }));
-    if (uid) updateTaskStatusRemote(uid, taskId, nextStatus);
+    runOptimisticMutation({
+      resourceKey: `task:${taskId}`,
+      updater: (prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((task) => (task.id === taskId ? { ...task, status: nextStatus } : task)),
+      }),
+      rollback: (current) => ({
+        ...current,
+        tasks: current.tasks.map((task) => (task.id === taskId ? currentTask : task)),
+      }),
+      remote: (userId, key) => updateTaskStatusRemote(userId, taskId, nextStatus, key),
+      keySeed: ['status', nextStatus],
+      errorMessage: `Could not update "${currentTask.title}".`,
+    });
   };
 
   const handleCycleTaskPriority = (taskId: string) => {
-    const current = data.tasks.find((task) => task.id === taskId);
-    if (!current) return;
-    const nextIdx = (PRIORITY_ORDER.indexOf(current.priority) + 1) % PRIORITY_ORDER.length;
-    const updated = { ...current, priority: PRIORITY_ORDER[nextIdx] };
-    setData((prev) => ({ ...prev, tasks: prev.tasks.map((task) => task.id === taskId ? updated : task) }));
-    if (uid) upsertTaskRemote(uid, updated, false);
+    const currentTask = dataRef.current.tasks.find((task) => task.id === taskId);
+    if (!currentTask) return;
+    const nextIdx = (PRIORITY_ORDER.indexOf(currentTask.priority) + 1) % PRIORITY_ORDER.length;
+    const updated = { ...currentTask, priority: PRIORITY_ORDER[nextIdx] };
+    runOptimisticMutation({
+      resourceKey: `task:${taskId}`,
+      updater: (prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((task) => (task.id === taskId ? updated : task)),
+      }),
+      rollback: (current) => ({
+        ...current,
+        tasks: current.tasks.map((task) => (task.id === taskId ? currentTask : task)),
+      }),
+      remote: (userId, key) => upsertTaskRemote(userId, updated, false, key),
+      keySeed: ['priority', updated.priority],
+      errorMessage: `Could not update priority for "${currentTask.title}".`,
+    });
   };
 
   const handleUpdateTask = (taskId: string, patch: Partial<TaskItem>) => {
-    const current = data.tasks.find((task) => task.id === taskId);
-    if (!current) return;
-    const updated = { ...current, ...patch };
-    setData((prev) => ({ ...prev, tasks: prev.tasks.map((task) => task.id === taskId ? updated : task) }));
-    if (uid) upsertTaskRemote(uid, updated, false);
+    const currentTask = dataRef.current.tasks.find((task) => task.id === taskId);
+    if (!currentTask) return;
+    const updated = { ...currentTask, ...patch };
+    runOptimisticMutation({
+      resourceKey: `task:${taskId}`,
+      updater: (prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((task) => (task.id === taskId ? updated : task)),
+      }),
+      rollback: (current) => ({
+        ...current,
+        tasks: current.tasks.map((task) => (task.id === taskId ? currentTask : task)),
+      }),
+      remote: (userId, key) => upsertTaskRemote(userId, updated, false, key),
+      keySeed: ['update', updated],
+      errorMessage: `Could not update "${currentTask.title}".`,
+    });
     showToast(`Updated "${updated.title}"`);
   };
 
   const handleRescheduleTask = (taskId: string, nextDueDate: string) => {
-    const result = rescheduleTaskInList(data.tasks, taskId, nextDueDate);
+    const result = rescheduleTaskInList(dataRef.current.tasks, taskId, nextDueDate);
     if (!result.updatedTask || !result.previousDueDate) return;
     const movedTask = result.updatedTask;
     const previousDate = result.previousDueDate;
-    setData((prev) => ({
-      ...prev,
-      tasks: rescheduleTaskInList(prev.tasks, taskId, nextDueDate).nextTasks,
-    }));
-    if (uid) upsertTaskRemote(uid, movedTask, false);
-    showToast(`Moved "${movedTask.title}" to ${nextDueDate}`, () => {
-      const reverted: TaskItem = { ...movedTask, dueDate: previousDate };
-      setData((prev) => ({
+    const originalTask: TaskItem = { ...movedTask, dueDate: previousDate };
+    runOptimisticMutation({
+      resourceKey: `task:${taskId}`,
+      updater: (prev) => ({
         ...prev,
-        tasks: rescheduleTaskInList(prev.tasks, taskId, previousDate).nextTasks,
-      }));
-      if (uid) upsertTaskRemote(uid, reverted, false);
+        tasks: rescheduleTaskInList(prev.tasks, taskId, nextDueDate).nextTasks,
+      }),
+      rollback: (current) => ({
+        ...current,
+        tasks: rescheduleTaskInList(current.tasks, taskId, previousDate).nextTasks,
+      }),
+      remote: (userId, key) => upsertTaskRemote(userId, movedTask, false, key),
+      keySeed: ['reschedule', nextDueDate],
+      errorMessage: `Could not reschedule "${movedTask.title}".`,
+    });
+    showToast(`Moved "${movedTask.title}" to ${nextDueDate}`, () => {
+      runOptimisticMutation({
+        resourceKey: `task:${taskId}`,
+        updater: (prev) => ({
+          ...prev,
+          tasks: rescheduleTaskInList(prev.tasks, taskId, previousDate).nextTasks,
+        }),
+        rollback: (current) => ({
+          ...current,
+          tasks: rescheduleTaskInList(current.tasks, taskId, nextDueDate).nextTasks,
+        }),
+        remote: (userId, key) => upsertTaskRemote(userId, originalTask, false, key),
+        keySeed: ['reschedule-undo', previousDate],
+        errorMessage: `Could not restore "${movedTask.title}" date.`,
+      });
     });
   };
 
   const handleDeleteTask = (taskId: string) => {
-    const removed = data.tasks.find((t) => t.id === taskId);
-    setData((prev) => ({ ...prev, tasks: prev.tasks.filter((t) => t.id !== taskId) }));
-    if (uid) deleteSubDocRemote(uid, 'tasks', taskId);
-    if (removed) {
-      showToast(`Removed task "${removed.title}"`, () => {
-        setData((prev) => ({ ...prev, tasks: [removed, ...prev.tasks] }));
-        if (uid) upsertTaskRemote(uid, removed, true);
+    const removedIndex = dataRef.current.tasks.findIndex((t) => t.id === taskId);
+    if (removedIndex === -1) return;
+    const removed = dataRef.current.tasks[removedIndex];
+    runOptimisticMutation({
+      resourceKey: `task:${taskId}`,
+      updater: (prev) => ({ ...prev, tasks: prev.tasks.filter((t) => t.id !== taskId) }),
+      rollback: (current) => ({ ...current, tasks: insertAtIndex(current.tasks, removed, removedIndex) }),
+      remote: (userId, key) => deleteSubDocRemote(userId, 'tasks', taskId, key),
+      keySeed: ['delete', taskId],
+      errorMessage: `Could not delete "${removed.title}".`,
+    });
+    showToast(`Removed task "${removed.title}"`, () => {
+      runOptimisticMutation({
+        resourceKey: `task:${taskId}`,
+        updater: (prev) => ({ ...prev, tasks: insertAtIndex(prev.tasks, removed, removedIndex) }),
+        rollback: (current) => ({ ...current, tasks: current.tasks.filter((t) => t.id !== taskId) }),
+        remote: (userId, key) => upsertTaskRemote(userId, removed, true, key),
+        keySeed: ['restore', removed],
+        errorMessage: `Could not restore "${removed.title}".`,
       });
-    }
+    });
   };
 
   // Habits handlers
   const handleAddHabit = (habit: HabitItem) => {
-    setData((prev) => ({ ...prev, habits: [...prev.habits, habit] }));
-    if (uid) upsertHabitRemote(uid, habit, true);
+    if (dataRef.current.habits.some((existing) => existing.id === habit.id)) return;
+    runOptimisticMutation({
+      resourceKey: `habit:${habit.id}`,
+      updater: (prev) => ({ ...prev, habits: [...prev.habits, habit] }),
+      rollback: (current) => ({
+        ...current,
+        habits: current.habits.filter((item) => item.id !== habit.id),
+      }),
+      remote: (userId, key) => upsertHabitRemote(userId, habit, true, key),
+      keySeed: ['create', habit],
+      errorMessage: `Could not add habit "${habit.title}".`,
+    });
     showToast(`Added habit "${habit.title}"`);
   };
 
   const handleUpdateHabit = (habitId: string, patch: Partial<HabitItem>) => {
-    const current = data.habits.find((habit) => habit.id === habitId);
-    if (!current) return;
-    const updatedHabit = { ...current, ...patch };
-    setData((prev) => ({ ...prev, habits: prev.habits.map((habit) => habit.id === habitId ? updatedHabit : habit) }));
-    if (uid) upsertHabitRemote(uid, updatedHabit, false);
+    const currentHabit = dataRef.current.habits.find((habit) => habit.id === habitId);
+    if (!currentHabit) return;
+    const updatedHabit = { ...currentHabit, ...patch };
+    runOptimisticMutation({
+      resourceKey: `habit:${habitId}`,
+      updater: (prev) => ({
+        ...prev,
+        habits: prev.habits.map((habit) => (habit.id === habitId ? updatedHabit : habit)),
+      }),
+      rollback: (current) => ({
+        ...current,
+        habits: current.habits.map((habit) => (habit.id === habitId ? currentHabit : habit)),
+      }),
+      remote: (userId, key) => upsertHabitRemote(userId, updatedHabit, false, key),
+      keySeed: ['update', updatedHabit],
+      errorMessage: `Could not update habit "${currentHabit.title}".`,
+    });
     showToast(`Updated habit "${updatedHabit.title}"`);
   };
 
   const handleToggleHabitDate = (habitId: string, dateIso: string) => {
-    const current = data.habits.find((habit) => habit.id === habitId);
-    if (!current) return;
-    const exists = current.completedDates.includes(dateIso);
+    const currentHabit = dataRef.current.habits.find((habit) => habit.id === habitId);
+    if (!currentHabit) return;
+    const exists = currentHabit.completedDates.includes(dateIso);
     const completedDates = exists
-      ? current.completedDates.filter((date) => date !== dateIso)
-      : [...current.completedDates, dateIso];
-    const updatedHabit = { ...current, completedDates };
-    setData((prev) => ({ ...prev, habits: prev.habits.map((habit) => habit.id === habitId ? updatedHabit : habit) }));
-    if (uid) upsertHabitRemote(uid, updatedHabit, false);
+      ? currentHabit.completedDates.filter((date) => date !== dateIso)
+      : [...currentHabit.completedDates, dateIso];
+    const updatedHabit = { ...currentHabit, completedDates };
+    runOptimisticMutation({
+      resourceKey: `habit:${habitId}`,
+      updater: (prev) => ({
+        ...prev,
+        habits: prev.habits.map((habit) => (habit.id === habitId ? updatedHabit : habit)),
+      }),
+      rollback: (current) => ({
+        ...current,
+        habits: current.habits.map((habit) => (habit.id === habitId ? currentHabit : habit)),
+      }),
+      remote: (userId, key) => upsertHabitRemote(userId, updatedHabit, false, key),
+      keySeed: ['toggleDate', dateIso, !exists],
+      errorMessage: `Could not update check-off for "${currentHabit.title}".`,
+    });
   };
 
   const handleDeleteHabit = (habitId: string) => {
-    const removed = data.habits.find((h) => h.id === habitId);
-    setData((prev) => ({ ...prev, habits: prev.habits.filter((h) => h.id !== habitId) }));
-    if (uid) deleteSubDocRemote(uid, 'habits', habitId);
-    if (removed) {
-      showToast(`Removed habit "${removed.title}"`, () => {
-        setData((prev) => ({ ...prev, habits: [...prev.habits, removed] }));
-        if (uid) upsertHabitRemote(uid, removed, true);
+    const removedIndex = dataRef.current.habits.findIndex((h) => h.id === habitId);
+    if (removedIndex === -1) return;
+    const removed = dataRef.current.habits[removedIndex];
+    runOptimisticMutation({
+      resourceKey: `habit:${habitId}`,
+      updater: (prev) => ({ ...prev, habits: prev.habits.filter((h) => h.id !== habitId) }),
+      rollback: (current) => ({ ...current, habits: insertAtIndex(current.habits, removed, removedIndex) }),
+      remote: (userId, key) => deleteSubDocRemote(userId, 'habits', habitId, key),
+      keySeed: ['delete', habitId],
+      errorMessage: `Could not remove habit "${removed.title}".`,
+    });
+    showToast(`Removed habit "${removed.title}"`, () => {
+      runOptimisticMutation({
+        resourceKey: `habit:${habitId}`,
+        updater: (prev) => ({ ...prev, habits: insertAtIndex(prev.habits, removed, removedIndex) }),
+        rollback: (current) => ({ ...current, habits: current.habits.filter((h) => h.id !== habitId) }),
+        remote: (userId, key) => upsertHabitRemote(userId, removed, true, key),
+        keySeed: ['restore', removed],
+        errorMessage: `Could not restore habit "${removed.title}".`,
       });
-    }
+    });
   };
 
   // Projects handlers
   const handleAddProject = (project: ProjectOrGoal) => {
-    setData((prev) => ({ ...prev, projects: [project, ...prev.projects] }));
-    if (uid) upsertProjectRemote(uid, project, true);
+    if (dataRef.current.projects.some((existing) => existing.id === project.id)) return;
+    runOptimisticMutation({
+      resourceKey: `project:${project.id}`,
+      updater: (prev) => ({ ...prev, projects: [project, ...prev.projects] }),
+      rollback: (current) => ({
+        ...current,
+        projects: current.projects.filter((item) => item.id !== project.id),
+      }),
+      remote: (userId, key) => upsertProjectRemote(userId, project, true, key),
+      keySeed: ['create', project],
+      errorMessage: `Could not add goal "${project.title}".`,
+    });
     showToast(`Added goal "${project.title}"`);
   };
 
   const handleUpdateProjectStatus = (projectId: string, status: ProjectStatus) => {
-    const current = data.projects.find((project) => project.id === projectId);
-    if (!current) return;
-    const updated = { ...current, status };
-    setData((prev) => ({ ...prev, projects: prev.projects.map((project) => project.id === projectId ? updated : project) }));
-    if (uid) upsertProjectRemote(uid, updated, false);
+    const currentProject = dataRef.current.projects.find((project) => project.id === projectId);
+    if (!currentProject || currentProject.status === status) return;
+    const updated = { ...currentProject, status };
+    runOptimisticMutation({
+      resourceKey: `project:${projectId}`,
+      updater: (prev) => ({
+        ...prev,
+        projects: prev.projects.map((project) => (project.id === projectId ? updated : project)),
+      }),
+      rollback: (current) => ({
+        ...current,
+        projects: current.projects.map((project) => (project.id === projectId ? currentProject : project)),
+      }),
+      remote: (userId, key) => upsertProjectRemote(userId, updated, false, key),
+      keySeed: ['status', status],
+      errorMessage: `Could not update status for "${currentProject.title}".`,
+    });
+    if (status === 'on_hold' || status === 'completed') {
+      const verb = status === 'on_hold' ? 'Paused' : 'Completed';
+      showToast(`${verb} "${currentProject.title}"`, () => {
+        runOptimisticMutation({
+          resourceKey: `project:${projectId}`,
+          updater: (prev) => ({
+            ...prev,
+            projects: prev.projects.map((project) =>
+              project.id === projectId ? currentProject : project,
+            ),
+          }),
+          rollback: (current) => ({
+            ...current,
+            projects: current.projects.map((project) => (project.id === projectId ? updated : project)),
+          }),
+          remote: (userId, key) => upsertProjectRemote(userId, currentProject, false, key),
+          keySeed: ['status-undo', currentProject.status],
+          errorMessage: `Could not restore "${currentProject.title}".`,
+        });
+      });
+    }
   };
 
   const handleUpdateProject = (projectId: string, patch: Partial<ProjectOrGoal>) => {
-    const current = data.projects.find((project) => project.id === projectId);
-    if (!current) return;
-    const updated = { ...current, ...patch };
-    setData((prev) => ({ ...prev, projects: prev.projects.map((project) => project.id === projectId ? updated : project) }));
-    if (uid) upsertProjectRemote(uid, updated, false);
+    const currentProject = dataRef.current.projects.find((project) => project.id === projectId);
+    if (!currentProject) return;
+    const updated = { ...currentProject, ...patch };
+    runOptimisticMutation({
+      resourceKey: `project:${projectId}`,
+      updater: (prev) => ({
+        ...prev,
+        projects: prev.projects.map((project) => (project.id === projectId ? updated : project)),
+      }),
+      rollback: (current) => ({
+        ...current,
+        projects: current.projects.map((project) => (project.id === projectId ? currentProject : project)),
+      }),
+      remote: (userId, key) => upsertProjectRemote(userId, updated, false, key),
+      keySeed: ['update', updated],
+      errorMessage: `Could not update "${currentProject.title}".`,
+    });
     showToast(`Updated "${updated.title}"`);
   };
 
   const handleDeleteProject = (projectId: string) => {
-    const removed = data.projects.find((p) => p.id === projectId);
-    setData((prev) => ({ ...prev, projects: prev.projects.filter((p) => p.id !== projectId) }));
-    if (uid) deleteSubDocRemote(uid, 'projects', projectId);
-    if (removed) {
-      showToast(`Removed goal "${removed.title}"`, () => {
-        setData((prev) => ({ ...prev, projects: [removed, ...prev.projects] }));
-        if (uid) upsertProjectRemote(uid, removed, true);
+    const removedIndex = dataRef.current.projects.findIndex((p) => p.id === projectId);
+    if (removedIndex === -1) return;
+    const removed = dataRef.current.projects[removedIndex];
+    runOptimisticMutation({
+      resourceKey: `project:${projectId}`,
+      updater: (prev) => ({ ...prev, projects: prev.projects.filter((p) => p.id !== projectId) }),
+      rollback: (current) => ({
+        ...current,
+        projects: insertAtIndex(current.projects, removed, removedIndex),
+      }),
+      remote: (userId, key) => deleteSubDocRemote(userId, 'projects', projectId, key),
+      keySeed: ['delete', projectId],
+      errorMessage: `Could not remove goal "${removed.title}".`,
+    });
+    showToast(`Removed goal "${removed.title}"`, () => {
+      runOptimisticMutation({
+        resourceKey: `project:${projectId}`,
+        updater: (prev) => ({
+          ...prev,
+          projects: insertAtIndex(prev.projects, removed, removedIndex),
+        }),
+        rollback: (current) => ({ ...current, projects: current.projects.filter((p) => p.id !== projectId) }),
+        remote: (userId, key) => upsertProjectRemote(userId, removed, true, key),
+        keySeed: ['restore', removed],
+        errorMessage: `Could not restore goal "${removed.title}".`,
       });
-    }
+    });
   };
 
   // Student OS handlers
   const handleChangeGpaScale = (gpaScale: GpaScale) => {
-    setData((prev) => ({ ...prev, gpaScale }));
-    if (uid) syncProfilePatch(uid, { gpaScale });
+    runOptimisticMutation({
+      resourceKey: 'profile:gpaScale',
+      updater: (prev) => ({ ...prev, gpaScale }),
+      rollback: (current, previous) => ({ ...current, gpaScale: previous.gpaScale }),
+      remote: (userId, key) => syncProfilePatch(userId, { gpaScale }, key),
+      keySeed: [gpaScale],
+      errorMessage: 'Could not update GPA scale.',
+    });
   };
 
   const handleIncrementStudyStreak = () => {
-    const next = data.studyStreak + 1;
-    setData((prev) => ({ ...prev, studyStreak: next }));
-    if (uid) syncProfilePatch(uid, { studyStreak: next });
+    const next = dataRef.current.studyStreak + 1;
+    runOptimisticMutation({
+      resourceKey: 'profile:studyStreak',
+      updater: (prev) => ({ ...prev, studyStreak: next }),
+      rollback: (current, previous) => ({ ...current, studyStreak: previous.studyStreak }),
+      remote: (userId, key) => syncProfilePatch(userId, { studyStreak: next }, key),
+      keySeed: [next],
+      errorMessage: 'Could not update study streak.',
+    });
   };
 
   const handleAddCourse = (course: StudentCourse) => {
-    setData((prev) => ({ ...prev, courses: [...prev.courses, course] }));
-    if (uid) upsertCourseRemote(uid, course, true);
+    if (dataRef.current.courses.some((existing) => existing.id === course.id)) return;
+    runOptimisticMutation({
+      resourceKey: `course:${course.id}`,
+      updater: (prev) => ({ ...prev, courses: [...prev.courses, course] }),
+      rollback: (current) => ({
+        ...current,
+        courses: current.courses.filter((item) => item.id !== course.id),
+      }),
+      remote: (userId, key) => upsertCourseRemote(userId, course, true, key),
+      keySeed: ['create', course],
+      errorMessage: `Could not add course ${course.code}.`,
+    });
     showToast(`Added course ${course.code}`);
   };
 
   const handleUpdateCourseGrade = (courseId: string, gradePoints: number, letterGrade: string) => {
-    const current = data.courses.find((course) => course.id === courseId);
-    if (!current) return;
-    const updated = { ...current, gradePoints, letterGrade };
-    setData((prev) => ({ ...prev, courses: prev.courses.map((course) => course.id === courseId ? updated : course) }));
-    if (uid) upsertCourseRemote(uid, updated, false);
+    const currentCourse = dataRef.current.courses.find((course) => course.id === courseId);
+    if (!currentCourse) return;
+    const updated = { ...currentCourse, gradePoints, letterGrade };
+    runOptimisticMutation({
+      resourceKey: `course:${courseId}`,
+      updater: (prev) => ({
+        ...prev,
+        courses: prev.courses.map((course) => (course.id === courseId ? updated : course)),
+      }),
+      rollback: (current) => ({
+        ...current,
+        courses: current.courses.map((course) => (course.id === courseId ? currentCourse : course)),
+      }),
+      remote: (userId, key) => upsertCourseRemote(userId, updated, false, key),
+      keySeed: ['grade', gradePoints, letterGrade],
+      errorMessage: `Could not update grade for ${currentCourse.code}.`,
+    });
   };
 
   const handleUpdateCourse = (courseId: string, patch: Partial<StudentCourse>) => {
-    const current = data.courses.find((course) => course.id === courseId);
-    if (!current) return;
-    const updated = { ...current, ...patch };
-    setData((prev) => ({ ...prev, courses: prev.courses.map((course) => course.id === courseId ? updated : course) }));
-    if (uid) upsertCourseRemote(uid, updated, false);
+    const currentCourse = dataRef.current.courses.find((course) => course.id === courseId);
+    if (!currentCourse) return;
+    const updated = { ...currentCourse, ...patch };
+    runOptimisticMutation({
+      resourceKey: `course:${courseId}`,
+      updater: (prev) => ({
+        ...prev,
+        courses: prev.courses.map((course) => (course.id === courseId ? updated : course)),
+      }),
+      rollback: (current) => ({
+        ...current,
+        courses: current.courses.map((course) => (course.id === courseId ? currentCourse : course)),
+      }),
+      remote: (userId, key) => upsertCourseRemote(userId, updated, false, key),
+      keySeed: ['update', updated],
+      errorMessage: `Could not update course ${currentCourse.code}.`,
+    });
     showToast(`Updated course ${updated.code}`);
   };
 
   const handleDeleteCourse = (courseId: string) => {
-    const removed = data.courses.find((c) => c.id === courseId);
-    setData((prev) => ({ ...prev, courses: prev.courses.filter((c) => c.id !== courseId) }));
-    if (uid) deleteSubDocRemote(uid, 'courses', courseId);
-    if (removed) {
-      showToast(`Removed course ${removed.code}`, () => {
-        setData((prev) => ({ ...prev, courses: [...prev.courses, removed] }));
-        if (uid) upsertCourseRemote(uid, removed, true);
+    const removedIndex = dataRef.current.courses.findIndex((c) => c.id === courseId);
+    if (removedIndex === -1) return;
+    const removed = dataRef.current.courses[removedIndex];
+    runOptimisticMutation({
+      resourceKey: `course:${courseId}`,
+      updater: (prev) => ({ ...prev, courses: prev.courses.filter((c) => c.id !== courseId) }),
+      rollback: (current) => ({
+        ...current,
+        courses: insertAtIndex(current.courses, removed, removedIndex),
+      }),
+      remote: (userId, key) => deleteSubDocRemote(userId, 'courses', courseId, key),
+      keySeed: ['delete', courseId],
+      errorMessage: `Could not remove course ${removed.code}.`,
+    });
+    showToast(`Removed course ${removed.code}`, () => {
+      runOptimisticMutation({
+        resourceKey: `course:${courseId}`,
+        updater: (prev) => ({
+          ...prev,
+          courses: insertAtIndex(prev.courses, removed, removedIndex),
+        }),
+        rollback: (current) => ({ ...current, courses: current.courses.filter((c) => c.id !== courseId) }),
+        remote: (userId, key) => upsertCourseRemote(userId, removed, true, key),
+        keySeed: ['restore', removed],
+        errorMessage: `Could not restore course ${removed.code}.`,
       });
-    }
+    });
   };
 
   // Agency OS handlers
   const handleAddClient = (client: AgencyClient) => {
-    const currency = data.currencyCode ?? 'USD';
-    const normalizedClient = {
+    if (dataRef.current.clients.some((existing) => existing.id === client.id)) return;
+    const currency = dataRef.current.currencyCode ?? 'USD';
+    const normalizedClient: AgencyClient = {
       ...client,
       originalMonthlyValue: client.originalMonthlyValue ?? client.monthlyValue,
       originalCurrencyCode: client.originalCurrencyCode ?? currency,
     };
-    setData((prev) => ({ ...prev, clients: [normalizedClient, ...prev.clients] }));
-    if (uid) upsertClientRemote(uid, normalizedClient, true);
+    runOptimisticMutation({
+      resourceKey: `client:${client.id}`,
+      updater: (prev) => ({ ...prev, clients: [normalizedClient, ...prev.clients] }),
+      rollback: (current) => ({
+        ...current,
+        clients: current.clients.filter((item) => item.id !== client.id),
+      }),
+      remote: (userId, key) => upsertClientRemote(userId, normalizedClient, true, key),
+      keySeed: ['create', normalizedClient],
+      errorMessage: `Could not add prospect "${client.company}".`,
+    });
     showToast(`Added prospect "${client.company}"`);
   };
 
   const handleUpdateClientStage = (clientId: string, stage: ClientStage) => {
-    const current = data.clients.find((client) => client.id === clientId);
-    if (!current) return;
-    const updated = { ...current, stage };
-    setData((prev) => ({ ...prev, clients: prev.clients.map((client) => client.id === clientId ? updated : client) }));
-    if (uid) upsertClientRemote(uid, updated, false);
+    const currentClient = dataRef.current.clients.find((client) => client.id === clientId);
+    if (!currentClient || currentClient.stage === stage) return;
+    const updated = { ...currentClient, stage };
+    runOptimisticMutation({
+      resourceKey: `client:${clientId}`,
+      updater: (prev) => ({
+        ...prev,
+        clients: prev.clients.map((client) => (client.id === clientId ? updated : client)),
+      }),
+      rollback: (current) => ({
+        ...current,
+        clients: current.clients.map((client) => (client.id === clientId ? currentClient : client)),
+      }),
+      remote: (userId, key) => upsertClientRemote(userId, updated, false, key),
+      keySeed: ['stage', stage],
+      errorMessage: `Could not move "${currentClient.company}".`,
+    });
   };
 
   const handleUpdateClient = (clientId: string, patch: Partial<AgencyClient>) => {
-    const current = data.clients.find((client) => client.id === clientId);
-    if (!current) return;
-    const updated: AgencyClient = { ...current, ...patch };
-    if (patch.monthlyValue !== undefined && patch.monthlyValue !== current.monthlyValue) {
+    const currentClient = dataRef.current.clients.find((client) => client.id === clientId);
+    if (!currentClient) return;
+    const updated: AgencyClient = { ...currentClient, ...patch };
+    if (patch.monthlyValue !== undefined && patch.monthlyValue !== currentClient.monthlyValue) {
       updated.originalMonthlyValue = patch.monthlyValue;
-      updated.originalCurrencyCode = data.currencyCode ?? 'USD';
+      updated.originalCurrencyCode = dataRef.current.currencyCode ?? 'USD';
     }
-    setData((prev) => ({ ...prev, clients: prev.clients.map((client) => client.id === clientId ? updated : client) }));
-    if (uid) upsertClientRemote(uid, updated, false);
+    runOptimisticMutation({
+      resourceKey: `client:${clientId}`,
+      updater: (prev) => ({
+        ...prev,
+        clients: prev.clients.map((client) => (client.id === clientId ? updated : client)),
+      }),
+      rollback: (current) => ({
+        ...current,
+        clients: current.clients.map((client) => (client.id === clientId ? currentClient : client)),
+      }),
+      remote: (userId, key) => upsertClientRemote(userId, updated, false, key),
+      keySeed: ['update', updated],
+      errorMessage: `Could not update "${currentClient.company}".`,
+    });
     showToast(`Updated "${updated.company}"`);
   };
 
   const handleDeleteClient = (clientId: string) => {
-    const removed = data.clients.find((c) => c.id === clientId);
-    setData((prev) => ({ ...prev, clients: prev.clients.filter((c) => c.id !== clientId) }));
-    if (uid) deleteSubDocRemote(uid, 'clients', clientId);
-    if (removed) {
-      showToast(`Removed client "${removed.company}"`, () => {
-        setData((prev) => ({ ...prev, clients: [removed, ...prev.clients] }));
-        if (uid) upsertClientRemote(uid, removed, true);
+    const removedIndex = dataRef.current.clients.findIndex((c) => c.id === clientId);
+    if (removedIndex === -1) return;
+    const removed = dataRef.current.clients[removedIndex];
+    runOptimisticMutation({
+      resourceKey: `client:${clientId}`,
+      updater: (prev) => ({ ...prev, clients: prev.clients.filter((c) => c.id !== clientId) }),
+      rollback: (current) => ({
+        ...current,
+        clients: insertAtIndex(current.clients, removed, removedIndex),
+      }),
+      remote: (userId, key) => deleteSubDocRemote(userId, 'clients', clientId, key),
+      keySeed: ['delete', clientId],
+      errorMessage: `Could not remove client "${removed.company}".`,
+    });
+    showToast(`Removed client "${removed.company}"`, () => {
+      runOptimisticMutation({
+        resourceKey: `client:${clientId}`,
+        updater: (prev) => ({
+          ...prev,
+          clients: insertAtIndex(prev.clients, removed, removedIndex),
+        }),
+        rollback: (current) => ({ ...current, clients: current.clients.filter((c) => c.id !== clientId) }),
+        remote: (userId, key) => upsertClientRemote(userId, removed, true, key),
+        keySeed: ['restore', removed],
+        errorMessage: `Could not restore client "${removed.company}".`,
       });
-    }
+    });
   };
 
   // Finance handlers
   const handleAddFinance = (entry: FinanceEntry) => {
-    const normalizedEntry = {
+    if (dataRef.current.finance.some((existing) => existing.id === entry.id)) return;
+    const normalizedEntry: FinanceEntry = {
       ...entry,
       originalAmount: entry.originalAmount ?? entry.amount,
-      originalCurrencyCode: entry.originalCurrencyCode ?? (data.currencyCode ?? 'USD'),
+      originalCurrencyCode: entry.originalCurrencyCode ?? (dataRef.current.currencyCode ?? 'USD'),
     };
-    setData((prev) => ({ ...prev, finance: [normalizedEntry, ...prev.finance] }));
-    if (uid) upsertFinanceRemote(uid, normalizedEntry, true);
+    runOptimisticMutation({
+      resourceKey: `finance:${entry.id}`,
+      updater: (prev) => ({ ...prev, finance: [normalizedEntry, ...prev.finance] }),
+      rollback: (current) => ({
+        ...current,
+        finance: current.finance.filter((item) => item.id !== entry.id),
+      }),
+      remote: (userId, key) => upsertFinanceRemote(userId, normalizedEntry, true, key),
+      keySeed: ['create', normalizedEntry],
+      errorMessage: `Could not log "${entry.title}".`,
+    });
     showToast(`Logged "${entry.title}"`);
   };
 
   const handleUpdateFinance = (entryId: string, patch: Partial<FinanceEntry>) => {
-    const current = data.finance.find((entry) => entry.id === entryId);
-    if (!current) return;
-    const updated: FinanceEntry = { ...current, ...patch };
-    if (patch.amount !== undefined && patch.amount !== current.amount) {
+    const currentEntry = dataRef.current.finance.find((entry) => entry.id === entryId);
+    if (!currentEntry) return;
+    const updated: FinanceEntry = { ...currentEntry, ...patch };
+    if (patch.amount !== undefined && patch.amount !== currentEntry.amount) {
       updated.originalAmount = patch.amount;
-      updated.originalCurrencyCode = data.currencyCode ?? 'USD';
+      updated.originalCurrencyCode = dataRef.current.currencyCode ?? 'USD';
     }
-    setData((prev) => ({ ...prev, finance: prev.finance.map((entry) => entry.id === entryId ? updated : entry) }));
-    if (uid) upsertFinanceRemote(uid, updated, false);
+    runOptimisticMutation({
+      resourceKey: `finance:${entryId}`,
+      updater: (prev) => ({
+        ...prev,
+        finance: prev.finance.map((entry) => (entry.id === entryId ? updated : entry)),
+      }),
+      rollback: (current) => ({
+        ...current,
+        finance: current.finance.map((entry) => (entry.id === entryId ? currentEntry : entry)),
+      }),
+      remote: (userId, key) => upsertFinanceRemote(userId, updated, false, key),
+      keySeed: ['update', updated],
+      errorMessage: `Could not update "${currentEntry.title}".`,
+    });
     showToast(`Updated "${updated.title}"`);
   };
 
   const handleDeleteFinance = (entryId: string) => {
-    const removed = data.finance.find((e) => e.id === entryId);
-    setData((prev) => ({ ...prev, finance: prev.finance.filter((e) => e.id !== entryId) }));
-    if (uid) deleteSubDocRemote(uid, 'finance', entryId);
-    if (removed) {
-      showToast(`Deleted "${removed.title}"`, () => {
-        setData((prev) => ({ ...prev, finance: [removed, ...prev.finance] }));
-        if (uid) upsertFinanceRemote(uid, removed, true);
+    const removedIndex = dataRef.current.finance.findIndex((e) => e.id === entryId);
+    if (removedIndex === -1) return;
+    const removed = dataRef.current.finance[removedIndex];
+    runOptimisticMutation({
+      resourceKey: `finance:${entryId}`,
+      updater: (prev) => ({ ...prev, finance: prev.finance.filter((e) => e.id !== entryId) }),
+      rollback: (current) => ({
+        ...current,
+        finance: insertAtIndex(current.finance, removed, removedIndex),
+      }),
+      remote: (userId, key) => deleteSubDocRemote(userId, 'finance', entryId, key),
+      keySeed: ['delete', entryId],
+      errorMessage: `Could not delete "${removed.title}".`,
+    });
+    showToast(`Deleted "${removed.title}"`, () => {
+      runOptimisticMutation({
+        resourceKey: `finance:${entryId}`,
+        updater: (prev) => ({
+          ...prev,
+          finance: insertAtIndex(prev.finance, removed, removedIndex),
+        }),
+        rollback: (current) => ({ ...current, finance: current.finance.filter((e) => e.id !== entryId) }),
+        remote: (userId, key) => upsertFinanceRemote(userId, removed, true, key),
+        keySeed: ['restore', removed],
+        errorMessage: `Could not restore "${removed.title}".`,
       });
-    }
+    });
   };
 
   // Vault & Inbox handlers
   const handleAddVault = (entry: VaultEntry) => {
-    setData((prev) => ({ ...prev, vault: [entry, ...prev.vault] }));
-    if (uid) upsertVaultRemote(uid, entry, true);
+    if (dataRef.current.vault.some((existing) => existing.id === entry.id)) return;
+    runOptimisticMutation({
+      resourceKey: `vault:${entry.id}`,
+      updater: (prev) => ({ ...prev, vault: [entry, ...prev.vault] }),
+      rollback: (current) => ({
+        ...current,
+        vault: current.vault.filter((item) => item.id !== entry.id),
+      }),
+      remote: (userId, key) => upsertVaultRemote(userId, entry, true, key),
+      keySeed: ['create', entry],
+      errorMessage: `Could not save "${entry.title}".`,
+    });
     showToast(`Saved "${entry.title}"`);
   };
 
   const handleUpdateVault = (entryId: string, patch: Partial<VaultEntry>) => {
-    const current = data.vault.find((entry) => entry.id === entryId);
-    if (!current) return;
-    const updated = { ...current, ...patch };
-    setData((prev) => ({ ...prev, vault: prev.vault.map((entry) => entry.id === entryId ? updated : entry) }));
-    if (uid) upsertVaultRemote(uid, updated, false);
+    const currentEntry = dataRef.current.vault.find((entry) => entry.id === entryId);
+    if (!currentEntry) return;
+    const updated = { ...currentEntry, ...patch };
+    runOptimisticMutation({
+      resourceKey: `vault:${entryId}`,
+      updater: (prev) => ({
+        ...prev,
+        vault: prev.vault.map((entry) => (entry.id === entryId ? updated : entry)),
+      }),
+      rollback: (current) => ({
+        ...current,
+        vault: current.vault.map((entry) => (entry.id === entryId ? currentEntry : entry)),
+      }),
+      remote: (userId, key) => upsertVaultRemote(userId, updated, false, key),
+      keySeed: ['update', updated],
+      errorMessage: `Could not update "${currentEntry.title}".`,
+    });
+    if (patch.status === 'archived' && currentEntry.status !== 'archived') {
+      showToast(`Archived "${currentEntry.title}"`, () => {
+        runOptimisticMutation({
+          resourceKey: `vault:${entryId}`,
+          updater: (prev) => ({
+            ...prev,
+            vault: prev.vault.map((entry) => (entry.id === entryId ? currentEntry : entry)),
+          }),
+          rollback: (current) => ({
+            ...current,
+            vault: current.vault.map((entry) => (entry.id === entryId ? updated : entry)),
+          }),
+          remote: (userId, key) => upsertVaultRemote(userId, currentEntry, false, key),
+          keySeed: ['unarchive', currentEntry.status],
+          errorMessage: `Could not restore "${currentEntry.title}".`,
+        });
+      });
+      return;
+    }
     showToast(`Updated "${updated.title}"`);
   };
 
   const handleDeleteVault = (entryId: string) => {
-    const removed = data.vault.find((e) => e.id === entryId);
-    setData((prev) => ({ ...prev, vault: prev.vault.filter((e) => e.id !== entryId) }));
-    if (uid) deleteSubDocRemote(uid, 'vault', entryId);
-    if (removed) {
-      showToast(`Deleted "${removed.title}"`, () => {
-        setData((prev) => ({ ...prev, vault: [removed, ...prev.vault] }));
-        if (uid) upsertVaultRemote(uid, removed, true);
+    const removedIndex = dataRef.current.vault.findIndex((e) => e.id === entryId);
+    if (removedIndex === -1) return;
+    const removed = dataRef.current.vault[removedIndex];
+    runOptimisticMutation({
+      resourceKey: `vault:${entryId}`,
+      updater: (prev) => ({ ...prev, vault: prev.vault.filter((e) => e.id !== entryId) }),
+      rollback: (current) => ({
+        ...current,
+        vault: insertAtIndex(current.vault, removed, removedIndex),
+      }),
+      remote: (userId, key) => deleteSubDocRemote(userId, 'vault', entryId, key),
+      keySeed: ['delete', entryId],
+      errorMessage: `Could not delete "${removed.title}".`,
+    });
+    showToast(`Deleted "${removed.title}"`, () => {
+      runOptimisticMutation({
+        resourceKey: `vault:${entryId}`,
+        updater: (prev) => ({
+          ...prev,
+          vault: insertAtIndex(prev.vault, removed, removedIndex),
+        }),
+        rollback: (current) => ({ ...current, vault: current.vault.filter((e) => e.id !== entryId) }),
+        remote: (userId, key) => upsertVaultRemote(userId, removed, true, key),
+        keySeed: ['restore', removed],
+        errorMessage: `Could not restore "${removed.title}".`,
       });
-    }
+    });
   };
 
   const handleToggleFavoriteVault = (entryId: string) => {
-    const current = data.vault.find((entry) => entry.id === entryId);
-    if (!current) return;
-    const updated = { ...current, favorite: !current.favorite };
-    setData((prev) => ({ ...prev, vault: prev.vault.map((entry) => entry.id === entryId ? updated : entry) }));
-    if (uid) upsertVaultRemote(uid, updated, false);
+    const currentEntry = dataRef.current.vault.find((entry) => entry.id === entryId);
+    if (!currentEntry) return;
+    const updated = { ...currentEntry, favorite: !currentEntry.favorite };
+    runOptimisticMutation({
+      resourceKey: `vault:${entryId}`,
+      updater: (prev) => ({
+        ...prev,
+        vault: prev.vault.map((entry) => (entry.id === entryId ? updated : entry)),
+      }),
+      rollback: (current) => ({
+        ...current,
+        vault: current.vault.map((entry) => (entry.id === entryId ? currentEntry : entry)),
+      }),
+      remote: (userId, key) => upsertVaultRemote(userId, updated, false, key),
+      keySeed: ['favorite', updated.favorite],
+      errorMessage: `Could not update bookmark for "${currentEntry.title}".`,
+    });
   };
 
   const handleMoveInboxToVault = (entryId: string, nextKind: VaultKind) => {
-    const current = data.vault.find((entry) => entry.id === entryId);
-    if (!current) return;
-    const updated = { ...current, kind: nextKind, status: 'active' as const };
-    setData((prev) => ({ ...prev, vault: prev.vault.map((entry) => entry.id === entryId ? updated : entry) }));
-    if (uid) upsertVaultRemote(uid, updated, false);
-    showToast('Filed entry into Knowledge Vault');
+    const currentEntry = dataRef.current.vault.find((entry) => entry.id === entryId);
+    if (!currentEntry) return;
+    const updated = { ...currentEntry, kind: nextKind, status: 'active' as const };
+    runOptimisticMutation({
+      resourceKey: `vault:${entryId}`,
+      updater: (prev) => ({
+        ...prev,
+        vault: prev.vault.map((entry) => (entry.id === entryId ? updated : entry)),
+      }),
+      rollback: (current) => ({
+        ...current,
+        vault: current.vault.map((entry) => (entry.id === entryId ? currentEntry : entry)),
+      }),
+      remote: (userId, key) => upsertVaultRemote(userId, updated, false, key),
+      keySeed: ['move', nextKind],
+      errorMessage: `Could not file "${currentEntry.title}".`,
+    });
+    showToast('Filed entry into Knowledge Vault', () => {
+      runOptimisticMutation({
+        resourceKey: `vault:${entryId}`,
+        updater: (prev) => ({
+          ...prev,
+          vault: prev.vault.map((entry) => (entry.id === entryId ? currentEntry : entry)),
+        }),
+        rollback: (current) => ({
+          ...current,
+          vault: current.vault.map((entry) => (entry.id === entryId ? updated : entry)),
+        }),
+        remote: (userId, key) => upsertVaultRemote(userId, currentEntry, false, key),
+        keySeed: ['move-undo', currentEntry.kind],
+        errorMessage: `Could not return "${currentEntry.title}" to Inbox.`,
+      });
+    });
   };
 
   const handlePromoteToTask = (entry: VaultEntry) => {
+    const removedIndex = dataRef.current.vault.findIndex((e) => e.id === entry.id);
     const newTask = createPromotedTaskFromInbox(entry);
-    setData((prev) => ({
-      ...prev,
-      tasks: [newTask, ...prev.tasks],
-      vault: prev.vault.filter((e) => e.id !== entry.id),
-    }));
-    if (uid) {
-      upsertTaskRemote(uid, newTask, true);
-      deleteSubDocRemote(uid, 'vault', entry.id);
-    }
-    showToast(`Promoted "${entry.title}" to Today's Tasks`);
+    runOptimisticMutation({
+      resourceKey: `promote:${entry.id}`,
+      updater: (prev) => ({
+        ...prev,
+        tasks: [newTask, ...prev.tasks],
+        vault: prev.vault.filter((e) => e.id !== entry.id),
+      }),
+      rollback: (current) => ({
+        ...current,
+        tasks: current.tasks.filter((t) => t.id !== newTask.id),
+        vault: insertAtIndex(current.vault, entry, removedIndex === -1 ? 0 : removedIndex),
+      }),
+      remote: async (userId, key) => {
+        await upsertTaskRemote(userId, newTask, true, `${key}_task`);
+        await deleteSubDocRemote(userId, 'vault', entry.id, `${key}_vault`);
+      },
+      keySeed: ['promote-task', entry.id, newTask.id],
+      errorMessage: `Could not promote "${entry.title}" to tasks.`,
+    });
+    showToast(`Promoted "${entry.title}" to Today's Tasks`, () => {
+      runOptimisticMutation({
+        resourceKey: `promote:${entry.id}`,
+        updater: (prev) => ({
+          ...prev,
+          tasks: prev.tasks.filter((t) => t.id !== newTask.id),
+          vault: insertAtIndex(prev.vault, entry, removedIndex === -1 ? 0 : removedIndex),
+        }),
+        rollback: (current) => ({
+          ...current,
+          tasks: [newTask, ...current.tasks],
+          vault: current.vault.filter((e) => e.id !== entry.id),
+        }),
+        remote: async (userId, key) => {
+          await upsertVaultRemote(userId, entry, true, `${key}_vault`);
+          await deleteSubDocRemote(userId, 'tasks', newTask.id, `${key}_task`);
+        },
+        keySeed: ['promote-task-undo', entry.id, newTask.id],
+        errorMessage: `Could not undo promotion of "${entry.title}".`,
+      });
+    });
   };
 
   const handlePromoteToProject = (entry: VaultEntry) => {
+    const removedIndex = dataRef.current.vault.findIndex((e) => e.id === entry.id);
     const newProj = createPromotedProjectFromInbox(entry);
-    setData((prev) => ({
-      ...prev,
-      projects: [newProj, ...prev.projects],
-      vault: prev.vault.filter((e) => e.id !== entry.id),
-    }));
-    if (uid) {
-      upsertProjectRemote(uid, newProj, true);
-      deleteSubDocRemote(uid, 'vault', entry.id);
-    }
-    showToast(`Promoted "${entry.title}" to Projects`);
+    runOptimisticMutation({
+      resourceKey: `promote:${entry.id}`,
+      updater: (prev) => ({
+        ...prev,
+        projects: [newProj, ...prev.projects],
+        vault: prev.vault.filter((e) => e.id !== entry.id),
+      }),
+      rollback: (current) => ({
+        ...current,
+        projects: current.projects.filter((p) => p.id !== newProj.id),
+        vault: insertAtIndex(current.vault, entry, removedIndex === -1 ? 0 : removedIndex),
+      }),
+      remote: async (userId, key) => {
+        await upsertProjectRemote(userId, newProj, true, `${key}_project`);
+        await deleteSubDocRemote(userId, 'vault', entry.id, `${key}_vault`);
+      },
+      keySeed: ['promote-project', entry.id, newProj.id],
+      errorMessage: `Could not promote "${entry.title}" to projects.`,
+    });
+    showToast(`Promoted "${entry.title}" to Projects`, () => {
+      runOptimisticMutation({
+        resourceKey: `promote:${entry.id}`,
+        updater: (prev) => ({
+          ...prev,
+          projects: prev.projects.filter((p) => p.id !== newProj.id),
+          vault: insertAtIndex(prev.vault, entry, removedIndex === -1 ? 0 : removedIndex),
+        }),
+        rollback: (current) => ({
+          ...current,
+          projects: [newProj, ...current.projects],
+          vault: current.vault.filter((e) => e.id !== entry.id),
+        }),
+        remote: async (userId, key) => {
+          await upsertVaultRemote(userId, entry, true, `${key}_vault`);
+          await deleteSubDocRemote(userId, 'projects', newProj.id, `${key}_project`);
+        },
+        keySeed: ['promote-project-undo', entry.id, newProj.id],
+        errorMessage: `Could not undo promotion of "${entry.title}".`,
+      });
+    });
   };
 
   // Weekly Reset handlers
   const handleToggleResetStep = (stepId: string) => {
-    const exists = data.weeklyResetDoneIds.includes(stepId);
-    const next = exists
-      ? data.weeklyResetDoneIds.filter((id) => id !== stepId)
-      : [...data.weeklyResetDoneIds, stepId];
-    setData((prev) => ({ ...prev, weeklyResetDoneIds: next }));
-    if (uid) syncProfilePatch(uid, { weeklyResetDoneIds: next });
+    const currentSteps = dataRef.current.weeklyResetDoneIds;
+    const exists = currentSteps.includes(stepId);
+    const next = exists ? currentSteps.filter((id) => id !== stepId) : [...currentSteps, stepId];
+    runOptimisticMutation({
+      resourceKey: 'profile:weeklyResetDoneIds',
+      updater: (prev) => ({ ...prev, weeklyResetDoneIds: next }),
+      rollback: (current, previous) => ({
+        ...current,
+        weeklyResetDoneIds: previous.weeklyResetDoneIds,
+      }),
+      remote: (userId, key) => syncProfilePatch(userId, { weeklyResetDoneIds: next }, key),
+      keySeed: [next],
+      errorMessage: 'Could not update weekly reset step.',
+    });
   };
 
   const handleClearResetSteps = () => {
-    setData((prev) => ({ ...prev, weeklyResetDoneIds: [] }));
-    if (uid) syncProfilePatch(uid, { weeklyResetDoneIds: [] });
-    showToast('Weekly audit reset for new week');
+    const previousSteps = dataRef.current.weeklyResetDoneIds;
+    if (previousSteps.length === 0) return;
+    runOptimisticMutation({
+      resourceKey: 'profile:weeklyResetDoneIds',
+      updater: (prev) => ({ ...prev, weeklyResetDoneIds: [] }),
+      rollback: (current) => ({ ...current, weeklyResetDoneIds: previousSteps }),
+      remote: (userId, key) => syncProfilePatch(userId, { weeklyResetDoneIds: [] }, key),
+      keySeed: ['clear', previousSteps.length],
+      errorMessage: 'Could not clear weekly audit steps.',
+    });
+    showToast('Weekly audit reset for new week', () => {
+      runOptimisticMutation({
+        resourceKey: 'profile:weeklyResetDoneIds',
+        updater: (prev) => ({ ...prev, weeklyResetDoneIds: previousSteps }),
+        rollback: (current) => ({ ...current, weeklyResetDoneIds: [] }),
+        remote: (userId, key) => syncProfilePatch(userId, { weeklyResetDoneIds: previousSteps }, key),
+        keySeed: ['restore', previousSteps],
+        errorMessage: 'Could not restore weekly audit steps.',
+      });
+    });
   };
 
   // Workspace Backup, Import, and Clean-Slate Reset handlers
   const handleExportBackup = () => {
     try {
-      const payload = JSON.stringify(data, null, 2);
+      const payload = JSON.stringify(dataRef.current, null, 2);
       const blob = new Blob([payload], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `kairos-backup-${todayIso}.json`;
+      a.download = `oryn-backup-${todayIso}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       showToast('Exported ORYN JSON backup');
     } catch {
-      showToast('Could not export backup in this browser');
+      showToast('Could not export backup in this browser', undefined, { tone: 'error' });
     }
   };
 
   const applyFullWorkspace = (nextData: WorkspaceData, toastMessage: string) => {
-    const snapshot = data;
-    setData(nextData);
-    if (uid) replaceWorkspaceRemote(uid, nextData);
+    const snapshot = dataRef.current;
+    runOptimisticMutation({
+      resourceKey: 'workspace:replace',
+      updater: () => nextData,
+      rollback: () => snapshot,
+      remote: (userId, key) => replaceWorkspaceRemote(userId, nextData, key),
+      keySeed: ['replace', toastMessage, nextData.tasks.length, nextData.vault.length],
+      errorMessage: 'Could not sync workspace replacement.',
+    });
     showToast(toastMessage, () => {
-      setData(snapshot);
-      if (uid) replaceWorkspaceRemote(uid, snapshot);
+      runOptimisticMutation({
+        resourceKey: 'workspace:replace',
+        updater: () => snapshot,
+        rollback: () => nextData,
+        remote: (userId, key) => replaceWorkspaceRemote(userId, snapshot, key),
+        keySeed: ['replace-undo', toastMessage, snapshot.tasks.length, snapshot.vault.length],
+        errorMessage: 'Could not restore previous workspace.',
+      });
     });
   };
 
@@ -930,27 +1606,32 @@ function WorkspaceShell() {
 
   const currentMeta = VIEW_TITLES[activeView];
 
-  const syncDiffToFirestore = (prev: WorkspaceData, next: WorkspaceData) => {
-    if (!uid) return;
+  const syncDiffToFirestore = async (
+    targetUid: string,
+    prev: WorkspaceData,
+    next: WorkspaceData,
+    batchKey: string,
+  ): Promise<void> => {
+    const writes: Promise<void>[] = [];
     const syncCollection = <T extends { id: string }>(
       subName: string,
       prevItems: T[],
       nextItems: T[],
-      upsert: (userId: string, item: T, isCreate: boolean) => Promise<void>,
+      upsert: (userId: string, item: T, isCreate: boolean, key?: string) => Promise<void>,
     ) => {
       const prevMap = new Map(prevItems.map((i) => [i.id, i]));
       const nextMap = new Map(nextItems.map((i) => [i.id, i]));
       for (const item of nextItems) {
         const before = prevMap.get(item.id);
         if (!before) {
-          void upsert(uid, item, true);
+          writes.push(upsert(targetUid, item, true, `${batchKey}_${subName}_c_${item.id}`));
         } else if (JSON.stringify(before) !== JSON.stringify(item)) {
-          void upsert(uid, item, false);
+          writes.push(upsert(targetUid, item, false, `${batchKey}_${subName}_u_${item.id}`));
         }
       }
       for (const item of prevItems) {
         if (!nextMap.has(item.id)) {
-          void deleteSubDocRemote(uid, subName, item.id);
+          writes.push(deleteSubDocRemote(targetUid, subName, item.id, `${batchKey}_${subName}_d_${item.id}`));
         }
       }
     };
@@ -972,16 +1653,24 @@ function WorkspaceShell() {
       JSON.stringify(prev.weeklyResetDoneIds) !== JSON.stringify(next.weeklyResetDoneIds) ||
       JSON.stringify(prev.enabledModules) !== JSON.stringify(next.enabledModules)
     ) {
-      void syncProfilePatch(uid, {
-        displayName: next.displayName,
-        theme: next.theme,
-        currencyCode: next.currencyCode,
-        gpaScale: next.gpaScale,
-        studyStreak: next.studyStreak,
-        weeklyResetDoneIds: next.weeklyResetDoneIds,
-        enabledModules: next.enabledModules,
-      });
+      writes.push(
+        syncProfilePatch(
+          targetUid,
+          {
+            displayName: next.displayName,
+            theme: next.theme,
+            currencyCode: next.currencyCode,
+            gpaScale: next.gpaScale,
+            studyStreak: next.studyStreak,
+            weeklyResetDoneIds: next.weeklyResetDoneIds,
+            enabledModules: next.enabledModules,
+          },
+          `${batchKey}_profile`,
+        ),
+      );
     }
+
+    await Promise.all(writes);
   };
 
   const executeAssistantActions = (actions: AssistantActionInput[]) => {
@@ -1000,9 +1689,14 @@ function WorkspaceShell() {
     });
 
     if (outcome.changed) {
-      dataRef.current = outcome.nextData;
-      setData(outcome.nextData);
-      syncDiffToFirestore(prevSnapshot, outcome.nextData);
+      runOptimisticMutation({
+        resourceKey: 'workspace:assistantBatch',
+        updater: () => outcome.nextData,
+        rollback: () => prevSnapshot,
+        remote: (userId, key) => syncDiffToFirestore(userId, prevSnapshot, outcome.nextData, key),
+        keySeed: ['assistant', actions],
+        errorMessage: 'Could not sync assistant changes. Reverted locally.',
+      });
       const okCount = outcome.results.filter((r) => r.ok).length;
       showToast(
         okCount > 1
@@ -1010,9 +1704,14 @@ function WorkspaceShell() {
           : outcome.results.find((r) => r.ok)?.message || 'Assistant updated workspace',
         () => {
           const rollbackFrom = dataRef.current;
-          dataRef.current = prevSnapshot;
-          setData(prevSnapshot);
-          syncDiffToFirestore(rollbackFrom, prevSnapshot);
+          runOptimisticMutation({
+            resourceKey: 'workspace:assistantBatch',
+            updater: () => prevSnapshot,
+            rollback: () => rollbackFrom,
+            remote: (userId, key) => syncDiffToFirestore(userId, rollbackFrom, prevSnapshot, key),
+            keySeed: ['assistant-undo', actions],
+            errorMessage: 'Could not undo assistant changes.',
+          });
         },
       );
     }
@@ -1025,12 +1724,43 @@ function WorkspaceShell() {
 
 
 
+  const navigateWithTransition = (nextView: WorkspaceView) => {
+    if (nextView === activeView) return;
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
+    if (typeof doc.startViewTransition === 'function' && !isReducedMotionActive()) {
+      doc.startViewTransition(() => setActiveView(nextView));
+    } else {
+      setActiveView(nextView);
+    }
+  };
+
+  const handleToggleFavoriteView = (view: WorkspaceView) => {
+    if (view === 'command' || view === 'inbox' || view === 'settings') return;
+    setFavoriteViews((prev) => {
+      const next = prev.includes(view) ? prev.filter((v) => v !== view) : [...prev, view];
+      try {
+        window.localStorage.setItem('oryn_favorite_views_v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+  };
+
+  const handleAskAssistantFromCapture = (prompt: string) => {
+    setAssistantSeed((prev) => ({ prompt, nonce: prev.nonce + 1 }));
+    setAssistantOpen(true);
+  };
+
+  const isCurrentFavorite =
+    activeView === 'command' || activeView === 'inbox' || favoriteViews.includes(activeView);
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="oryn-shell min-h-screen flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         <Sidebar
           activeView={activeView}
-          onSelectView={setActiveView}
+          onSelectView={navigateWithTransition}
           displayName={data.displayName}
           onUpdateDisplayName={handleUpdateDisplayName}
           currencyCode={currencyCode}
@@ -1048,113 +1778,96 @@ function WorkspaceShell() {
           collapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
           onOpenDataModal={() => setDataModalOpen(true)}
+          onOpenQuickCapture={() => handleOpenQuickCapture()}
+          favoriteViews={favoriteViews}
         />
 
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="oryn-topbar sticky top-0 z-30 h-13 flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0">
-              <button
-                type="button"
+          <PageHeader
+            rootLabel="Workspace"
+            onRootClick={() => navigateWithTransition('command')}
+            title={currentMeta.title}
+            leadingSlot={
+              <IconButton
+                size="sm"
                 onClick={() => setMobileNavOpen(true)}
                 aria-label="Open navigation menu"
-                className="p-1.5 -ml-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] lg:hidden shrink-0"
+                className="-ml-1 lg:hidden"
               >
-                <Menu className="h-4 w-4" />
-              </button>
-              <div className="flex items-baseline gap-2.5 min-w-0">
-                <h1 className="font-display text-lg font-normal tracking-tight text-[var(--text-primary)] truncate">
-                  {currentMeta.title}
-                </h1>
-                <span className="hidden xl:inline text-[11px] text-[var(--text-muted)] truncate">
-                  {currentMeta.subtitle}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 justify-end max-w-xl">
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.99 }}
-                onClick={() => setCommandOpen(true)}
-                aria-label="Open command palette"
-                title="Command & Quick Capture (⌘K)"
-                className="sm:flex-1 sm:max-w-[260px] inline-flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[10px] squircle-control border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[var(--shadow-surface)] font-mono text-[11px] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 sm:shrink"
-              >
-                <span className="flex items-center gap-2 min-w-0">
-                  <Command className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
-                  <span className="hidden sm:inline truncate">Search or command</span>
-                </span>
-                <Keycap>⌘K</Keycap>
-              </motion.button>
-
-              {(financeEnabled || agencyEnabled) && (
-                <motion.button
+                <Menu className="h-4 w-4" strokeWidth={1.5} />
+              </IconButton>
+            }
+            isFavorite={isCurrentFavorite}
+            onToggleFavorite={
+              activeView === 'command' || activeView === 'inbox' || activeView === 'settings'
+                ? undefined
+                : () => handleToggleFavoriteView(activeView)
+            }
+            onOverflowClick={() => setDataModalOpen(true)}
+            rightSlot={
+              <>
+                <button
                   type="button"
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => setActiveView(financeEnabled ? 'finance' : 'agency')}
-                  title="Active workspace currency"
-                  className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 rounded-[10px] squircle-control border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[var(--shadow-surface)] text-[11px] font-mono font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors whitespace-nowrap"
+                  onClick={() => setCommandOpen(true)}
+                  aria-label="Open command palette"
+                  title="Search or run a command"
+                  className="inline-flex h-7 items-center gap-2 rounded-full border border-[var(--border-default)] bg-transparent px-2.5 text-[12px] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <span>{currencyMeta.code}</span>
-                  <span className="text-[var(--text-muted)]">{currencyMeta.symbol.trim()}</span>
-                </motion.button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setAssistantOpen(true)}
-                title="Open ORYN Assistant (A)"
-                aria-label="Open ORYN Assistant"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] squircle-control border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[var(--shadow-surface)] font-mono text-[11px] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] transition-colors"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                <span className="hidden sm:inline">Assistant</span>
-                <Keycap className="hidden md:inline-flex">A</Keycap>
-              </button>
-
-              <ActionButton
-                variant="primary"
-                size="sm"
-                onClick={() => handleOpenQuickCapture('task')}
-                title="New Workspace Entry (C)"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span className="sm:hidden">New</span>
-                <span className="hidden sm:inline">New Entry</span>
-                <Keycap tone="accent" className="hidden sm:inline-flex">C</Keycap>
-              </ActionButton>
-            </div>
-          </header>
+                  <Search className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
+                  <span className="hidden md:inline">Search or run a command</span>
+                  <Keycap className="hidden sm:inline-flex">⌘K</Keycap>
+                </button>
+                <IconButton
+                  size="sm"
+                  pill
+                  onClick={() => setAssistantOpen(true)}
+                  aria-label="Open ORYN Assistant"
+                  title="Assistant (A)"
+                >
+                  <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
+                </IconButton>
+                <ActionButton
+                  variant="primary"
+                  size="sm"
+                  pill
+                  onClick={() => handleOpenQuickCapture()}
+                  title="New entry (C)"
+                  icon={<Plus className="h-3.5 w-3.5" strokeWidth={1.8} />}
+                  shortcut="C"
+                >
+                  <span>New</span>
+                </ActionButton>
+              </>
+            }
+          />
 
           {syncNotice && (
-            <div className="mx-3 sm:mx-5 mt-3 px-3.5 py-2 border border-[var(--border-subtle)] border-l-2 border-l-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] flex items-center justify-between gap-3">
-              <span>{syncNotice}</span>
+            <div className="mx-3 sm:mx-6 mt-3 px-3 py-2 rounded-md border border-[var(--border-default)] bg-[var(--bg-floating)] text-[12px] text-[var(--text-primary)] flex items-center justify-between gap-2">
+              <span className="truncate">{syncNotice}</span>
               <button
                 type="button"
                 onClick={() => setSyncNotice(null)}
-                className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--text-primary)] underline underline-offset-4"
+                className="text-[12px] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors shrink-0 cursor-pointer"
               >
                 Dismiss
               </button>
             </div>
           )}
 
-          <main className="oryn-main flex-1 px-3 sm:px-6 pt-3.5 pb-16 lg:py-5 w-full mx-auto">
-            <AnimatePresence mode="wait">
-              <motion.div
-                className="oryn-page-frame"
-                key={activeView}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -3 }}
-                transition={PAGE_TRANSITION}
-              >
+          <main className="oryn-main flex-1 px-4 sm:px-8 pt-4 pb-16 lg:py-6 w-full mx-auto">
+            <div className="oryn-page-frame oryn-view-frame" key={activeView}>
                 {activeView === 'command' && (
                   <CommandCenterView
                     data={data}
                     currencyCode={currencyCode}
                     enabledModules={enabledModules}
-                    isLoading={isSyncing && data.tasks.length === 0 && data.habits.length === 0}
+                    storageScope={uid}
+                    isLoading={
+                      isSyncing &&
+                      !hasHydratedRemoteCache &&
+                      data.tasks.length === 0 &&
+                      data.habits.length === 0
+                    }
                     onToggleTask={handleToggleTask}
                     onCycleTaskPriority={handleCycleTaskPriority}
                     onUpdateTask={handleUpdateTask}
@@ -1212,7 +1925,7 @@ function WorkspaceShell() {
                 )}
 
                 {activeView === 'calendar' && (
-                  <Suspense fallback={<ModuleLoadingFallback />}>
+                  <Suspense fallback={<CalendarWorkspaceSkeleton />}>
                     <CalendarView
                       tasks={data.tasks}
                       projects={data.projects}
@@ -1331,8 +2044,7 @@ function WorkspaceShell() {
                     onNavigate={setActiveView}
                   />
                 )}
-              </motion.div>
-            </AnimatePresence>
+            </div>
           </main>
         </div>
 
@@ -1353,11 +2065,11 @@ function WorkspaceShell() {
                 type="button"
                 whileTap={{ scale: 0.96 }}
                 onClick={() => {
-                  setActiveView(item.id);
+                  navigateWithTransition(item.id);
                   setMobileNavOpen(false);
                 }}
                 aria-current={active ? 'page' : undefined}
-                className={`relative flex flex-col items-center justify-center gap-0.5 font-mono text-[10px] font-medium whitespace-nowrap ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium whitespace-nowrap ${
                   active ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
                 }`}
               >
@@ -1366,7 +2078,7 @@ function WorkspaceShell() {
                     layoutId="mobile-nav-indicator"
                     transition={SPRING_SNAPPY}
                     aria-hidden="true"
-                    className="absolute top-0 inset-x-3 h-[2px] bg-[var(--text-primary)]"
+                    className="absolute top-0 inset-x-3 h-0.5 bg-[var(--accent-primary)]"
                   />
                 )}
                 <Icon className={`h-4 w-4 ${active ? 'text-[var(--text-primary)]' : ''}`} />
@@ -1379,7 +2091,7 @@ function WorkspaceShell() {
             whileTap={{ scale: 0.96 }}
             onClick={() => setMobileNavOpen(true)}
             aria-label="More workspace modules"
-            className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-[var(--text-muted)] whitespace-nowrap"
+            className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[var(--text-muted)] whitespace-nowrap"
           >
             <Menu className="h-4 w-4" />
             <span>More</span>
@@ -1401,13 +2113,21 @@ function WorkspaceShell() {
           onExecuteActions={executeAssistantActions}
           onUpdateTask={handleUpdateTask}
           onDeleteTask={handleDeleteTask}
+          initialPrompt={assistantSeed.prompt}
+          initialPromptNonce={assistantSeed.nonce}
         />
 
         <QuickCaptureModal
           open={quickCaptureOpen}
           initialTab={quickCaptureTab}
+          useViewTab={quickCaptureUseViewTab}
+          activeView={activeView}
+          tasks={data.tasks}
+          defaultPriority={readPreferences(uid).defaultTaskPriority}
           currencyCode={currencyCode}
           enabledModules={enabledModules}
+          storageScope={uid}
+          onAskAssistant={handleAskAssistantFromCapture}
           onClose={() => setQuickCaptureOpen(false)}
           onAddTask={handleAddTask}
           onAddVault={handleAddVault}
@@ -1423,7 +2143,7 @@ function WorkspaceShell() {
           currencyCode={currencyCode}
           enabledModules={enabledModules}
           onClose={() => setCommandOpen(false)}
-          onNavigate={setActiveView}
+          onNavigate={navigateWithTransition}
           onOpenQuickCapture={handleOpenQuickCapture}
           onOpenAssistant={() => setAssistantOpen(true)}
           onChangeCurrency={handleChangeCurrency}

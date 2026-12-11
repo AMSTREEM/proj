@@ -297,7 +297,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
             }
           />
 
-          <div className="surface-sunken rounded-[10px] p-2">
+          <div className="surface-sunken rounded-md p-2">
             <svg
               viewBox="0 0 540 124"
               className="w-full h-[126px] block select-none"
@@ -494,9 +494,9 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
         <SectionHeader
           title="Client follow-up desk"
           subtitle="Turn the next commitment into a dated task. Existing queued follow-ups are not duplicated."
-          rightSlot={<span className="text-[10px] font-mono tabular-nums text-[var(--text-muted)]">{followUpClients.length} SCHEDULED</span>}
+          rightSlot={<span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">{followUpClients.length} SCHEDULED</span>}
         />
-        <div className="flex flex-col sm:flex-row surface-sunken rounded-[10px] overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+        <div className="flex flex-col sm:flex-row surface-sunken rounded-md overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
           <div className="flex-1 p-2.5"><p className="ui-section-label">Overdue</p><p className="font-mono text-xl tabular-nums mt-1 text-[var(--semantic-danger)]">{overdueFollowUps.length}</p></div>
           <div className="flex-1 p-2.5"><p className="ui-section-label">Due today</p><p className="font-mono text-xl tabular-nums mt-1">{dueTodayFollowUps.length}</p></div>
           <div className="flex-1 p-2.5"><p className="ui-section-label">Next 7 days</p><p className="font-mono text-xl tabular-nums mt-1">{upcomingFollowUps.length}</p></div>
@@ -510,7 +510,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
               const queued = hasQueuedFollowUp(client);
               return <div key={client.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2"><p className="text-xs font-semibold text-[var(--text-primary)] truncate">{client.company}</p><span className={`text-[10px] font-mono tabular-nums ${overdue ? 'text-[var(--semantic-danger)]' : 'text-[var(--text-muted)]'}`}>{overdue ? 'OVERDUE' : client.nextActionDate === todayIso ? 'TODAY' : client.nextActionDate}</span></div>
+                  <div className="flex items-center gap-2"><p className="text-xs font-semibold text-[var(--text-primary)] truncate">{client.company}</p><span className={`text-[11px] font-mono tabular-nums ${overdue ? 'text-[var(--semantic-danger)]' : 'text-[var(--text-muted)]'}`}>{overdue ? 'OVERDUE' : client.nextActionDate === todayIso ? 'TODAY' : client.nextActionDate}</span></div>
                   <p className="text-xs text-[var(--text-secondary)] mt-0.5 truncate">{client.nextAction}</p>
                 </div>
                 <ActionButton size="sm" variant="secondary" disabled={queued} onClick={() => createClientFollowUp(client)}>
@@ -527,7 +527,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
         <div className="px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Briefcase className="h-4 w-4 text-[var(--domain-agency)]" />
-            <h2 className="font-display text-base font-normal text-[var(--text-primary)]">
+            <h2 className="font-semibold text-base font-normal text-[var(--text-primary)]">
               Client Pipeline
             </h2>
           </div>
@@ -699,7 +699,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                                     onClick={() => onUpdateClientStage(client.id, nextStage)}
                                     title="Advance to next stage"
                                     aria-label={`Advance ${client.company} to ${nextStage}`}
-                                    className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] border border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors"
+                                    className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md border border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors"
                                   >
                                     <ArrowRight className="h-3.5 w-3.5" />
                                   </motion.button>
@@ -708,7 +708,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                                   type="button"
                                   onClick={() => onDeleteClient(client.id)}
                                   aria-label={`Delete client ${client.company}`}
-                                  className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--semantic-danger-soft)] transition-colors"
+                                  className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--semantic-danger-soft)] transition-colors"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -870,7 +870,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                               type="button"
                               onClick={() => saveEditClient(client.id)}
                               aria-label={`Save client ${client.company}`}
-                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors"
+                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors"
                             >
                               <Check className="h-3.5 w-3.5" />
                             </button>
@@ -878,7 +878,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                               type="button"
                               onClick={() => setEditingClientId(null)}
                               aria-label={`Cancel editing ${client.company}`}
-                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
                             >
                               <X className="h-3.5 w-3.5" />
                             </button>
@@ -889,7 +889,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                               type="button"
                               onClick={() => beginEditClient(client)}
                               aria-label={`Edit client ${client.company}`}
-                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -897,7 +897,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                               type="button"
                               onClick={() => onDeleteClient(client.id)}
                               aria-label={`Delete client ${client.company}`}
-                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--semantic-danger-soft)] transition-colors"
+                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--semantic-danger-soft)] transition-colors"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -980,7 +980,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                         type="button"
                         onClick={() => saveEditTask(t.id)}
                         aria-label={`Save deliverable ${t.title}`}
-                        className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors"
+                        className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors"
                       >
                         <Check className="h-3.5 w-3.5" />
                       </button>
@@ -988,7 +988,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                         type="button"
                         onClick={() => setEditingTaskId(null)}
                         aria-label={`Cancel editing deliverable ${t.title}`}
-                        className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                        className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -1012,7 +1012,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                           }`}
                         >
                           <span className="block truncate">{t.title}</span>
-                          {linkedClient && <span className="block text-[10px] font-normal text-[var(--text-muted)] mt-0.5 truncate">{linkedClient.company}</span>}
+                          {linkedClient && <span className="block text-[11px] font-normal text-[var(--text-muted)] mt-0.5 truncate">{linkedClient.company}</span>}
                         </button>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -1023,7 +1023,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                           type="button"
                           onClick={() => beginEditTask(t)}
                           aria-label={`Edit deliverable ${t.title}`}
-                          className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                          className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>

@@ -124,11 +124,11 @@ export const CalendarView: React.FC<Props> = ({ tasks, projects, clients, financ
     <Surface className="space-y-3" padding="md">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="min-w-[160px] font-display text-xl font-normal tracking-tight text-[var(--text-primary)]">{formatDate(visibleMonth, { month: 'long', year: 'numeric' })}</h2>
+          <h2 className="min-w-[160px] font-semibold text-xl font-normal tracking-tight text-[var(--text-primary)]">{formatDate(visibleMonth, { month: 'long', year: 'numeric' })}</h2>
           <div className="flex items-center gap-1.5">
-            <button type="button" onClick={() => moveMonth(-1)} aria-label="Previous month" className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-[8px] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"><ArrowLeft className="h-4 w-4"/></button>
-            <button type="button" onClick={jumpToToday} className="inline-flex min-h-[34px] items-center rounded-[8px] border border-[var(--border-subtle)] px-3 font-mono text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]">Today</button>
-            <button type="button" onClick={() => moveMonth(1)} aria-label="Next month" className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-[8px] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"><ArrowRight className="h-4 w-4"/></button>
+            <button type="button" onClick={() => moveMonth(-1)} aria-label="Previous month" className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-md border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"><ArrowLeft className="h-4 w-4"/></button>
+            <button type="button" onClick={jumpToToday} className="inline-flex min-h-[34px] items-center rounded-md border border-[var(--border-subtle)] px-3 font-mono text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]">Today</button>
+            <button type="button" onClick={() => moveMonth(1)} aria-label="Next month" className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-md border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"><ArrowRight className="h-4 w-4"/></button>
           </div>
         </div>
         <div className="font-mono text-xs tabular-nums text-[var(--text-muted)]">{monthEvents.length} items scheduled or recorded</div>
@@ -138,16 +138,16 @@ export const CalendarView: React.FC<Props> = ({ tasks, projects, clients, financ
         {allTypes.map(type => {
           const active = enabledTypes.includes(type);
           const count = events.filter(event => event.type === type).length;
-          return <button key={type} type="button" onClick={() => toggleType(type)} aria-pressed={active} className={'inline-flex min-h-[30px] items-center gap-1.5 rounded-[8px] border px-2.5 py-1 font-mono text-[10px] tabular-nums transition-colors ' + (active ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]' : 'border-transparent text-[var(--text-muted)] opacity-55 hover:opacity-80')}>
-            <span className="h-2 w-2 rounded-[2px]" style={{ backgroundColor: meta[type].color }}/>{meta[type].label}<span className="opacity-60">{count}</span>
+          return <button key={type} type="button" onClick={() => toggleType(type)} aria-pressed={active} className={'inline-flex min-h-[30px] items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-[11px] tabular-nums transition-colors ' + (active ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]' : 'border-transparent text-[var(--text-muted)] opacity-55 hover:opacity-80')}>
+            <span className="h-2 w-2 rounded" style={{ backgroundColor: meta[type].color }}/>{meta[type].label}<span className="opacity-60">{count}</span>
           </button>;
         })}
-        <button type="button" onClick={() => setEnabledTypes(enabledTypes.length === allTypes.length ? [] : allTypes)} className="ml-auto min-h-[30px] rounded-[8px] px-2.5 py-1 font-mono text-[10px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]">{enabledTypes.length === allTypes.length ? 'Clear filters' : 'Show all'}</button>
+        <button type="button" onClick={() => setEnabledTypes(enabledTypes.length === allTypes.length ? [] : allTypes)} className="ml-auto min-h-[30px] rounded-md px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]">{enabledTypes.length === allTypes.length ? 'Clear filters' : 'Show all'}</button>
       </div>
 
-      <div className="overflow-x-auto rounded-[10px] border border-[var(--border-subtle)]">
+      <div className="overflow-x-auto rounded-md border border-[var(--border-subtle)]">
         <div className="grid min-w-[560px] grid-cols-7 sm:min-w-0">
-          {['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((day, idx) => <div key={day} className={`border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-2 text-center font-mono text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)] ${idx > 0 ? 'border-l border-[var(--border-subtle)]' : ''}`}>{day}</div>)}
+          {['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((day, idx) => <div key={day} className={`border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-2 text-center font-mono text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] ${idx > 0 ? 'border-l border-[var(--border-subtle)]' : ''}`}>{day}</div>)}
           {days.map((date, idx) => {
             const dateEvents = visibleEvents.filter(event => event.date === date);
             const inMonth = date.slice(0, 7) === visibleMonth.slice(0, 7);
@@ -155,45 +155,45 @@ export const CalendarView: React.FC<Props> = ({ tasks, projects, clients, financ
             const types = Array.from(new Set(dateEvents.map(event => event.type)));
             const col = idx % 7;
             const row = Math.floor(idx / 7);
-            return <button key={date} type="button" onClick={() => setSelectedDate(date)} aria-pressed={selected} className={`group relative min-h-[76px] p-1.5 text-left transition-colors sm:min-h-[92px] sm:p-2 ${col > 0 ? 'border-l border-[var(--border-subtle)]' : ''} ${row < 5 ? 'border-b border-[var(--border-subtle)]' : ''} ${selected ? 'bg-[var(--bg-elevated)] ring-1 ring-inset ring-[var(--border-strong)]' : inMonth ? 'hover:bg-[var(--bg-hover)]' : 'bg-[var(--bg-sunken)]/40 opacity-45'}`}>
+            return <button key={date} type="button" onClick={() => setSelectedDate(date)} aria-pressed={selected} className={`group relative min-h-[76px] p-1.5 text-left transition-colors sm:min-h-[92px] sm:p-2 ${col > 0 ? 'border-l border-[var(--border-subtle)]' : ''} ${row < 5 ? 'border-b border-[var(--border-subtle)]' : ''} ${selected ? 'bg-[var(--bg-active)] outline-1 -outline-offset-1 outline-[var(--border-strong)]' : inMonth ? 'hover:bg-[var(--bg-hover)]' : 'bg-[var(--bg-sunken)]/40 opacity-45'}`}>
               <div className="flex items-center justify-between gap-1">
-                <span className={'inline-flex h-6 min-w-6 items-center justify-center rounded-[6px] font-mono text-[11px] tabular-nums ' + (date === today ? 'bg-[var(--text-primary)] text-[var(--bg-surface)] font-semibold' : selected ? 'font-bold text-[var(--text-primary)]' : 'text-[var(--text-secondary)]')}>{parseDate(date).getDate()}</span>
-                {dateEvents.length > 0 && <span className="font-mono text-[9px] tabular-nums text-[var(--text-muted)]">{dateEvents.length}</span>}
+                <span className={'inline-flex h-6 min-w-6 items-center justify-center rounded-md font-mono text-[11px] tabular-nums ' + (date === today ? 'bg-[var(--text-primary)] text-[var(--bg-surface)] font-semibold' : selected ? 'font-bold text-[var(--text-primary)]' : 'text-[var(--text-secondary)]')}>{parseDate(date).getDate()}</span>
+                {dateEvents.length > 0 && <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">{dateEvents.length}</span>}
               </div>
               <div className="mt-1.5 flex min-h-2 flex-wrap gap-1">
-                {types.slice(0, 5).map(type => <span key={type} className="h-1.5 w-1.5 rounded-[2px] sm:h-2 sm:w-2" style={{ backgroundColor: meta[type].color }}/>)}
-                {types.length > 5 && <span className="font-mono text-[8px] tabular-nums text-[var(--text-muted)]">+{types.length - 5}</span>}
+                {types.slice(0, 5).map(type => <span key={type} className="h-1.5 w-1.5 rounded sm:h-2 sm:w-2" style={{ backgroundColor: meta[type].color }}/>)}
+                {types.length > 5 && <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">+{types.length - 5}</span>}
               </div>
               <div className="mt-1 space-y-0.5">
-                {dateEvents.slice(0, 2).map(event => <p key={event.id} className="truncate text-[9px] leading-4 text-[var(--text-secondary)]">{event.title}</p>)}
-                {dateEvents.length > 2 && <p className="font-mono text-[8px] tabular-nums text-[var(--text-muted)]">+{dateEvents.length - 2} more</p>}
+                {dateEvents.slice(0, 2).map(event => <p key={event.id} className="truncate text-[11px] leading-4 text-[var(--text-secondary)]">{event.title}</p>)}
+                {dateEvents.length > 2 && <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">+{dateEvents.length - 2} more</p>}
               </div>
             </button>;
           })}
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-        <div className="flex items-center gap-3 font-mono text-[10px] text-[var(--text-muted)]"><span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-[2px] bg-[var(--text-primary)]"/>Today</span><span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-elevated)]"/>Selected day</span></div>
-        <span className="text-[10px] text-[var(--text-muted)]">Select a date to inspect its agenda</span>
+        <div className="flex items-center gap-3 font-mono text-[11px] text-[var(--text-muted)]"><span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded bg-[var(--text-primary)]"/>Today</span><span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)]"/>Selected day</span></div>
+        <span className="text-[11px] text-[var(--text-muted)]">Select a date to inspect its agenda</span>
       </div>
     </Surface>
 
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(280px,.75fr)]">
       <Surface className="min-w-0 space-y-3" padding="md">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div><p className="ui-section-label">Selected date</p><h3 className="mt-0.5 font-display text-lg font-normal">{formatDate(selectedDate, { weekday: 'long', month: 'long', day: 'numeric' })}</h3></div>
-          <span className="surface-sunken rounded-[8px] border border-[var(--border-subtle)] px-2.5 py-1 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">{selectedEvents.length} {selectedEvents.length === 1 ? 'item' : 'items'}</span>
+          <div><p className="ui-section-label">Selected date</p><h3 className="mt-0.5 font-semibold text-lg font-normal">{formatDate(selectedDate, { weekday: 'long', month: 'long', day: 'numeric' })}</h3></div>
+          <span className="surface-sunken rounded-md border border-[var(--border-subtle)] px-2.5 py-1 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">{selectedEvents.length} {selectedEvents.length === 1 ? 'item' : 'items'}</span>
         </div>
         {selectedEvents.length === 0 ? <EmptyState title="Nothing on this date" description="There are no visible dated records for this day. Try another date or enable more categories."/> : <div className="divide-y divide-[var(--border-subtle)]">
           {selectedEvents.map(event => {
             const item = meta[event.type];
             return <div key={event.id} className="flex items-center gap-2.5 py-2.5 first:pt-1">
-              <span className="surface-sunken flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--border-subtle)]" style={{ color: item.color }}>{item.icon}</span>
+              <span className="surface-sunken flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--border-subtle)]" style={{ color: item.color }}>{item.icon}</span>
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2"><p className={'truncate text-sm font-medium ' + (event.completed ? 'text-[var(--text-muted)] line-through' : 'text-[var(--text-primary)]')}>{event.title}</p>{event.completed && <span className="font-mono text-[9px] text-[var(--semantic-success)]">Completed</span>}</div>
+                <div className="flex flex-wrap items-center gap-2"><p className={'truncate text-sm font-medium ' + (event.completed ? 'text-[var(--text-muted)] line-through' : 'text-[var(--text-primary)]')}>{event.title}</p>{event.completed && <span className="font-mono text-[11px] text-[var(--semantic-success)]">Completed</span>}</div>
                 <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{item.short} · {event.detail}</p>
               </div>
-              {event.taskId && <button type="button" onClick={() => onUpdateTask(event.taskId!, { status: event.completed ? 'todo' : 'done' })} aria-label={event.completed ? 'Reopen task' : 'Complete task'} className="inline-flex min-h-[34px] min-w-[34px] shrink-0 items-center justify-center rounded-[8px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]">{event.completed ? <CheckCircle2 className="h-5 w-5"/> : <Circle className="h-5 w-5"/>}</button>}
+              {event.taskId && <button type="button" onClick={() => onUpdateTask(event.taskId!, { status: event.completed ? 'todo' : 'done' })} aria-label={event.completed ? 'Reopen task' : 'Complete task'} className="inline-flex min-h-[34px] min-w-[34px] shrink-0 items-center justify-center rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-hover)]">{event.completed ? <CheckCircle2 className="h-5 w-5"/> : <Circle className="h-5 w-5"/>}</button>}
             </div>;
           })}
         </div>}
@@ -201,17 +201,17 @@ export const CalendarView: React.FC<Props> = ({ tasks, projects, clients, financ
 
       <Surface className="min-w-0 space-y-3" padding="md">
         <button type="button" onClick={() => setShowUpcoming(value => !value)} className="flex w-full items-center justify-between text-left">
-          <div><p className="ui-section-label">Looking ahead</p><h3 className="mt-0.5 font-display text-lg font-normal">Next 30 days</h3></div>
+          <div><p className="ui-section-label">Looking ahead</p><h3 className="mt-0.5 font-semibold text-lg font-normal">Next 30 days</h3></div>
           <ChevronRight className={'h-4 w-4 text-[var(--text-muted)] transition-transform ' + (showUpcoming ? 'rotate-90' : '')}/>
         </button>
         {showUpcoming && (upcoming.length === 0 ? <EmptyState title="Clear horizon" description="No upcoming dated items in the selected categories."/> : <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
-          {upcoming.map(event => <button key={event.id} type="button" onClick={() => { setSelectedDate(event.date); setVisibleMonth(monthStart(event.date)); }} className="flex w-full items-center gap-2.5 rounded-[8px] px-1 py-2 text-left transition-colors hover:bg-[var(--bg-hover)]">
-            <span className="surface-sunken flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] border border-[var(--border-subtle)]" style={{ color: meta[event.type].color }}>{meta[event.type].icon}</span>
-            <span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium text-[var(--text-primary)]">{event.title}</span><span className="block text-[10px] text-[var(--text-muted)]">{meta[event.type].short}</span></span>
-            <span className="shrink-0 text-right"><span className="block font-mono text-[10px] tabular-nums text-[var(--text-secondary)]">{formatDate(event.date)}</span><span className="block font-mono text-[9px] text-[var(--text-muted)]">{event.date < today ? 'Past' : event.date === today ? 'Today' : 'Upcoming'}</span></span>
+          {upcoming.map(event => <button key={event.id} type="button" onClick={() => { setSelectedDate(event.date); setVisibleMonth(monthStart(event.date)); }} className="flex w-full items-center gap-2.5 rounded-md px-1 py-2 text-left transition-colors hover:bg-[var(--bg-hover)]">
+            <span className="surface-sunken flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--border-subtle)]" style={{ color: meta[event.type].color }}>{meta[event.type].icon}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium text-[var(--text-primary)]">{event.title}</span><span className="block text-[11px] text-[var(--text-muted)]">{meta[event.type].short}</span></span>
+            <span className="shrink-0 text-right"><span className="block font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">{formatDate(event.date)}</span><span className="block font-mono text-[11px] text-[var(--text-muted)]">{event.date < today ? 'Past' : event.date === today ? 'Today' : 'Upcoming'}</span></span>
           </button>)}
         </div>)}
-        <div className="flex items-center gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-[10px] text-[var(--text-muted)]"><CalendarCheck2 className="h-3.5 w-3.5 shrink-0"/>Items are drawn from records already saved in ORYN.</div>
+        <div className="flex items-center gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-[11px] text-[var(--text-muted)]"><CalendarCheck2 className="h-3.5 w-3.5 shrink-0"/>Items are drawn from records already saved in ORYN.</div>
       </Surface>
     </div>
   </div>;

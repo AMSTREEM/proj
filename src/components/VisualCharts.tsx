@@ -97,7 +97,7 @@ const ConstellationAnchorNode: React.FC<NodeProps<Node<AnchorNodeData>>> = ({ da
   const color = domainColorVar(data.domain);
   return (
     <div
-      className={`px-2 py-1 rounded-[2px] border text-[10px] font-medium transition-opacity cursor-pointer select-none flex items-center gap-1.5 bg-[var(--bg-surface)] ${
+      className={`px-2 py-1 rounded border text-[11px] font-medium transition-opacity cursor-pointer select-none flex items-center gap-1.5 bg-[var(--bg-surface)] ${
         data.isActive
           ? 'border-[var(--text-primary)] text-[var(--text-primary)]'
           : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
@@ -107,7 +107,7 @@ const ConstellationAnchorNode: React.FC<NodeProps<Node<AnchorNodeData>>> = ({ da
       <Handle type="target" position={Position.Top} className="!opacity-0 !w-1 !h-1" />
       <span className="h-2 w-2 rounded-none shrink-0" style={{ backgroundColor: color }} />
       <span className="whitespace-nowrap">{data.label}</span>
-      <span className="font-mono text-[9px] tabular-nums text-[var(--text-muted)]">
+      <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
         {data.openTasks}
       </span>
       <Handle type="source" position={Position.Bottom} className="!opacity-0 !w-1 !h-1" />
@@ -369,7 +369,7 @@ export const LifeConstellationMap: React.FC<{
                   <span className="truncate font-medium text-[var(--text-primary)]">
                     {hoveredInfo.title}
                   </span>
-                  <span className="font-mono text-[10px] text-[var(--text-muted)] shrink-0">
+                  <span className="font-mono text-[11px] text-[var(--text-muted)] shrink-0">
                     {hoveredInfo.meta}
                   </span>
                 </div>
@@ -406,7 +406,7 @@ export const LifeConstellationMap: React.FC<{
                     />
                     {domainLabel(anchor.domain)}
                   </span>
-                  <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                  <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                     {anchor.openTasks} open · {anchor.projectCount} proj · {anchor.goalCount} goals
                   </span>
                 </button>
@@ -418,7 +418,7 @@ export const LifeConstellationMap: React.FC<{
                         className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]"
                       >
                         <span className="truncate">{node.title}</span>
-                        <span className="font-mono text-[10px] text-[var(--text-muted)] shrink-0 ml-2">
+                        <span className="font-mono text-[11px] text-[var(--text-muted)] shrink-0 ml-2">
                           {node.kind}
                         </span>
                       </div>
@@ -445,13 +445,13 @@ export const LifeConstellationMap: React.FC<{
                 <span className="mt-1 h-2.5 w-2.5 shrink-0 border border-[var(--bg-surface)]" style={{ backgroundColor: domainColorVar(selectedNode.domain) }} />
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-[var(--text-primary)]">{selectedNode.title}</p>
-                  <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">
+                  <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
                     {selectedNode.kind} · {domainLabel(selectedNode.domain)} · {selectedNode.done ? 'Completed' : 'Active'}
                   </p>
                   {selectedNode.meta && <p className="mt-1 text-[11px] text-[var(--text-secondary)]">{selectedNode.meta}</p>}
                 </div>
               </div>
-              <button type="button" onClick={() => setSelectedNode(null)} className="inline-flex shrink-0 items-center gap-1 text-[10px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]">
+              <button type="button" onClick={() => setSelectedNode(null)} className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]">
                 <X className="h-3 w-3" /> Deselect
               </button>
             </div>
@@ -512,12 +512,12 @@ export const LifeConstellationMap: React.FC<{
               Clear filter
             </button>
           )}
-          <div className="inline-flex items-center border border-[var(--border-subtle)] rounded-[2px] bg-[var(--bg-sunken)] p-0.5">
+          <div className="inline-flex items-center border border-[var(--border-subtle)] rounded bg-[var(--bg-sunken)] p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('graph')}
               aria-label="Graph topology view"
-              className={`px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] inline-flex items-center gap-1 ${
+              className={`px-1.5 py-0.5 rounded font-mono text-[11px] inline-flex items-center gap-1 ${
                 viewMode === 'graph'
                   ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium'
                   : 'text-[var(--text-muted)]'
@@ -530,7 +530,7 @@ export const LifeConstellationMap: React.FC<{
               type="button"
               onClick={() => setViewMode('list')}
               aria-label="List topology view"
-              className={`px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] inline-flex items-center gap-1 ${
+              className={`px-1.5 py-0.5 rounded font-mono text-[11px] inline-flex items-center gap-1 ${
                 viewMode === 'list'
                   ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium'
                   : 'text-[var(--text-muted)]'
@@ -906,7 +906,7 @@ export const ExecutionMomentumChart: React.FC<{
           <p className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">
             {latest.label} · {latest.tasksDone}T / {latest.habitLogs}H
           </p>
-          <p className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+          <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
             {totals.tasksDone} tasks · {totals.habitLogs} habit logs · {totals.slipLogs} slips
           </p>
         </div>
@@ -936,7 +936,7 @@ export const ExecutionMomentumChart: React.FC<{
                 if (!active || !payload?.length) return null;
                 const point = payload[0].payload as (typeof series)[number];
                 return (
-                  <div className="space-y-1 border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2.5 py-2 font-mono text-[10px] tabular-nums">
+                  <div className="space-y-1 border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2.5 py-2 font-mono text-[11px] tabular-nums">
                     <p className="text-[var(--text-muted)]">{point.iso}</p>
                     <p className="text-[var(--domain-student)]">{point.tasksDone}/{point.tasksDue} tasks completed</p>
                     <p className="text-[var(--text-primary)]">{point.habitLogs} positive habit check-offs</p>
@@ -951,7 +951,7 @@ export const ExecutionMomentumChart: React.FC<{
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <p className="text-[10px] text-[var(--text-muted)]">Activity counts reflect saved records. Empty dates are not classified as failed days.</p>
+      <p className="text-[11px] text-[var(--text-muted)]">Activity counts reflect saved records. Empty dates are not classified as failed days.</p>
     </div>
   );
 };
@@ -1013,7 +1013,7 @@ export const ConsistencyHeatmap: React.FC<{
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-display text-base font-normal tracking-tight text-[var(--text-primary)]">
+          <h3 className="font-semibold text-base font-normal tracking-tight text-[var(--text-primary)]">
             28-Day Discipline Matrix
           </h3>
           <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
@@ -1040,8 +1040,8 @@ export const ConsistencyHeatmap: React.FC<{
               onFocus={() => setHoveredIso(cell.iso)}
               aria-label={`${cell.iso}: ${cell.total} completed items`}
               style={levelStyle(cell.level)}
-              className={`h-7 rounded-none border transition-colors flex items-center justify-center font-mono text-[10px] tabular-nums ${
-                isActive ? 'ring-1 ring-[var(--border-strong)]' : ''
+              className={`h-7 rounded-none border transition-colors flex items-center justify-center font-mono text-[11px] tabular-nums ${
+                isActive ? 'outline-1 outline-[var(--border-strong)]' : ''
               } ${cell.level >= 3 ? 'text-[var(--bg-surface)] font-semibold' : 'text-[var(--text-muted)]'}`}
             >
               {Number(cell.iso.slice(8))}
@@ -1212,7 +1212,7 @@ export const MiniMonthCalendar: React.FC<{
             <button
               type="button"
               onClick={jumpToday}
-              className="px-1.5 py-0.5 rounded-[2px] border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-[10px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors mr-0.5"
+              className="px-1.5 py-0.5 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-[11px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors mr-0.5"
             >
               Today
             </button>
@@ -1222,7 +1222,7 @@ export const MiniMonthCalendar: React.FC<{
             whileTap={{ scale: 0.92 }}
             onClick={() => shiftMonth(-1)}
             aria-label="Previous calendar month"
-            className="p-1 rounded-[2px] border border-transparent hover:border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+            className="p-1 rounded border border-transparent hover:border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </motion.button>
@@ -1231,14 +1231,14 @@ export const MiniMonthCalendar: React.FC<{
             whileTap={{ scale: 0.92 }}
             onClick={() => shiftMonth(1)}
             aria-label="Next calendar month"
-            className="p-1 rounded-[2px] border border-transparent hover:border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+            className="p-1 rounded border border-transparent hover:border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </motion.button>
         </div>
       </div>
 
-      <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[var(--text-muted)]">
+      <div className="grid grid-cols-7 gap-0.5 text-center text-[11px] font-medium text-[var(--text-muted)]">
         {(weekStartsOn === 'sun'
           ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
           : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']

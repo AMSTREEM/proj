@@ -181,3 +181,23 @@ export interface WorkspaceData {
   finance: FinanceEntry[];
   vault: VaultEntry[];
 }
+
+export type SyncStatus = 'idle' | 'hydrating' | 'revalidating' | 'saving' | 'error';
+
+export interface CachedWorkspaceEnvelope {
+  version: 1;
+  cachedAt: number;
+  data: WorkspaceData;
+}
+
+export interface SmartCaptureDefaults {
+  tab: 'task' | 'inbox' | 'finance' | 'habit' | 'client';
+  domain: DomainType;
+  areaId: string;
+  priority: TaskPriority;
+  dueDate: string;
+  vaultKind: VaultKind;
+  habitCategory: string;
+  summaryLabel: string;
+}
+

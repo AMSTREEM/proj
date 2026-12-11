@@ -255,7 +255,7 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
                 }}
               />
             </svg>
-            <span className="relative z-10 font-mono text-[10px] font-medium tabular-nums text-[var(--text-muted)]">
+            <span className="relative z-10 font-mono text-[11px] font-medium tabular-nums text-[var(--text-muted)]">
               {Math.round(progressRatio * 100)}%
             </span>
           </div>
@@ -280,7 +280,7 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
               setRunning((r) => !r);
             }}
             aria-label={running ? 'Pause focus timer' : 'Start focus timer'}
-            className={`flex h-8 px-2.5 items-center gap-1.5 rounded-[2px] font-mono text-xs font-medium border transition-colors ${
+            className={`flex h-8 px-2.5 items-center gap-1.5 rounded font-mono text-xs font-medium border transition-colors ${
               running
                 ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                 : 'border-transparent bg-[var(--accent-primary)] text-[var(--text-on-accent)] hover:bg-[var(--accent-primary-hover)]'
@@ -298,7 +298,7 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
               setSecondsLeft(modeSeconds[mode]);
             }}
             aria-label="Reset focus timer"
-            className="flex h-8 w-8 items-center justify-center rounded-[2px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </motion.button>
