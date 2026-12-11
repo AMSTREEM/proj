@@ -212,7 +212,7 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
   return (
     <section aria-label="Focus Timer & Ambient Noise" className="space-y-3.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-display text-xs font-semibold text-[var(--text-primary)]">
+        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]">
           Focus Timer
         </span>
         <SegmentedControl
@@ -245,9 +245,9 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
                 cy="30"
                 r={ringRadius}
                 fill="none"
-                stroke="var(--accent-primary)"
+                stroke="var(--text-primary)"
                 strokeWidth="3"
-                strokeLinecap="round"
+                strokeLinecap="square"
                 strokeDasharray={ringCircumference}
                 strokeDashoffset={ringOffset}
                 style={{
@@ -262,9 +262,7 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
 
           <span
             data-testid="pomodoro-clock"
-            className={`font-mono text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums transition-colors ${
-              running ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
-            }`}
+            className="font-mono text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]"
           >
             {minutes}:{seconds}
           </span>
@@ -282,9 +280,9 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
               setRunning((r) => !r);
             }}
             aria-label={running ? 'Pause focus timer' : 'Start focus timer'}
-            className={`flex h-8 px-2.5 items-center gap-1.5 rounded text-xs font-medium border transition-colors ${
+            className={`flex h-8 px-2.5 items-center gap-1.5 rounded-[2px] font-mono text-xs font-medium border transition-colors ${
               running
-                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                 : 'border-transparent bg-[var(--accent-primary)] text-[var(--text-on-accent)] hover:bg-[var(--accent-primary-hover)]'
             }`}
           >
@@ -300,7 +298,7 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
               setSecondsLeft(modeSeconds[mode]);
             }}
             aria-label="Reset focus timer"
-            className="flex h-8 w-8 items-center justify-center rounded border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-[2px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </motion.button>
@@ -312,7 +310,7 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
         aria-label="Current focus session target"
         value={focusIntent}
         onChange={(e) => setFocusIntent(e.target.value)}
-        placeholder="Single target for this focus sprint..."
+        placeholder="Target for this focus block"
         className="ui-input w-full px-2.5 py-1.5 text-xs"
       />
 
@@ -329,11 +327,11 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
         )}
 
       <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+        <span className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
           {ambient === 'off' ? (
             <VolumeX className="h-3.5 w-3.5" />
           ) : (
-            <Volume2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+            <Volume2 className="h-3.5 w-3.5 text-[var(--text-primary)]" />
           )}
           Ambient
         </span>

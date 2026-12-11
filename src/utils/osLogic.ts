@@ -1,6 +1,7 @@
 import {
   AgencyClient,
   CurrencyCode,
+  DomainType,
   FinanceEntry,
   GpaScale,
   HabitItem,
@@ -8,8 +9,10 @@ import {
   ProjectOrGoal,
   StudentCourse,
   TaskItem,
+  TaskPriority,
   VaultEntry,
   WorkspaceData,
+  WorkspaceView,
 } from '../types/os';
 
 export const OPTIONAL_MODULE_IDS: OptionalModuleId[] = ['academics', 'agency', 'finance'];
@@ -1091,5 +1094,175 @@ export function computeCourseRingSegments(
     };
   });
 }
+
+export function getShortcutNavigationOrder(
+  enabledModules: OptionalModuleId[] | undefined,
+): WorkspaceView[] {
+  const academicsEnabled = isModuleEnabled(enabledModules, 'academics');
+  const agencyEnabled = isModuleEnabled(enabledModules, 'agency');
+  const financeEnabled = isModuleEnabled(enabledModules, 'finance');
+
+  return [
+    'command',
+    'habits',
+    'health',
+    'calendar',
+    'inbox',
+    'projects',
+    'vault',
+    'contacts',
+    'reset',
+    'settings',
+    ...(academicsEnabled ? (['student'] as const) : []),
+    ...(agencyEnabled ? (['agency'] as const) : []),
+    ...(financeEnabled ? (['finance'] as const) : []),
+  ];
+}
+
+export interface DailyMomentumSummary {
+  streakDays: number;
+  tasksCompletedToday: number;
+  tasksTotalToday: number;
+  habitsCompletedToday: number;
+  habitsTotal: number;
+  tasksCleared: boolean;
+  habitsCleared: boolean;
+  startedToday: boolean;
+  blocksDoneCount: number;
+  overallPercent: number;
+  isFullClear: boolean;
+}
+
+export function calculateDailyMomentum(
+  tasks: TaskItem[],
+  habits: HabitItem[],
+  todayIso: string,
+): DailyMomentumSummary {
+  const daily = calculateDailyProgress(tasks, habits, todayIso);
+
+  const activeDates = new Set<string>();
+  for (const task of tasks) {
+    if (task.status === 'done' && task.dueDate) {
+      activeDates.add(task.dueDate);
+    }
+  }
+  for (const habit of habits) {
+    if (habit.polarity !== 'good') continue;
+    for (const dt of habit.completedDates ?? []) {
+      activeDates.add(dt);
+    }
+  }
+
+  let streakDays = 0;
+  let cursor = activeDates.has(todayIso) ? todayIso : addDaysIso(todayIso, -1);
+  for (let i = 0; i < 365; i += 1) {
+    if (!activeDates.has(cursor)) break;
+    streakDays += 1;
+    cursor = addDaysIso(cursor, -1);
+  }
+
+  const tasksCleared = daily.tasksTotalToday > 0 && daily.tasksCompletedToday === daily.tasksTotalToday;
+  const habitsCleared = daily.habitsTotal > 0 && daily.habitsCompletedToday === daily.habitsTotal;
+  const startedToday = daily.tasksCompletedToday > 0 || daily.habitsCompletedToday > 0;
+  const blocksDoneCount =
+    (startedToday ? 1 : 0) + (tasksCleared ? 1 : 0) + (habitsCleared ? 1 : 0);
+
+  const hasTargets = daily.tasksTotalToday + daily.habitsTotal > 0;
+  const isFullClear =
+    hasTargets &&
+    (daily.tasksTotalToday === 0 || tasksCleared) &&
+    (daily.habitsTotal === 0 || habitsCleared);
+
+  return {
+    streakDays,
+    tasksCompletedToday: daily.tasksCompletedToday,
+    tasksTotalToday: daily.tasksTotalToday,
+    habitsCompletedToday: daily.habitsCompletedToday,
+    habitsTotal: daily.habitsTotal,
+    tasksCleared,
+    habitsCleared,
+    startedToday,
+    blocksDoneCount,
+    overallPercent: daily.overallPercent,
+    isFullClear,
+  };
+}
+
+export interface SmartTaskDefaults {
+  domain: DomainType;
+  priority: TaskPriority;
+  dueDate: string;
+  dueLabel: string;
+}
+
+export function getSmartTaskDefaults(options: {
+  tasks: TaskItem[];
+  activeTab: string;
+  domainFilter: DomainType | null;
+  enabledModules: OptionalModuleId[] | undefined;
+  solarPreferredDomain: DomainType;
+  solarHour: number;
+  todayIso: string;
+  tomorrowIso: string;
+  selectedDate: string;
+  fallbackPriority: TaskPriority;
+}): SmartTaskDefaults {
+  const {
+    tasks,
+    activeTab,
+    domainFilter,
+    enabledModules,
+    solarPreferredDomain,
+    solarHour,
+    todayIso,
+    tomorrowIso,
+    selectedDate,
+    fallbackPriority,
+  } = options;
+
+  const academicsEnabled = isModuleEnabled(enabledModules, 'academics');
+  const agencyEnabled = isModuleEnabled(enabledModules, 'agency');
+
+  const isDomainEnabled = (d: DomainType) =>
+    d === 'life' || (d === 'student' && academicsEnabled) || (d === 'agency' && agencyEnabled);
+
+  const domain: DomainType =
+    domainFilter && isDomainEnabled(domainFilter)
+      ? domainFilter
+      : isDomainEnabled(solarPreferredDomain)
+        ? solarPreferredDomain
+        : 'life';
+
+  const dueDate =
+    activeTab === 'tomorrow'
+      ? tomorrowIso
+      : selectedDate && selectedDate !== todayIso && activeTab === 'today'
+        ? selectedDate
+        : todayIso;
+
+  const dueLabel =
+    dueDate === todayIso ? 'Today' : dueDate === tomorrowIso ? 'Tomorrow' : dueDate.slice(5);
+
+  let priority: TaskPriority = fallbackPriority;
+  if (activeTab === 'now') {
+    priority = 'now';
+  } else if (activeTab === 'quick') {
+    priority = 'quick';
+  } else {
+    const openTargetTasks = tasks.filter((t) => t.dueDate === dueDate && t.status !== 'done');
+    const hasNow = openTargetTasks.some((t) => t.priority === 'now');
+    const highCount = openTargetTasks.filter((t) => t.priority === 'high').length;
+    if (!hasNow) {
+      priority = 'now';
+    } else if (solarHour >= 17) {
+      priority = 'quick';
+    } else if (highCount < 2) {
+      priority = 'high';
+    }
+  }
+
+  return { domain, priority, dueDate, dueLabel };
+}
+
 
 

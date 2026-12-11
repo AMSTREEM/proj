@@ -3,6 +3,7 @@ import {
   ArrowRight,
   BookOpen,
   Briefcase,
+  Calendar,
   CheckSquare,
   Compass,
   Database,
@@ -19,22 +20,29 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Sparkles,
   ToggleLeft,
   Users,
   Wallet,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { CurrencyCode, OptionalModuleId, WorkspaceData, WorkspaceView } from '../types/os';
-import { isModuleEnabled, SUPPORTED_CURRENCIES } from '../utils/osLogic';
-import { EASE_SETTLE, SPRING_GENTLE, SPRING_SNAPPY } from '../utils/motionConfig';
+import {
+  getShortcutNavigationOrder,
+  isModuleEnabled,
+  SUPPORTED_CURRENCIES,
+} from '../utils/osLogic';
+import { EASE_SETTLE, SPRING_GENTLE, SPRING_TAB } from '../utils/motionConfig';
 import { THEME_PRESETS, ThemeVariant } from '../utils/themeTokens';
 import { QuickCaptureTab } from './QuickCaptureModal';
+import { Keycap } from './DesignSystem';
 
 interface CommandItem {
   id: string;
   group: 'Navigate' | 'Quick Create' | 'Themes' | 'Modules' | 'Workspace' | 'Currency' | 'Records';
   label: string;
   hint?: string;
+  shortcut?: string;
   keywords?: string;
   icon: React.ComponentType<{ className?: string }>;
   onRun: () => void;
@@ -49,6 +57,7 @@ interface CommandPaletteProps {
   onClose: () => void;
   onNavigate: (view: WorkspaceView) => void;
   onOpenQuickCapture: (tab: QuickCaptureTab) => void;
+  onOpenAssistant?: () => void;
   onChangeCurrency: (code: CurrencyCode) => void;
   onSelectThemeVariant: (variant: ThemeVariant) => void;
   onToggleModule: (moduleId: OptionalModuleId) => void;
@@ -66,6 +75,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onClose,
   onNavigate,
   onOpenQuickCapture,
+  onOpenAssistant,
   onChangeCurrency,
   onSelectThemeVariant,
   onToggleModule,
@@ -130,20 +140,55 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   }, [open]);
 
   const allItems = useMemo<CommandItem[]>(() => {
+    const shortcutOrder = getShortcutNavigationOrder(enabledModules);
+    const keycapForView = (view: WorkspaceView): string | undefined => {
+      const idx = shortcutOrder.indexOf(view);
+      return idx >= 0 && idx < 9 ? String(idx + 1) : undefined;
+    };
+
     const navItems: CommandItem[] = [
       {
         id: 'nav-command',
         group: 'Navigate',
         label: 'Overview',
-        hint: 'Daily execution & telemetry',
+        hint: 'Daily execution & momentum',
+        shortcut: keycapForView('command'),
         icon: LayoutDashboard,
         onRun: () => onNavigate('command'),
+      },
+      {
+        id: 'nav-habits',
+        group: 'Navigate',
+        label: 'Habit Matrix',
+        hint: 'Daily discipline & streaks',
+        shortcut: keycapForView('habits'),
+        icon: CheckSquare,
+        onRun: () => onNavigate('habits'),
+      },
+      {
+        id: 'nav-health',
+        group: 'Navigate',
+        label: 'Gym & Recovery',
+        hint: 'Training split & session log',
+        shortcut: keycapForView('health'),
+        icon: HeartPulse,
+        onRun: () => onNavigate('health'),
+      },
+      {
+        id: 'nav-calendar',
+        group: 'Navigate',
+        label: 'Calendar',
+        hint: 'Deadlines, bills & blocks',
+        shortcut: keycapForView('calendar'),
+        icon: Calendar,
+        onRun: () => onNavigate('calendar'),
       },
       {
         id: 'nav-inbox',
         group: 'Navigate',
         label: 'Inbox',
         hint: `${data.vault.filter((v) => v.kind === 'inbox').length} waiting`,
+        shortcut: keycapForView('inbox'),
         icon: Inbox,
         onRun: () => onNavigate('inbox'),
       },
@@ -151,7 +196,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'nav-projects',
         group: 'Navigate',
         label: 'Projects & Goals',
-        hint: 'Long-range planning & active outcomes',
+        hint: 'Quarterly planning & milestones',
+        shortcut: keycapForView('projects'),
         icon: FolderKanban,
         onRun: () => onNavigate('projects'),
       },
@@ -160,46 +206,34 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         group: 'Navigate',
         label: 'Knowledge Vault',
         hint: 'Notes, reading, journals',
+        shortcut: keycapForView('vault'),
         icon: BookOpen,
         onRun: () => onNavigate('vault'),
-      },
-      {
-        id: 'nav-habits',
-        group: 'Navigate',
-        label: 'Habit Matrix',
-        hint: 'Monthly discipline grid',
-        icon: CheckSquare,
-        onRun: () => onNavigate('habits'),
-      },
-      {
-        id: 'nav-reset',
-        group: 'Navigate',
-        label: 'Review Studio',
-        hint: 'Diagrams, heatmap & audit',
-        icon: RefreshCw,
-        onRun: () => onNavigate('reset'),
-      },
-      {
-        id: 'nav-health',
-        group: 'Navigate',
-        label: 'Health & Fitness',
-        hint: 'Training, recovery & health log',
-        icon: HeartPulse,
-        onRun: () => onNavigate('health'),
       },
       {
         id: 'nav-contacts',
         group: 'Navigate',
         label: 'Personal CRM',
-        hint: 'People, context & follow-ups',
+        hint: 'Contacts, context & follow-ups',
+        shortcut: keycapForView('contacts'),
         icon: Users,
         onRun: () => onNavigate('contacts'),
+      },
+      {
+        id: 'nav-reset',
+        group: 'Navigate',
+        label: 'Review Studio',
+        hint: 'Audit, heatmap & telemetry',
+        shortcut: keycapForView('reset'),
+        icon: RefreshCw,
+        onRun: () => onNavigate('reset'),
       },
       {
         id: 'nav-settings',
         group: 'Navigate',
         label: 'Settings',
-        hint: 'Appearance, modules & system controls',
+        hint: 'Appearance, modules & preferences',
+        shortcut: '⌘,',
         icon: Settings,
         onRun: () => onNavigate('settings'),
       },
@@ -210,6 +244,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               group: 'Navigate' as const,
               label: 'Academics',
               hint: 'Courses, exams & GPA',
+              shortcut: keycapForView('student'),
               icon: GraduationCap,
               onRun: () => onNavigate('student'),
             },
@@ -222,6 +257,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               group: 'Navigate' as const,
               label: 'Agency CRM',
               hint: 'Pipeline & client retainers',
+              shortcut: keycapForView('agency'),
               icon: Briefcase,
               onRun: () => onNavigate('agency'),
             },
@@ -234,6 +270,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               group: 'Navigate' as const,
               label: 'Finance',
               hint: 'Cashflow & ledger',
+              shortcut: keycapForView('finance'),
               icon: Wallet,
               onRun: () => onNavigate('finance'),
             },
@@ -247,6 +284,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         group: 'Quick Create',
         label: 'New Task',
         hint: 'Add to Today Queue or Week',
+        shortcut: 'C',
         icon: Plus,
         onRun: () => onOpenQuickCapture('task'),
       },
@@ -333,11 +371,25 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     ];
 
     const workspaceItems: CommandItem[] = [
+      ...(onOpenAssistant
+        ? [
+            {
+              id: 'open-assistant',
+              group: 'Workspace' as const,
+              label: 'Open Workspace Assistant',
+              hint: 'Query records or trigger actions',
+              shortcut: 'A',
+              keywords: 'ai assistant chat query audit',
+              icon: Sparkles,
+              onRun: onOpenAssistant,
+            },
+          ]
+        : []),
       {
         id: 'toggle-sidebar',
         group: 'Workspace',
         label: 'Toggle Compact Sidebar Rail',
-        hint: 'Cmd+\\',
+        shortcut: '⌘\\',
         icon: PanelLeft,
         onRun: onToggleSidebarCollapse,
       },
@@ -438,10 +490,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     data.projects,
     data.tasks,
     data.vault,
+    enabledModules,
     financeEnabled,
     onChangeCurrency,
     onExportBackup,
     onNavigate,
+    onOpenAssistant,
     onOpenDataModal,
     onOpenQuickCapture,
     onSelectThemeVariant,
@@ -453,14 +507,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) {
-      return allItems.filter((item) => item.group !== 'Currency' && item.group !== 'Records').slice(0, 14);
+      return allItems.filter((item) => item.group !== 'Currency' && item.group !== 'Records').slice(0, 18);
     }
     return allItems
       .filter((item) => {
-        const hay = `${item.label} ${item.hint ?? ''} ${item.group} ${item.keywords ?? ''}`.toLowerCase();
+        const hay = `${item.label} ${item.hint ?? ''} ${item.group} ${item.shortcut ?? ''} ${item.keywords ?? ''}`.toLowerCase();
         return hay.includes(q);
       })
-      .slice(0, 14);
+      .slice(0, 16);
   }, [allItems, query]);
 
   useEffect(() => {
@@ -506,7 +560,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14, ease: EASE_SETTLE }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-start justify-center bg-[var(--bg-backdrop)] backdrop-blur-xs pt-[12vh] px-4"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-[var(--bg-backdrop)] pt-[12vh] px-4"
           role="dialog"
           aria-modal="true"
           aria-label="ORYN Command Palette"
@@ -519,26 +573,23 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             transition={SPRING_GENTLE}
             onClick={(e) => e.stopPropagation()}
             onKeyDown={handleKeyDown}
-            style={{ boxShadow: 'var(--shadow-popover)' }}
-            className="w-full max-w-xl rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-hidden"
+            className="surface-floating w-full max-w-xl rounded-[14px] squircle-panel border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-hidden"
           >
             <div className="flex items-center gap-3 px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
-              <Search className="h-4 w-4 text-[var(--accent-primary)] shrink-0" />
+              <Search className="h-4 w-4 text-[var(--text-primary)] shrink-0" />
               <input
                 ref={inputRef}
                 type="text"
                 aria-label="Search commands, modules, currencies, themes, or records"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Jump to module, toggle theme (Blackout/Knightfall), currency (NGN), or search..."
+                placeholder="Jump to route, run action, switch theme, or search..."
                 className="flex-1 bg-transparent text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
-              <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] font-mono text-[10px] text-[var(--text-muted)]">
-                ESC
-              </kbd>
+              <Keycap className="hidden sm:inline-flex">ESC</Keycap>
             </div>
 
-            <div className="max-h-[360px] overflow-y-auto divide-y divide-[var(--border-subtle)]">
+            <div className="max-h-[380px] overflow-y-auto p-1.5 space-y-0.5">
               {filteredItems.length === 0 ? (
                 <p className="px-4 py-8 text-center text-xs text-[var(--text-muted)]">
                   No matching commands for &ldquo;{query}&rdquo;.
@@ -553,22 +604,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       type="button"
                       onMouseEnter={() => setSelectedIndex(idx)}
                       onClick={() => runItem(item)}
-                      className={`relative w-full flex items-center justify-between gap-3 px-4 py-2 text-left transition-colors ${
+                      className={`relative w-full flex items-center justify-between gap-3 px-3 py-2 rounded-[8px] text-left transition-colors ${
                         selected ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
                       }`}
                     >
                       {selected && (
                         <motion.span
                           layoutId="cmd-selected-row"
-                          transition={SPRING_SNAPPY}
+                          transition={SPRING_TAB}
                           aria-hidden="true"
-                          className="absolute inset-0 bg-[var(--bg-hover)] border-l-2 border-l-[var(--accent-primary)]"
+                          className="absolute inset-0 rounded-[8px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] shadow-[var(--surface-highlight)]"
                         />
                       )}
-                      <span className="relative z-10 flex items-center gap-3 min-w-0">
+                      <span className="relative z-10 flex items-center gap-2.5 min-w-0">
                         <Icon
                           className={`h-3.5 w-3.5 shrink-0 ${
-                            selected ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
+                            selected ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
                           }`}
                         />
                         <span className="min-w-0">
@@ -581,11 +632,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         </span>
                       </span>
 
-                      <span className="relative z-10 flex items-center gap-2 shrink-0">
-                        <span className="px-1.5 py-0.5 rounded bg-[var(--bg-sunken)] border border-[var(--border-subtle)] text-[10px] font-medium text-[var(--text-muted)]">
+                      <span className="relative z-10 flex items-center gap-1.5 shrink-0">
+                        <span className="font-mono text-[10px] text-[var(--text-muted)]">
                           {item.group}
                         </span>
-                        {selected && <ArrowRight className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}
+                        {item.shortcut && <Keycap>{item.shortcut}</Keycap>}
+                        {selected && <ArrowRight className="h-3.5 w-3.5 text-[var(--text-primary)]" />}
                       </span>
                     </button>
                   );
@@ -593,9 +645,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               )}
             </div>
 
-            <div className="px-4 py-2 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-              <span>Try &ldquo;NGN&rdquo;, &ldquo;Blackout&rdquo;, &ldquo;Module&rdquo;, or &ldquo;New&rdquo;</span>
-              <span className="font-mono text-[10px]">↑↓ Navigate · ↵ Select</span>
+            <div className="px-4 py-2 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+              <span className="truncate">Press 1–9 for views · C to capture</span>
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] shrink-0">
+                <Keycap>↑↓</Keycap>
+                <span>Navigate</span>
+                <Keycap>↵</Keycap>
+                <span>Run</span>
+              </span>
             </div>
           </motion.div>
         </motion.div>

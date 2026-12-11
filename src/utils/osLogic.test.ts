@@ -4,6 +4,7 @@ import {
   buildConstellationGraph,
   calculateAgencyMetrics,
   calculateAreaExecutionSummary,
+  calculateDailyMomentum,
   calculateDailyProgress,
   calculateFinanceSummary,
   calculateGPA,
@@ -19,6 +20,8 @@ import {
   formatCurrency,
   formatDecimalTime,
   getProjectActionStepIds,
+  getShortcutNavigationOrder,
+  getSmartTaskDefaults,
   getSolarWindowInfo,
   getWeekDaysIso,
   isModuleEnabled,
@@ -773,6 +776,65 @@ test('normalizePreferences clamps durations, migrates legacy flags, and resolves
   assert.equal(monWeek[0].label, 'Mon');
   assert.equal(monWeek[6].label, 'Sun');
 });
+
+test('getShortcutNavigationOrder, calculateDailyMomentum, and getSmartTaskDefaults behave deterministically', () => {
+  const fullOrder = getShortcutNavigationOrder(['academics', 'agency', 'finance']);
+  assert.equal(fullOrder[0], 'command');
+  assert.equal(fullOrder[3], 'calendar');
+  assert.equal(fullOrder.slice(0, 9).length, 9);
+
+  const reducedOrder = getShortcutNavigationOrder([]);
+  assert.equal(reducedOrder.includes('student'), false);
+  assert.equal(reducedOrder.includes('agency'), false);
+  assert.equal(reducedOrder.includes('finance'), false);
+
+  const habits: HabitItem[] = [
+    {
+      id: 'h1',
+      title: 'Deep work',
+      category: 'Focus',
+      polarity: 'good',
+      targetDaysPerMonth: 25,
+      completedDates: ['2026-12-09', '2026-12-10', '2026-12-11'],
+    },
+  ];
+  const tasks: TaskItem[] = [
+    {
+      id: 't1',
+      title: 'Proposal',
+      domain: 'agency',
+      status: 'done',
+      priority: 'now',
+      dueDate: '2026-12-11',
+      areaId: 'business_agency',
+      isExam: false,
+    },
+  ];
+  const momentum = calculateDailyMomentum(tasks, habits, '2026-12-11');
+  assert.equal(momentum.streakDays, 3);
+  assert.equal(momentum.tasksCleared, true);
+  assert.equal(momentum.habitsCleared, true);
+  assert.equal(momentum.blocksDoneCount, 3);
+  assert.equal(momentum.isFullClear, true);
+
+  const defaults = getSmartTaskDefaults({
+    tasks: [],
+    activeTab: 'today',
+    domainFilter: null,
+    enabledModules: ['academics', 'finance'],
+    solarPreferredDomain: 'agency',
+    solarHour: 10,
+    todayIso: '2026-12-11',
+    tomorrowIso: '2026-12-12',
+    selectedDate: '2026-12-11',
+    fallbackPriority: 'normal',
+  });
+  assert.equal(defaults.domain, 'life');
+  assert.equal(defaults.priority, 'now');
+  assert.equal(defaults.dueDate, '2026-12-11');
+  assert.equal(defaults.dueLabel, 'Today');
+});
+
 
 
 

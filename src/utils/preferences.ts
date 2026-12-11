@@ -56,6 +56,7 @@ export interface WorkspacePreferences {
 
   // AI & Dictation
   shareWorkspaceContext: boolean;
+  workspaceContextPolicyVersion?: number;
   aiResponseStyle: AiResponseStyle;
   dictationLang: DictationLang;
 
@@ -74,10 +75,10 @@ export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   preferredDarkTheme: 'knightfall',
   preferredLightTheme: 'porcelain',
   liveHoverPreview: true,
-  density: 'comfortable',
-  cornerStyle: 'crisp',
+  density: 'compact',
+  cornerStyle: 'sharp',
 
-  fontPreset: 'studio',
+  fontPreset: 'editorial',
   textSize: 'normal',
 
   defaultCaptureTab: 'task',
@@ -94,7 +95,8 @@ export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   overdueBannerEnabled: true,
   toastFeedbackEnabled: true,
 
-  shareWorkspaceContext: false,
+  shareWorkspaceContext: true,
+  workspaceContextPolicyVersion: 2,
   aiResponseStyle: 'audit',
   dictationLang: 'en-US',
 
@@ -224,7 +226,11 @@ export function normalizePreferences(raw: unknown): WorkspacePreferences {
     overdueBannerEnabled: src.overdueBannerEnabled !== false,
     toastFeedbackEnabled: src.toastFeedbackEnabled !== false,
 
-    shareWorkspaceContext: src.shareWorkspaceContext === true,
+    shareWorkspaceContext:
+      src.workspaceContextPolicyVersion === 2
+        ? src.shareWorkspaceContext !== false
+        : true,
+    workspaceContextPolicyVersion: 2,
     aiResponseStyle:
       src.aiResponseStyle === 'concise' ||
       src.aiResponseStyle === 'audit' ||
@@ -246,6 +252,8 @@ export function normalizePreferences(raw: unknown): WorkspacePreferences {
   };
 }
 
+export const PREFERENCES_UPDATED_EVENT = 'oryn-preferences-updated';
+
 export function readPreferences(userId: string | null): WorkspacePreferences {
   try {
     const raw = window.localStorage.getItem(preferenceKey(userId));
@@ -257,11 +265,36 @@ export function readPreferences(userId: string | null): WorkspacePreferences {
 }
 
 export function writePreferences(userId: string | null, prefs: WorkspacePreferences): void {
+  const normalized = normalizePreferences({
+    ...prefs,
+    workspaceContextPolicyVersion: 2,
+  });
   try {
-    window.localStorage.setItem(preferenceKey(userId), JSON.stringify(prefs));
+    window.localStorage.setItem(preferenceKey(userId), JSON.stringify(normalized));
   } catch {
     // Storage may be unavailable in private browsing modes
   }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent(PREFERENCES_UPDATED_EVENT, {
+        detail: { userId, preferences: normalized },
+      }),
+    );
+  }
+}
+
+export function updatePreferences(
+  userId: string | null,
+  patch: Partial<WorkspacePreferences>,
+): WorkspacePreferences {
+  const next = normalizePreferences({
+    ...readPreferences(userId),
+    ...patch,
+    workspaceContextPolicyVersion: 2,
+  });
+  writePreferences(userId, next);
+  applyPreferencesToDocument(next);
+  return next;
 }
 
 export function applyPreferencesToDocument(prefs: WorkspacePreferences): void {

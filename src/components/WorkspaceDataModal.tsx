@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Briefcase, Download, Eraser, GraduationCap, RotateCcw, Upload, Wallet, X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 import { OptionalModuleId, WorkspaceData } from '../types/os';
 import { isModuleEnabled, validateImportedWorkspace } from '../utils/osLogic';
-import { EASE_SETTLE, SPRING_GENTLE } from '../utils/motionConfig';
-import { CollapsiblePanel } from './MotionPrimitives';
+import { CollapsiblePanel, SwipeToDismissSheet } from './MotionPrimitives';
 import { ActionButton } from './DesignSystem';
 
 interface WorkspaceDataModalProps {
@@ -131,48 +130,38 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.14, ease: EASE_SETTLE }}
-          onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-backdrop)] backdrop-blur-xs p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="ORYN Settings, Modules & Backups"
+        <SwipeToDismissSheet
+          variant="sheet"
+          onDismiss={onClose}
+          ariaLabel="ORYN Settings, Modules & Backups"
+          contentRef={dialogRef}
         >
-          <motion.div
-            ref={dialogRef}
-            initial={{ opacity: 0, scale: 0.98, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.98, y: 6 }}
-            transition={SPRING_GENTLE}
-            onClick={(e) => e.stopPropagation()}
-            style={{ boxShadow: 'var(--shadow-popover)' }}
-            className="w-full max-w-lg rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-hidden"
-          >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
-              <div>
-                <h2 className="font-display text-xs font-semibold tracking-tight text-[var(--text-primary)]">
-                  Workspace Settings, Modules &amp; Backups
-                </h2>
-                <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  Configure active modules, export portable JSON backups, or reset data
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close workspace settings dialog"
-                className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+          {({ startDrag }) => (
+            <>
+              <div
+                onPointerDown={startDrag}
+                className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] touch-none sm:touch-auto select-none sm:select-auto shrink-0"
               >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+                <div>
+                  <h2 className="font-display text-base font-normal tracking-tight text-[var(--text-primary)]">
+                    Workspace Settings, Modules &amp; Backups
+                  </h2>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                    Configure active modules, export portable JSON backups, or reset data
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close workspace settings dialog"
+                  className="p-1 rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
 
-            <div className="p-4 space-y-4 max-h-[82vh] overflow-y-auto">
-              <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="p-4 space-y-4 overflow-y-auto flex-1 min-h-0">
+              <div className="rounded-none border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-medium text-[var(--text-secondary)]">Current Workspace</span>
                 <span className="font-mono text-[11px] tabular-nums text-[var(--text-primary)]">
                   {data.tasks.length} tasks · {data.habits.length} habits · {data.projects.length} goals · {data.vault.length} notes
@@ -187,7 +176,7 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
                     Hidden modules keep all stored records safe
                   </span>
                 </div>
-                <div className="border border-[var(--border-subtle)] rounded divide-y divide-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                <div className="border border-[var(--border-subtle)] rounded-none divide-y divide-[var(--border-subtle)] bg-[var(--bg-surface)]">
                   {MODULE_DESCRIPTIONS.map((mod) => {
                     const enabled = isModuleEnabled(enabledModules, mod.id);
                     const Icon = mod.icon;
@@ -199,7 +188,7 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
                         <div className="flex items-center gap-2.5 min-w-0">
                           <Icon
                             className={`h-3.5 w-3.5 shrink-0 ${
-                              enabled ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
+                              enabled ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
                             }`}
                           />
                           <div className="min-w-0">
@@ -217,15 +206,17 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
                           aria-checked={enabled}
                           aria-label={`Toggle ${mod.label} module`}
                           onClick={() => onToggleModule(mod.id)}
-                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded border transition-colors ${
+                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-[2px] border transition-colors ${
                             enabled
-                              ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)]'
+                              ? 'bg-[var(--text-primary)] border-[var(--text-primary)]'
                               : 'bg-[var(--bg-sunken)] border-[var(--border-default)]'
                           }`}
                         >
                           <span
-                            className={`inline-block h-3.5 w-3.5 rounded-xs bg-white transition-transform ${
-                              enabled ? 'translate-x-4.5' : 'translate-x-0.5'
+                            className={`inline-block h-3.5 w-3.5 rounded-none transition-transform ${
+                              enabled
+                                ? 'translate-x-4.5 bg-[var(--bg-surface)]'
+                                : 'translate-x-0.5 bg-[var(--text-primary)]'
                             }`}
                           />
                         </button>
@@ -240,7 +231,7 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
                 <p className="ui-section-label">Portable JSON Backup</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <ActionButton variant="secondary" size="md" onClick={onExportBackup}>
-                    <Download className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                    <Download className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                     <span>Export Backup (.json)</span>
                   </ActionButton>
                   <ActionButton
@@ -293,7 +284,7 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
                 )}
 
                 <CollapsiblePanel open={confirmMode === 'blank'}>
-                  <div className="rounded border border-[var(--semantic-danger)]/35 bg-[var(--semantic-danger-soft)] p-3 space-y-2.5">
+                  <div className="rounded-none border border-[var(--semantic-danger)]/35 bg-[var(--semantic-danger-soft)] p-3 space-y-2.5">
                     <p className="text-xs text-[var(--text-primary)] leading-relaxed">
                       Clear all sample tasks, habits, courses, clients, and ledger entries to begin fresh? Your name, theme, currency, and module selection stay intact, and you can undo right after.
                     </p>
@@ -315,7 +306,7 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
                 </CollapsiblePanel>
 
                 <CollapsiblePanel open={confirmMode === 'sample'}>
-                  <div className="rounded border border-[var(--border-default)] bg-[var(--bg-sunken)] p-3 space-y-2.5">
+                  <div className="rounded-none border border-[var(--border-default)] bg-[var(--bg-sunken)] p-3 space-y-2.5">
                     <p className="text-xs text-[var(--text-primary)] leading-relaxed">
                       Replace current entries with the 2027 sample workspace template? You can undo right after if needed.
                     </p>
@@ -336,9 +327,10 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
                   </div>
                 </CollapsiblePanel>
               </div>
-            </div>
-          </motion.div>
-        </motion.div>
+              </div>
+            </>
+          )}
+        </SwipeToDismissSheet>
       )}
     </AnimatePresence>
   );

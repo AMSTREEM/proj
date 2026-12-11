@@ -199,39 +199,39 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
       {/* Flush 1px Hairline Review Summary KPIs */}
       <section
         aria-label="Review Summary Metrics"
-        className={`grid ${
-          financeEnabled ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3'
-        } border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)] overflow-hidden`}
+        className={`${
+          financeEnabled ? 'grid grid-cols-2 lg:grid-cols-4' : 'flex flex-col sm:flex-row'
+        } border border-[var(--border-subtle)] rounded-none bg-[var(--bg-surface)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)] overflow-hidden`}
       >
-        <div className="px-4 py-3">
+        <div className="flex-1 px-4 py-3">
           <p className="ui-section-label">Sunday Audit</p>
           <p className="font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)] mt-1">
             {pct}%
           </p>
         </div>
-        <div className="px-4 py-3">
+        <div className="flex-1 px-4 py-3">
           <p className="ui-section-label">Monthly Habit Rate</p>
           <p className="font-mono text-xl font-semibold tabular-nums text-[var(--domain-life)] mt-1">
             {habitStats.overallPercent}%
           </p>
         </div>
         {financeEnabled && (
-          <div className="px-4 py-3">
+          <div className="flex-1 px-4 py-3">
             <p className="ui-section-label">Monthly Net Cashflow</p>
             <p
               className={`font-mono text-xl font-semibold tabular-nums mt-1 ${
                 financeSummary.monthlyNet >= 0
                   ? 'text-[var(--semantic-success)]'
-                  : 'text-[var(--accent-primary)]'
+                  : 'text-[var(--semantic-danger)]'
               }`}
             >
               {formatCurrency(financeSummary.monthlyNet, currencyCode, { signed: true })}
             </p>
           </div>
         )}
-        <div className="px-4 py-3">
+        <div className="flex-1 px-4 py-3">
           <p className="ui-section-label">Avg Roadmap Progress</p>
-          <p className="font-mono text-xl font-semibold tabular-nums text-[var(--accent-primary)] mt-1">
+          <p className="font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)] mt-1">
             {avgGoalProgress === null ? '—' : avgGoalProgress + '%'}
           </p>
         </div>
@@ -281,16 +281,16 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
       </Surface>
 
       {/* Row 1: Flush Structural Split — Architecture Diagram + Wheel of Life Radar */}
-      <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
+      <div className="border border-[var(--border-subtle)] rounded-none bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
         <div className="lg:col-span-6 p-4 flex flex-col justify-between gap-3.5">
           <SectionHeader
             title="GTD + PARA + Wheel of Life"
-            subtitle="Interactive second-brain architecture connecting capture, memory, and balance"
-            icon={<Compass className="h-4 w-4 text-[var(--accent-primary)]" />}
+            subtitle="Execution, structural memory, and habit balance"
+            icon={<Compass className="h-4 w-4 text-[var(--text-primary)]" />}
             rightSlot={
               <SegmentedControl<SystemNode>
                 layoutId="reset-system-node"
-                ariaLabel="Select second brain methodology node"
+                ariaLabel="Select methodology node"
                 value={activeNode}
                 onChange={setActiveNode}
                 options={[
@@ -302,7 +302,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
             }
           />
 
-          <div className="flex justify-center py-2 rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)]">
+          <div className="flex justify-center py-2 rounded-none border border-[var(--border-subtle)] bg-[var(--bg-sunken)]">
             <svg
               viewBox="0 0 320 235"
               className="w-full max-w-[280px]"
@@ -314,10 +314,10 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 transition={{ duration: 0.25, ease: EASE_SETTLE }}
                 r="74"
                 fill="none"
-                stroke="var(--accent-primary)"
+                stroke="var(--text-primary)"
                 strokeWidth="1"
                 strokeDasharray="3 4"
-                opacity="0.55"
+                opacity="0.45"
                 className="pointer-events-none"
               />
 
@@ -326,9 +326,9 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 cy="90"
                 r="70"
                 onClick={() => setActiveNode('gtd')}
-                fill={activeNode === 'gtd' ? 'var(--accent-primary)' : 'transparent'}
-                fillOpacity={activeNode === 'gtd' ? '0.1' : '0'}
-                stroke={activeNode === 'gtd' ? 'var(--accent-primary)' : 'var(--border-default)'}
+                fill={activeNode === 'gtd' ? 'var(--text-primary)' : 'transparent'}
+                fillOpacity={activeNode === 'gtd' ? '0.06' : '0'}
+                stroke={activeNode === 'gtd' ? 'var(--text-primary)' : 'var(--border-default)'}
                 strokeWidth={activeNode === 'gtd' ? '1.5' : '1'}
                 className="cursor-pointer transition-all duration-200"
               />
@@ -337,9 +337,9 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 cy="90"
                 r="70"
                 onClick={() => setActiveNode('para')}
-                fill={activeNode === 'para' ? 'var(--accent-primary)' : 'transparent'}
-                fillOpacity={activeNode === 'para' ? '0.1' : '0'}
-                stroke={activeNode === 'para' ? 'var(--accent-primary)' : 'var(--border-default)'}
+                fill={activeNode === 'para' ? 'var(--text-primary)' : 'transparent'}
+                fillOpacity={activeNode === 'para' ? '0.06' : '0'}
+                stroke={activeNode === 'para' ? 'var(--text-primary)' : 'var(--border-default)'}
                 strokeWidth={activeNode === 'para' ? '1.5' : '1'}
                 className="cursor-pointer transition-all duration-200"
               />
@@ -348,9 +348,9 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 cy="154"
                 r="70"
                 onClick={() => setActiveNode('wol')}
-                fill={activeNode === 'wol' ? 'var(--accent-primary)' : 'transparent'}
-                fillOpacity={activeNode === 'wol' ? '0.1' : '0'}
-                stroke={activeNode === 'wol' ? 'var(--accent-primary)' : 'var(--border-default)'}
+                fill={activeNode === 'wol' ? 'var(--text-primary)' : 'transparent'}
+                fillOpacity={activeNode === 'wol' ? '0.06' : '0'}
+                stroke={activeNode === 'wol' ? 'var(--text-primary)' : 'var(--border-default)'}
                 strokeWidth={activeNode === 'wol' ? '1.5' : '1'}
                 className="cursor-pointer transition-all duration-200"
               />
@@ -362,7 +362,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 fontWeight="700"
                 textAnchor="middle"
                 onClick={() => setActiveNode('gtd')}
-                fill={activeNode === 'gtd' ? 'var(--accent-primary)' : 'var(--text-primary)'}
+                fill={activeNode === 'gtd' ? 'var(--text-primary)' : 'var(--text-secondary)'}
                 className="cursor-pointer transition-colors"
               >
                 GTD
@@ -374,7 +374,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 fontWeight="700"
                 textAnchor="middle"
                 onClick={() => setActiveNode('para')}
-                fill={activeNode === 'para' ? 'var(--accent-primary)' : 'var(--text-primary)'}
+                fill={activeNode === 'para' ? 'var(--text-primary)' : 'var(--text-secondary)'}
                 className="cursor-pointer transition-colors"
               >
                 PARA
@@ -386,7 +386,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 fontWeight="700"
                 textAnchor="middle"
                 onClick={() => setActiveNode('wol')}
-                fill={activeNode === 'wol' ? 'var(--accent-primary)' : 'var(--text-primary)'}
+                fill={activeNode === 'wol' ? 'var(--text-primary)' : 'var(--text-secondary)'}
                 className="cursor-pointer transition-colors"
               >
                 WoL
@@ -397,7 +397,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 y="50"
                 width="78"
                 height="19"
-                rx="4"
+                rx="0"
                 fill="var(--bg-surface)"
                 stroke="var(--border-default)"
                 className="pointer-events-none"
@@ -419,7 +419,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 y="124"
                 width="78"
                 height="19"
-                rx="4"
+                rx="0"
                 fill="var(--bg-surface)"
                 stroke="var(--border-default)"
                 className="pointer-events-none"
@@ -441,7 +441,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 y="124"
                 width="54"
                 height="19"
-                rx="4"
+                rx="0"
                 fill="var(--bg-surface)"
                 stroke="var(--border-default)"
                 className="pointer-events-none"
@@ -458,7 +458,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 Areas
               </text>
 
-              <circle cx="160" cy="112" r="3.5" fill="var(--accent-primary)" />
+              <circle cx="160" cy="112" r="3.5" fill="var(--text-primary)" />
             </svg>
           </div>
 
@@ -475,7 +475,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 <span className="text-xs font-semibold text-[var(--text-primary)]">
                   {activeNodeInfo.title}
                 </span>
-                <span className="px-2 py-0.5 rounded bg-[var(--accent-primary-soft)] text-[10.5px] font-medium text-[var(--accent-primary)]">
+                <span className="px-2 py-0.5 rounded-none border border-[var(--border-default)] bg-[var(--bg-sunken)] font-mono text-[10px] font-medium text-[var(--text-primary)]">
                   {activeNodeInfo.role}
                 </span>
               </div>
@@ -486,7 +486,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                 variant="ghost"
                 size="xs"
                 onClick={() => onNavigate(activeNodeInfo.target)}
-                className="!px-0 text-[var(--accent-primary)] hover:bg-transparent hover:underline"
+                className="!px-0 text-[var(--text-primary)] hover:bg-transparent underline"
               >
                 <span>{activeNodeInfo.ctaLabel}</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
@@ -522,7 +522,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                   </div>
                   <MotionProgressBar
                     percent={pt.score}
-                    accent={pt.score >= 80 ? 'crimson' : 'neutral'}
+                    accent="neutral"
                   />
                 </div>
               )) : <p className="text-xs text-[var(--text-muted)]">No area execution data yet.</p>}
@@ -540,7 +540,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
               <p className="ui-section-label">Overdue Tasks</p>
               <p
                 className={`font-mono text-base font-semibold tabular-nums mt-0.5 ${
-                  overdueTasks > 0 ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
+                  overdueTasks > 0 ? 'text-[var(--semantic-danger)]' : 'text-[var(--text-primary)]'
                 }`}
               >
                 {overdueTasks} {overdueTasks === 1 ? 'item' : 'items'}
@@ -551,7 +551,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
       </div>
 
       {/* Row 2: Flush 1px Split — 14-Day Momentum Chart & 28-Day Discipline Heatmap */}
-      <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
+      <div className="border border-[var(--border-subtle)] rounded-none bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
         <div className="lg:col-span-7 p-4">
           <ExecutionMomentumChart habits={data.habits} tasks={data.tasks} daysCount={14} />
         </div>
@@ -561,7 +561,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
       </div>
 
       {/* Row 3: Flush 1px Split — Weekly Reflection Tool & Sunday Audit Checklist */}
-      <div className="border border-[var(--border-subtle)] rounded-md bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
+      <div className="border border-[var(--border-subtle)] rounded-none bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
         <div className="lg:col-span-5 p-4 space-y-3.5">
           <SectionHeader
             title="Weekly Reflection Log"
@@ -642,7 +642,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
             }
           />
 
-          <MotionProgressBar percent={pct} accent="crimson" heightClass="h-1" />
+          <MotionProgressBar percent={pct} accent="neutral" heightClass="h-1" />
 
           <ul className="divide-y divide-[var(--border-subtle)]">
             {WEEKLY_RESET_STEPS.map((step, idx) => {
@@ -658,9 +658,9 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                     className="w-full flex items-start gap-3 text-left group"
                   >
                     <span
-                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border transition-colors ${
                         checked
-                          ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--text-on-accent)]'
+                          ? 'bg-[var(--text-primary)] border-[var(--text-primary)] text-[var(--bg-surface)]'
                           : 'border-[var(--border-default)] bg-[var(--bg-surface)] group-hover:border-[var(--border-strong)]'
                       }`}
                     >
@@ -723,7 +723,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('command')}
-          className="font-medium text-[var(--accent-primary)] hover:underline"
+          className="font-mono font-medium text-[var(--text-primary)] underline hover:opacity-80"
         >
           Return to Overview →
         </button>

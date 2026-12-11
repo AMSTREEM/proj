@@ -1,14 +1,33 @@
 import React, { useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 import { Activity, ArrowUp, Bot, Mic, MicOff, Trash2, X } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import { auth } from '../firebase';
-import { TaskItem, WorkspaceData } from '../types/os';
-import { makeSafeId } from '../utils/osLogic';
-import { readPreferences } from '../utils/preferences';
+import {
+  CurrencyCode,
+  OptionalModuleId,
+  TaskItem,
+  WorkspaceData,
+  WorkspaceView,
+} from '../types/os';
+import { LIFE_AREAS } from '../data/seedData';
+import { makeSafeId, toLocalIsoDate } from '../utils/osLogic';
+import {
+  AssistantActionInput,
+  AssistantExecutionResult,
+  findMatchingCourse,
+  inferTaskDomainAndArea,
+  normalizeAssistantActionsPayload,
+} from '../utils/assistantActions';
+import {
+  PREFERENCES_UPDATED_EVENT,
+  readPreferences,
+  updatePreferences,
+} from '../utils/preferences';
+import { SwipeToDismissSheet } from './MotionPrimitives';
+import { Skeleton } from './DesignSystem';
 
 type AssistantMessage = { role: 'user' | 'assistant'; content: string };
-type AssistantActionProposal = { type: string; payload: Record<string, unknown> };
 type SpeechResult = { transcript: string };
 type SpeechEvent = { results: ArrayLike<ArrayLike<SpeechResult>> };
 type SpeechRecognitionLike = {
@@ -30,12 +49,15 @@ interface AssistantPanelProps {
   open: boolean;
   onClose: () => void;
   workspaceData: WorkspaceData;
+  activeView: WorkspaceView;
+  enabledModules: OptionalModuleId[];
+  currencyCode: CurrencyCode;
   isSignedIn: boolean;
   userId: string | null;
   onSignIn: () => void;
   onAddTask: (task: TaskItem) => void;
   onToggleTask: (taskId: string) => void;
-  onExecuteAction: (action: AssistantActionProposal) => { ok: boolean; message: string };
+  onExecuteActions: (actions: AssistantActionInput[]) => AssistantExecutionResult;
   onUpdateTask: (taskId: string, patch: Partial<TaskItem>) => void;
   onDeleteTask: (taskId: string) => void;
 }
@@ -50,7 +72,7 @@ type AssistantChartSpec = {
   data: Record<string, string | number>[];
 };
 const CHART_TONES = {
-  accent: 'var(--accent-primary)',
+  accent: 'var(--text-primary)',
   student: 'var(--domain-student)',
   agency: 'var(--domain-agency)',
   success: 'var(--semantic-success)',
@@ -109,7 +131,7 @@ function parseAssistantChart(content: string): { text: string; chart: AssistantC
 
 const AssistantChart: React.FC<{ spec: AssistantChartSpec }> = ({ spec }) => (
   <div className="mt-3 border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-3">
-    <div className="mb-2 flex items-start gap-2"><Activity className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" /><div><h4 className="text-xs font-semibold text-[var(--text-primary)]">{spec.title}</h4>{spec.subtitle && <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">{spec.subtitle}</p>}</div></div>
+    <div className="mb-2 flex items-start gap-2"><Activity className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-primary)]" /><div><h4 className="text-xs font-semibold text-[var(--text-primary)]">{spec.title}</h4>{spec.subtitle && <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">{spec.subtitle}</p>}</div></div>
     <div className="h-[190px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         {spec.type === 'bar' ? (
@@ -160,10 +182,21 @@ function renderAssistantContent(content: string) {
   );
 }
 
-const readContextPreference = (userId: string | null) => readPreferences(userId).shareWorkspaceContext;
-
 export const AssistantPanel: React.FC<AssistantPanelProps> = ({
-  open, onClose, workspaceData, isSignedIn, userId, onSignIn, onAddTask, onToggleTask, onExecuteAction, onUpdateTask, onDeleteTask,
+  open,
+  onClose,
+  workspaceData,
+  activeView,
+  enabledModules,
+  currencyCode,
+  isSignedIn,
+  userId,
+  onSignIn,
+  onAddTask,
+  onToggleTask,
+  onExecuteActions,
+  onUpdateTask,
+  onDeleteTask,
 }) => {
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [historyUserId, setHistoryUserId] = useState<string | null>(null);
@@ -172,7 +205,24 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   const [error, setError] = useState('');
   const [provider, setProvider] = useState('');
   const [listening, setListening] = useState(false);
+  const [contextShared, setContextShared] = useState<boolean>(
+    () => readPreferences(userId).shareWorkspaceContext,
+  );
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+
+  React.useEffect(() => {
+    setContextShared(readPreferences(userId).shareWorkspaceContext);
+  }, [userId, open]);
+
+  React.useEffect(() => {
+    const syncPref = () => setContextShared(readPreferences(userId).shareWorkspaceContext);
+    window.addEventListener(PREFERENCES_UPDATED_EVENT, syncPref);
+    window.addEventListener('storage', syncPref);
+    return () => {
+      window.removeEventListener(PREFERENCES_UPDATED_EVENT, syncPref);
+      window.removeEventListener('storage', syncPref);
+    };
+  }, [userId]);
 
   React.useEffect(() => {
     if (!open && recognitionRef.current) {
@@ -195,24 +245,38 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   }, [open, onClose]);
 
   React.useEffect(() => {
-    if (!userId) {
-      setMessages([]);
-      setHistoryUserId(null);
-      return;
-    }
+    const key = userId ? `oryn_assistant_history:${userId}` : 'oryn_assistant_history:local';
     try {
-      const raw = localStorage.getItem(`oryn_assistant_history:${userId}`);
+      const raw = localStorage.getItem(key);
       const parsed = raw ? JSON.parse(raw) : [];
-      setMessages(Array.isArray(parsed) ? parsed.filter((item) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string').slice(-50) : []);
-    } catch { setMessages([]); }
+      setMessages(
+        Array.isArray(parsed)
+          ? parsed
+              .filter(
+                (item) =>
+                  item &&
+                  (item.role === 'user' || item.role === 'assistant') &&
+                  typeof item.content === 'string',
+              )
+              .slice(-50)
+          : [],
+      );
+    } catch {
+      setMessages([]);
+    }
     setHistoryUserId(userId);
     setProvider('');
     setError('');
   }, [userId]);
 
   React.useEffect(() => {
-    if (!userId || historyUserId !== userId) return;
-    try { localStorage.setItem(`oryn_assistant_history:${userId}`, JSON.stringify(messages.slice(-50))); } catch { /* storage may be unavailable */ }
+    if (historyUserId !== userId) return;
+    const key = userId ? `oryn_assistant_history:${userId}` : 'oryn_assistant_history:local';
+    try {
+      localStorage.setItem(key, JSON.stringify(messages.slice(-50)));
+    } catch {
+      /* storage may be unavailable */
+    }
   }, [messages, userId, historyUserId]);
 
   const visibleMessages = historyUserId === userId ? messages : [];
@@ -220,8 +284,11 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   const clearHistory = () => {
     setMessages([]);
     setError('');
-    if (userId) {
-      try { localStorage.removeItem(`oryn_assistant_history:${userId}`); } catch { /* storage may be unavailable */ }
+    const key = userId ? `oryn_assistant_history:${userId}` : 'oryn_assistant_history:local';
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* storage may be unavailable */
     }
   };
 
@@ -251,20 +318,26 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       else if (/\s+today$/i.test(title)) title = title.replace(/\s+today$/i, '').trim();
       if (!title) { setError('Add a task title after the command.'); return; }
       const isStudy = Boolean(studyMatch);
-      const matchedCourse = isStudy ? workspaceData.courses.find((course) => title.toLowerCase().includes(course.code.toLowerCase()) || title.toLowerCase().includes(course.name.toLowerCase())) : undefined;
+      const matchedCourse = findMatchingCourse(workspaceData.courses, { title });
+      const inferred = inferTaskDomainAndArea({
+        title,
+        explicitDomain: isStudy ? 'student' : undefined,
+        explicitAreaId: isStudy ? 'studies' : undefined,
+        matchedCourse,
+      });
       const task: TaskItem = {
         id: makeSafeId('task'),
-        title: title.slice(0, 160),
-        domain: isStudy ? 'student' : 'life',
+        title: title.slice(0, 180),
+        domain: inferred.domain,
         status: 'todo',
         priority: 'normal',
         dueDate: localDate(dueOffset),
-        areaId: isStudy ? 'studies' : 'personal_dev',
+        areaId: inferred.areaId,
         ...(matchedCourse ? { courseId: matchedCourse.id } : {}),
-        isExam: false,
+        isExam: inferred.domain === 'student' && /\b(exam|midterm|final test|finals)\b/i.test(title),
       };
       onAddTask(task);
-      setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Added task: “${task.title}” · due ${task.dueDate}.` }]);
+      setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Added task: “${task.title}” (${task.domain}${matchedCourse ? ` · ${matchedCourse.code}` : ''} · due ${task.dueDate}).` }]);
       setDraft('');
       setError('');
       return;
@@ -354,11 +427,29 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
           history: previous.slice(-8),
           includeWorkspaceContext,
           responseStyle: prefs.aiResponseStyle,
+          runtimeContext: {
+            todayIso: toLocalIsoDate(),
+            currentTimeIso: new Date().toISOString(),
+            activeView,
+            enabledModules,
+            currencyCode,
+            lifeAreas: LIFE_AREAS.map((area) => ({
+              id: area.id,
+              name: area.name,
+              domain: area.domain,
+            })),
+          },
           ...(includeWorkspaceContext ? { workspaceContext: workspaceData } : {}),
         }),
       });
       const responseBody = await response.text();
-      let payload: { response?: string; action?: AssistantActionProposal | null; provider?: string; error?: string };
+      let payload: {
+        response?: string;
+        actions?: unknown;
+        action?: unknown;
+        provider?: string;
+        error?: string;
+      };
       try {
         payload = JSON.parse(responseBody) as typeof payload;
       } catch {
@@ -370,13 +461,17 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       if (!response.ok || !payload.response) throw new Error(payload.error || 'The assistant could not respond.');
       setProvider(payload.provider || '');
       let assistantText = payload.response!;
-      if (payload.action && typeof payload.action.type === 'string' && payload.action.payload && typeof payload.action.payload === 'object' && !Array.isArray(payload.action.payload)) {
-        const existingRecordAction = /^(update|complete|delete|log)_/.test(payload.action.type);
-        if (existingRecordAction && !includeWorkspaceContext) {
-          assistantText = 'To safely identify an existing record, enable workspace context in ORYN Settings → Intelligence & integrations → Allow workspace context. No change was made.';
+      const normalizedActions = normalizeAssistantActionsPayload(payload);
+      if (normalizedActions.length > 0) {
+        const requiresExistingRecords = normalizedActions.some((item) =>
+          /^(update|complete|delete|log|promote|file)_/.test(item.type),
+        );
+        if (requiresExistingRecords && !includeWorkspaceContext) {
+          assistantText =
+            'Workspace context sharing is currently turned off. Click "Enable full access" above so the assistant can locate and modify existing records.';
         } else {
-          const actionResult = onExecuteAction(payload.action);
-          assistantText = actionResult.ok ? [assistantText, actionResult.message].filter(Boolean).join('\n\n') : actionResult.message;
+          const actionResult = onExecuteActions(normalizedActions);
+          assistantText = [assistantText, actionResult.message].filter(Boolean).join('\n\n');
         }
       }
       setMessages((current) => [...current, { role: 'assistant', content: assistantText }]);
@@ -422,15 +517,20 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-[70] flex justify-end" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <button type="button" aria-label="Close assistant" onClick={onClose} className="absolute inset-0 bg-[var(--bg-backdrop)] backdrop-blur-sm" />
-          <motion.aside role="dialog" aria-modal="true" aria-label="ORYN assistant"
-            initial={{ x: 36, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 36, opacity: 0 }}
-            transition={{ duration: 0.2 }} style={{ boxShadow: 'var(--shadow-popover)' }} className="relative flex h-full w-full max-w-[520px] flex-col border-l border-[var(--border-default)] bg-[var(--bg-canvas)]">
-            <header className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
+        <SwipeToDismissSheet
+          variant="drawer"
+          onDismiss={onClose}
+          ariaLabel="ORYN assistant"
+        >
+          {({ startDrag }) => (
+            <>
+              <header
+                onPointerDown={startDrag}
+                className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 touch-none sm:touch-auto select-none sm:select-auto shrink-0"
+              >
               <div className="flex items-center gap-3 min-w-0">
-                <span className="flex h-9 w-9 items-center justify-center border border-[var(--accent-primary)]/40 bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"><Bot className="h-4 w-4" /></span>
-                <div className="min-w-0"><h2 className="text-sm font-semibold">ORYN Intelligence</h2><p className="text-[11px] text-[var(--text-muted)]">{provider ? `Connected · ${provider}` : 'Authenticated workspace assistant'}</p></div>
+                <span className="flex h-9 w-9 items-center justify-center border border-[var(--border-default)] bg-[var(--bg-sunken)] text-[var(--text-primary)]"><Bot className="h-4 w-4" /></span>
+                <div className="min-w-0"><h2 className="font-display text-lg font-normal text-[var(--text-primary)]">Workspace Assistant</h2><p className="font-mono text-[10px] text-[var(--text-muted)]">{provider ? `Connected · ${provider}` : isSignedIn ? 'Authenticated workspace session' : 'Local full-access mode'}</p></div>
               </div>
               <div className="flex items-center gap-1">
                 <button type="button" onClick={clearHistory} aria-label="Clear assistant history" title="Clear assistant history" className="p-2 text-[var(--text-muted)] hover:text-[var(--semantic-danger)]"><Trash2 className="h-4 w-4" /></button>
@@ -438,57 +538,101 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
               </div>
             </header>
 
-            <div className="border-b border-[var(--border-subtle)] px-4 py-2 text-[11px] text-[var(--text-muted)]">
-              {readContextPreference(userId)
-                ? 'Workspace context sharing is enabled in Settings. Relevant records may be sent with your messages.'
-                : 'General chat only. Enable workspace context in Settings if you want the assistant to use your records.'}
-              {' '}Messages are processed by the configured cloud AI provider.
+            <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-[11px] text-[var(--text-muted)] flex items-center justify-between gap-2">
+              <span className="min-w-0">
+                {contextShared
+                  ? 'Full workspace access enabled — reading and executing across all modules.'
+                  : 'Workspace context disabled — general chat only.'}
+              </span>
+              {!contextShared && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = updatePreferences(userId, { shareWorkspaceContext: true });
+                    setContextShared(next.shareWorkspaceContext);
+                  }}
+                  className="shrink-0 rounded-[8px] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                >
+                  Enable full access
+                </button>
+              )}
             </div>
 
             <div className="flex-1 space-y-3 overflow-y-auto p-4">
               {visibleMessages.length === 0 && (
-                <div className="mx-auto mt-12 max-w-sm text-center space-y-3">
-                  <span className="mx-auto flex h-12 w-12 items-center justify-center border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--accent-primary)]"><Bot className="h-5 w-5" /></span>
-                  <h3 className="text-base font-semibold">Think clearly. Act deliberately.</h3>
-                  <p className="text-xs leading-5 text-[var(--text-muted)]">Ask ORYN to audit your records, find patterns, compare domains and decide what deserves attention. When shared records support it, answers can include interactive charts. Use one of these starting points:</p>
+                <div className="mx-auto mt-10 max-w-sm text-center space-y-3">
+                  <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)]"><Bot className="h-5 w-5" /></span>
+                  <h3 className="font-display text-2xl font-normal text-[var(--text-primary)]">Full-access workspace assistant</h3>
+                  <p className="text-xs leading-5 text-[var(--text-muted)]">Query or update tasks, habits, courses, projects, pipeline, gym logs, cashflow, contacts, and settings directly.</p>
                   <div className="grid gap-1.5 text-left">
                     {ANALYTICAL_PROMPTS.map((prompt) => (
-                      <button key={prompt} type="button" onClick={() => setDraft(prompt)} className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-left text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]">
+                      <button key={prompt} type="button" onClick={() => setDraft(prompt)} className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-left text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]">
                         {prompt}
                       </button>
                     ))}
                   </div>
-                  <p className="mt-2 text-[10px] text-[var(--text-muted)]">Task commands: “add task: …”, “study session: …”, or “mark done: …”.</p>
+                  <p className="mt-2 font-mono text-[10px] text-[var(--text-muted)]">Commands: “add task: …”, “study session: …”, or ask naturally.</p>
                 </div>
               )}
               {visibleMessages.map((message, index) => (
                 <div key={index} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[88%] whitespace-pre-wrap px-3.5 py-3 text-sm leading-6 ${message.role === 'user' ? 'bg-[var(--accent-primary-soft)] border border-[var(--accent-primary)]/25 text-[var(--text-primary)]' : 'bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]'}`}>{renderAssistantContent(message.content)}</div>
+                  <div className={`max-w-[88%] whitespace-pre-wrap px-3.5 py-3 text-sm leading-6 ${message.role === 'user' ? 'bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[var(--text-primary)]' : 'bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]'}`}>{renderAssistantContent(message.content)}</div>
                 </div>
               ))}
-              {loading && <div className="text-xs text-[var(--text-muted)] animate-pulse">ORYN is thinking…</div>}
+              {loading && (
+                <div className="flex justify-start" role="status" aria-label="Generating assistant response">
+                  <div className="w-4/5 max-w-[340px] rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-3 space-y-2">
+                    <Skeleton className="h-3 w-3/4 rounded-[4px]" />
+                    <Skeleton className="h-3 w-full rounded-[4px]" />
+                    <Skeleton className="h-3 w-1/2 rounded-[4px]" />
+                  </div>
+                </div>
+              )}
               {error && <p role="alert" className="text-xs text-[var(--semantic-danger)]">{error}</p>}
             </div>
 
-            {!isSignedIn ? (
-              <div className="border-t border-[var(--border-subtle)] p-4 space-y-2">
-                <p className="text-xs text-[var(--text-muted)]">Sign in to authenticate your assistant session.</p>
-                <button type="button" onClick={onSignIn} className="w-full border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2.5 text-sm font-medium hover:border-[var(--accent-primary)]">Sign in with Google</button>
-              </div>
-            ) : (
-              <form onSubmit={(event) => { event.preventDefault(); void sendMessage(); }} className="border-t border-[var(--border-subtle)] p-3">
-                <div className="flex items-end gap-2 border border-[var(--border-default)] bg-[var(--bg-surface)] p-2 focus-within:border-[var(--accent-primary)]">
-                  <textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={2} maxLength={4000}
-                    placeholder="Ask ORYN…" className="max-h-36 min-h-[44px] flex-1 resize-y bg-transparent px-1 py-1 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]" />
-                  <button type="button" onClick={startDictation} title={listening ? 'Stop dictation' : 'Dictate a message'} aria-label={listening ? 'Stop voice dictation' : 'Start voice dictation'}
-                    className={`mb-1 p-2 ${listening ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>{listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}</button>
-                  <button type="submit" disabled={!draft.trim() || loading} aria-label="Send message" className="mb-1 bg-[var(--accent-primary)] p-2 text-[var(--text-on-accent)] disabled:opacity-40"><ArrowUp className="h-4 w-4" /></button>
+            <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+              {!isSignedIn && (
+                <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-3 py-2">
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Local commands work offline. Sign in for cloud AI chat.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onSignIn}
+                    className="shrink-0 rounded-[8px] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[10px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                  >
+                    Sign in with Google
+                  </button>
                 </div>
-                <p className="mt-2 text-[10px] text-[var(--text-muted)]">Dictated task commands can create or complete tasks after you submit them. Other voice requests are sent as chat.</p>
+              )}
+              <form onSubmit={(event) => { event.preventDefault(); void sendMessage(); }} className="p-3">
+                <div className="flex items-end gap-2 rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-canvas)] p-2 focus-within:border-[var(--border-strong)]">
+                  <textarea
+                    aria-label="Ask about workspace records or enter a command"
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                        event.preventDefault();
+                        void sendMessage();
+                      }
+                    }}
+                    rows={2}
+                    maxLength={4000}
+                    placeholder="Ask about workspace records or enter a command"
+                    className="max-h-36 min-h-[44px] flex-1 resize-y bg-transparent px-1 py-1 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
+                  />
+                  <button type="button" onClick={startDictation} title={listening ? 'Stop dictation' : 'Dictate a message'} aria-label={listening ? 'Stop voice dictation' : 'Start voice dictation'}
+                    className={`mb-1 rounded-[8px] p-2 ${listening ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>{listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}</button>
+                  <button type="submit" disabled={!draft.trim() || loading} aria-label="Send message" className="mb-1 rounded-[8px] bg-[var(--accent-primary)] p-2 text-[var(--text-on-accent)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-40"><ArrowUp className="h-4 w-4" /></button>
+                </div>
+                <p className="mt-2 text-[10px] text-[var(--text-muted)]">Enter sends · Shift+Enter for new line. Voice dictation converts speech into commands or chat.</p>
               </form>
-            )}
-          </motion.aside>
-        </motion.div>
+            </div>
+            </>
+          )}
+        </SwipeToDismissSheet>
       )}
     </AnimatePresence>
   );

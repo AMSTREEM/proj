@@ -97,15 +97,15 @@ const ConstellationAnchorNode: React.FC<NodeProps<Node<AnchorNodeData>>> = ({ da
   const color = domainColorVar(data.domain);
   return (
     <div
-      className={`px-2 py-1 rounded border text-[10px] font-medium transition-opacity cursor-pointer select-none flex items-center gap-1.5 bg-[var(--bg-surface)] ${
+      className={`px-2 py-1 rounded-[2px] border text-[10px] font-medium transition-opacity cursor-pointer select-none flex items-center gap-1.5 bg-[var(--bg-surface)] ${
         data.isActive
-          ? 'border-[var(--accent-primary)] text-[var(--text-primary)]'
+          ? 'border-[var(--text-primary)] text-[var(--text-primary)]'
           : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
       }`}
       style={{ opacity: data.dimmed ? 0.35 : 1 }}
     >
       <Handle type="target" position={Position.Top} className="!opacity-0 !w-1 !h-1" />
-      <span className="h-2 w-2 rounded-xs shrink-0" style={{ backgroundColor: color }} />
+      <span className="h-2 w-2 rounded-none shrink-0" style={{ backgroundColor: color }} />
       <span className="whitespace-nowrap">{data.label}</span>
       <span className="font-mono text-[9px] tabular-nums text-[var(--text-muted)]">
         {data.openTasks}
@@ -131,17 +131,18 @@ const ConstellationItemNode: React.FC<NodeProps<Node<ItemNodeData>>> = ({ data }
     >
       <Handle type="target" position={Position.Top} className="!opacity-0 !w-1 !h-1" />
       <span
-        className="block rounded-full transition-transform group-hover:scale-125"
+        className="block rounded-none transition-transform group-hover:scale-125"
         style={{
           width: isGoal ? 8 : isProject ? 6 : 4,
           height: isGoal ? 8 : isProject ? 6 : 4,
           backgroundColor: isGoal ? color : isProject ? 'var(--text-primary)' : 'var(--text-muted)',
           border: isProject ? `1.5px solid ${color}` : isGoal ? '1.5px solid var(--bg-surface)' : 'none',
-          boxShadow: data.isSelected
-            ? `0 0 0 5px color-mix(in srgb, ${color} 48%, transparent), 0 0 18px color-mix(in srgb, ${color} 35%, transparent)`
+          outline: data.isSelected
+            ? '1.5px solid var(--text-primary)'
             : data.isHovered
-              ? `0 0 0 3px color-mix(in srgb, ${color} 30%, transparent)`
+              ? '1px solid var(--border-strong)'
               : 'none',
+          outlineOffset: '2px',
         }}
       />
       <Handle type="source" position={Position.Bottom} className="!opacity-0 !w-1 !h-1" />
@@ -294,7 +295,7 @@ export const LifeConstellationMap: React.FC<{
     <div className="space-y-2">
       {viewMode === 'graph' ? (
         <div
-          className="relative w-full min-w-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] overflow-hidden" style={{ height }}
+          className="relative w-full min-w-0 rounded-none border border-[var(--border-subtle)] bg-[var(--bg-sunken)] overflow-hidden" style={{ height }}
           role="region"
           aria-label="Interactive domain topology graph"
         >
@@ -360,9 +361,9 @@ export const LifeConstellationMap: React.FC<{
                 transition={{ duration: 0.12, ease: EASE_SETTLE }}
                 className="pointer-events-none absolute top-2 left-2 right-2 flex justify-center z-10"
               >
-                <div className="max-w-full px-2.5 py-1 rounded border border-[var(--border-default)] bg-[var(--bg-floating)] text-[11px] flex items-center gap-2">
+                <div className="max-w-full px-2.5 py-1 rounded-none border border-[var(--border-default)] bg-[var(--bg-floating)] text-[11px] flex items-center gap-2">
                   <span
-                    className="h-2 w-2 rounded-xs shrink-0"
+                    className="h-2 w-2 rounded-none shrink-0"
                     style={{ backgroundColor: domainColorVar(hoveredInfo.domain) }}
                   />
                   <span className="truncate font-medium text-[var(--text-primary)]">
@@ -385,7 +386,7 @@ export const LifeConstellationMap: React.FC<{
           )}
         </div>
       ) : (
-        <div className="h-[220px] overflow-y-auto rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] divide-y divide-[var(--border-subtle)]">
+        <div className="h-[220px] overflow-y-auto rounded-none border border-[var(--border-subtle)] bg-[var(--bg-sunken)] divide-y divide-[var(--border-subtle)]">
           {graph.anchors.map((anchor) => {
             const isActive = activeDomainFilter === anchor.domain;
             const domNodes = graph.nodes.filter((n) => n.domain === anchor.domain);
@@ -400,7 +401,7 @@ export const LifeConstellationMap: React.FC<{
                 >
                   <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
                     <span
-                      className="h-2 w-2 rounded-xs"
+                      className="h-2 w-2 rounded-none"
                       style={{ backgroundColor: domainColorVar(anchor.domain) }}
                     />
                     {domainLabel(anchor.domain)}
@@ -439,7 +440,7 @@ export const LifeConstellationMap: React.FC<{
             transition={{ duration: 0.18, ease: EASE_SETTLE }}
             className="overflow-hidden"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 border border-[var(--accent-primary)]/35 bg-[var(--accent-primary-soft)] px-3 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2.5">
               <div className="flex min-w-0 items-start gap-2.5">
                 <span className="mt-1 h-2.5 w-2.5 shrink-0 border border-[var(--bg-surface)]" style={{ backgroundColor: domainColorVar(selectedNode.domain) }} />
                 <div className="min-w-0">
@@ -468,7 +469,7 @@ export const LifeConstellationMap: React.FC<{
               activeDomainFilter === 'life' ? 'text-[var(--text-primary)] font-semibold' : ''
             }`}
           >
-            <span className="h-2 w-2 rounded-xs bg-[var(--domain-life)]" />
+            <span className="h-2 w-2 rounded-none bg-[var(--domain-life)]" />
             Personal
           </button>
           {academicsEnabled && (
@@ -481,7 +482,7 @@ export const LifeConstellationMap: React.FC<{
                 activeDomainFilter === 'student' ? 'text-[var(--text-primary)] font-semibold' : ''
               }`}
             >
-              <span className="h-2 w-2 rounded-xs bg-[var(--domain-student)]" />
+              <span className="h-2 w-2 rounded-none bg-[var(--domain-student)]" />
               Academics
             </button>
           )}
@@ -495,7 +496,7 @@ export const LifeConstellationMap: React.FC<{
                 activeDomainFilter === 'agency' ? 'text-[var(--text-primary)] font-semibold' : ''
               }`}
             >
-              <span className="h-2 w-2 rounded-xs bg-[var(--domain-agency)]" />
+              <span className="h-2 w-2 rounded-none bg-[var(--domain-agency)]" />
               Agency
             </button>
           )}
@@ -506,17 +507,17 @@ export const LifeConstellationMap: React.FC<{
             <button
               type="button"
               onClick={() => onSelectDomainFilter(null)}
-              className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+              className="font-mono text-[11px] font-medium text-[var(--text-primary)] underline hover:opacity-80"
             >
               Clear filter
             </button>
           )}
-          <div className="inline-flex items-center border border-[var(--border-subtle)] rounded bg-[var(--bg-sunken)] p-0.5">
+          <div className="inline-flex items-center border border-[var(--border-subtle)] rounded-[2px] bg-[var(--bg-sunken)] p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('graph')}
               aria-label="Graph topology view"
-              className={`px-1.5 py-0.5 rounded text-[10px] inline-flex items-center gap-1 ${
+              className={`px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] inline-flex items-center gap-1 ${
                 viewMode === 'graph'
                   ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium'
                   : 'text-[var(--text-muted)]'
@@ -529,7 +530,7 @@ export const LifeConstellationMap: React.FC<{
               type="button"
               onClick={() => setViewMode('list')}
               aria-label="List topology view"
-              className={`px-1.5 py-0.5 rounded text-[10px] inline-flex items-center gap-1 ${
+              className={`px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] inline-flex items-center gap-1 ${
                 viewMode === 'list'
                   ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium'
                   : 'text-[var(--text-muted)]'
@@ -590,7 +591,7 @@ export const SemicircleSolarArc: React.FC<{
       <div className="flex items-center justify-between text-[11px]">
         <span className="ui-section-label">Day Arc (06–24h)</span>
         <span className="font-mono text-[11px] tabular-nums text-[var(--text-primary)]">
-          {info.timeLabel} · <span className="text-[var(--accent-primary)] font-medium">{info.windowLabel}</span>
+          {info.timeLabel} · <span className="text-[var(--text-primary)] font-medium">{info.windowLabel}</span>
         </span>
       </div>
 
@@ -649,7 +650,7 @@ export const SemicircleSolarArc: React.FC<{
         <path
           d={`M ${cx - radius} ${cy} A ${radius} ${radius} 0 0 1 ${sunX.toFixed(1)} ${sunY.toFixed(1)}`}
           fill="none"
-          stroke="var(--accent-primary)"
+          stroke="var(--text-primary)"
           strokeWidth="1.5"
           strokeLinecap="round"
         />
@@ -693,7 +694,7 @@ export const SemicircleSolarArc: React.FC<{
           y1={sunY}
           x2={sunX}
           y2={cy}
-          stroke="var(--accent-primary)"
+          stroke="var(--text-primary)"
           strokeWidth="0.75"
           strokeDasharray="2 2"
           strokeOpacity="0.45"
@@ -704,7 +705,7 @@ export const SemicircleSolarArc: React.FC<{
           cy={sunY}
           r={dragging ? 4 : 3}
           fill="var(--bg-surface)"
-          stroke="var(--accent-primary)"
+          stroke="var(--text-primary)"
           strokeWidth="1.75"
         />
       </svg>
@@ -751,9 +752,9 @@ export const WheelOfLifeRadar: React.FC<{ points: RadarPoint[]; compact?: boolea
                 if (!active || !payload?.length) return null;
                 const item = payload[0].payload as RadarPoint;
                 return (
-                  <div className="px-2.5 py-1 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-[11px] tabular-nums text-[var(--text-primary)]">
+                  <div className="px-2.5 py-1 rounded-none border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-[11px] tabular-nums text-[var(--text-primary)]">
                     {item.label} ·{' '}
-                    <span className="text-[var(--accent-primary)] font-semibold">{item.score}/100</span>
+                    <span className="text-[var(--text-primary)] font-semibold">{item.score}/100</span>
                   </div>
                 );
               }}
@@ -762,12 +763,12 @@ export const WheelOfLifeRadar: React.FC<{ points: RadarPoint[]; compact?: boolea
               name="Domain Score"
               dataKey="score"
               isAnimationActive={false}
-              stroke="var(--accent-primary)"
+              stroke="var(--text-primary)"
               strokeWidth={1.5}
-              fill="var(--accent-primary)"
-              fillOpacity={0.1}
-              dot={{ r: 2.5, fill: 'var(--accent-primary)', strokeWidth: 0 }}
-              activeDot={{ r: 4, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }}
+              fill="var(--text-primary)"
+              fillOpacity={0.08}
+              dot={{ r: 2.5, fill: 'var(--text-primary)', strokeWidth: 0 }}
+              activeDot={{ r: 4, fill: 'var(--text-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }}
             />
           </RadarChart>
         </ResponsiveContainer>
@@ -797,16 +798,16 @@ export const FinanceAreaChart: React.FC<{
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-sans text-[13px] font-semibold text-[var(--text-primary)]">
             Monthly cash flow ({currencyMeta.code})
           </h3>
           <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
             Recorded income and expenses for the selected month
           </p>
         </div>
-        <div className="text-right">
+        <div className="text-right shrink-0">
           <span className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
             {formatCurrency(currentBalance, currencyCode)}
           </span>
@@ -838,7 +839,7 @@ export const FinanceAreaChart: React.FC<{
               formatter={(value) => formatCurrency(Number(value), currencyCode)}
               contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', borderRadius: 2, fontSize: 11 }}
             />
-            <Bar dataKey="amount" barSize={20} radius={[0, 2, 2, 0]} isAnimationActive={false}>
+            <Bar dataKey="amount" barSize={20} radius={[0, 0, 0, 0]} isAnimationActive={false}>
               {bars.map((bar) => <Cell key={bar.label} fill={bar.fill} />)}
             </Bar>
           </ComposedChart>
@@ -894,7 +895,7 @@ export const ExecutionMomentumChart: React.FC<{
     <div className="space-y-2">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
+          <h3 className="font-sans text-[13px] font-semibold text-[var(--text-primary)]">
             {daysCount}-Day Recorded Activity
           </h3>
           <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
@@ -930,7 +931,7 @@ export const ExecutionMomentumChart: React.FC<{
               tickLine={false}
             />
             <RechartsTooltip
-              cursor={{ stroke: 'var(--accent-primary)', strokeWidth: 1, strokeDasharray: '2 2' }}
+              cursor={{ stroke: 'var(--text-primary)', strokeWidth: 1, strokeDasharray: '2 2' }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const point = payload[0].payload as (typeof series)[number];
@@ -938,14 +939,14 @@ export const ExecutionMomentumChart: React.FC<{
                   <div className="space-y-1 border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2.5 py-2 font-mono text-[10px] tabular-nums">
                     <p className="text-[var(--text-muted)]">{point.iso}</p>
                     <p className="text-[var(--domain-student)]">{point.tasksDone}/{point.tasksDue} tasks completed</p>
-                    <p className="text-[var(--accent-primary)]">{point.habitLogs} positive habit check-offs</p>
+                    <p className="text-[var(--text-primary)]">{point.habitLogs} positive habit check-offs</p>
                     <p className="text-[var(--semantic-danger)]">{point.slipLogs} slip records</p>
                   </div>
                 );
               }}
             />
-            <Bar dataKey="tasksDone" name="Tasks completed" isAnimationActive={false} barSize={5} radius={[1, 1, 0, 0]} fill="var(--domain-student)" fillOpacity={0.6} />
-            <Line type="linear" dataKey="habitLogs" name="Habit check-offs" isAnimationActive={false} stroke="var(--accent-primary)" strokeWidth={1.8} dot={{ r: 2, fill: 'var(--bg-surface)', stroke: 'var(--accent-primary)', strokeWidth: 1.25 }} activeDot={{ r: 4, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }} />
+            <Bar dataKey="tasksDone" name="Tasks completed" isAnimationActive={false} barSize={5} radius={[0, 0, 0, 0]} fill="var(--domain-student)" fillOpacity={0.65} />
+            <Line type="linear" dataKey="habitLogs" name="Habit check-offs" isAnimationActive={false} stroke="var(--text-primary)" strokeWidth={1.8} dot={{ r: 2, fill: 'var(--bg-surface)', stroke: 'var(--text-primary)', strokeWidth: 1.25 }} activeDot={{ r: 4, fill: 'var(--text-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }} />
             <Line type="linear" dataKey="slipLogs" name="Slip records" isAnimationActive={false} stroke="var(--semantic-danger)" strokeDasharray="4 3" strokeWidth={1.3} dot={false} />
           </ComposedChart>
         </ResponsiveContainer>
@@ -992,14 +993,17 @@ export const ConsistencyHeatmap: React.FC<{
       case 1:
         return { backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-default)' };
       case 2:
-        return { backgroundColor: 'var(--accent-primary-soft)', borderColor: 'var(--border-strong)' };
+        return {
+          backgroundColor: 'color-mix(in srgb, var(--text-primary) 18%, var(--bg-surface))',
+          borderColor: 'var(--border-strong)',
+        };
       case 3:
         return {
-          backgroundColor: 'color-mix(in srgb, var(--accent-primary) 55%, var(--bg-surface))',
-          borderColor: 'var(--accent-primary)',
+          backgroundColor: 'color-mix(in srgb, var(--text-primary) 52%, var(--bg-surface))',
+          borderColor: 'var(--text-primary)',
         };
       case 4:
-        return { backgroundColor: 'var(--accent-primary)', borderColor: 'var(--accent-primary)' };
+        return { backgroundColor: 'var(--text-primary)', borderColor: 'var(--text-primary)' };
       default:
         return { backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border-subtle)' };
     }
@@ -1009,14 +1013,14 @@ export const ConsistencyHeatmap: React.FC<{
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
+          <h3 className="font-display text-base font-normal tracking-tight text-[var(--text-primary)]">
             28-Day Discipline Matrix
           </h3>
           <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
             Combined habit check-offs &amp; completed tasks
           </p>
         </div>
-        <span className="font-mono text-[11px] tabular-nums px-2 py-0.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-sunken)] text-[var(--text-primary)]">
+        <span className="font-mono text-[11px] tabular-nums px-2 py-0.5 rounded-none border border-[var(--border-subtle)] bg-[var(--bg-sunken)] text-[var(--text-primary)]">
           {activeCell.iso} · {activeCell.habitCount}H · {activeCell.taskDoneCount}T
         </span>
       </div>
@@ -1036,9 +1040,9 @@ export const ConsistencyHeatmap: React.FC<{
               onFocus={() => setHoveredIso(cell.iso)}
               aria-label={`${cell.iso}: ${cell.total} completed items`}
               style={levelStyle(cell.level)}
-              className={`h-7 rounded border transition-colors flex items-center justify-center font-mono text-[10px] tabular-nums ${
-                isActive ? 'ring-1 ring-[var(--accent-primary)]' : ''
-              } ${cell.level >= 3 ? 'text-[var(--text-on-accent)] font-semibold' : 'text-[var(--text-muted)]'}`}
+              className={`h-7 rounded-none border transition-colors flex items-center justify-center font-mono text-[10px] tabular-nums ${
+                isActive ? 'ring-1 ring-[var(--border-strong)]' : ''
+              } ${cell.level >= 3 ? 'text-[var(--bg-surface)] font-semibold' : 'text-[var(--text-muted)]'}`}
             >
               {Number(cell.iso.slice(8))}
             </motion.button>
@@ -1054,7 +1058,7 @@ export const ConsistencyHeatmap: React.FC<{
             <span
               key={lvl}
               style={levelStyle(lvl)}
-              className="h-2.5 w-2.5 rounded-xs border"
+              className="h-2.5 w-2.5 rounded-none border"
             />
           ))}
           <span>Peak</span>
@@ -1075,7 +1079,7 @@ export const AgencyPipelineChart: React.FC<{
   const stages: { id: ClientStage; label: string; accent: 'crimson' | 'neutral' | 'agency' }[] = [
     { id: 'lead', label: 'Lead', accent: 'neutral' },
     { id: 'discovery', label: 'Discovery', accent: 'neutral' },
-    { id: 'proposal', label: 'Proposal', accent: 'crimson' },
+    { id: 'proposal', label: 'Proposal', accent: 'neutral' },
     { id: 'active', label: 'Active Retainer', accent: 'agency' },
   ];
 
@@ -1091,7 +1095,7 @@ export const AgencyPipelineChart: React.FC<{
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
+          <h3 className="font-sans text-[13px] font-semibold text-[var(--text-primary)]">
             Pipeline Stage Distribution
           </h3>
           <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
@@ -1112,7 +1116,7 @@ export const AgencyPipelineChart: React.FC<{
               key={row.id}
               onMouseEnter={() => setHoveredStage(row.id)}
               onMouseLeave={() => setHoveredStage(null)}
-              className={`space-y-1 px-2 py-1 -mx-2 rounded transition-colors ${
+              className={`space-y-1 px-2 py-1 -mx-2 rounded-none transition-colors ${
                 isHovered ? 'bg-[var(--bg-hover)]' : ''
               }`}
             >
@@ -1200,7 +1204,7 @@ export const MiniMonthCalendar: React.FC<{
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-display text-xs font-semibold text-[var(--text-primary)]">
+        <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-primary)]">
           {monthTitle}
         </h3>
         <div className="flex items-center gap-1">
@@ -1208,7 +1212,7 @@ export const MiniMonthCalendar: React.FC<{
             <button
               type="button"
               onClick={jumpToday}
-              className="px-1.5 py-0.5 rounded text-[10px] font-medium text-[var(--accent-primary)] bg-[var(--accent-primary-soft)] hover:opacity-90 transition-opacity mr-0.5"
+              className="px-1.5 py-0.5 rounded-[2px] border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-[10px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors mr-0.5"
             >
               Today
             </button>
@@ -1218,7 +1222,7 @@ export const MiniMonthCalendar: React.FC<{
             whileTap={{ scale: 0.92 }}
             onClick={() => shiftMonth(-1)}
             aria-label="Previous calendar month"
-            className="p-1 rounded border border-transparent hover:border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+            className="p-1 rounded-[2px] border border-transparent hover:border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </motion.button>
@@ -1227,7 +1231,7 @@ export const MiniMonthCalendar: React.FC<{
             whileTap={{ scale: 0.92 }}
             onClick={() => shiftMonth(1)}
             aria-label="Next calendar month"
-            className="p-1 rounded border border-transparent hover:border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+            className="p-1 rounded-[2px] border border-transparent hover:border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </motion.button>
@@ -1269,7 +1273,7 @@ export const MiniMonthCalendar: React.FC<{
                   whileTap={{ scale: 0.93 }}
                   onClick={() => onSelectDate(iso)}
                   aria-label={`Select ${iso}`}
-                  className={`relative h-7 rounded text-[11px] font-mono tabular-nums transition-colors flex flex-col items-center justify-center ${
+                  className={`relative h-7 rounded-none text-[11px] font-mono tabular-nums transition-colors flex flex-col items-center justify-center ${
                     isSelected
                       ? 'text-[var(--text-primary)] font-semibold'
                       : isToday
@@ -1282,7 +1286,7 @@ export const MiniMonthCalendar: React.FC<{
                       layoutId="calendar-selected-day"
                       transition={SPRING_SNAPPY}
                       aria-hidden="true"
-                      className="absolute inset-0 rounded border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]"
+                      className="absolute inset-0 rounded-none border border-[var(--border-strong)] bg-[var(--bg-elevated)]"
                     />
                   )}
                   <span className="relative z-10 leading-none">{dayNum}</span>
@@ -1291,7 +1295,7 @@ export const MiniMonthCalendar: React.FC<{
                       {domainList.map((dom) => (
                         <span
                           key={dom}
-                          className="h-1 w-1 rounded-full"
+                          className="h-1 w-1 rounded-none"
                           style={{ backgroundColor: domainColorVar(dom) }}
                         />
                       ))}

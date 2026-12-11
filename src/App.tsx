@@ -55,6 +55,7 @@ import {
   createBlankWorkspaceData,
   DEFAULT_ENABLED_MODULES,
   getCurrencyMeta,
+  getShortcutNavigationOrder,
   isModuleEnabled,
   makeSafeId,
   normalizeEnabledModules,
@@ -68,6 +69,16 @@ import {
   THEME_VARIANT_STORAGE_KEY,
   ThemeVariant,
 } from './utils/themeTokens';
+import {
+  AssistantActionInput,
+  executeAssistantActionBatch,
+} from './utils/assistantActions';
+import {
+  applyPreferencesToDocument,
+  PREFERENCES_UPDATED_EVENT,
+  readPreferences,
+  updatePreferences,
+} from './utils/preferences';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Sidebar } from './components/Sidebar';
 import { PAGE_TRANSITION, SPRING_SNAPPY } from './utils/motionConfig';
@@ -75,7 +86,7 @@ import { QuickCaptureModal, QuickCaptureTab } from './components/QuickCaptureMod
 import { CommandPalette } from './components/CommandPalette';
 import { ToastBanner, ToastMessage } from './components/ToastBanner';
 import { WorkspaceDataModal } from './components/WorkspaceDataModal';
-import { ActionButton } from './components/DesignSystem';
+import { ActionButton, Keycap, ModuleWorkspaceSkeleton } from './components/DesignSystem';
 import { CommandCenterView } from './components/CommandCenterView';
 import {
   createPromotedProjectFromInbox,
@@ -112,19 +123,19 @@ const SIDEBAR_COLLAPSED_KEY = 'kairos_sidebar_collapsed_v2';
 const LEGACY_SIDEBAR_COLLAPSED_KEY = 'arcos_2027_sidebar_collapsed_v1';
 
 const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = {
-  command: { title: 'Overview', subtitle: 'A clear next step, with room to grow' },
-  inbox: { title: 'Inbox', subtitle: 'Keep ideas and loose ends somewhere safe' },
-  projects: { title: 'Projects & Goals', subtitle: 'Turn what matters into manageable next steps' },
-  habits: { title: 'Habits', subtitle: 'Build consistency one day at a time' },
-  health: { title: 'Gym', subtitle: 'Your training programme, workout logs and strength progress' },
-  calendar: { title: 'Calendar', subtitle: 'Your week at a glance — workouts, tasks and commitments' },
-  contacts: { title: 'Personal CRM', subtitle: 'People, context, meaningful follow-ups and relationship continuity' },
-  student: { title: 'Academics', subtitle: 'Semester courses, exams, and GPA projection' },
-  agency: { title: 'Agency CRM', subtitle: 'Client pipeline, retainers, and deliverables' },
-  finance: { title: 'Finance', subtitle: 'Account balances, cashflow, and multi-currency ledger' },
-  vault: { title: 'Knowledge Vault', subtitle: 'Notes, reading log, journals, and health records' },
-  reset: { title: 'Review Studio', subtitle: 'Reflect on what worked and choose what comes next' },
-  settings: { title: 'Settings', subtitle: 'Workspace preferences, themes, modules and data controls' },
+  command: { title: 'Overview', subtitle: 'Daily queue, recurring schedule, and recorded metrics' },
+  inbox: { title: 'Inbox', subtitle: 'Unfiled notes, links, and raw captures awaiting routing' },
+  projects: { title: 'Projects & Goals', subtitle: 'Quarterly milestones, concrete deliverables, and progress' },
+  habits: { title: 'Habits', subtitle: 'Daily protocol adherence and historical check-off matrix' },
+  health: { title: 'Gym', subtitle: 'Seven-day training split, session records, and progression' },
+  calendar: { title: 'Calendar', subtitle: 'Master chronological ledger of tasks, bills, and milestones' },
+  contacts: { title: 'Personal CRM', subtitle: 'Directory of contacts, notes, and scheduled follow-ups' },
+  student: { title: 'Academics', subtitle: 'Semester coursework, examination dates, and GPA standing' },
+  agency: { title: 'Agency CRM', subtitle: 'Client retainers, active pipeline, and scheduled deliverables' },
+  finance: { title: 'Finance', subtitle: 'Operating balances, monthly cashflow, and ledger entries' },
+  vault: { title: 'Knowledge Vault', subtitle: 'Indexed reference notes, reading logs, and daily records' },
+  reset: { title: 'Review Studio', subtitle: 'Weekly operational audit and execution telemetry' },
+  settings: { title: 'Settings', subtitle: 'Palette, typography, active modules, and backup controls' },
 };
 
 const PRIORITY_ORDER: TaskPriority[] = ['normal', 'high', 'now', 'quick'];
@@ -151,7 +162,7 @@ function loadInitialLocalWorkspace(): WorkspaceData {
   // belonged to the user; the welcome experience helps them add one real step.
   return createBlankWorkspaceData({
     displayName: 'Workspace Owner',
-    theme: 'dark',
+    theme: 'light',
     currencyCode: 'USD',
     enabledModules: DEFAULT_ENABLED_MODULES,
   });
@@ -170,11 +181,7 @@ function loadInitialThemeVariant(fallbackPolarity: 'dark' | 'light'): ThemeVaria
 }
 
 function ModuleLoadingFallback() {
-  return (
-    <div className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] rounded-md p-6 text-xs text-[var(--text-muted)] font-mono">
-      Loading module workspace...
-    </div>
-  );
+  return <ModuleWorkspaceSkeleton />;
 }
 
 function WorkspaceShell() {
@@ -205,6 +212,8 @@ function WorkspaceShell() {
   const [user, setUser] = useState<User | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const dataRef = useRef<WorkspaceData>(data);
+  dataRef.current = data;
 
   const todayIso = toLocalIsoDate();
   const monthPrefix = todayIso.slice(0, 7);
@@ -217,6 +226,13 @@ function WorkspaceShell() {
   const academicsEnabled = isModuleEnabled(enabledModules, 'academics');
   const agencyEnabled = isModuleEnabled(enabledModules, 'agency');
   const financeEnabled = isModuleEnabled(enabledModules, 'finance');
+
+  useEffect(() => {
+    const syncDocPrefs = () => applyPreferencesToDocument(readPreferences(user?.uid ?? null));
+    syncDocPrefs();
+    window.addEventListener(PREFERENCES_UPDATED_EVENT, syncDocPrefs);
+    return () => window.removeEventListener(PREFERENCES_UPDATED_EVENT, syncDocPrefs);
+  }, [user?.uid]);
 
   const showToast = (text: string, onUndo?: () => void) => {
     if (toastTimerRef.current) {
@@ -266,44 +282,68 @@ function WorkspaceShell() {
         target?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]'),
       );
       const hasModifier = e.metaKey || e.ctrlKey;
-      if (!hasModifier || e.altKey) return;
+      const anyModalOpen = quickCaptureOpen || commandOpen || dataModalOpen || assistantOpen;
 
-      // Keep global shortcuts out of text-entry workflows. The command palette
-      // owns its own arrow/Enter/Escape handling while it is open.
-      if (isEditable) return;
-
-      if (e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        if (commandOpen) {
-          setCommandOpen(false);
-        } else if (!quickCaptureOpen && !dataModalOpen && !assistantOpen) {
-          setCommandOpen(true);
+      // Modifier shortcuts (⌘K, ⌘\, ⌘,, ⌘⇧N) work even when focus is inside an input.
+      if (hasModifier && !e.altKey) {
+        if (e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          if (commandOpen) {
+            setCommandOpen(false);
+          } else if (!quickCaptureOpen && !dataModalOpen && !assistantOpen) {
+            setCommandOpen(true);
+          }
+          return;
+        }
+        if (e.key.toLowerCase() === 'n' && e.shiftKey) {
+          e.preventDefault();
+          if (!anyModalOpen) {
+            handleOpenQuickCapture('task');
+          }
+          return;
+        }
+        if (e.key === ',' && !e.shiftKey) {
+          if (anyModalOpen) return;
+          e.preventDefault();
+          setActiveView('settings');
+          setMobileNavOpen(false);
+          return;
+        }
+        if (e.key === '\\' && !e.shiftKey) {
+          if (anyModalOpen) return;
+          e.preventDefault();
+          setSidebarCollapsed((prev) => !prev);
         }
         return;
       }
-      if (e.key.toLowerCase() === 'n' && e.shiftKey) {
+
+      // Keep single-key shortcuts out of text-entry workflows and open modals.
+      if (isEditable || e.altKey || e.shiftKey || anyModalOpen) return;
+
+      const lower = e.key.toLowerCase();
+      if (lower === 'c') {
         e.preventDefault();
-        if (!quickCaptureOpen && !commandOpen && !dataModalOpen && !assistantOpen) {
-          handleOpenQuickCapture('task');
+        handleOpenQuickCapture('task');
+        return;
+      }
+      if (lower === 'a') {
+        e.preventDefault();
+        setAssistantOpen(true);
+        return;
+      }
+      if (/^[1-9]$/.test(e.key)) {
+        const order = getShortcutNavigationOrder(enabledModules);
+        const targetView = order[Number(e.key) - 1];
+        if (targetView) {
+          e.preventDefault();
+          setActiveView(targetView);
+          setMobileNavOpen(false);
         }
-        return;
-      }
-      if (e.key === ',' && !e.shiftKey) {
-        if (quickCaptureOpen || commandOpen || dataModalOpen || assistantOpen) return;
-        e.preventDefault();
-        setActiveView('settings');
-        setMobileNavOpen(false);
-        return;
-      }
-      if (e.key === '\\' && !e.shiftKey) {
-        if (quickCaptureOpen || commandOpen || dataModalOpen || assistantOpen) return;
-        e.preventDefault();
-        setSidebarCollapsed((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [commandOpen, quickCaptureOpen, dataModalOpen, assistantOpen]);
+  }, [commandOpen, quickCaptureOpen, dataModalOpen, assistantOpen, enabledModules]);
 
   useEffect(() => {
     try {
@@ -322,7 +362,7 @@ function WorkspaceShell() {
         // Never seed a newly authenticated account from another account's anonymous/local workspace.
         const isolatedFallback = createBlankWorkspaceData({
           displayName: nextUser.displayName || 'Workspace Owner',
-          theme: 'dark',
+          theme: 'light',
           currencyCode: 'USD',
         });
         setData(isolatedFallback);
@@ -890,250 +930,97 @@ function WorkspaceShell() {
 
   const currentMeta = VIEW_TITLES[activeView];
 
-  type AssistantActionInput = { type: string; payload: Record<string, unknown> };
-  const executeAssistantAction = ({ type, payload }: AssistantActionInput): { ok: boolean; message: string } => {
-    const textValue = (value: unknown, max = 180): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
-    const optionalText = (value: unknown, max = 500): boolean => value === undefined || value === null || (typeof value === 'string' && value.length <= max);
-    const numeric = (value: unknown, min = 0, max = 1000000000): value is number => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
-    const validDate = (value: unknown): value is string => {
-      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-      const date = new Date(value + 'T12:00:00');
-      return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  const syncDiffToFirestore = (prev: WorkspaceData, next: WorkspaceData) => {
+    if (!uid) return;
+    const syncCollection = <T extends { id: string }>(
+      subName: string,
+      prevItems: T[],
+      nextItems: T[],
+      upsert: (userId: string, item: T, isCreate: boolean) => Promise<void>,
+    ) => {
+      const prevMap = new Map(prevItems.map((i) => [i.id, i]));
+      const nextMap = new Map(nextItems.map((i) => [i.id, i]));
+      for (const item of nextItems) {
+        const before = prevMap.get(item.id);
+        if (!before) {
+          void upsert(uid, item, true);
+        } else if (JSON.stringify(before) !== JSON.stringify(item)) {
+          void upsert(uid, item, false);
+        }
+      }
+      for (const item of prevItems) {
+        if (!nextMap.has(item.id)) {
+          void deleteSubDocRemote(uid, subName, item.id);
+        }
+      }
     };
-    const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object' && !Array.isArray(value));
-    const today = toLocalIsoDate();
-    const id = typeof payload.id === 'string' ? payload.id : '';
-    const confirm = (label: string) => window.confirm(label);
-    const patchFor = (allowed: string[], validate: (key: string, value: unknown) => boolean) => {
-      if (!isRecord(payload.patch)) return null;
-      const entries = Object.entries(payload.patch);
-      if (!entries.length || entries.some(([key, value]) => !allowed.includes(key) || !validate(key, value))) return null;
-      return Object.fromEntries(entries);
-    };
-    const validPatchValue = (key: string, value: unknown): boolean => {
-      if (key === 'favorite' || key === 'isExam') return typeof value === 'boolean';
-      if (key === 'amount') return numeric(value, 0, 100000000000);
-      if (key === 'monthlyValue') return numeric(value, 0, 1000000000);
-      if (key === 'credits') return numeric(value, 0, 30);
-      if (key === 'gradePoints') return numeric(value, 0, 5);
-      if (key === 'targetDaysPerMonth') return numeric(value, 1, 31);
-      if (['dueDate','nextActionDate','date','createdDate'].includes(key)) return validDate(value);
-      if (['trackingStartDate','contactLastContacted','contactFollowUpDate'].includes(key)) return value === '' || value === null || value === undefined || validDate(value);
-      if (key === 'domain') return (type === 'update_task' || type === 'update_project') && ['life','student','agency'].includes(String(value));
-      if (key === 'priority') return type === 'update_task' && ['now','high','normal','quick'].includes(String(value));
-      if (key === 'status') return type === 'update_task' ? ['todo','doing','done'].includes(String(value)) : type === 'update_project' ? ['not_started','in_progress','on_hold','completed'].includes(String(value)) : type === 'update_vault' && ['to_review','active','archived'].includes(String(value));
-      if (key === 'kind') return type === 'update_project' ? ['project','goal','milestone'].includes(String(value)) : type === 'update_vault' && ['inbox','note','resource','idea','book','journal','health','contact'].includes(String(value));
-      if (key === 'polarity') return type === 'update_habit' && (value === 'good' || value === 'bad');
-      if (key === 'quarter') return type === 'update_project' && ['Q1','Q2','Q3','Q4','2027'].includes(String(value));
-      if (key === 'stage') return type === 'update_client' && ['lead','discovery','proposal','active','completed'].includes(String(value));
-      if (key === 'entryType') return type === 'update_finance' && ['account','transaction','subscription'].includes(String(value));
-      if (key === 'txType') return type === 'update_finance' && ['income','expense','balance'].includes(String(value));
-      if (key === 'scheduleDays') return type === 'update_habit' && Array.isArray(value) && value.length <= 7 && value.every((v) => Number.isInteger(v) && Number(v) >= 0 && Number(v) <= 6);
-      if (key === 'completedDates' || key === 'missedDates') return type === 'update_habit' && Array.isArray(value) && value.length <= 500 && value.every(validDate);
-      if (key === 'actionSteps' || key === 'completedActionStepIds' || key === 'actionStepIds') return type === 'update_project' && Array.isArray(value);
-      if (key === 'contactTags') return type === 'update_vault' && Array.isArray(value) && value.length <= 100 && value.every((v) => typeof v === 'string' && v.length <= 180);
-      if (['purpose','successCriteria','url','contactEmail','contactPhone','contactOrganization','contactRole','projectId','courseId','clientId'].includes(key)) return optionalText(value, 500);
-      const max = key === 'body' ? 4000 : key === 'title' ? 180 : 500;
-      return textValue(value, max);
-    };
-    const getItem = <T extends { id: string }>(items: T[]) => items.find((item) => item.id === id);
-    const noMatch = (kind: string) => ({ ok: false, message: 'I could not find that ' + kind + ' in your workspace. No changes were made.' });
-    const invalid = () => ({ ok: false, message: 'I could not safely apply that change because required fields were missing or invalid. No changes were made.' });
 
-    switch (type) {
-      case 'create_task': {
-        if (!textValue(payload.title, 160)) return invalid();
-        const domain = payload.domain === 'student' || payload.domain === 'agency' ? payload.domain : 'life';
-        const priority = ['now', 'high', 'normal', 'quick'].includes(String(payload.priority)) ? payload.priority as TaskPriority : 'normal';
-        const dueDate = validDate(payload.dueDate) ? payload.dueDate : today;
-        const task: TaskItem = { id: makeSafeId('task'), title: payload.title.trim(), domain, status: 'todo', priority, dueDate, areaId: textValue(payload.areaId, 64) ? payload.areaId : 'personal_dev', isExam: payload.isExam === true };
-        handleAddTask(task);
-        return { ok: true, message: 'Added task "' + task.title + '" to your workspace.' };
-      }
-      case 'update_task': {
-        const current = getItem(data.tasks);
-        const patch = patchFor(['title', 'domain', 'status', 'priority', 'dueDate', 'areaId', 'projectId', 'courseId', 'clientId', 'isExam'], validPatchValue);
-        if (!current) return noMatch('task');
-        if (!patch) return invalid();
-        handleUpdateTask(id, patch as Partial<TaskItem>);
-        return { ok: true, message: 'Updated task "' + current.title + '".' };
-      }
-      case 'complete_task': {
-        const current = getItem(data.tasks);
-        if (!current) return noMatch('task');
-        if (current.status === 'done') return { ok: true, message: '"' + current.title + '" is already complete.' };
-        handleToggleTask(id);
-        return { ok: true, message: 'Marked "' + current.title + '" complete.' };
-      }
-      case 'delete_task': {
-        const current = getItem(data.tasks);
-        if (!current) return noMatch('task');
-        if (!confirm('Delete task "' + current.title + '"?')) return { ok: false, message: 'Deletion cancelled. The task is unchanged.' };
-        handleDeleteTask(id);
-        return { ok: true, message: 'Deleted task "' + current.title + '".' };
-      }
-      case 'create_habit': {
-        if (!textValue(payload.title, 120) || !textValue(payload.category, 64)) return invalid();
-        const habit: HabitItem = { id: makeSafeId('habit'), title: payload.title.trim(), category: payload.category, polarity: payload.polarity === 'bad' ? 'bad' : 'good', targetDaysPerMonth: numeric(payload.targetDaysPerMonth, 1, 31) ? payload.targetDaysPerMonth : 20, completedDates: [] };
-        handleAddHabit(habit);
-        return { ok: true, message: 'Created habit "' + habit.title + '".' };
-      }
-      case 'update_habit': {
-        const current = getItem(data.habits);
-        const patch = patchFor(['title', 'category', 'polarity', 'targetDaysPerMonth', 'scheduleDays', 'trackingStartDate', 'missedDates', 'completedDates'], validPatchValue);
-        if (!current) return noMatch('habit');
-        if (!patch) return invalid();
-        handleUpdateHabit(id, patch as Partial<HabitItem>);
-        return { ok: true, message: 'Updated habit "' + current.title + '".' };
-      }
-      case 'log_habit': {
-        const current = getItem(data.habits);
-        const date = validDate(payload.date) ? payload.date : today;
-        if (!current) return noMatch('habit');
-        handleToggleHabitDate(id, date);
-        return { ok: true, message: 'Updated the "' + current.title + '" check-off for ' + date + '.' };
-      }
-      case 'delete_habit': {
-        const current = getItem(data.habits);
-        if (!current) return noMatch('habit');
-        if (!confirm('Delete habit "' + current.title + '" and its tracking record?')) return { ok: false, message: 'Deletion cancelled. The habit is unchanged.' };
-        handleDeleteHabit(id);
-        return { ok: true, message: 'Deleted habit "' + current.title + '".' };
-      }
-      case 'create_project': {
-        if (!textValue(payload.title, 180) || !textValue(payload.areaId, 64) || !validDate(payload.dueDate)) return invalid();
-        const project: ProjectOrGoal = { id: makeSafeId('project'), kind: payload.kind === 'goal' || payload.kind === 'milestone' ? payload.kind : 'project', title: payload.title.trim(), domain: payload.domain === 'student' || payload.domain === 'agency' ? payload.domain : 'life', areaId: payload.areaId, quarter: ['Q1','Q2','Q3','Q4','2027'].includes(String(payload.quarter)) ? payload.quarter as ProjectOrGoal['quarter'] : 'Q4', status: 'not_started', actionSteps: Array.isArray(payload.actionSteps) ? payload.actionSteps.filter((v): v is string => typeof v === 'string').slice(0, 30) : [], dueDate: payload.dueDate, purpose: optionalText(payload.purpose, 500) ? String(payload.purpose || '') : undefined, successCriteria: optionalText(payload.successCriteria, 500) ? String(payload.successCriteria || '') : undefined };
-        handleAddProject(project);
-        return { ok: true, message: 'Created "' + project.title + '".' };
-      }
-      case 'update_project': {
-        const current = getItem(data.projects);
-        const patch = patchFor(['kind','title','purpose','successCriteria','domain','areaId','quarter','status','actionSteps','actionStepIds','completedActionStepIds','dueDate'], validPatchValue);
-        if (!current) return noMatch('project');
-        if (!patch) return invalid();
-        handleUpdateProject(id, patch as Partial<ProjectOrGoal>);
-        return { ok: true, message: 'Updated project "' + current.title + '".' };
-      }
-      case 'delete_project': {
-        const current = getItem(data.projects);
-        if (!current) return noMatch('project');
-        if (!confirm('Delete project or goal "' + current.title + '"?')) return { ok: false, message: 'Deletion cancelled. The project is unchanged.' };
-        handleDeleteProject(id);
-        return { ok: true, message: 'Deleted "' + current.title + '".' };
-      }
-      case 'create_course': {
-        if (!textValue(payload.code, 40) || !textValue(payload.name, 160)) return invalid();
-        const course: StudentCourse = { id: makeSafeId('course'), code: payload.code.trim(), name: payload.name.trim(), instructor: typeof payload.instructor === 'string' ? payload.instructor.slice(0, 120) : '', schedule: typeof payload.schedule === 'string' ? payload.schedule.slice(0, 120) : '', credits: numeric(payload.credits, 0, 30) ? payload.credits : 3, gradePoints: numeric(payload.gradePoints, 0, 5) ? payload.gradePoints : 0, letterGrade: typeof payload.letterGrade === 'string' ? payload.letterGrade.slice(0, 8) : 'N/A', semester: typeof payload.semester === 'string' ? payload.semester.slice(0, 80) : 'Current semester' };
-        handleAddCourse(course);
-        return { ok: true, message: 'Added course "' + course.code + ' — ' + course.name + '".' };
-      }
-      case 'update_course': {
-        const current = getItem(data.courses);
-        const patch = patchFor(['code','name','instructor','schedule','credits','gradePoints','letterGrade','semester'], validPatchValue);
-        if (!current) return noMatch('course');
-        if (!patch) return invalid();
-        handleUpdateCourse(id, patch as Partial<StudentCourse>);
-        return { ok: true, message: 'Updated course "' + current.code + '".' };
-      }
-      case 'delete_course': {
-        const current = getItem(data.courses);
-        if (!current) return noMatch('course');
-        if (!confirm('Delete course "' + current.code + '"?')) return { ok: false, message: 'Deletion cancelled. The course is unchanged.' };
-        handleDeleteCourse(id);
-        return { ok: true, message: 'Deleted course "' + current.code + '".' };
-      }
-      case 'create_client': {
-        if (!textValue(payload.name, 140) || !textValue(payload.company, 140)) return invalid();
-        const client: AgencyClient = { id: makeSafeId('client'), name: payload.name.trim(), company: payload.company.trim(), serviceType: typeof payload.serviceType === 'string' ? payload.serviceType.slice(0, 120) : '', stage: ['lead','discovery','proposal','active','completed'].includes(String(payload.stage)) ? payload.stage as ClientStage : 'lead', monthlyValue: numeric(payload.monthlyValue) ? payload.monthlyValue : 0, nextAction: typeof payload.nextAction === 'string' ? payload.nextAction.slice(0, 180) : '', nextActionDate: validDate(payload.nextActionDate) ? payload.nextActionDate : today };
-        handleAddClient(client);
-        return { ok: true, message: 'Added "' + client.company + '" to the agency pipeline.' };
-      }
-      case 'update_client': {
-        const current = getItem(data.clients);
-        const patch = patchFor(['name','company','serviceType','stage','monthlyValue','nextAction','nextActionDate'], validPatchValue);
-        if (!current) return noMatch('client');
-        if (!patch) return invalid();
-        handleUpdateClient(id, patch as Partial<AgencyClient>);
-        return { ok: true, message: 'Updated client "' + current.company + '".' };
-      }
-      case 'delete_client': {
-        const current = getItem(data.clients);
-        if (!current) return noMatch('client');
-        if (!confirm('Delete client "' + current.company + '" from the agency pipeline?')) return { ok: false, message: 'Deletion cancelled. The client is unchanged.' };
-        handleDeleteClient(id);
-        return { ok: true, message: 'Deleted client "' + current.company + '".' };
-      }
-      case 'create_finance': {
-        if (!textValue(payload.title, 160) || !numeric(payload.amount, 0, 100000000000) || !textValue(payload.category, 80) || !textValue(payload.accountName, 120)) return invalid();
-        if (!confirm('Record ' + String(payload.txType || 'transaction') + ' "' + payload.title + '" for ' + String(payload.amount) + ' ' + String(data.currencyCode || 'USD') + '?')) return { ok: false, message: 'Financial entry cancelled. No record was added.' };
-        const entry: FinanceEntry = { id: makeSafeId('finance'), entryType: ['account','subscription'].includes(String(payload.entryType)) ? payload.entryType as FinanceEntry['entryType'] : 'transaction', title: payload.title.trim(), amount: payload.amount, txType: ['income','expense','balance'].includes(String(payload.txType)) ? payload.txType as FinanceEntry['txType'] : 'expense', category: payload.category, accountName: payload.accountName, date: validDate(payload.date) ? payload.date : today, cadence: typeof payload.cadence === 'string' ? payload.cadence.slice(0, 40) : undefined };
-        handleAddFinance(entry);
-        return { ok: true, message: 'Recorded financial entry "' + entry.title + '".' };
-      }
-      case 'update_finance': {
-        const current = getItem(data.finance);
-        const patch = patchFor(['entryType','title','amount','txType','category','accountName','date','cadence'], validPatchValue);
-        if (!current) return noMatch('financial entry');
-        if (!patch) return invalid();
-        if (!confirm('Apply this financial change to "' + current.title + '"?')) return { ok: false, message: 'Financial change cancelled. The record is unchanged.' };
-        handleUpdateFinance(id, patch as Partial<FinanceEntry>);
-        return { ok: true, message: 'Updated financial entry "' + current.title + '".' };
-      }
-      case 'delete_finance': {
-        const current = getItem(data.finance);
-        if (!current) return noMatch('financial entry');
-        if (!confirm('Delete financial entry "' + current.title + '"?')) return { ok: false, message: 'Deletion cancelled. The entry is unchanged.' };
-        handleDeleteFinance(id);
-        return { ok: true, message: 'Deleted financial entry "' + current.title + '".' };
-      }
-      case 'create_vault': {
-        if (!textValue(payload.title, 180)) return invalid();
-        const entry: VaultEntry = { id: makeSafeId('vault'), kind: ['inbox','note','resource','idea','book','journal','health','contact'].includes(String(payload.kind)) ? payload.kind as VaultKind : 'note', title: payload.title.trim(), body: typeof payload.body === 'string' ? payload.body.slice(0, 4000) : '', topic: typeof payload.topic === 'string' ? payload.topic.slice(0, 64) : 'General', areaId: typeof payload.areaId === 'string' ? payload.areaId.slice(0, 64) : 'knowledge', favorite: payload.favorite === true, status: ['to_review','archived'].includes(String(payload.status)) ? payload.status as VaultEntry['status'] : 'active', createdDate: validDate(payload.createdDate) ? payload.createdDate : today };
-        handleAddVault(entry);
-        return { ok: true, message: 'Saved "' + entry.title + '" to your knowledge vault.' };
-      }
-      case 'update_vault': {
-        const current = getItem(data.vault);
-        const patch = patchFor(['kind','title','body','topic','url','areaId','favorite','status','createdDate','contactEmail','contactPhone','contactOrganization','contactRole','contactLastContacted','contactFollowUpDate','contactTags'], validPatchValue);
-        if (!current) return noMatch('vault entry');
-        if (!patch) return invalid();
-        handleUpdateVault(id, patch as Partial<VaultEntry>);
-        return { ok: true, message: 'Updated vault entry "' + current.title + '".' };
-      }
-      case 'delete_vault': {
-        const current = getItem(data.vault);
-        if (!current) return noMatch('vault entry');
-        if (!confirm('Delete vault entry "' + current.title + '"?')) return { ok: false, message: 'Deletion cancelled. The entry is unchanged.' };
-        handleDeleteVault(id);
-        return { ok: true, message: 'Deleted vault entry "' + current.title + '".' };
-      }
-      case 'set_display_name': {
-        if (!textValue(payload.name, 80)) return invalid();
-        handleUpdateDisplayName(payload.name.trim());
-        return { ok: true, message: 'Updated your workspace display name.' };
-      }
-      case 'set_currency': {
-        const code = payload.currencyCode;
-        if (!['USD','NGN','GBP','EUR','CAD','GHS','KES','ZAR','INR','JPY'].includes(String(code))) return invalid();
-        handleChangeCurrency(code as CurrencyCode);
-        return { ok: true, message: 'Changed workspace currency to ' + String(code) + '. Existing financial and agency values are converted using the stored original amounts.' };
-      }
-      case 'set_theme': {
-        const variant = payload.themeVariant;
-        if (!['universal','steel-light','steel-dark','rose-light','rose-dark'].includes(String(variant))) return invalid();
-        handleSelectThemeVariant(variant as ThemeVariant);
-        return { ok: true, message: 'Changed ORYN theme to ' + String(variant) + '.' };
-      }
-      case 'toggle_module': {
-        const moduleId = payload.moduleId;
-        if (!['academics','agency','finance'].includes(String(moduleId)) || typeof payload.enabled !== 'boolean') return invalid();
-        const isEnabled = enabledModules.includes(moduleId as OptionalModuleId);
-        if (payload.enabled !== isEnabled) handleToggleModule(moduleId as OptionalModuleId);
-        return { ok: true, message: 'Updated ' + String(moduleId) + ' module visibility. Existing records are preserved.' };
-      }
-      default:
-        return { ok: false, message: 'That workspace action is not supported. No changes were made.' };
+    syncCollection('tasks', prev.tasks, next.tasks, upsertTaskRemote);
+    syncCollection('habits', prev.habits, next.habits, upsertHabitRemote);
+    syncCollection('projects', prev.projects, next.projects, upsertProjectRemote);
+    syncCollection('courses', prev.courses, next.courses, upsertCourseRemote);
+    syncCollection('clients', prev.clients, next.clients, upsertClientRemote);
+    syncCollection('finance', prev.finance, next.finance, upsertFinanceRemote);
+    syncCollection('vault', prev.vault, next.vault, upsertVaultRemote);
+
+    if (
+      prev.displayName !== next.displayName ||
+      prev.theme !== next.theme ||
+      prev.currencyCode !== next.currencyCode ||
+      prev.gpaScale !== next.gpaScale ||
+      prev.studyStreak !== next.studyStreak ||
+      JSON.stringify(prev.weeklyResetDoneIds) !== JSON.stringify(next.weeklyResetDoneIds) ||
+      JSON.stringify(prev.enabledModules) !== JSON.stringify(next.enabledModules)
+    ) {
+      void syncProfilePatch(uid, {
+        displayName: next.displayName,
+        theme: next.theme,
+        currencyCode: next.currencyCode,
+        gpaScale: next.gpaScale,
+        studyStreak: next.studyStreak,
+        weeklyResetDoneIds: next.weeklyResetDoneIds,
+        enabledModules: next.enabledModules,
+      });
     }
+  };
+
+  const executeAssistantActions = (actions: AssistantActionInput[]) => {
+    const prevSnapshot = dataRef.current;
+    const outcome = executeAssistantActionBatch(prevSnapshot, actions, {
+      todayIso: toLocalIsoDate(),
+      activeThemeVariant: themeVariant,
+      onSelectThemeVariant: handleSelectThemeVariant,
+      onNavigate: (view) => {
+        setActiveView(view);
+        setMobileNavOpen(false);
+      },
+      onUpdatePreferences: (patch) => {
+        updatePreferences(uid, patch);
+      },
+    });
+
+    if (outcome.changed) {
+      dataRef.current = outcome.nextData;
+      setData(outcome.nextData);
+      syncDiffToFirestore(prevSnapshot, outcome.nextData);
+      const okCount = outcome.results.filter((r) => r.ok).length;
+      showToast(
+        okCount > 1
+          ? `Assistant applied ${okCount} workspace changes`
+          : outcome.results.find((r) => r.ok)?.message || 'Assistant updated workspace',
+        () => {
+          const rollbackFrom = dataRef.current;
+          dataRef.current = prevSnapshot;
+          setData(prevSnapshot);
+          syncDiffToFirestore(rollbackFrom, prevSnapshot);
+        },
+      );
+    }
+
+    return {
+      ok: outcome.results.some((r) => r.ok) || outcome.results.length === 0,
+      message: outcome.summaryText,
+    };
   };
 
 
@@ -1164,18 +1051,18 @@ function WorkspaceShell() {
         />
 
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="oryn-topbar sticky top-0 z-30 h-14 flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm">
+          <header className="oryn-topbar sticky top-0 z-30 h-13 flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0">
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(true)}
                 aria-label="Open navigation menu"
-                className="p-1.5 -ml-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] lg:hidden shrink-0"
+                className="p-1.5 -ml-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] lg:hidden shrink-0"
               >
                 <Menu className="h-4 w-4" />
               </button>
               <div className="flex items-baseline gap-2.5 min-w-0">
-                <h1 className="font-display text-sm font-semibold tracking-tight text-[var(--text-primary)] truncate">
+                <h1 className="font-display text-lg font-normal tracking-tight text-[var(--text-primary)] truncate">
                   {currentMeta.title}
                 </h1>
                 <span className="hidden xl:inline text-[11px] text-[var(--text-muted)] truncate">
@@ -1190,16 +1077,14 @@ function WorkspaceShell() {
                 whileTap={{ scale: 0.99 }}
                 onClick={() => setCommandOpen(true)}
                 aria-label="Open command palette"
-                title="Command & Quick Capture (Cmd+K)"
-                className="sm:flex-1 sm:max-w-[280px] inline-flex items-center justify-between gap-2 px-2.5 py-1.5 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 sm:shrink"
+                title="Command & Quick Capture (⌘K)"
+                className="sm:flex-1 sm:max-w-[260px] inline-flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[10px] squircle-control border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[var(--shadow-surface)] font-mono text-[11px] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 sm:shrink"
               >
                 <span className="flex items-center gap-2 min-w-0">
                   <Command className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
-                  <span className="hidden sm:inline truncate text-xs">Search or command...</span>
+                  <span className="hidden sm:inline truncate">Search or command</span>
                 </span>
-                <kbd className="font-mono text-[10px] px-1 py-0.5 rounded bg-[var(--bg-sunken)] border border-[var(--border-subtle)] text-[var(--text-muted)] shrink-0">
-                  ⌘K
-                </kbd>
+                <Keycap>⌘K</Keycap>
               </motion.button>
 
               {(financeEnabled || agencyEnabled) && (
@@ -1208,36 +1093,46 @@ function WorkspaceShell() {
                   whileTap={{ scale: 0.98 }}
                   onClick={() => setActiveView(financeEnabled ? 'finance' : 'agency')}
                   title="Active workspace currency"
-                  className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-mono font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors whitespace-nowrap"
+                  className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 rounded-[10px] squircle-control border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[var(--shadow-surface)] text-[11px] font-mono font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors whitespace-nowrap"
                 >
                   <span>{currencyMeta.code}</span>
                   <span className="text-[var(--text-muted)]">{currencyMeta.symbol.trim()}</span>
                 </motion.button>
               )}
 
-              <button type="button" onClick={() => setAssistantOpen(true)} title="Open ORYN Intelligence" aria-label="Open ORYN Intelligence" className="inline-flex items-center gap-1.5 px-2 py-1.5 border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-primary)] transition-colors">
-                <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" /><span className="hidden sm:inline">Ask ORYN</span>
+              <button
+                type="button"
+                onClick={() => setAssistantOpen(true)}
+                title="Open ORYN Assistant (A)"
+                aria-label="Open ORYN Assistant"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] squircle-control border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[var(--shadow-surface)] font-mono text-[11px] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] transition-colors"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                <span className="hidden sm:inline">Assistant</span>
+                <Keycap className="hidden md:inline-flex">A</Keycap>
               </button>
 
               <ActionButton
                 variant="primary"
                 size="sm"
                 onClick={() => handleOpenQuickCapture('task')}
+                title="New Workspace Entry (C)"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span className="sm:hidden">New</span>
                 <span className="hidden sm:inline">New Entry</span>
+                <Keycap tone="accent" className="hidden sm:inline-flex">C</Keycap>
               </ActionButton>
             </div>
           </header>
 
           {syncNotice && (
-            <div className="mx-3 sm:mx-5 mt-3 px-3.5 py-2 rounded border border-[var(--accent-primary)]/35 bg-[var(--accent-primary-soft)] text-xs text-[var(--text-primary)] flex items-center justify-between gap-3">
+            <div className="mx-3 sm:mx-5 mt-3 px-3.5 py-2 border border-[var(--border-subtle)] border-l-2 border-l-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] flex items-center justify-between gap-3">
               <span>{syncNotice}</span>
               <button
                 type="button"
                 onClick={() => setSyncNotice(null)}
-                className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
+                className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--text-primary)] underline underline-offset-4"
               >
                 Dismiss
               </button>
@@ -1259,15 +1154,18 @@ function WorkspaceShell() {
                     data={data}
                     currencyCode={currencyCode}
                     enabledModules={enabledModules}
+                    isLoading={isSyncing && data.tasks.length === 0 && data.habits.length === 0}
                     onToggleTask={handleToggleTask}
                     onCycleTaskPriority={handleCycleTaskPriority}
                     onUpdateTask={handleUpdateTask}
                     onRescheduleTask={handleRescheduleTask}
                     onAddTask={handleAddTask}
+                    onAddVault={handleAddVault}
                     onDeleteTask={handleDeleteTask}
                     onToggleHabitToday={(habitId) => handleToggleHabitDate(habitId, todayIso)}
                     onNavigate={setActiveView}
                     onOpenQuickCapture={handleOpenQuickCapture}
+                    onOpenDataModal={() => setDataModalOpen(true)}
                   />
                 )}
 
@@ -1444,7 +1342,7 @@ function WorkspaceShell() {
           style={{
             gridTemplateColumns: `repeat(${mobileNavTabs.length + 1}, minmax(0, 1fr))`,
           }}
-          className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-13 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-sm grid overflow-hidden"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-13 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] grid overflow-hidden"
         >
           {mobileNavTabs.map((item) => {
             const Icon = item.icon;
@@ -1459,7 +1357,7 @@ function WorkspaceShell() {
                   setMobileNavOpen(false);
                 }}
                 aria-current={active ? 'page' : undefined}
-                className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium whitespace-nowrap ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 font-mono text-[10px] font-medium whitespace-nowrap ${
                   active ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
                 }`}
               >
@@ -1468,10 +1366,10 @@ function WorkspaceShell() {
                     layoutId="mobile-nav-indicator"
                     transition={SPRING_SNAPPY}
                     aria-hidden="true"
-                    className="absolute top-0 inset-x-3 h-[2px] bg-[var(--accent-primary)]"
+                    className="absolute top-0 inset-x-3 h-[2px] bg-[var(--text-primary)]"
                   />
                 )}
-                <Icon className={`h-4 w-4 ${active ? 'text-[var(--accent-primary)]' : ''}`} />
+                <Icon className={`h-4 w-4 ${active ? 'text-[var(--text-primary)]' : ''}`} />
                 <span>{item.label}</span>
               </motion.button>
             );
@@ -1492,12 +1390,15 @@ function WorkspaceShell() {
           open={assistantOpen}
           onClose={() => setAssistantOpen(false)}
           workspaceData={data}
+          activeView={activeView}
+          enabledModules={enabledModules}
+          currencyCode={currencyCode}
           isSignedIn={Boolean(user)}
           userId={user?.uid ?? null}
           onSignIn={handleAuthAction}
           onAddTask={handleAddTask}
           onToggleTask={handleToggleTask}
-          onExecuteAction={executeAssistantAction}
+          onExecuteActions={executeAssistantActions}
           onUpdateTask={handleUpdateTask}
           onDeleteTask={handleDeleteTask}
         />
@@ -1524,6 +1425,7 @@ function WorkspaceShell() {
           onClose={() => setCommandOpen(false)}
           onNavigate={setActiveView}
           onOpenQuickCapture={handleOpenQuickCapture}
+          onOpenAssistant={() => setAssistantOpen(true)}
           onChangeCurrency={handleChangeCurrency}
           onSelectThemeVariant={handleSelectThemeVariant}
           onToggleModule={handleToggleModule}

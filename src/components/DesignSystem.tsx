@@ -20,31 +20,29 @@ export const Surface: React.FC<SurfaceProps> = ({
 }) => {
   const variantCls = flush
     ? variant === 'sunken'
-      ? 'bg-[var(--bg-sunken)]'
+      ? 'bg-[var(--bg-sunken)] rounded-[12px] squircle-surface'
       : variant === 'elevated'
-        ? 'bg-[var(--bg-elevated)]'
-        : 'bg-[var(--bg-surface)]'
+        ? 'bg-[var(--bg-elevated)] rounded-[12px] squircle-surface'
+        : 'bg-[var(--bg-surface)] rounded-[12px] squircle-surface'
     : variant === 'elevated'
-      ? 'surface-elevated'
+      ? 'surface-elevated rounded-[12px] squircle-surface'
       : variant === 'floating'
-        ? 'surface-floating'
+        ? 'surface-floating rounded-[14px] squircle-panel'
         : variant === 'sunken'
-          ? 'bg-[var(--bg-sunken)] border border-[var(--border-subtle)]'
-          : 'surface-card';
+          ? 'surface-sunken rounded-[12px] squircle-surface'
+          : 'surface-card rounded-[12px] squircle-surface';
 
   const padCls =
     padding === 'none'
       ? ''
       : padding === 'sm'
-        ? 'p-3'
+        ? 'p-2.5'
         : padding === 'lg'
-          ? 'p-5'
-          : 'p-4';
-
-  const radiusCls = flush ? 'rounded-none' : 'oryn-surface-frame';
+          ? 'p-4'
+          : 'p-3';
 
   return (
-    <div className={`${radiusCls} ${variantCls} ${padCls} ${className}`} {...rest}>
+    <div className={`${variantCls} ${padCls} ${className}`} {...rest}>
       {children}
     </div>
   );
@@ -65,26 +63,26 @@ export const ActionButton: React.FC<ActionButtonProps> = ({
 }) => {
   const sizeCls =
     size === 'xs'
-      ? 'px-2 py-1 text-[11px] rounded gap-1.5'
+      ? 'px-2 py-1 text-[10px] rounded-[10px] gap-1.5'
       : size === 'md'
-        ? 'px-3.5 py-1.5 text-xs rounded-md gap-1.5'
-        : 'px-2.5 py-1.5 text-xs rounded gap-1.5';
+        ? 'px-3.5 py-1.5 text-[11px] rounded-[10px] gap-2'
+        : 'px-2.5 py-1.5 text-[11px] rounded-[10px] gap-1.5';
 
   const variantCls =
     variant === 'primary'
-      ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)] border border-transparent hover:bg-[var(--accent-primary-hover)] font-medium'
+      ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)] border border-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] hover:border-[var(--accent-primary-hover)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_1px_1px_rgba(17,17,17,0.08)] font-medium'
       : variant === 'danger'
-        ? 'bg-[var(--semantic-danger-soft)] text-[var(--semantic-danger)] border border-[var(--semantic-danger)]/35 hover:bg-[var(--semantic-danger)] hover:text-white font-medium'
+        ? 'bg-[var(--bg-surface)] text-[var(--semantic-danger)] border border-[var(--semantic-danger)]/45 hover:bg-[var(--semantic-danger)] hover:text-white shadow-[var(--shadow-surface)] font-medium'
         : variant === 'ghost'
-          ? 'bg-transparent text-[var(--text-secondary)] border border-transparent hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] font-medium'
-          : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-default)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] font-medium';
+          ? 'bg-transparent text-[var(--text-secondary)] border border-transparent hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] shadow-none font-medium'
+          : 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-default)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] shadow-[var(--shadow-surface)] font-medium';
 
   return (
     <motion.button
       type={type}
-      whileTap={{ scale: 0.98 }}
+      whileTap={{ scale: 0.985 }}
       transition={SPRING_SNAPPY}
-      className={`oryn-action-button inline-flex items-center justify-center whitespace-nowrap transition-colors disabled:opacity-50 disabled:pointer-events-none ${sizeCls} ${variantCls} ${className}`}
+      className={`oryn-action-button squircle-control font-mono tabular-nums inline-flex items-center justify-center whitespace-nowrap transition-colors disabled:opacity-45 disabled:pointer-events-none ${sizeCls} ${variantCls} ${className}`}
       {...(rest as Record<string, unknown>)}
     >
       {children}
@@ -109,21 +107,25 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
   className = '',
 }) => {
   return (
-    <div className={`oryn-section-header flex flex-wrap items-center justify-between gap-2.5 ${className}`}>
+    <div className={`oryn-section-header flex flex-wrap items-center justify-between gap-2 ${className}`}>
       <div className="min-w-0 flex items-center gap-2">
-        {icon && <span className="text-[var(--text-muted)] shrink-0">{icon}</span>}
+        {icon && (
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[10px] squircle-control border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] shadow-[var(--surface-highlight)]">
+            {icon}
+          </span>
+        )}
         <div className="min-w-0">
-          <h2 className="font-display text-[15px] font-semibold tracking-[-0.025em] text-[var(--text-primary)] leading-snug">
+          <h2 className="font-display text-[19px] font-normal tracking-[-0.025em] text-[var(--text-primary)] leading-tight [text-wrap:balance]">
             {title}
           </h2>
           {subtitle && (
-            <p className="text-[11px] text-[var(--text-muted)] mt-1 leading-snug">
+            <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
               {subtitle}
             </p>
           )}
         </div>
       </div>
-      {rightSlot && <div className="flex items-center gap-2 shrink-0">{rightSlot}</div>}
+      {rightSlot && <div className="flex items-center gap-1.5 shrink-0">{rightSlot}</div>}
     </div>
   );
 };
@@ -165,12 +167,11 @@ export const Tooltip: React.FC<TooltipProps> = ({
         {visible && (
           <motion.span
             role="tooltip"
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.97 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             transition={{ duration: 0.1 }}
-            className={`pointer-events-none fixed lg:absolute z-50 whitespace-nowrap rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] ${posCls}`}
-            style={{ boxShadow: 'var(--shadow-floating)' }}
+            className={`pointer-events-none fixed lg:absolute z-50 whitespace-nowrap rounded-[10px] squircle-control border border-[var(--border-default)] bg-[var(--bg-floating)] shadow-[var(--shadow-floating)] px-2.5 py-1 font-mono text-[10px] font-medium tabular-nums text-[var(--text-primary)] ${posCls}`}
           >
             {content}
           </motion.span>
@@ -222,11 +223,11 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
         aria-expanded={open}
         aria-label={`Appearance theme: ${current.label}`}
         title={`Theme: ${current.label}`}
-        className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors whitespace-nowrap"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] squircle-control border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[var(--shadow-surface)] font-mono text-[11px] font-medium tabular-nums text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] transition-colors whitespace-nowrap"
       >
         <span
-          className="h-2.5 w-2.5 rounded-xs border border-black/20 shrink-0"
-          style={{ backgroundColor: current.swatches.accent }}
+          className="h-2.5 w-2.5 rounded-[4px] border border-[var(--border-strong)] shrink-0"
+          style={{ backgroundColor: current.swatches.canvas }}
           aria-hidden="true"
         />
         {!compact && <span className="hidden md:inline">{current.label}</span>}
@@ -238,17 +239,16 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
           <motion.div
             role="listbox"
             aria-label="Select workspace theme"
-            initial={{ opacity: 0, y: 4, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 4, scale: 0.98 }}
+            initial={{ opacity: 0, y: 2 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 2 }}
             transition={SPRING_SNAPPY}
-            style={{ boxShadow: 'var(--shadow-popover)' }}
-            className="absolute right-0 mt-1.5 w-64 rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)] p-1 z-50"
+            className="surface-floating absolute right-0 mt-1.5 w-64 rounded-[12px] squircle-surface border border-[var(--border-default)] bg-[var(--bg-floating)] p-1.5 z-50 space-y-1"
           >
             <p className="px-2 py-1 ui-section-label">
-              Workspace Theme
+              Palette
             </p>
-            <div className="space-y-0.5">
+            <div className="space-y-1 border-t border-[var(--border-subtle)] pt-1.5">
               {THEME_PRESETS.map((preset) => {
                 const selected = preset.id === value;
                 return (
@@ -261,32 +261,32 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
                       onChange(preset.id);
                       setOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between gap-2.5 px-2 py-1.5 rounded text-left transition-colors ${
+                    className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-[10px] squircle-control border text-left transition-colors ${
                       selected
-                        ? 'bg-[var(--accent-primary-soft)] text-[var(--text-primary)]'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                        ? 'bg-[var(--bg-elevated)] border-[var(--border-default)] shadow-[var(--surface-highlight)] text-[var(--text-primary)]'
+                        : 'border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    <span className="flex items-center gap-2.5 min-w-0">
+                    <span className="flex items-center gap-2 min-w-0">
                       <span
-                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[var(--border-default)]"
+                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border-default)]"
                         style={{ backgroundColor: preset.swatches.canvas }}
                       >
                         <span
-                          className="h-2 w-2 rounded-xs"
+                          className="h-1.5 w-1.5 rounded-[2px]"
                           style={{ backgroundColor: preset.swatches.accent }}
                         />
                       </span>
                       <span className="min-w-0">
-                        <span className="block text-xs font-medium text-[var(--text-primary)]">
+                        <span className="block font-mono text-[11px] font-medium text-[var(--text-primary)]">
                           {preset.label}
                         </span>
                         <span className="block text-[10px] text-[var(--text-muted)] capitalize">
-                          {preset.polarity} mode
+                          {preset.polarity}
                         </span>
                       </span>
                     </span>
-                    {selected && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" />}
+                    {selected && <Check className="h-3.5 w-3.5 text-[var(--text-primary)] shrink-0" />}
                   </button>
                 );
               })}
@@ -315,20 +315,148 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 }) => {
   return (
     <div
-      className={`flex flex-col items-center justify-center text-center rounded-md border border-dashed border-[var(--border-default)] bg-[var(--bg-sunken)]/50 px-5 py-7 ${className}`}
+      className={`surface-card flex flex-col items-center justify-center text-center rounded-[12px] squircle-surface border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-5 ${className}`}
     >
       {icon && (
-        <div className="mb-2 flex h-8 w-8 items-center justify-center rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]">
+        <div className="mb-2 flex h-7 w-7 items-center justify-center rounded-[10px] squircle-control border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--surface-highlight)] text-[var(--text-muted)]">
           {icon}
         </div>
       )}
-      <p className="text-xs font-medium text-[var(--text-primary)]">{title}</p>
+      <p className="font-display text-base text-[var(--text-primary)] [text-wrap:balance]">{title}</p>
       {description && (
         <p className="mt-1 max-w-xs text-[11px] text-[var(--text-muted)] leading-relaxed">
           {description}
         </p>
       )}
-      {action && <div className="mt-3">{action}</div>}
+      {action && <div className="mt-2.5 flex items-center gap-1.5">{action}</div>}
     </div>
   );
 };
+
+interface KeycapProps {
+  children: React.ReactNode;
+  tone?: 'surface' | 'accent';
+  className?: string;
+}
+
+export const Keycap: React.FC<KeycapProps> = ({
+  children,
+  tone = 'surface',
+  className = '',
+}) => {
+  const toneCls =
+    tone === 'accent'
+      ? 'border-white/30 bg-white/15 text-white shadow-none'
+      : 'border-[var(--border-default)] bg-[var(--bg-sunken)] text-[var(--text-muted)] shadow-[inset_0_-1px_0_var(--border-subtle)]';
+
+  return (
+    <kbd
+      className={`inline-flex items-center justify-center rounded-[5px] border px-1.5 py-[3px] font-mono text-[10px] font-medium leading-none tabular-nums shrink-0 ${toneCls} ${className}`}
+    >
+      {children}
+    </kbd>
+  );
+};
+
+interface SkeletonProps {
+  className?: string;
+}
+
+export const Skeleton: React.FC<SkeletonProps> = ({ className = '' }) => (
+  <div
+    aria-hidden="true"
+    className={`animate-pulse rounded-[8px] border border-[var(--border-subtle)]/60 bg-[var(--bg-sunken)] ${className}`}
+  />
+);
+
+export const CommandCenterSkeleton: React.FC = () => (
+  <div
+    role="status"
+    aria-label="Loading workspace overview"
+    className="oryn-module oryn-module--today space-y-3.5"
+  >
+    <div className="grid grid-cols-1 lg:grid-cols-[1.28fr_1fr] rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
+      <div className="p-4 sm:p-5 space-y-3">
+        <Skeleton className="h-3 w-36" />
+        <Skeleton className="h-8 w-56" />
+        <Skeleton className="h-3 w-64" />
+        <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center gap-2">
+          <Skeleton className="h-2.5 flex-1" />
+          <Skeleton className="h-4 w-20" />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 divide-x divide-y divide-[var(--border-subtle)]">
+        {[0, 1, 2, 3].map((slot) => (
+          <div key={slot} className="p-3.5 space-y-2.5">
+            <Skeleton className="h-2.5 w-20" />
+            <Skeleton className="h-7 w-16" />
+            <Skeleton className="h-2.5 w-24" />
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
+      <div className="lg:col-span-8 p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <Skeleton className="h-6 w-36" />
+          <Skeleton className="h-7 w-64" />
+        </div>
+        <Skeleton className="h-9 w-full" />
+        {[0, 1, 2, 3].map((row) => (
+          <div key={row} className="flex items-center justify-between gap-3 py-1.5">
+            <div className="flex items-center gap-2.5 flex-1">
+              <Skeleton className="h-4 w-4 rounded-[5px]" />
+              <Skeleton className="h-3.5 w-3/5" />
+            </div>
+            <Skeleton className="h-4 w-24" />
+          </div>
+        ))}
+      </div>
+      <div className="lg:col-span-4 p-4 space-y-4">
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-44 w-full" />
+      </div>
+    </div>
+  </div>
+);
+
+export const ModuleWorkspaceSkeleton: React.FC = () => (
+  <div
+    role="status"
+    aria-label="Loading module workspace"
+    className="space-y-3.5"
+  >
+    <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-2">
+        <Skeleton className="h-3 w-28" />
+        <Skeleton className="h-7 w-52" />
+      </div>
+      <div className="flex items-center gap-2">
+        <Skeleton className="h-8 w-24" />
+        <Skeleton className="h-8 w-28" />
+      </div>
+    </div>
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+      {[0, 1, 2].map((col) => (
+        <div
+          key={col}
+          className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 space-y-2.5"
+        >
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-6 w-20" />
+          <Skeleton className="h-2.5 w-32" />
+        </div>
+      ))}
+    </div>
+    <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
+      {[0, 1, 2, 3, 4].map((row) => (
+        <div key={row} className="flex items-center justify-between gap-3">
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-4 w-20" />
+        </div>
+      ))}
+    </div>
+  </div>
+);
+

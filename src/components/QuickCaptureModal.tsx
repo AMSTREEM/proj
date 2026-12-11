@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 import { LIFE_AREAS } from '../data/seedData';
 import {
   AgencyClient,
@@ -18,8 +18,7 @@ import {
   VaultKind,
 } from '../types/os';
 import { getCurrencyMeta, isModuleEnabled, makeSafeId, toLocalIsoDate } from '../utils/osLogic';
-import { EASE_SETTLE, SPRING_GENTLE } from '../utils/motionConfig';
-import { SegmentedControl, SegmentedOption } from './MotionPrimitives';
+import { SegmentedControl, SegmentedOption, SwipeToDismissSheet } from './MotionPrimitives';
 import { ActionButton } from './DesignSystem';
 
 export type QuickCaptureTab = 'task' | 'inbox' | 'finance' | 'habit' | 'client';
@@ -257,45 +256,35 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.14, ease: EASE_SETTLE }}
-          onClick={resetAndClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-backdrop)] backdrop-blur-xs p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="quick-capture-title"
+        <SwipeToDismissSheet
+          variant="sheet"
+          onDismiss={resetAndClose}
+          ariaLabelledBy="quick-capture-title"
+          contentRef={dialogContentRef}
         >
-          <motion.div
-            ref={dialogContentRef}
-            initial={{ opacity: 0, scale: 0.98, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.98, y: 6 }}
-            transition={SPRING_GENTLE}
-            onClick={(e) => e.stopPropagation()}
-            style={{ boxShadow: 'var(--shadow-popover)' }}
-            className="w-full max-w-lg rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-hidden"
-          >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
-              <h2
-                id="quick-capture-title"
-                className="font-display text-xs font-semibold tracking-tight text-[var(--text-primary)]"
+          {({ startDrag }) => (
+            <>
+              <div
+                onPointerDown={startDrag}
+                className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] touch-none sm:touch-auto select-none sm:select-auto shrink-0"
               >
-                New Workspace Entry
-              </h2>
-              <button
-                type="button"
-                onClick={resetAndClose}
-                aria-label="Close quick capture modal"
-                className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+                <h2
+                  id="quick-capture-title"
+                  className="font-display text-base font-normal tracking-tight text-[var(--text-primary)]"
+                >
+                  New Workspace Entry
+                </h2>
+                <button
+                  type="button"
+                  onClick={resetAndClose}
+                  aria-label="Close quick capture modal"
+                  className="p-1 rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
 
-            <div className="p-4 space-y-3.5">
+              <div className="p-4 space-y-3.5 overflow-y-auto flex-1 min-h-0">
               <SegmentedControl
                 layoutId="qc-tab"
                 ariaLabel="Entry type"
@@ -326,7 +315,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                           ? 'e.g., Elena Brooks'
                           : tab === 'finance'
                             ? 'e.g., Client Retainer Deposit'
-                            : 'Capture a thought, habit, or resource'
+                            : 'Enter a task, note, habit, or record'
                     }
                     className={inputClass}
                   />
@@ -344,7 +333,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                         onChange={(e) => setDomain(e.target.value as DomainType)}
                         className={inputClass}
                       >
-                        <option value="life">Personal / Second Brain</option>
+                        <option value="life">Personal</option>
                         {academicsEnabled && <option value="student">Academics</option>}
                         {agencyEnabled && <option value="agency">Agency</option>}
                       </select>
@@ -400,7 +389,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                           type="checkbox"
                           checked={isExam}
                           onChange={(e) => setIsExam(e.target.checked)}
-                          className="rounded border-[var(--border-default)] accent-[var(--accent-primary)]"
+                          className="rounded-[2px] border-[var(--border-default)] accent-[var(--text-primary)]"
                         />
                         Mark as upcoming Exam / Major Assessment
                       </label>
@@ -627,9 +616,10 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                   </ActionButton>
                 </div>
               </form>
-            </div>
-          </motion.div>
-        </motion.div>
+              </div>
+            </>
+          )}
+        </SwipeToDismissSheet>
       )}
     </AnimatePresence>
   );

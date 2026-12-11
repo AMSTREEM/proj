@@ -27,8 +27,7 @@ export const ToastBanner: React.FC<ToastBannerProps> = ({ toast, onDismiss }) =>
             transition={SPRING_SNAPPY}
             role="status"
             aria-live="polite"
-            style={{ boxShadow: 'var(--shadow-popover)' }}
-            className="pointer-events-auto flex items-center gap-3 rounded-md border border-[var(--border-default)] border-l-2 border-l-[var(--accent-primary)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]"
+            className="pointer-events-auto flex items-center gap-3 rounded-none border border-[var(--border-strong)] border-l-2 border-l-[var(--text-primary)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]"
           >
             <span className="max-w-[260px] truncate text-xs font-medium">{toast.text}</span>
             {toast.onUndo && (
@@ -39,7 +38,7 @@ export const ToastBanner: React.FC<ToastBannerProps> = ({ toast, onDismiss }) =>
                   toast.onUndo?.();
                   onDismiss();
                 }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-primary)] hover:underline whitespace-nowrap"
+                className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[var(--text-primary)] underline hover:opacity-80 whitespace-nowrap"
               >
                 <RotateCcw className="h-3 w-3" />
                 <span>Undo</span>

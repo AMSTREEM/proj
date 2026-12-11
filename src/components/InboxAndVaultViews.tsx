@@ -69,14 +69,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
         />
 
         <form onSubmit={handleCapture} className="space-y-2.5">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_220px] gap-2">
             <input
               type="text"
               aria-label="Capture title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Capture an idea, content hook, or bookmark..."
-              className="ui-input md:col-span-2 px-2.5 py-1.5 text-xs"
+              className="ui-input px-2.5 py-1.5 text-xs"
             />
             <select
               aria-label="Capture life area"
@@ -166,7 +166,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                     {item.body && (
                       <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">{item.body}</p>
                     )}
-                    {item.url && <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-primary)] hover:underline">Open captured link <ArrowUpRight className="h-3 w-3" /></a>}
+                    {item.url && <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[var(--text-primary)] underline hover:opacity-80">Open captured link <ArrowUpRight className="h-3 w-3" /></a>}
                     <p className="text-[11px] text-[var(--text-muted)]">
                       {item.topic || 'General'} ·{' '}
                       {LIFE_AREAS.find((a) => a.id === item.areaId)?.name ?? item.areaId}
@@ -187,7 +187,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                       type="button"
                       onClick={() => onDeleteVault(item.id)}
                       aria-label={`Delete inbox item ${item.title}`}
-                      className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--bg-hover)] transition-colors"
+                      className="p-1.5 rounded-[2px] text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--bg-hover)] transition-colors"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -307,8 +307,8 @@ export const VaultView: React.FC<VaultViewProps> = ({
       <div className="px-4 pt-4 pb-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[10px] uppercase tracking-[0.18em] font-semibold text-[var(--text-muted)]">Knowledge system</p>
-            <h2 className="font-display text-base font-semibold text-[var(--text-primary)] mt-1">Knowledge Vault</h2>
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] font-semibold text-[var(--text-muted)]">Knowledge system</p>
+            <h2 className="font-display text-xl font-normal tracking-tight text-[var(--text-primary)] mt-1">Knowledge Vault</h2>
             <p className="text-xs text-[var(--text-secondary)] mt-1">A searchable library for the information worth keeping.</p>
           </div>
           <div className="flex items-center gap-2">
@@ -318,15 +318,15 @@ export const VaultView: React.FC<VaultViewProps> = ({
             </ActionButton>
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-2">
-          <button type="button" onClick={() => setScope('active')} className={'rounded border px-3 py-2 text-left transition-colors ' + (scope === 'active' ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/8' : 'border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]')}>
-            <span className="block text-lg font-semibold tabular-nums text-[var(--text-primary)]">{activeCount}</span><span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Active</span>
+        <div className="flex flex-col sm:flex-row border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+          <button type="button" onClick={() => setScope('active')} className={'flex-1 px-3 py-2 text-left transition-colors ' + (scope === 'active' ? 'bg-[var(--bg-elevated)] font-medium' : 'hover:bg-[var(--bg-hover)]')}>
+            <span className="block font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">{activeCount}</span><span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Active</span>
           </button>
-          <button type="button" onClick={() => setScope('favorites')} className={'rounded border px-3 py-2 text-left transition-colors ' + (scope === 'favorites' ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/8' : 'border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]')}>
-            <span className="block text-lg font-semibold tabular-nums text-[var(--text-primary)]">{favoriteCount}</span><span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Favorites</span>
+          <button type="button" onClick={() => setScope('favorites')} className={'flex-1 px-3 py-2 text-left transition-colors ' + (scope === 'favorites' ? 'bg-[var(--bg-elevated)] font-medium' : 'hover:bg-[var(--bg-hover)]')}>
+            <span className="block font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">{favoriteCount}</span><span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Favorites</span>
           </button>
-          <button type="button" onClick={() => setScope('archived')} className={'rounded border px-3 py-2 text-left transition-colors ' + (scope === 'archived' ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/8' : 'border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]')}>
-            <span className="block text-lg font-semibold tabular-nums text-[var(--text-primary)]">{archivedCount}</span><span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Archived</span>
+          <button type="button" onClick={() => setScope('archived')} className={'flex-1 px-3 py-2 text-left transition-colors ' + (scope === 'archived' ? 'bg-[var(--bg-elevated)] font-medium' : 'hover:bg-[var(--bg-hover)]')}>
+            <span className="block font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">{archivedCount}</span><span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Archived</span>
           </button>
         </div>
       </div>
@@ -477,7 +477,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                         type="button"
                         onClick={() => setEditingId(null)}
                         aria-label="Cancel vault edit"
-                        className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                        className="p-1 rounded-[2px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       >
                         <X className="h-4 w-4" />
                       </button>
@@ -531,7 +531,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                       <p className="text-[11px] font-medium text-[var(--text-muted)] capitalize">
                         {entry.kind === 'book' ? 'Reading Log' : entry.kind} · {entry.topic || 'General'}
                       </p>
-                      <h3 className="font-display text-sm font-semibold text-[var(--text-primary)] mt-0.5">
+                      <h3 className="font-display text-base font-normal text-[var(--text-primary)] mt-0.5">
                         {entry.title}
                       </h3>
                     </div>
@@ -559,7 +559,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                         aria-label={`Favorite ${entry.title}`}
                         className={`p-1 transition-colors ${
                           entry.favorite
-                            ? 'text-[var(--accent-primary)]'
+                            ? 'text-[var(--text-primary)]'
                             : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                         }`}
                       >
@@ -587,7 +587,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   {entry.body ? (
                     <div>
                       <p className={`text-xs text-[var(--text-secondary)] leading-relaxed whitespace-pre-line ${expandedIds.includes(entry.id) ? '' : 'line-clamp-5'}`}>{entry.body}</p>
-                      {entry.body.length > 260 && <button type="button" onClick={() => setExpandedIds((ids) => ids.includes(entry.id) ? ids.filter((id) => id !== entry.id) : [...ids, entry.id])} className="mt-1 text-[11px] font-medium text-[var(--accent-primary)] hover:underline">{expandedIds.includes(entry.id) ? 'Collapse note' : 'Read full note'}</button>}
+                      {entry.body.length > 260 && <button type="button" onClick={() => setExpandedIds((ids) => ids.includes(entry.id) ? ids.filter((id) => id !== entry.id) : [...ids, entry.id])} className="mt-1 font-mono text-[11px] font-medium text-[var(--text-primary)] underline hover:opacity-80">{expandedIds.includes(entry.id) ? 'Collapse note' : 'Read full note'}</button>}
                     </div>
                   ) : <p className="text-xs italic text-[var(--text-muted)]">No content yet. Edit this entry to add details.</p>}
                 </div>
@@ -602,7 +602,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                       href={entry.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center gap-1 font-medium text-[var(--accent-primary)] hover:underline"
+                      className="flex items-center gap-1 font-mono font-medium text-[var(--text-primary)] underline hover:opacity-80"
                     >
                       <span>Open Link</span>
                       <ArrowUpRight className="h-3 w-3" />
