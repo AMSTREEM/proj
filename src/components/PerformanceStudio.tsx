@@ -178,13 +178,13 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
             <svg viewBox={`0 0 ${chartWidth} ${chartHeight}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" role="img" aria-label="Tasks grouped by due date and current done status, and habit check-offs recorded on each date">
               {[0, 0.33, 0.66, 1].map((fraction) => {
                 const y = top + (bottom - top) * fraction;
-                return <g key={fraction}><line x1={left} x2={right} y1={y} y2={y} stroke="var(--border-subtle)" strokeDasharray="3 5" /><text x="0" y={y - 3} fill="var(--text-muted)" fontSize="9">{Math.round(maxActivity * (1 - fraction))}</text></g>;
+                return <g key={fraction}><line x1={left} x2={right} y1={y} y2={y} stroke="var(--border-subtle)" strokeDasharray="3 5" /><text x="0" y={y - 3} fill="var(--text-muted)" fontSize="11" className="font-mono">{Math.round(maxActivity * (1 - fraction))}</text></g>;
               })}
-              <polyline points={taskPoints} fill="none" stroke="var(--domain-student)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-              <polyline points={habitPoints} fill="none" stroke="var(--text-primary)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+              <polyline points={taskPoints} fill="none" stroke="var(--entity-student)" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+              <polyline points={habitPoints} fill="none" stroke="var(--accent-primary)" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
               {series.map((point, index) => <g key={point.iso} opacity={point.iso === selected.iso ? 1 : 0.65}>
-                <circle cx={xAt(index)} cy={yAt(point.tasksDone)} r={point.iso === selected.iso ? 4.5 : 2.5} fill="var(--domain-student)" stroke="var(--bg-surface)" strokeWidth="1.5" />
-                <circle cx={xAt(index)} cy={yAt(point.habitsLogged)} r={point.iso === selected.iso ? 4.5 : 2.5} fill="var(--text-primary)" stroke="var(--bg-surface)" strokeWidth="1.5" />
+                <circle cx={xAt(index)} cy={yAt(point.tasksDone)} r={point.iso === selected.iso ? 4 : 2.5} fill="var(--entity-student)" stroke="var(--bg-surface)" strokeWidth="1.5" />
+                <circle cx={xAt(index)} cy={yAt(point.habitsLogged)} r={point.iso === selected.iso ? 4 : 2.5} fill="var(--accent-primary)" stroke="var(--bg-surface)" strokeWidth="1.5" />
               </g>)}
             </svg>
             <div className="absolute inset-0 flex">

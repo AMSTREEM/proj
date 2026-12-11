@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUp,
+  Briefcase,
+  CheckSquare,
   Maximize2,
   Minimize2,
   MoreHorizontal,
   Sparkles,
+  Wallet,
   X,
 } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
@@ -36,10 +39,11 @@ import {
 } from '../utils/osLogic';
 import {
   readLastUsedCaptureDefaults,
+  VIEW_ENTITY_TONE,
   writeLastUsedCaptureDefaults,
 } from '../utils/workspaceUiHelpers';
 import { CollapsiblePanel, SegmentedControl, SwipeToDismissSheet } from './MotionPrimitives';
-import { Chip, IconButton, PillSelect } from './DesignSystem';
+import { Chip, DatePill, IconButton, IconTile, PillSelect } from './DesignSystem';
 
 export type QuickCaptureTab = 'task' | 'inbox' | 'finance' | 'habit' | 'client';
 type ComposerTab = QuickCaptureTab | 'ai';
@@ -442,13 +446,32 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                               setErrorMsg('');
                               setMenuOpen(false);
                             }}
-                            className={`flex h-8 w-full items-center rounded-md px-2 text-left text-[13px] font-medium transition-colors cursor-pointer ${
+                            className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] font-medium transition-colors cursor-pointer ${
                               tab === item.id
                                 ? 'bg-[var(--bg-active)] text-[var(--text-primary)]'
                                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                             }`}
                           >
-                            {item.label}
+                            <IconTile
+                              entity={
+                                item.id === 'finance'
+                                  ? 'finance'
+                                  : item.id === 'client'
+                                    ? 'agency'
+                                    : 'life'
+                              }
+                              size="xs"
+                              icon={
+                                item.id === 'finance' ? (
+                                  <Wallet className="h-3 w-3" />
+                                ) : item.id === 'client' ? (
+                                  <Briefcase className="h-3 w-3" />
+                                ) : (
+                                  <CheckSquare className="h-3 w-3" />
+                                )
+                              }
+                            />
+                            <span>{item.label}</span>
                           </button>
                         ))}
                       </div>
@@ -486,7 +509,13 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                     icon={
                       tab === 'ai' ? (
                         <Sparkles className="h-3 w-3 text-[var(--accent-primary)]" />
-                      ) : undefined
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          style={{ backgroundColor: `var(--entity-${VIEW_ENTITY_TONE[activeView] ?? 'accent'})` }}
+                          className="h-1.5 w-1.5 rounded-full"
+                        />
+                      )
                     }
                     label={VIEW_LABELS[activeView] ?? 'Workspace'}
                   />
@@ -625,13 +654,11 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                 <div className="flex flex-wrap items-center gap-1.5">
                   {tab === 'task' && (
                     <>
-                      <input
+                      <DatePill
                         id="qc-due"
-                        type="date"
-                        aria-label="Due date"
+                        ariaLabel="Due date"
                         value={dueDate}
-                        onChange={(e) => setDueDate(e.target.value)}
-                        className="h-6 rounded-md border border-[var(--border-default)] bg-transparent px-2 font-mono text-[12px] text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
+                        onChange={setDueDate}
                       />
                       <PillSelect
                         id="qc-priority"
@@ -771,13 +798,11 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                           { value: 'income', label: 'Income' },
                         ]}
                       />
-                      <input
+                      <DatePill
                         id="qc-findate"
-                        type="date"
-                        aria-label="Transaction date"
+                        ariaLabel="Transaction date"
                         value={dueDate}
-                        onChange={(e) => setDueDate(e.target.value)}
-                        className="h-6 rounded-md border border-[var(--border-default)] bg-transparent px-2 font-mono text-[12px] text-[var(--text-secondary)]"
+                        onChange={setDueDate}
                       />
                     </>
                   )}
@@ -787,7 +812,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                   type="submit"
                   aria-label={tab === 'ai' ? 'Ask ORYN Assistant' : 'Save to Workspace'}
                   disabled={!title.trim()}
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--text-primary)] text-[var(--bg-canvas)] transition-opacity hover:opacity-90 disabled:opacity-35 cursor-pointer"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--text-primary)] text-[var(--bg-canvas)] transition-opacity hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <ArrowUp className="h-4 w-4" strokeWidth={2} />
                 </button>

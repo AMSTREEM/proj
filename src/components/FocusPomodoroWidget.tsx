@@ -212,8 +212,8 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
   return (
     <section aria-label="Focus Timer & Ambient Noise" className="space-y-3.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]">
-          Focus Timer
+        <span className="text-xs font-medium text-[var(--text-primary)]">
+          Focus timer
         </span>
         <SegmentedControl
           layoutId={`pomodoro-mode-${instanceId}`}
@@ -280,7 +280,7 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
               setRunning((r) => !r);
             }}
             aria-label={running ? 'Pause focus timer' : 'Start focus timer'}
-            className={`flex h-8 px-2.5 items-center gap-1.5 rounded font-mono text-xs font-medium border transition-colors ${
+            className={`flex h-8 px-2.5 items-center gap-1.5 rounded text-xs font-medium border transition-colors ${
               running
                 ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                 : 'border-transparent bg-[var(--accent-primary)] text-[var(--text-on-accent)] hover:bg-[var(--accent-primary-hover)]'
@@ -326,8 +326,8 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
           />
         )}
 
-      <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+      <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
           {ambient === 'off' ? (
             <VolumeX className="h-3.5 w-3.5" />
           ) : (

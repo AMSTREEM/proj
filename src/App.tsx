@@ -60,7 +60,6 @@ import {
   createBlankWorkspaceData,
   DEFAULT_ENABLED_MODULES,
   getCurrencyMeta,
-  getShortcutNavigationOrder,
   isModuleEnabled,
   makeSafeId,
   normalizeEnabledModules,
@@ -87,6 +86,7 @@ import {
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Sidebar } from './components/Sidebar';
 import { isReducedMotionActive, SPRING_SNAPPY } from './utils/motionConfig';
+import { getSidebarViewOrder } from './utils/workspaceUiHelpers';
 import { QuickCaptureModal, QuickCaptureTab } from './components/QuickCaptureModal';
 import { CommandPalette } from './components/CommandPalette';
 import {
@@ -360,7 +360,7 @@ function WorkspaceShell() {
         return;
       }
       if (/^[1-9]$/.test(e.key)) {
-        const order = getShortcutNavigationOrder(enabledModules);
+        const order = getSidebarViewOrder(enabledModules, favoriteViews);
         const targetView = order[Number(e.key) - 1];
         if (targetView) {
           e.preventDefault();
@@ -371,7 +371,7 @@ function WorkspaceShell() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [commandOpen, quickCaptureOpen, dataModalOpen, assistantOpen, enabledModules]);
+  }, [commandOpen, quickCaptureOpen, dataModalOpen, assistantOpen, enabledModules, favoriteViews]);
 
   useEffect(() => {
     writeCachedWorkspace(user?.uid ?? null, data);
@@ -1831,11 +1831,13 @@ function WorkspaceShell() {
                   size="sm"
                   pill
                   onClick={() => handleOpenQuickCapture()}
+                  aria-label="New entry"
                   title="New entry (C)"
                   icon={<Plus className="h-3.5 w-3.5" strokeWidth={1.8} />}
                   shortcut="C"
+                  className="h-8 w-8 p-0 sm:h-7 sm:w-auto sm:px-2.5"
                 >
-                  <span>New</span>
+                  <span className="hidden sm:inline">New</span>
                 </ActionButton>
               </>
             }
@@ -1874,6 +1876,9 @@ function WorkspaceShell() {
                     onRescheduleTask={handleRescheduleTask}
                     onAddTask={handleAddTask}
                     onAddVault={handleAddVault}
+                    onAddHabit={handleAddHabit}
+                    displayName={data.displayName}
+                    onUpdateDisplayName={handleUpdateDisplayName}
                     onDeleteTask={handleDeleteTask}
                     onToggleHabitToday={(habitId) => handleToggleHabitDate(habitId, todayIso)}
                     onNavigate={setActiveView}
@@ -2142,6 +2147,7 @@ function WorkspaceShell() {
           themeVariant={themeVariant}
           currencyCode={currencyCode}
           enabledModules={enabledModules}
+          favoriteViews={favoriteViews}
           onClose={() => setCommandOpen(false)}
           onNavigate={navigateWithTransition}
           onOpenQuickCapture={handleOpenQuickCapture}

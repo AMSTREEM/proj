@@ -11,9 +11,19 @@ import {
   toLocalIsoDate,
 } from '../utils/osLogic';
 import { SPRING_SNAPPY } from '../utils/motionConfig';
-import { CollapsiblePanel, MotionProgressBar, SegmentedControl, TactileCheckbox } from './MotionPrimitives';
+import { CollapsiblePanel, MotionProgressBar, SegmentedControl } from './MotionPrimitives';
 import { AgencyPipelineChart } from './VisualCharts';
-import { ActionButton, EmptyState, SectionHeader, Surface } from './DesignSystem';
+import {
+  ActionButton,
+  Avatar,
+  DatePill,
+  EmptyState,
+  HeroMetricsRow,
+  PillSelect,
+  SectionHeader,
+  StatusGlyph,
+  ViewHeader,
+} from './DesignSystem';
 
 interface AgencyOsViewProps {
   clients: AgencyClient[];
@@ -32,11 +42,13 @@ const STAGES: { id: ClientStage; label: string }[] = [
   { id: 'lead', label: 'Lead' },
   { id: 'discovery', label: 'Discovery' },
   { id: 'proposal', label: 'Proposal' },
-  { id: 'active', label: 'Active Retainer' },
+  { id: 'active', label: 'Active retainer' },
   { id: 'completed', label: 'Completed' },
 ];
 
 const FUNNEL_STAGES: { id: ClientStage; label: string }[] = STAGES.slice(0, 4);
+
+const STAGE_SELECT_OPTIONS = STAGES.map((st) => ({ value: st.id, label: st.label }));
 
 export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
   clients,
@@ -140,6 +152,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
     const q = clientSearch.trim().toLowerCase();
     return !q || (c.company + ' ' + c.name + ' ' + c.serviceType + ' ' + c.nextAction).toLowerCase().includes(q);
   });
+
   const mrrProgressPct = Math.min(
     100,
     mrrTarget <= 0 ? 0 : Math.round((metrics.monthlyRecurringRevenue / mrrTarget) * 100),
@@ -158,22 +171,39 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
   }, [clients]);
 
   const projectedRunRate = metrics.monthlyRecurringRevenue + weightedPipeline;
-  const followUpClients = useMemo(() => clients
-    .filter((client) => client.stage !== 'completed' && client.nextActionDate)
-    .sort((a, b) => a.nextActionDate.localeCompare(b.nextActionDate)), [clients]);
+  const followUpClients = useMemo(
+    () =>
+      clients
+        .filter((client) => client.stage !== 'completed' && client.nextActionDate)
+        .sort((a, b) => a.nextActionDate.localeCompare(b.nextActionDate)),
+    [clients],
+  );
   const overdueFollowUps = followUpClients.filter((client) => client.nextActionDate < todayIso);
   const dueTodayFollowUps = followUpClients.filter((client) => client.nextActionDate === todayIso);
-  const upcomingFollowUps = followUpClients.filter((client) => client.nextActionDate > todayIso && client.nextActionDate <= nextSevenDaysIso);
-  const hasQueuedFollowUp = (client: AgencyClient) => agencyTasks.some((task) =>
-    task.clientId === client.id && task.status !== 'done' && task.title === `${client.nextAction} — ${client.company}`
+  const upcomingFollowUps = followUpClients.filter(
+    (client) => client.nextActionDate > todayIso && client.nextActionDate <= nextSevenDaysIso,
   );
+
+  const hasQueuedFollowUp = (client: AgencyClient) =>
+    agencyTasks.some(
+      (task) =>
+        task.clientId === client.id &&
+        task.status !== 'done' &&
+        task.title === `${client.nextAction} — ${client.company}`,
+    );
 
   const createClientFollowUp = (client: AgencyClient) => {
     if (hasQueuedFollowUp(client)) return;
     onAddTask({
-      id: makeSafeId('task'), title: `${client.nextAction} — ${client.company}`,
-      domain: 'agency', status: 'todo', priority: client.nextActionDate < todayIso ? 'high' : 'normal',
-      dueDate: client.nextActionDate || todayIso, areaId: 'business_agency', clientId: client.id, isExam: false,
+      id: makeSafeId('task'),
+      title: `${client.nextAction} — ${client.company}`,
+      domain: 'agency',
+      status: 'todo',
+      priority: client.nextActionDate < todayIso ? 'high' : 'normal',
+      dueDate: client.nextActionDate || todayIso,
+      areaId: 'business_agency',
+      clientId: client.id,
+      isExam: false,
     });
   };
 
@@ -224,117 +254,135 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
     setDeliverableTitle('');
   };
 
-  return (
-    <div className="oryn-module oryn-module--agency space-y-3">
-      <header className="oryn-module-heading">
-        <div><p className="ui-section-label">AGENCY SYSTEM / CLIENT OPERATIONS</p><h1>Agency</h1><p>Pipeline, retainers, deliverables and the next client action.</p></div>
-        <span>02 / WORK</span>
-      </header>
-      {/* Flush 1px Hairline KPI Overview + MRR Goal */}
-      <Surface aria-label="Agency Metrics" padding="none" className="overflow-hidden divide-y divide-[var(--border-subtle)]">
-        <div className="grid grid-cols-2 lg:grid-cols-4">
-          <div className="px-3.5 py-2.5 border-b border-r lg:border-b-0 border-[var(--border-subtle)]">
-            <p className="ui-section-label">Active Retainer MRR</p>
-            <p
-              data-testid="agency-mrr"
-              className="font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)] mt-1"
-            >
-              {formatCurrency(metrics.monthlyRecurringRevenue, currencyCode)}
-            </p>
-          </div>
-          <div className="px-3.5 py-2.5 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]">
-            <p className="ui-section-label">Open Pipeline</p>
-            <p
-              data-testid="agency-pipeline"
-              className="font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)] mt-1"
-            >
-              {formatCurrency(metrics.pipelineValue, currencyCode)}
-            </p>
-          </div>
-          <div className="px-3.5 py-2.5 border-r border-[var(--border-subtle)]">
-            <p className="ui-section-label">Active Retainers</p>
-            <p className="font-mono text-xl font-semibold tabular-nums text-[var(--domain-agency)] mt-1">
-              {metrics.activeRetainers}
-            </p>
-          </div>
-          <div className="px-3.5 py-2.5">
-            <p className="ui-section-label">Deals in Funnel</p>
-            <p className="font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)] mt-1">
-              {metrics.leadsCount}
-            </p>
-          </div>
-        </div>
+  const clientSelectOptions = useMemo(
+    () => [
+      { value: '', label: 'General agency work' },
+      ...clients
+        .filter((client) => client.stage !== 'completed')
+        .map((client) => ({ value: client.id, label: client.company })),
+    ],
+    [clients],
+  );
 
-        <div className="px-3.5 py-2 bg-[var(--bg-elevated)]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center justify-between sm:justify-start gap-2">
-            <span className="text-xs font-medium text-[var(--text-primary)]">MRR Target</span>
+  return (
+    <div className="oryn-module oryn-module--agency oryn-doc-wide space-y-8 pb-12">
+      <ViewHeader
+        entity="agency"
+        icon={<Briefcase className="h-5 w-5" strokeWidth={1.6} />}
+        title="Agency"
+        subtitle="Pipeline, retainers, deliverables and the next client action."
+        rightSlot={
+          <ActionButton
+            variant={showClientForm ? 'secondary' : 'primary'}
+            size="sm"
+            onClick={() => setShowClientForm((v) => !v)}
+            aria-expanded={showClientForm}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>{showClientForm ? 'Close' : 'Add lead'}</span>
+          </ActionButton>
+        }
+      />
+
+      {/* Key Metrics + MRR Goal */}
+      <section aria-label="Agency Metrics" className="space-y-3">
+        <HeroMetricsRow
+          items={[
+            {
+              label: 'Active retainer MRR',
+              value: formatCurrency(metrics.monthlyRecurringRevenue, currencyCode),
+              testId: 'agency-mrr',
+              subtext: `${mrrProgressPct}% of target`,
+            },
+            {
+              label: 'Open pipeline',
+              value: formatCurrency(metrics.pipelineValue, currencyCode),
+              testId: 'agency-pipeline',
+              subtext: `${formatCurrency(weightedPipeline, currencyCode)} weighted`,
+            },
+            {
+              label: 'Active retainers',
+              value: String(metrics.activeRetainers),
+              subtext: 'Recurring contracts',
+            },
+            {
+              label: 'Deals in funnel',
+              value: String(metrics.leadsCount),
+              subtext: 'Lead to proposal',
+            },
+          ]}
+        />
+
+        <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)] pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center justify-between gap-2 sm:justify-start">
+            <span className="text-xs font-medium text-[var(--text-primary)]">MRR target</span>
             <span className="font-mono text-xs tabular-nums text-[var(--text-muted)] whitespace-nowrap shrink-0">
               {formatCurrency(metrics.monthlyRecurringRevenue, currencyCode)} /{' '}
               {formatCurrency(mrrTarget, currencyCode)}
             </span>
           </div>
-          <div className="flex items-center gap-2 flex-1 sm:max-w-md">
+          <div className="flex flex-1 items-center gap-2.5 sm:max-w-md">
             <div className="flex-1">
               <MotionProgressBar percent={mrrProgressPct} accent="agency" heightClass="h-1" />
             </div>
-            <span className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)] shrink-0">
+            <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-[var(--text-primary)]">
               {mrrProgressPct}%
             </span>
           </div>
         </div>
-      </Surface>
+      </section>
 
-      {/* Flush 1px Hairline Split: Retainer Flow + Pipeline Distribution */}
-      <Surface padding="none" className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] overflow-hidden">
-        <div className="lg:col-span-7 p-3.5 space-y-2.5 min-w-0">
+      {/* Retainer Flow + Pipeline Distribution */}
+      <section className="grid grid-cols-1 gap-6 border-b border-[var(--border-subtle)] pb-8 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-[var(--border-subtle)]">
+        <div className="min-w-0 space-y-3 lg:col-span-7 lg:pr-6">
           <SectionHeader
-            title="Retainer & Pipeline Flow"
-            subtitle={`Contract yield flowing into projected monthly run-rate (${currencyMeta.code})`}
+            title="Retainer & pipeline flow"
+            subtitle={`Contract yield flowing into projected monthly run-rate (${currencyMeta.code}).`}
             rightSlot={
-              <span className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">
+              <span className="font-mono text-xs font-medium tabular-nums text-[var(--text-primary)]">
                 {formatCurrency(projectedRunRate, currencyCode)}/mo
               </span>
             }
           />
 
-          <div className="surface-sunken rounded-md p-2">
+          <div className="overflow-x-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2">
             <svg
-              viewBox="0 0 540 124"
-              className="w-full h-[126px] block select-none"
+              viewBox="0 0 600 132"
+              className="block h-[132px] w-full min-w-[480px] select-none"
               role="img"
               aria-label="Retainer and pipeline run-rate flow diagram"
             >
               <path
-                d="M 142 36 C 200 36, 210 62, 260 62"
+                d="M 164 38 C 224 38, 232 66, 282 66"
                 fill="none"
-                stroke="var(--domain-agency)"
-                strokeOpacity="0.25"
+                stroke="var(--entity-agency)"
+                strokeOpacity="0.3"
                 strokeWidth="1.5"
               />
               <path
-                d="M 142 36 C 200 36, 210 62, 260 62"
+                d="M 164 38 C 224 38, 232 66, 282 66"
                 fill="none"
-                stroke="var(--domain-agency)"
+                stroke="var(--entity-agency)"
                 strokeWidth="1.5"
                 strokeDasharray="6 6"
                 className="animate-conduit-flow"
               />
               <path
-                d="M 142 90 C 200 90, 210 62, 260 62"
+                d="M 164 94 C 224 94, 232 66, 282 66"
                 fill="none"
                 stroke="var(--border-strong)"
-                strokeWidth="1.2"
+                strokeWidth="1.5"
                 strokeDasharray="3 3"
               />
               <path
-                d="M 358 62 L 404 62"
+                d="M 398 66 L 444 66"
                 fill="none"
                 stroke="var(--text-primary)"
                 strokeOpacity="0.28"
                 strokeWidth="1.5"
               />
               <path
-                d="M 358 62 L 404 62"
+                d="M 398 66 L 444 66"
                 fill="none"
                 stroke="var(--text-primary)"
                 strokeWidth="1.5"
@@ -342,9 +390,9 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                 className="animate-conduit-flow"
               />
 
-              <circle cx="204" cy="49" r="2.5" fill="var(--domain-agency)" />
-              <circle cx="204" cy="76" r="2.2" fill="var(--text-muted)" />
-              <circle cx="381" cy="62" r="2.5" fill="var(--text-primary)" />
+              <circle cx="226" cy="52" r="2.5" fill="var(--entity-agency)" />
+              <circle cx="226" cy="80" r="2.2" fill="var(--text-muted)" />
+              <circle cx="421" cy="66" r="2.5" fill="var(--text-primary)" />
 
               {/* Left Node 1: Active Retainers */}
               <g
@@ -352,28 +400,22 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                 className="cursor-pointer"
               >
                 <rect
-                  x="12"
+                  x="10"
                   y="14"
-                  width="130"
-                  height="44"
+                  width="154"
+                  height="48"
                   rx="6"
                   fill="var(--bg-surface)"
-                  stroke={stageFilter === 'active' ? 'var(--domain-agency)' : 'var(--border-default)'}
+                  stroke={stageFilter === 'active' ? 'var(--entity-agency)' : 'var(--border-default)'}
                   strokeWidth={stageFilter === 'active' ? '1.5' : '1'}
                 />
-                <text
-                  x="22"
-                  y="31"
-                  fontSize="8.5"
-                  fontWeight="600"
-                  fill="var(--text-muted)"
-                >
+                <text x="20" y="33" fontSize="11" fontWeight="500" fill="var(--text-muted)">
                   Active MRR ({metrics.activeRetainers})
                 </text>
                 <text
-                  x="22"
-                  y="48"
-                  fontSize="12"
+                  x="20"
+                  y="51"
+                  fontSize="13"
                   fontWeight="600"
                   className="font-mono tabular-nums"
                   fill="var(--text-primary)"
@@ -388,28 +430,22 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                 className="cursor-pointer"
               >
                 <rect
-                  x="12"
-                  y="68"
-                  width="130"
-                  height="44"
+                  x="10"
+                  y="70"
+                  width="154"
+                  height="48"
                   rx="6"
                   fill="var(--bg-surface)"
                   stroke={stageFilter === 'proposal' ? 'var(--text-primary)' : 'var(--border-default)'}
                   strokeWidth={stageFilter === 'proposal' ? '1.5' : '1'}
                 />
-                <text
-                  x="22"
-                  y="85"
-                  fontSize="8.5"
-                  fontWeight="600"
-                  fill="var(--text-muted)"
-                >
-                  Weighted Funnel
+                <text x="20" y="89" fontSize="11" fontWeight="500" fill="var(--text-muted)">
+                  Weighted funnel
                 </text>
                 <text
-                  x="22"
-                  y="102"
-                  fontSize="12"
+                  x="20"
+                  y="107"
+                  fontSize="13"
                   fontWeight="600"
                   className="font-mono tabular-nums"
                   fill="var(--text-secondary)"
@@ -420,30 +456,30 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
 
               {/* Center Node: Run Rate */}
               <rect
-                x="260"
-                y="40"
-                width="98"
-                height="44"
+                x="282"
+                y="41"
+                width="116"
+                height="50"
                 rx="6"
-                fill="var(--bg-elevated)"
-                stroke="var(--text-primary)"
+                fill="var(--bg-surface)"
+                stroke="var(--border-strong)"
                 strokeWidth="1.2"
               />
               <text
-                x="309"
-                y="57"
-                textAnchor="middle"
-                fontSize="8.5"
-                fontWeight="600"
-                fill="var(--text-primary)"
-              >
-                Run Rate
-              </text>
-              <text
-                x="309"
-                y="73"
+                x="340"
+                y="61"
                 textAnchor="middle"
                 fontSize="11"
+                fontWeight="500"
+                fill="var(--text-secondary)"
+              >
+                Run rate
+              </text>
+              <text
+                x="340"
+                y="79"
+                textAnchor="middle"
+                fontSize="12"
                 fontWeight="600"
                 className="font-mono tabular-nums"
                 fill="var(--text-primary)"
@@ -453,28 +489,22 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
 
               {/* Right Node: Projected Balance */}
               <rect
-                x="404"
-                y="34"
-                width="124"
-                height="56"
+                x="444"
+                y="36"
+                width="146"
+                height="60"
                 rx="6"
                 fill="var(--bg-surface)"
                 stroke="var(--border-strong)"
                 strokeWidth="1"
               />
-              <text
-                x="414"
-                y="52"
-                fontSize="8.5"
-                fontWeight="600"
-                fill="var(--text-muted)"
-              >
+              <text x="456" y="57" fontSize="11" fontWeight="500" fill="var(--text-muted)">
                 Projected / mo
               </text>
               <text
-                x="414"
-                y="72"
-                fontSize="13"
+                x="456"
+                y="79"
+                fontSize="14"
                 fontWeight="600"
                 className="font-mono tabular-nums"
                 fill="var(--text-primary)"
@@ -485,55 +515,110 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
           </div>
         </div>
 
-        <div className="lg:col-span-5 p-3.5 min-w-0">
+        <div className="min-w-0 lg:col-span-5 lg:pl-6">
           <AgencyPipelineChart clients={clients} currencyCode={currencyCode} />
         </div>
-      </Surface>
+      </section>
 
-      <Surface className="space-y-2.5">
+      {/* Client Follow-up Desk */}
+      <section className="space-y-4 border-b border-[var(--border-subtle)] pb-8">
         <SectionHeader
           title="Client follow-up desk"
           subtitle="Turn the next commitment into a dated task. Existing queued follow-ups are not duplicated."
-          rightSlot={<span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">{followUpClients.length} SCHEDULED</span>}
+          rightSlot={
+            <span className="text-xs text-[var(--text-muted)]">
+              <span className="font-mono tabular-nums text-[var(--text-primary)]">{followUpClients.length}</span> scheduled
+            </span>
+          }
         />
-        <div className="flex flex-col sm:flex-row surface-sunken rounded-md overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
-          <div className="flex-1 p-2.5"><p className="ui-section-label">Overdue</p><p className="font-mono text-xl tabular-nums mt-1 text-[var(--semantic-danger)]">{overdueFollowUps.length}</p></div>
-          <div className="flex-1 p-2.5"><p className="ui-section-label">Due today</p><p className="font-mono text-xl tabular-nums mt-1">{dueTodayFollowUps.length}</p></div>
-          <div className="flex-1 p-2.5"><p className="ui-section-label">Next 7 days</p><p className="font-mono text-xl tabular-nums mt-1">{upcomingFollowUps.length}</p></div>
+
+        <div className="grid grid-cols-3 divide-x divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
+          <div className="py-2.5 pr-4">
+            <p className="text-xs text-[var(--text-muted)]">Overdue</p>
+            <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[var(--semantic-danger)]">
+              {overdueFollowUps.length}
+            </p>
+          </div>
+          <div className="px-4 py-2.5">
+            <p className="text-xs text-[var(--text-muted)]">Due today</p>
+            <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">
+              {dueTodayFollowUps.length}
+            </p>
+          </div>
+          <div className="py-2.5 pl-4">
+            <p className="text-xs text-[var(--text-muted)]">Next 7 days</p>
+            <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">
+              {upcomingFollowUps.length}
+            </p>
+          </div>
         </div>
+
         {followUpClients.length === 0 ? (
-          <p className="text-xs text-[var(--text-muted)] py-3 text-center">No dated client follow-ups yet. Add a next action and date to a lead.</p>
+          <p className="py-3 text-xs text-[var(--text-muted)]">
+            No dated client follow-ups yet. Add a next action and date to a lead.
+          </p>
         ) : (
           <div className="divide-y divide-[var(--border-subtle)]">
             {followUpClients.slice(0, 6).map((client) => {
               const overdue = client.nextActionDate < todayIso;
+              const isToday = client.nextActionDate === todayIso;
               const queued = hasQueuedFollowUp(client);
-              return <div key={client.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2"><p className="text-xs font-semibold text-[var(--text-primary)] truncate">{client.company}</p><span className={`text-[11px] font-mono tabular-nums ${overdue ? 'text-[var(--semantic-danger)]' : 'text-[var(--text-muted)]'}`}>{overdue ? 'OVERDUE' : client.nextActionDate === todayIso ? 'TODAY' : client.nextActionDate}</span></div>
-                  <p className="text-xs text-[var(--text-secondary)] mt-0.5 truncate">{client.nextAction}</p>
+              return (
+                <div key={client.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <Avatar name={client.name || client.company} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-[13px] font-medium text-[var(--text-primary)]">
+                          {client.company}
+                        </p>
+                        {overdue ? (
+                          <span className="text-[11px] font-medium text-[var(--semantic-danger)]">
+                            Overdue · <span className="font-mono tabular-nums">{client.nextActionDate}</span>
+                          </span>
+                        ) : isToday ? (
+                          <span className="text-[11px] font-medium text-[var(--entity-agency)]">Due today</span>
+                        ) : (
+                          <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                            {client.nextActionDate}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">{client.nextAction}</p>
+                    </div>
+                  </div>
+                  <ActionButton size="sm" variant="secondary" disabled={queued} onClick={() => createClientFollowUp(client)}>
+                    <CalendarClock className="h-3.5 w-3.5" />
+                    <span>{queued ? 'In task queue' : 'Create task'}</span>
+                  </ActionButton>
                 </div>
-                <ActionButton size="sm" variant="secondary" disabled={queued} onClick={() => createClientFollowUp(client)}>
-                  <CalendarClock className="h-3.5 w-3.5" />{queued ? 'In task queue' : 'Create task'}
-                </ActionButton>
-              </div>;
+              );
             })}
           </div>
         )}
-      </Surface>
+      </section>
 
       {/* Client Pipeline & CRM */}
-      <Surface padding="none" className="overflow-hidden">
-        <div className="px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Briefcase className="h-4 w-4 text-[var(--domain-agency)]" />
-            <h2 className="font-semibold text-base font-normal text-[var(--text-primary)]">
-              Client Pipeline
-            </h2>
-          </div>
+      <section className="space-y-4 border-b border-[var(--border-subtle)] pb-8">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SectionHeader
+            title="Client pipeline"
+            subtitle="Active accounts and prospects moving toward retainer."
+          />
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <label className="relative min-w-[150px] flex-1 sm:flex-none"><Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" /><input type="search" aria-label="Search clients" value={clientSearch} onChange={(e) => setClientSearch(e.target.value)} placeholder="Find a client…" className="ui-input w-full pl-8 pr-2.5 py-1.5 text-xs" /></label>
+            <label className="relative min-w-[160px] flex-1 sm:flex-none">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+              <input
+                type="search"
+                aria-label="Search clients"
+                value={clientSearch}
+                onChange={(e) => setClientSearch(e.target.value)}
+                placeholder="Find a client…"
+                className="ui-input w-full py-1.5 pl-8 pr-2.5 text-xs"
+              />
+            </label>
+
             {pipelineMode === 'table' && (
               <SegmentedControl
                 layoutId="agency-stage-filter"
@@ -557,23 +642,13 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                 { id: 'board', label: 'Board' },
               ]}
             />
-
-            <ActionButton
-              variant={showClientForm ? 'secondary' : 'primary'}
-              size="sm"
-              onClick={() => setShowClientForm((v) => !v)}
-              aria-expanded={showClientForm}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>{showClientForm ? 'Close' : 'Add Lead'}</span>
-            </ActionButton>
           </div>
         </div>
 
         <CollapsiblePanel open={showClientForm}>
           <form
             onSubmit={handleAddClient}
-            className="p-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-sunken)] grid grid-cols-1 sm:grid-cols-6 gap-2"
+            className="grid grid-cols-1 gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:grid-cols-6"
           >
             <input
               type="text"
@@ -606,7 +681,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
               value={monthlyValue}
               onChange={(e) => setMonthlyValue(e.target.value)}
               placeholder={`Monthly ${currencyMeta.symbol.trim()}`}
-              className="ui-input px-2.5 py-1.5 text-xs font-mono tabular-nums"
+              className="ui-input px-2.5 py-1.5 font-mono text-xs tabular-nums"
             />
             <input
               type="text"
@@ -616,19 +691,23 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
               placeholder="Next action step"
               className="ui-input px-2.5 py-1.5 text-xs"
             />
-            <input
-              type="date"
-              aria-label="Next action due date"
+            <DatePill
+              ariaLabel="Next action due date"
               value={nextActionDate}
-              onChange={(e) => setNextActionDate(e.target.value)}
-              className="ui-input px-2.5 py-1.5 text-xs font-mono"
+              onChange={setNextActionDate}
+              className="w-full justify-between"
             />
-            <ActionButton type="submit" variant="primary" size="sm">
-              <Plus className="h-3.5 w-3.5" />
-              <span>Save Lead</span>
-            </ActionButton>
+            <div className="sm:col-span-6 flex items-center justify-end gap-2 pt-1">
+              <ActionButton type="button" variant="ghost" size="sm" onClick={() => setShowClientForm(false)}>
+                Cancel
+              </ActionButton>
+              <ActionButton type="submit" variant="primary" size="sm">
+                <Plus className="h-3.5 w-3.5" />
+                <span>Save lead</span>
+              </ActionButton>
+            </div>
             {err && (
-              <p role="alert" className="sm:col-span-6 text-xs text-[var(--semantic-danger)]">
+              <p role="alert" className="text-xs text-[var(--semantic-danger)] sm:col-span-6">
                 {err}
               </p>
             )}
@@ -636,70 +715,79 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
         </CollapsiblePanel>
 
         {pipelineMode === 'board' ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 xl:divide-x divide-[var(--border-subtle)]">
-            {FUNNEL_STAGES.map((col) => {
+          <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] sm:grid-cols-2 xl:grid-cols-4 xl:divide-x xl:divide-y-0">
+            {FUNNEL_STAGES.map((col, idx) => {
               const colClients = visibleClients.filter((c) => c.stage === col.id);
               const colTotal = colClients.reduce((sum, c) => sum + c.monthlyValue, 0);
               return (
-                <div key={col.id} className="p-3 space-y-2 flex flex-col">
-                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-subtle)]">
-                    <h3 className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                      {col.label}
-                    </h3>
-                    <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
+                <div
+                  key={col.id}
+                  className={`flex flex-col space-y-2 py-3 ${
+                    idx === 0 ? 'xl:pr-4' : idx === FUNNEL_STAGES.length - 1 ? 'xl:pl-4' : 'xl:px-4'
+                  } ${idx % 2 === 0 ? 'sm:pr-4 xl:pr-4' : 'sm:pl-4'}`}
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{
+                          backgroundColor:
+                            col.id === 'active' ? 'var(--entity-agency)' : 'var(--border-strong)',
+                        }}
+                        aria-hidden="true"
+                      />
+                      <h3 className="truncate text-xs font-medium text-[var(--text-primary)]">{col.label}</h3>
+                    </div>
+                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                       {formatCurrency(colTotal, currencyCode)}/mo
                     </span>
                   </div>
 
-                  <div className="divide-y divide-[var(--border-subtle)] flex-1">
+                  <div className="flex-1 divide-y divide-[var(--border-subtle)]">
                     {colClients.length === 0 ? (
-                      <p className="text-xs text-[var(--text-muted)] py-5 text-center">Empty</p>
+                      <p className="py-5 text-center text-xs text-[var(--text-muted)]">No deals</p>
                     ) : (
                       colClients.map((client) => {
                         const nextStage = getNextStage(client.stage);
                         return (
-                          <div key={client.id} className="py-2 first:pt-0 space-y-1.5">
+                          <div key={client.id} className="space-y-2 py-2.5 first:pt-1">
                             <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                                  {client.company}
-                                </p>
-                                <p className="text-[11px] text-[var(--text-muted)] truncate">
-                                  {client.name}
-                                </p>
+                              <div className="flex min-w-0 items-center gap-2">
+                                <Avatar name={client.name || client.company} size="sm" />
+                                <div className="min-w-0">
+                                  <p className="truncate text-xs font-medium text-[var(--text-primary)]">
+                                    {client.company}
+                                  </p>
+                                  <p className="truncate text-[11px] text-[var(--text-muted)]">{client.name}</p>
+                                </div>
                               </div>
-                              <span className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)] shrink-0">
+                              <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-[var(--text-primary)]">
                                 {formatCurrency(client.monthlyValue, currencyCode)}
                               </span>
                             </div>
 
-                            <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2">
+                            <p className="line-clamp-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
                               {client.serviceType} · {client.nextAction}
                             </p>
 
-                            <div className="flex items-center justify-between gap-1.5 pt-1">
-                              <select
+                            <div className="flex items-center justify-between gap-1.5 pt-0.5">
+                              <PillSelect
                                 aria-label={`Pipeline stage for ${client.company}`}
                                 value={client.stage}
                                 onChange={(e) => onUpdateClientStage(client.id, e.target.value as ClientStage)}
-                                className="ui-input px-2 py-1 text-[11px] min-w-0"
-                              >
-                                {STAGES.map((st) => (
-                                  <option key={st.id} value={st.id}>
-                                    {st.label}
-                                  </option>
-                                ))}
-                              </select>
-                              <div className="flex items-center gap-1 shrink-0">
+                                options={STAGE_SELECT_OPTIONS}
+                                containerClassName="min-w-0 flex-1"
+                              />
+                              <div className="flex shrink-0 items-center gap-1">
                                 {nextStage && (
                                   <motion.button
                                     type="button"
-                                    whileTap={{ scale: 0.9 }}
+                                    whileTap={{ scale: 0.92 }}
                                     transition={SPRING_SNAPPY}
                                     onClick={() => onUpdateClientStage(client.id, nextStage)}
                                     title="Advance to next stage"
                                     aria-label={`Advance ${client.company} to ${nextStage}`}
-                                    className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md border border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors"
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                                   >
                                     <ArrowRight className="h-3.5 w-3.5" />
                                   </motion.button>
@@ -708,7 +796,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                                   type="button"
                                   onClick={() => onDeleteClient(client.id)}
                                   aria-label={`Delete client ${client.company}`}
-                                  className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--semantic-danger-soft)] transition-colors"
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--semantic-danger-soft)] hover:text-[var(--semantic-danger)]"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -724,32 +812,33 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
             })}
           </div>
         ) : visibleClients.length === 0 ? (
-          <div className="p-3.5">
-            <EmptyState
-              icon={<Briefcase className="h-4 w-4" />}
-              title="No clients in this stage"
-              description="Switch the stage filter or add a new lead to populate your CRM pipeline."
-            />
-          </div>
+          <EmptyState
+            artwork="agency"
+            icon={<Briefcase className="h-4 w-4" />}
+            title="No clients in this stage"
+            description="Switch the stage filter or add a new lead to populate your pipeline."
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[660px] text-left border-collapse">
+          <div className="overflow-x-auto border-y border-[var(--border-subtle)]">
+            <table className="oryn-table w-full min-w-[680px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 text-[11px] font-medium text-[var(--text-muted)]">
-                  <th className="sticky left-0 z-20 min-w-[155px] bg-[var(--bg-elevated)] py-2 pl-3.5 pr-3 font-medium border-r border-[var(--border-subtle)]">Client / Brand</th>
-                  <th className="py-2 px-3 font-medium">Service Offer</th>
-                  <th className="py-2 px-3 font-medium">Stage</th>
-                  <th className="py-2 px-3 font-medium text-right">Monthly Value</th>
-                  <th className="py-2 px-3 font-medium">Next Action</th>
-                  <th className="py-2 pl-2 pr-3.5 text-right font-medium">Actions</th>
+                <tr className="border-b border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-muted)]">
+                  <th className="sticky left-0 z-20 min-w-[180px] border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-2 pl-2 pr-3 font-medium">
+                    Client / Brand
+                  </th>
+                  <th className="px-3 py-2 font-medium">Service offer</th>
+                  <th className="px-3 py-2 font-medium">Stage</th>
+                  <th className="px-3 py-2 text-right font-medium">Monthly value</th>
+                  <th className="px-3 py-2 font-medium">Next action</th>
+                  <th className="py-2 pl-2 pr-2 text-right font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)] text-xs">
                 {visibleClients.map((client) => {
                   const isEditing = editingClientId === client.id;
                   return (
-                    <tr key={client.id} className="group hover:bg-[var(--bg-hover)]/60 transition-colors">
-                      <td className="sticky left-0 z-10 min-w-[155px] bg-[var(--bg-surface)] group-hover:bg-[var(--bg-hover)] py-2 pl-3.5 pr-3 border-r border-[var(--border-subtle)] transition-colors">
+                    <tr key={client.id} className="group transition-colors hover:bg-[var(--bg-hover)]">
+                      <td className="sticky left-0 z-10 min-w-[180px] border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-2.5 pl-2 pr-3 transition-colors group-hover:bg-[var(--bg-hover)]">
                         {isEditing ? (
                           <div className="space-y-1">
                             <input
@@ -766,7 +855,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                                   setEditingClientId(null);
                                 }
                               }}
-                              className="ui-input w-full px-2 py-1 text-xs font-semibold"
+                              className="ui-input w-full px-2 py-1 text-xs font-medium"
                             />
                             <input
                               type="text"
@@ -781,16 +870,19 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                             type="button"
                             onClick={() => beginEditClient(client)}
                             title="Click to edit client"
-                            className="text-left group/btn"
+                            className="group/btn flex items-center gap-2 text-left"
                           >
-                            <p className="font-semibold text-[var(--text-primary)] group-hover/btn:underline transition-colors">
-                              {client.company}
-                            </p>
-                            <p className="text-[11px] text-[var(--text-muted)]">{client.name}</p>
+                            <Avatar name={client.name || client.company} size="sm" />
+                            <div className="min-w-0">
+                              <p className="truncate font-medium text-[var(--text-primary)] group-hover/btn:underline">
+                                {client.company}
+                              </p>
+                              <p className="truncate text-[11px] text-[var(--text-muted)]">{client.name}</p>
+                            </div>
                           </button>
                         )}
                       </td>
-                      <td className="py-2 px-3 text-[var(--text-secondary)]">
+                      <td className="px-3 py-2.5 text-[var(--text-secondary)]">
                         {isEditing ? (
                           <input
                             type="text"
@@ -803,38 +895,33 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                           client.serviceType
                         )}
                       </td>
-                      <td className="py-2 px-3">
-                        <select
+                      <td className="px-3 py-2.5">
+                        <PillSelect
                           aria-label={`Pipeline stage for ${client.company}`}
                           value={client.stage}
                           onChange={(e) => onUpdateClientStage(client.id, e.target.value as ClientStage)}
-                          className={`ui-input px-2 py-1 text-[11px] font-medium ${
+                          options={STAGE_SELECT_OPTIONS}
+                          className={
                             client.stage === 'active'
-                              ? '!border-[var(--domain-agency)]/60 text-[var(--domain-agency)]'
+                              ? 'border-[var(--entity-agency-border)] text-[var(--entity-agency)]'
                               : ''
-                          }`}
-                        >
-                          {STAGES.map((st) => (
-                            <option key={st.id} value={st.id}>
-                              {st.label}
-                            </option>
-                          ))}
-                        </select>
+                          }
+                        />
                       </td>
-                      <td className="py-2 px-3 text-right font-mono font-semibold tabular-nums text-[var(--text-primary)]">
+                      <td className="px-3 py-2.5 text-right font-mono font-medium tabular-nums text-[var(--text-primary)]">
                         {isEditing ? (
                           <input
                             type="number"
                             aria-label={`Edit monthly value for ${client.company}`}
                             value={editMonthlyValue}
                             onChange={(e) => setEditMonthlyValue(e.target.value)}
-                            className="ui-input w-24 px-2 py-1 text-right text-xs font-mono tabular-nums"
+                            className="ui-input w-24 px-2 py-1 text-right font-mono text-xs tabular-nums"
                           />
                         ) : (
                           `${formatCurrency(client.monthlyValue, currencyCode)}/mo`
                         )}
                       </td>
-                      <td className="py-2 px-3 text-[var(--text-secondary)]">
+                      <td className="px-3 py-2.5 text-[var(--text-secondary)]">
                         {isEditing ? (
                           <div className="flex items-center gap-1.5">
                             <input
@@ -842,35 +929,34 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                               aria-label={`Edit next action for ${client.company}`}
                               value={editNextAction}
                               onChange={(e) => setEditNextAction(e.target.value)}
-                              className="ui-input flex-1 min-w-[140px] px-2 py-1 text-xs"
+                              className="ui-input min-w-[140px] flex-1 px-2 py-1 text-xs"
                             />
-                            <input
-                              type="date"
-                              aria-label={`Edit next action date for ${client.company}`}
+                            <DatePill
+                              ariaLabel={`Edit next action date for ${client.company}`}
                               value={editNextActionDate}
-                              onChange={(e) => setEditNextActionDate(e.target.value)}
-                              className="ui-input px-1.5 py-1 text-xs font-mono"
+                              onChange={setEditNextActionDate}
+                              align="right"
                             />
                           </div>
                         ) : (
                           <>
                             <span>{client.nextAction}</span>
                             {client.nextActionDate && (
-                              <span className="ml-2 font-mono text-[10.5px] tabular-nums text-[var(--text-muted)]">
+                              <span className="ml-2 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                                 {client.nextActionDate}
                               </span>
                             )}
                           </>
                         )}
                       </td>
-                      <td className="py-2 pl-2 pr-3.5 text-right whitespace-nowrap">
+                      <td className="whitespace-nowrap py-2.5 pl-2 pr-2 text-right">
                         {isEditing ? (
                           <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => saveEditClient(client.id)}
                               aria-label={`Save client ${client.company}`}
-                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--semantic-success)] transition-colors hover:bg-[var(--bg-hover)]"
                             >
                               <Check className="h-3.5 w-3.5" />
                             </button>
@@ -878,7 +964,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                               type="button"
                               onClick={() => setEditingClientId(null)}
                               aria-label={`Cancel editing ${client.company}`}
-                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                             >
                               <X className="h-3.5 w-3.5" />
                             </button>
@@ -889,7 +975,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                               type="button"
                               onClick={() => beginEditClient(client)}
                               aria-label={`Edit client ${client.company}`}
-                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] sm:opacity-0 sm:group-hover:opacity-100"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -897,7 +983,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                               type="button"
                               onClick={() => onDeleteClient(client.id)}
                               aria-label={`Delete client ${client.company}`}
-                              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--semantic-danger-soft)] transition-colors"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--semantic-danger-soft)] hover:text-[var(--semantic-danger)]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -911,48 +997,60 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
             </table>
           </div>
         )}
-      </Surface>
+      </section>
 
       {/* Deliverables Queue */}
-      <Surface className="space-y-3">
+      <section className="space-y-4">
         <SectionHeader
-          title="Agency Deliverables"
-          subtitle="Client sprints, audits, and outreach execution queue"
+          title="Agency deliverables"
+          subtitle="Client sprints, audits, and outreach execution queue."
         />
-        <form onSubmit={handleAddDeliverable} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(150px,0.7fr)_auto_auto] gap-2">
+        <form
+          onSubmit={handleAddDeliverable}
+          className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(160px,0.65fr)_auto_auto]"
+        >
           <input
             type="text"
             aria-label="New agency deliverable"
             value={deliverableTitle}
             onChange={(e) => setDeliverableTitle(e.target.value)}
-            placeholder="Deliverable, outreach sprint, SOP..."
+            placeholder="Deliverable, outreach sprint, SOP…"
             className="ui-input min-w-0 px-2.5 py-1.5 text-xs"
           />
-          <select aria-label="Link deliverable to client" value={deliverableClientId} onChange={(e) => setDeliverableClientId(e.target.value)} className="ui-input min-w-0 px-2 py-1.5 text-xs">
-            <option value="">General agency work</option>
-            {clients.filter((client) => client.stage !== 'completed').map((client) => <option key={client.id} value={client.id}>{client.company}</option>)}
-          </select>
-          <input type="date" aria-label="Deliverable due date" value={deliverableDueDate} onChange={(e) => setDeliverableDueDate(e.target.value)} className="ui-input px-2 py-1.5 text-xs font-mono" />
+          <PillSelect
+            aria-label="Link deliverable to client"
+            value={deliverableClientId}
+            onChange={(e) => setDeliverableClientId(e.target.value)}
+            options={clientSelectOptions}
+            containerClassName="min-w-0 w-full"
+          />
+          <DatePill
+            ariaLabel="Deliverable due date"
+            value={deliverableDueDate}
+            onChange={setDeliverableDueDate}
+          />
           <ActionButton type="submit" variant="primary" size="sm">
             <Plus className="h-3.5 w-3.5" />
-            <span>Add Deliverable</span>
+            <span>Add deliverable</span>
           </ActionButton>
         </form>
+
         {agencyTasks.length === 0 ? (
           <EmptyState
+            artwork="agency"
             title="No agency deliverables queued"
             description="Log client milestones or outreach sprints above to keep fulfillment on schedule."
           />
         ) : (
-          <ul className="divide-y divide-[var(--border-subtle)]">
+          <ul className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
             {agencyTasks.map((t) => {
               const done = t.status === 'done';
               const linkedClient = clients.find((client) => client.id === t.clientId);
               const isEditingTask = editingTaskId === t.id;
               return (
-                <li key={t.id} className="group py-2 flex items-center justify-between gap-3">
+                <li key={t.id} className="group flex items-center justify-between gap-3 py-2.5">
                   {isEditingTask ? (
-                    <div className="flex-1 flex flex-wrap items-center gap-2">
+                    <div className="flex flex-1 flex-wrap items-center gap-2">
                       <input
                         type="text"
                         autoFocus
@@ -967,20 +1065,19 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                             setEditingTaskId(null);
                           }
                         }}
-                        className="ui-input flex-1 min-w-[180px] px-2.5 py-1 text-xs"
+                        className="ui-input min-w-[180px] flex-1 px-2.5 py-1 text-xs"
                       />
-                      <input
-                        type="date"
-                        aria-label={`Edit due date for ${t.title}`}
+                      <DatePill
+                        ariaLabel={`Edit due date for ${t.title}`}
                         value={editTaskDue}
-                        onChange={(e) => setEditTaskDue(e.target.value)}
-                        className="ui-input px-2 py-1 text-xs font-mono"
+                        onChange={setEditTaskDue}
+                        align="right"
                       />
                       <button
                         type="button"
                         onClick={() => saveEditTask(t.id)}
                         aria-label={`Save deliverable ${t.title}`}
-                        className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--semantic-success)] hover:bg-[var(--bg-hover)] transition-colors"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--semantic-success)] transition-colors hover:bg-[var(--bg-hover)]"
                       >
                         <Check className="h-3.5 w-3.5" />
                       </button>
@@ -988,34 +1085,47 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                         type="button"
                         onClick={() => setEditingTaskId(null)}
                         aria-label={`Cancel editing deliverable ${t.title}`}
-                        className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   ) : (
                     <>
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <TactileCheckbox
-                          checked={done}
-                          onToggle={() => onToggleTask(t.id)}
-                          ariaLabel={`Toggle agency deliverable ${t.title}`}
-                        />
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={done}
+                          aria-label={`Toggle agency deliverable ${t.title}`}
+                          onClick={() => onToggleTask(t.id)}
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)]"
+                        >
+                          <StatusGlyph status={t.status} />
+                        </button>
                         <button
                           type="button"
                           onClick={() => beginEditTask(t)}
                           title="Click to edit deliverable"
-                          className={`text-[13px] truncate text-left hover:underline transition-colors ${
-                            done
-                              ? 'line-through text-[var(--text-muted)]'
-                              : 'text-[var(--text-primary)] font-medium'
-                          }`}
+                          className="min-w-0 text-left"
                         >
-                          <span className="block truncate">{t.title}</span>
-                          {linkedClient && <span className="block text-[11px] font-normal text-[var(--text-muted)] mt-0.5 truncate">{linkedClient.company}</span>}
+                          <p
+                            className={`truncate text-[13px] transition-colors hover:underline ${
+                              done
+                                ? 'line-through text-[var(--text-muted)]'
+                                : 'font-medium text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {t.title}
+                          </p>
+                          {linkedClient && (
+                            <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
+                              {linkedClient.company}
+                            </p>
+                          )}
                         </button>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex shrink-0 items-center gap-2">
                         <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                           {t.dueDate}
                         </span>
@@ -1023,7 +1133,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                           type="button"
                           onClick={() => beginEditTask(t)}
                           aria-label={`Edit deliverable ${t.title}`}
-                          className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition-all hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] sm:opacity-0 sm:group-hover:opacity-100"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
@@ -1035,7 +1145,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
             })}
           </ul>
         )}
-      </Surface>
+      </section>
     </div>
   );
 };

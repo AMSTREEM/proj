@@ -6,8 +6,12 @@ import { THEME_PRESETS, THEME_SWATCH_CSS_VARS } from './themeTokens';
 import {
   createSheetHistoryStack,
   EMPTY_CAPTURE_DEFAULTS,
+  EntityTone,
+  getAvatarTone,
   getCaptureDefaultsStorageKey,
+  getInitials,
   getScratchpadStorageKey,
+  getSidebarViewOrder,
   LEGACY_SCRATCHPAD_KEY,
   OLDER_SCRATCHPAD_KEY,
   readLastUsedCaptureDefaults,
@@ -165,3 +169,49 @@ test('scratchpad storageScope falls back to legacy unscoped keys on read and wri
   });
   assert.equal(readScopedScratchpad(null, olderStorage), 'older note text');
 });
+
+test('getSidebarViewOrder keeps favorites first, filters disabled modules, excludes settings, and dedupes', () => {
+  const defaultOrder = getSidebarViewOrder(['academics', 'agency', 'finance'], []);
+  assert.deepEqual(defaultOrder, [
+    'command',
+    'inbox',
+    'projects',
+    'habits',
+    'health',
+    'calendar',
+    'contacts',
+    'vault',
+    'student',
+    'agency',
+    'finance',
+    'reset',
+  ]);
+  assert.equal(defaultOrder.includes('settings'), false);
+
+  const customOrder = getSidebarViewOrder(['finance'], ['finance', 'agency', 'inbox', 'settings', 'projects']);
+  assert.deepEqual(customOrder.slice(0, 4), ['command', 'inbox', 'finance', 'projects']);
+  assert.equal(customOrder.includes('agency'), false);
+  assert.equal(customOrder.includes('student'), false);
+  assert.equal(customOrder.includes('settings'), false);
+  assert.equal(new Set(customOrder).size, customOrder.length);
+});
+
+test('getAvatarTone is deterministic and returns a valid EntityTone', () => {
+  const validTones = new Set<EntityTone>(['life', 'student', 'agency', 'finance', 'health', 'vault', 'accent']);
+  for (const sample of ['', 'Ada Lovelace', 'Northwind Studio', 'maya@oryn.app', '  ADA LOVELACE  ']) {
+    const tone = getAvatarTone(sample);
+    assert.ok(validTones.has(tone), `Unexpected tone: ${tone}`);
+  }
+  assert.equal(getAvatarTone('Ada Lovelace'), getAvatarTone('  ada lovelace '));
+  assert.equal(getAvatarTone(''), 'vault');
+});
+
+test('getInitials handles empty strings, single words, emails, and multi-word names', () => {
+  assert.equal(getInitials(''), 'O');
+  assert.equal(getInitials('   '), 'O');
+  assert.equal(getInitials('Orynx'), 'OR');
+  assert.equal(getInitials('Ada Lovelace'), 'AL');
+  assert.equal(getInitials('Grace Brewster Murray Hopper'), 'GH');
+  assert.equal(getInitials('maya.chen@studio.co'), 'MC');
+});
+

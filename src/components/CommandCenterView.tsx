@@ -2,15 +2,19 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Briefcase,
   CalendarClock,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Flame,
+  GraduationCap,
   Inbox as InboxIcon,
+  LayoutDashboard,
   Pencil,
   Plus,
   Trash2,
+  Wallet,
   X,
 } from 'lucide-react';
 import { LIFE_AREAS } from '../data/seedData';
@@ -45,12 +49,14 @@ import {
   toLocalIsoDate,
 } from '../utils/osLogic';
 import { DEFAULT_PREFERENCES, readPreferences, WorkspacePreferences } from '../utils/preferences';
+import { isReducedMotionActive } from '../utils/motionConfig';
 import { readScopedScratchpad, writeScopedScratchpad } from '../utils/workspaceUiHelpers';
 import { FocusPomodoroWidget } from './FocusPomodoroWidget';
 import {
   ClipPathStageReveal,
   CollapsiblePanel,
   MotionProgressBar,
+  RollingNumber,
   SegmentedControl,
   TactileCheckbox,
 } from './MotionPrimitives';
@@ -58,9 +64,17 @@ import {
   ActionButton,
   Chip,
   CommandCenterSkeleton,
+  CompletionRing,
+  DatePill,
+  DomainDot,
   EmptyState,
+  HabitStreakDots,
   IconButton,
+  IconTile,
   PillSelect,
+  PriorityGlyph,
+  Sparkline,
+  StatusGlyph,
 } from './DesignSystem';
 import { QuickCaptureTab } from './QuickCaptureModal';
 import { MiniMonthCalendar, WheelOfLifeRadar } from './VisualCharts';
@@ -78,6 +92,9 @@ interface CommandCenterViewProps {
   onRescheduleTask: (taskId: string, nextDueDate: string) => void;
   onAddTask: (task: TaskItem) => void;
   onAddVault?: (entry: VaultEntry) => void;
+  onAddHabit?: (habit: HabitItem) => void;
+  displayName?: string;
+  onUpdateDisplayName?: (name: string) => void;
   onDeleteTask: (taskId: string) => void;
   onToggleHabitToday: (habitId: string) => void;
   onNavigate: (view: WorkspaceView) => void;
@@ -162,6 +179,9 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
   onRescheduleTask,
   onAddTask,
   onAddVault,
+  onAddHabit,
+  displayName = '',
+  onUpdateDisplayName,
   onDeleteTask,
   onToggleHabitToday,
   onNavigate,
@@ -206,6 +226,49 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
 
   const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
   const [dragOverDateIso, setDragOverDateIso] = useState<string | null>(null);
+
+  // First-run checklist inline drafts
+  const [workspaceNameDraft, setWorkspaceNameDraft] = useState(displayName);
+  const [firstHabitDraft, setFirstHabitDraft] = useState('');
+
+  // Task completion hold (600ms) -> smooth row collapse
+  const [completingPhase, setCompletingPhase] = useState<Record<string, 'strike' | 'collapse'>>({});
+  const completionTimersRef = useRef<number[]>([]);
+  const isFirstPaintRef = useRef(true);
+
+  useEffect(() => {
+    isFirstPaintRef.current = false;
+    return () => {
+      completionTimersRef.current.forEach((id) => window.clearTimeout(id));
+      completionTimersRef.current = [];
+    };
+  }, []);
+
+  const handleAnimatedToggleTask = (task: TaskItem) => {
+    const leavingActiveTab =
+      task.status !== 'done' &&
+      taskTab !== 'done' &&
+      selectedCalendarDate === todayIso &&
+      !isReducedMotionActive();
+    onToggleTask(task.id);
+    if (!leavingActiveTab) return;
+    setCompletingPhase((prev) => ({ ...prev, [task.id]: 'strike' }));
+    const collapseTimer = window.setTimeout(() => {
+      setCompletingPhase((prev) =>
+        prev[task.id] ? { ...prev, [task.id]: 'collapse' } : prev,
+      );
+      const clearTimer = window.setTimeout(() => {
+        setCompletingPhase((prev) => {
+          if (!prev[task.id]) return prev;
+          const next = { ...prev };
+          delete next[task.id];
+          return next;
+        });
+      }, 240);
+      completionTimersRef.current.push(clearTimer);
+    }, 600);
+    completionTimersRef.current.push(collapseTimer);
+  };
 
   // Overview collapsible sections: only the first is open by default
   const [checkInOpen, setCheckInOpen] = useState(true);
@@ -326,34 +389,63 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
 
   const filteredTasks = useMemo(() => {
     let base: TaskItem[];
+    const isCompleting = (t: TaskItem) => Boolean(completingPhase[t.id]);
     if (selectedCalendarDate !== todayIso && taskTab === 'today') {
       base = data.tasks.filter((t) => t.dueDate === selectedCalendarDate);
     } else {
       switch (taskTab) {
         case 'today':
-          base = data.tasks.filter((t) => t.dueDate === todayIso && t.status !== 'done');
+          base = data.tasks.filter((t) => t.dueDate === todayIso && (t.status !== 'done' || isCompleting(t)));
           break;
         case 'now':
-          base = data.tasks.filter((t) => t.priority === 'now' && t.status !== 'done');
+          base = data.tasks.filter((t) => t.priority === 'now' && (t.status !== 'done' || isCompleting(t)));
           break;
         case 'quick':
-          base = data.tasks.filter((t) => t.priority === 'quick' && t.status !== 'done');
+          base = data.tasks.filter((t) => t.priority === 'quick' && (t.status !== 'done' || isCompleting(t)));
           break;
         case 'done':
           base = data.tasks.filter((t) => t.status === 'done');
           break;
         case 'tomorrow':
-          base = data.tasks.filter((t) => t.dueDate === tomorrowIso && t.status !== 'done');
+          base = data.tasks.filter((t) => t.dueDate === tomorrowIso && (t.status !== 'done' || isCompleting(t)));
           break;
         case 'overdue':
-          base = data.tasks.filter((t) => t.dueDate < todayIso && t.status !== 'done');
+          base = data.tasks.filter((t) => t.dueDate < todayIso && (t.status !== 'done' || isCompleting(t)));
           break;
         default:
           base = data.tasks;
       }
     }
     return effectiveDomainFilter ? base.filter((t) => t.domain === effectiveDomainFilter) : base;
-  }, [data.tasks, taskTab, todayIso, tomorrowIso, selectedCalendarDate, effectiveDomainFilter]);
+  }, [data.tasks, taskTab, todayIso, tomorrowIso, selectedCalendarDate, effectiveDomainFilter, completingPhase]);
+
+  const sparklineValues = useMemo(() => {
+    const vals: number[] = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      const iso = addDaysIso(todayIso, -i);
+      vals.push(calculateDailyProgress(data.tasks, data.habits, iso).overallPercent);
+    }
+    return vals;
+  }, [data.tasks, data.habits, todayIso]);
+
+  const last7DaysIso = useMemo(
+    () => Array.from({ length: 7 }, (_, i) => addDaysIso(todayIso, i - 6)),
+    [todayIso],
+  );
+
+  const upcomingThree = useMemo(
+    () =>
+      data.tasks
+        .filter((t) => t.status !== 'done' && t.dueDate >= todayIso)
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+        .slice(0, 3),
+    [data.tasks, todayIso],
+  );
+
+  const currentWeekMini = useMemo(
+    () => getWeekDaysIso(todayIso, preferences.weekStartsOn),
+    [todayIso, preferences.weekStartsOn],
+  );
 
   const handleInlineAddTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -473,44 +565,160 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
   }
 
   if (isFirstRun) {
+    const namedDone = Boolean(displayName.trim() && displayName.trim().toLowerCase() !== 'workspace' && displayName.trim().toLowerCase() !== 'oryn');
+    const firstRunStepsDone = (namedDone ? 1 : 0);
+    const firstRunPct = Math.round((firstRunStepsDone / 3) * 100);
+
     return (
-      <ClipPathStageReveal className="oryn-module oryn-module--today mx-auto w-full max-w-2xl pt-8 sm:pt-14 space-y-5">
-        <div className="space-y-1.5">
-          <p data-num="" className="font-mono text-[12px] text-[var(--text-muted)]">
-            {todayIso}
-          </p>
-          <h2 className="text-[22px] font-semibold tracking-[-0.02em] leading-tight text-[var(--text-primary)]">
-            {formattedToday}
-          </h2>
-          <p className="text-[14px] leading-relaxed text-[var(--text-secondary)]">
-            Your workspace is empty. Capture a task to begin tracking today.
-          </p>
+      <ClipPathStageReveal className="oryn-module oryn-module--today oryn-doc pt-6 sm:pt-12 space-y-8">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
+          <div className="flex items-center gap-3 min-w-0">
+            <IconTile
+              entity="accent"
+              size="lg"
+              icon={<LayoutDashboard className="h-5 w-5" strokeWidth={1.6} />}
+            />
+            <div className="min-w-0">
+              <p data-num="" className="font-mono text-[12px] text-[var(--text-muted)]">
+                {todayIso}
+              </p>
+              <h1 className="text-[24px] font-semibold tracking-[-0.02em] leading-tight text-[var(--text-primary)]">
+                {formattedToday}
+              </h1>
+              <p className="mt-0.5 text-[14px] text-[var(--text-muted)]">
+                Three quick steps to set up your workspace.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <CompletionRing percent={firstRunPct} size={36} strokeWidth={2} />
+            <div className="text-right">
+              <p data-num="" className="font-mono text-[13px] font-semibold text-[var(--text-primary)] tabular-nums">
+                {firstRunStepsDone}/3
+              </p>
+              <p className="text-[11px] text-[var(--text-muted)]">Complete</p>
+            </div>
+          </div>
         </div>
 
-        <form
-          onSubmit={handleInlineAddTask}
-          className="flex items-center gap-2 border-b border-[var(--border-default)] pb-2 focus-within:border-[var(--border-strong)] transition-colors"
-        >
-          <Plus className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
-          <input
-            autoFocus
-            type="text"
-            aria-label="First scheduled task"
-            value={inlineTaskTitle}
-            onChange={(e) => setInlineTaskTitle(e.target.value)}
-            placeholder="Add your first task"
-            className="min-w-0 flex-1 bg-transparent text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-          />
-          <ActionButton
-            type="submit"
-            variant="primary"
-            size="sm"
-            shortcut="↵"
-            disabled={!inlineTaskTitle.trim()}
-          >
-            Add
-          </ActionButton>
-        </form>
+        <ol className="divide-y divide-[var(--border-subtle)] border-b border-[var(--border-subtle)]">
+          {/* Step 1: Name workspace */}
+          <li className="py-4 space-y-2.5">
+            <div className="flex items-center gap-2.5">
+              <StatusGlyph status={namedDone ? 'done' : 'todo'} />
+              <span className="font-mono text-[12px] text-[var(--text-muted)] tabular-nums">1.</span>
+              <span className="text-[14px] font-medium text-[var(--text-primary)]">
+                Name your workspace
+              </span>
+            </div>
+            {onUpdateDisplayName && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (workspaceNameDraft.trim()) onUpdateDisplayName(workspaceNameDraft.trim());
+                }}
+                className="flex items-center gap-2 pl-6"
+              >
+                <input
+                  type="text"
+                  aria-label="Workspace display name"
+                  value={workspaceNameDraft}
+                  onChange={(e) => setWorkspaceNameDraft(e.target.value)}
+                  placeholder="e.g. Alex Studio"
+                  className="ui-input h-8 min-w-0 flex-1 max-w-xs px-2.5 text-[13px]"
+                />
+                <ActionButton
+                  type="submit"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!workspaceNameDraft.trim() || workspaceNameDraft.trim() === displayName.trim()}
+                >
+                  Save
+                </ActionButton>
+              </form>
+            )}
+          </li>
+
+          {/* Step 2: Add first task */}
+          <li className="py-4 space-y-2.5">
+            <div className="flex items-center gap-2.5">
+              <StatusGlyph status="todo" />
+              <span className="font-mono text-[12px] text-[var(--text-muted)] tabular-nums">2.</span>
+              <span className="text-[14px] font-medium text-[var(--text-primary)]">
+                Add your first task
+              </span>
+            </div>
+            <form onSubmit={handleInlineAddTask} className="flex items-center gap-2 pl-6">
+              <input
+                autoFocus
+                type="text"
+                aria-label="First scheduled task"
+                value={inlineTaskTitle}
+                onChange={(e) => setInlineTaskTitle(e.target.value)}
+                placeholder="Write a concrete task for today"
+                className="ui-input h-8 min-w-0 flex-1 max-w-md px-2.5 text-[13px]"
+              />
+              <ActionButton
+                type="submit"
+                variant="primary"
+                size="sm"
+                shortcut="↵"
+                disabled={!inlineTaskTitle.trim()}
+              >
+                Add
+              </ActionButton>
+            </form>
+          </li>
+
+          {/* Step 3: Create first habit */}
+          <li className="py-4 space-y-2.5">
+            <div className="flex items-center gap-2.5">
+              <StatusGlyph status="todo" />
+              <span className="font-mono text-[12px] text-[var(--text-muted)] tabular-nums">3.</span>
+              <span className="text-[14px] font-medium text-[var(--text-primary)]">
+                Create your first habit
+              </span>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const clean = firstHabitDraft.trim();
+                if (!clean) return;
+                if (onAddHabit) {
+                  onAddHabit({
+                    id: makeSafeId('habit'),
+                    title: clean,
+                    category: 'Productivity',
+                    polarity: 'good',
+                    targetDaysPerMonth: 24,
+                    completedDates: [],
+                  });
+                  setFirstHabitDraft('');
+                } else {
+                  onOpenQuickCapture('habit');
+                }
+              }}
+              className="flex items-center gap-2 pl-6"
+            >
+              <input
+                type="text"
+                aria-label="First daily habit"
+                value={firstHabitDraft}
+                onChange={(e) => setFirstHabitDraft(e.target.value)}
+                placeholder="e.g. 45 minutes deep reading"
+                className="ui-input h-8 min-w-0 flex-1 max-w-md px-2.5 text-[13px]"
+              />
+              <ActionButton
+                type="submit"
+                variant="secondary"
+                size="sm"
+                disabled={!firstHabitDraft.trim()}
+              >
+                Create
+              </ActionButton>
+            </form>
+          </li>
+        </ol>
 
         <div className="flex flex-wrap items-center gap-4 text-[13px] text-[var(--text-muted)]">
           <button
@@ -518,7 +726,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             onClick={() => onOpenQuickCapture('task')}
             className="hover:text-[var(--text-primary)] transition-colors cursor-pointer"
           >
-            Capture
+            Open quick capture
           </button>
           {onOpenDataModal && (
             <button
@@ -526,7 +734,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
               onClick={onOpenDataModal}
               className="hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
-              Import
+              Import backup or load sample
             </button>
           )}
         </div>
@@ -535,162 +743,208 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
   }
 
   return (
-    <ClipPathStageReveal className="oryn-module oryn-module--today mx-auto w-full max-w-4xl space-y-5">
-      {/* Top Pill View Tabs */}
-      <SegmentedControl
-        layoutId="cc-canvas-mode"
-        ariaLabel="Overview sections"
-        controlsPanels
-        panelIdPrefix="cc-view"
-        value={canvasMode}
-        onChange={setCanvasMode}
-        options={[
-          { id: 'overview', label: 'Overview' },
-          { id: 'today', label: 'Today', count: progress.tasksTotalToday - progress.tasksCompletedToday },
-          { id: 'focus', label: 'Focus' },
-          { id: 'schedule', label: 'Schedule' },
-        ]}
-      />
+    <ClipPathStageReveal className="oryn-module oryn-module--today mx-auto w-full max-w-[1080px] flex items-start gap-8">
+      <div className="min-w-0 flex-1 max-w-[760px] mx-auto xl:mx-0 space-y-6">
+        {/* Top Pill View Tabs */}
+        <SegmentedControl
+          layoutId="cc-canvas-mode"
+          ariaLabel="Overview sections"
+          controlsPanels
+          panelIdPrefix="cc-view"
+          value={canvasMode}
+          onChange={setCanvasMode}
+          options={[
+            { id: 'overview', label: 'Overview' },
+            { id: 'today', label: 'Today', count: progress.tasksTotalToday - progress.tasksCompletedToday },
+            { id: 'focus', label: 'Focus' },
+            { id: 'schedule', label: 'Schedule' },
+          ]}
+        />
 
-      {/* Document Title Block */}
-      <div className="space-y-2.5">
-        <div className="space-y-1">
-          <p data-num="" className="font-mono text-[12px] text-[var(--text-muted)]">
-            {solarWindow.timeLabel} · {todayIso}
-          </p>
-          <h2 className="text-[22px] font-semibold tracking-[-0.02em] leading-tight text-[var(--text-primary)]">
-            {formattedToday}
-          </h2>
-          {topLeadTask ? (
-            <button
-              type="button"
-              onClick={() => onToggleTask(topLeadTask.id)}
-              title="Click to complete next priority"
-              className="inline-flex max-w-full items-center gap-2 text-left text-[14px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-            >
-              <span
-                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-primary)]"
-                aria-hidden="true"
+        {/* Document Title Block */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex min-w-0 items-start gap-3">
+              <IconTile
+                entity="accent"
+                size="lg"
+                className="mt-0.5"
+                icon={<LayoutDashboard className="h-5 w-5" strokeWidth={1.6} />}
               />
-              <span className="truncate">
-                Next priority:{' '}
-                <span className="text-[var(--text-primary)] font-medium">{topLeadTask.title}</span>
-              </span>
-            </button>
-          ) : (
-            <p className="text-[14px] text-[var(--text-secondary)]">
-              {progress.tasksTotalToday === 0
-                ? 'No tasks scheduled for today yet.'
-                : 'All scheduled tasks complete for today.'}
-            </p>
-          )}
-        </div>
+              <div className="min-w-0 space-y-0.5">
+                <p data-num="" className="font-mono text-[12px] text-[var(--text-muted)] tabular-nums">
+                  {solarWindow.timeLabel} · {todayIso}
+                </p>
+                <h1 className="text-[24px] font-semibold tracking-[-0.02em] leading-tight text-[var(--text-primary)]">
+                  {formattedToday}
+                </h1>
+                {topLeadTask ? (
+                  <button
+                    type="button"
+                    onClick={() => handleAnimatedToggleTask(topLeadTask)}
+                    title="Click to complete next priority"
+                    className="inline-flex max-w-full items-center gap-2 text-left text-[14px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                  >
+                    <DomainDot domain={topLeadTask.domain} />
+                    <span className="truncate">
+                      Next:{' '}
+                      <span className="text-[var(--text-primary)] font-medium">{topLeadTask.title}</span>
+                    </span>
+                  </button>
+                ) : (
+                  <p className="text-[14px] text-[var(--text-muted)]">
+                    {progress.tasksTotalToday === 0
+                      ? 'No tasks scheduled for today yet.'
+                      : 'All scheduled tasks complete for today.'}
+                  </p>
+                )}
+              </div>
+            </div>
 
-        {/* Metadata Chips Row */}
-        <div className="flex flex-wrap items-center gap-1.5" aria-label="Daily overview metrics">
-          <Chip
-            icon={
-              <Flame
-                className={`h-3.5 w-3.5 ${
-                  momentum.startedToday ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
-                }`}
-                strokeWidth={1.6}
+            {/* Completion Ring + Rolling % + 7-day Sparkline */}
+            <div className="flex items-center gap-3 shrink-0">
+              <Sparkline
+                values={sparklineValues}
+                width={88}
+                height={26}
+                ariaLabel="7-day completion rate trend"
+                className="hidden sm:block"
               />
-            }
-            label="Streak"
-            value={`${momentum.streakDays}d`}
-          />
-          <Chip
-            onClick={() => {
-              setCanvasMode('today');
-              setTaskTab('today');
-            }}
-            label="Completed"
-            value={
-              <span data-testid="daily-progress-percent" data-num="">
-                {progress.overallPercent}%
-              </span>
-            }
-          />
-          <Chip
-            label={
-              <span className="inline-flex items-center gap-1.5">
-                <span>
-                  <span data-testid="daily-tasks-ratio" data-num="" className="font-mono text-[var(--text-primary)]">
-                    {progress.tasksCompletedToday}/{progress.tasksTotalToday}
-                  </span>{' '}
-                  tasks
-                </span>
-                <span className="text-[var(--text-faint)]" aria-hidden="true">·</span>
-                <span>
-                  <span data-testid="daily-habits-ratio" data-num="" className="font-mono text-[var(--text-primary)]">
-                    {progress.habitsCompletedToday}/{progress.habitsTotal}
-                  </span>{' '}
-                  habits
-                </span>
-              </span>
-            }
-          />
-          {overdueCount > 0 && (
-            <Chip
-              tone="danger"
-              onClick={() => {
-                setSelectedCalendarDate(todayIso);
-                setCanvasMode('today');
-                setTaskTab('overdue');
-              }}
-              label="Overdue"
-              value={overdueCount}
-            />
-          )}
-          <Chip
-            icon={<InboxIcon className="h-3.5 w-3.5" strokeWidth={1.5} />}
-            onClick={() => onNavigate('inbox')}
-            label="Inbox"
-            value={inboxEntries.length}
-          />
-          {academicsEnabled && (
-            <Chip
-              onClick={() => onNavigate('student')}
-              label="GPA"
-              value={gpa.gpa.toFixed(2)}
-            />
-          )}
-          {agencyEnabled && (
-            <Chip
-              onClick={() => onNavigate('agency')}
-              label="MRR"
-              value={formatCurrency(agency.monthlyRecurringRevenue, currencyCode, { compact: true })}
-            />
-          )}
-          {financeEnabled && (
-            <Chip
-              onClick={() => onNavigate('finance')}
-              label="Balance"
-              value={formatCurrency(finance.totalBalance, currencyCode, { compact: true })}
-            />
-          )}
-        </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCanvasMode('today');
+                  setTaskTab('today');
+                }}
+                title="View today's queue"
+                className="inline-flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+              >
+                <CompletionRing percent={progress.overallPercent} size={34} strokeWidth={2} />
+                <div className="text-left">
+                  <span
+                    data-testid="daily-progress-percent"
+                    className="block text-[20px] font-semibold leading-none tracking-[-0.02em] text-[var(--text-primary)]"
+                  >
+                    <RollingNumber value={progress.overallPercent} suffix="%" />
+                  </span>
+                  <span className="text-[11px] text-[var(--text-muted)]">Today</span>
+                </div>
+              </button>
+            </div>
+          </div>
 
-        {/* 2px Flat Progress Hairline */}
-        <div className="space-y-1.5 pt-0.5">
-          <MotionProgressBar
-            percent={momentum.overallPercent}
-            accent={momentum.isFullClear ? 'success' : 'accent'}
-            heightClass="h-0.5"
-            ariaLabel="Daily completion progress"
-          />
-          {celebrationMessage && (
-            <p
-              role="status"
-              className="inline-flex items-center gap-1.5 text-[12px] text-[var(--semantic-success)]"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
-              <span>{celebrationMessage}</span>
-            </p>
-          )}
+          {/* Metadata Chips Row (single scroll row on <640px, 2-row cap on >=640px) */}
+          <div
+            className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-hidden sm:max-h-[60px] items-center gap-1.5"
+            aria-label="Daily overview metrics"
+          >
+            <Chip
+              tone={momentum.startedToday ? 'accent' : 'default'}
+              icon={
+                <Flame
+                  className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                  strokeWidth={1.6}
+                />
+              }
+              label={<span className="hidden sm:inline">Streak</span>}
+              value={<RollingNumber value={momentum.streakDays} suffix="d" />}
+              title={`Streak: ${momentum.streakDays} days`}
+            />
+            <Chip
+              icon={
+                <CheckCircle2
+                  className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                  strokeWidth={1.6}
+                />
+              }
+              label={
+                <span className="inline-flex items-center gap-1.5">
+                  <span>
+                    <span data-testid="daily-tasks-ratio" data-num="" className="font-mono text-[var(--text-primary)] tabular-nums">
+                      {progress.tasksCompletedToday}/{progress.tasksTotalToday}
+                    </span>
+                    <span className="hidden sm:inline"> tasks</span>
+                  </span>
+                  <span className="text-[var(--text-faint)]" aria-hidden="true">·</span>
+                  <span>
+                    <span data-testid="daily-habits-ratio" data-num="" className="font-mono text-[var(--text-primary)] tabular-nums">
+                      {progress.habitsCompletedToday}/{progress.habitsTotal}
+                    </span>
+                    <span className="hidden sm:inline"> habits</span>
+                  </span>
+                </span>
+              }
+              title={`Tasks ${progress.tasksCompletedToday}/${progress.tasksTotalToday} · Habits ${progress.habitsCompletedToday}/${progress.habitsTotal}`}
+            />
+            {overdueCount > 0 && (
+              <Chip
+                tone="danger"
+                icon={<CalendarClock className="h-3.5 w-3.5" strokeWidth={1.6} />}
+                onClick={() => {
+                  setSelectedCalendarDate(todayIso);
+                  setCanvasMode('today');
+                  setTaskTab('overdue');
+                }}
+                label={<span className="hidden sm:inline">Overdue</span>}
+                value={overdueCount}
+                title={`${overdueCount} overdue tasks`}
+              />
+            )}
+            <Chip
+              icon={<InboxIcon className="h-3.5 w-3.5" strokeWidth={1.5} />}
+              onClick={() => onNavigate('inbox')}
+              label={<span className="hidden sm:inline">Inbox</span>}
+              value={inboxEntries.length}
+              title={`Inbox: ${inboxEntries.length}`}
+            />
+            {academicsEnabled && (
+              <Chip
+                icon={<GraduationCap className="h-3.5 w-3.5 text-[var(--entity-student)]" strokeWidth={1.5} />}
+                onClick={() => onNavigate('student')}
+                label={<span className="hidden sm:inline">GPA</span>}
+                value={gpa.gpa.toFixed(2)}
+                title={`GPA: ${gpa.gpa.toFixed(2)}`}
+              />
+            )}
+            {agencyEnabled && (
+              <Chip
+                icon={<Briefcase className="h-3.5 w-3.5 text-[var(--entity-agency)]" strokeWidth={1.5} />}
+                onClick={() => onNavigate('agency')}
+                label={<span className="hidden sm:inline">MRR</span>}
+                value={formatCurrency(agency.monthlyRecurringRevenue, currencyCode, { compact: true })}
+                title={`MRR: ${formatCurrency(agency.monthlyRecurringRevenue, currencyCode)}`}
+              />
+            )}
+            {financeEnabled && (
+              <Chip
+                icon={<Wallet className="h-3.5 w-3.5 text-[var(--entity-finance)]" strokeWidth={1.5} />}
+                onClick={() => onNavigate('finance')}
+                label={<span className="hidden sm:inline">Balance</span>}
+                value={formatCurrency(finance.totalBalance, currencyCode, { compact: true })}
+                title={`Balance: ${formatCurrency(finance.totalBalance, currencyCode)}`}
+              />
+            )}
+          </div>
+
+          {/* 2px Flat Progress Hairline */}
+          <div className="space-y-1.5 pt-0.5">
+            <MotionProgressBar
+              percent={momentum.overallPercent}
+              accent={momentum.isFullClear ? 'success' : 'accent'}
+              heightClass="h-0.5"
+              ariaLabel="Daily completion progress"
+            />
+            {celebrationMessage && (
+              <p
+                role="status"
+                className="inline-flex items-center gap-1.5 text-[12px] text-[var(--chart-income)]"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
+                <span>{celebrationMessage}</span>
+              </p>
+            )}
+          </div>
         </div>
-      </div>
 
       {/* Execution Queue (Overview & Today panels) */}
       {(canvasMode === 'overview' || canvasMode === 'today') && (
@@ -774,15 +1028,16 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             {/* Flat Task Rows */}
             {filteredTasks.length === 0 ? (
               <EmptyState
+                artwork="tasks"
                 title="No tasks in this view"
                 description="Type above and press Enter to add one, or switch filters."
               />
             ) : (
               <ul className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
-                {filteredTasks.map((task) => {
-                  const isDone = task.status === 'done';
+                {filteredTasks.map((task, rowIdx) => {
+                  const phase = completingPhase[task.id];
+                  const isDone = task.status === 'done' || Boolean(phase);
                   const isEditing = editDraft?.id === task.id;
-                  const badge = domainMeta(task.domain);
                   const matchesSolarWindow =
                     solarScrubbed &&
                     !isDone &&
@@ -825,14 +1080,12 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                             }
                             options={domainOptions}
                           />
-                          <input
-                            type="date"
-                            aria-label="Edit task due date"
+                          <DatePill
+                            ariaLabel="Edit task due date"
                             value={editDraft.dueDate}
-                            onChange={(e) =>
-                              setEditDraft((prev) => (prev ? { ...prev, dueDate: e.target.value } : prev))
+                            onChange={(nextIso) =>
+                              setEditDraft((prev) => (prev ? { ...prev, dueDate: nextIso } : prev))
                             }
-                            className="h-6 rounded-md border border-[var(--border-default)] bg-transparent px-2 font-mono text-[12px] text-[var(--text-secondary)]"
                           />
                           <PillSelect
                             aria-label="Edit task priority"
@@ -872,97 +1125,105 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                   return (
                     <li
                       key={task.id}
-                      draggable
-                      onDragStart={(e) => {
-                        e.dataTransfer.setData('text/plain', task.id);
-                        e.dataTransfer.effectAllowed = 'move';
-                        setDraggingTaskId(task.id);
-                      }}
-                      onDragEnd={() => {
-                        setDraggingTaskId(null);
-                        setDragOverDateIso(null);
-                      }}
-                      className={`group flex min-h-8 items-center justify-between gap-2 px-1 py-1 transition-colors ${
-                        matchesSolarWindow ? 'bg-[var(--bg-active)]' : 'hover:bg-[var(--bg-hover)]'
-                      } ${draggingTaskId === task.id ? 'opacity-45' : ''}`}
+                      data-collapsing={phase === 'collapse' ? 'true' : 'false'}
+                      style={
+                        isFirstPaintRef.current
+                          ? { transitionDelay: `${Math.min(rowIdx, 8) * 20}ms` }
+                          : undefined
+                      }
+                      className="oryn-row-collapse"
                     >
-                      <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                        <TactileCheckbox
-                          checked={isDone}
-                          onToggle={() => onToggleTask(task.id)}
-                          ariaLabel={`Toggle task ${task.title}`}
-                        />
-                        <span
-                          className="h-1.5 w-1.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: badge.colorVar }}
-                          aria-hidden="true"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => beginEditTask(task)}
-                          className={`min-w-0 truncate text-left text-[13px] cursor-pointer ${
-                            isDone
-                              ? 'line-through text-[var(--text-muted)]'
-                              : 'text-[var(--text-primary)]'
-                          }`}
-                        >
-                          {task.title}
-                        </button>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-                          <IconButton
-                            size="xs"
+                      <div
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData('text/plain', task.id);
+                          e.dataTransfer.effectAllowed = 'move';
+                          setDraggingTaskId(task.id);
+                        }}
+                        onDragEnd={() => {
+                          setDraggingTaskId(null);
+                          setDragOverDateIso(null);
+                        }}
+                        className={`oryn-row-collapse-inner group flex min-h-8 items-center justify-between gap-2 px-1 py-1 transition-colors ${
+                          matchesSolarWindow ? 'bg-[var(--bg-active)]' : 'hover:bg-[var(--bg-hover)]'
+                        } ${draggingTaskId === task.id ? 'opacity-45' : ''}`}
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={isDone}
+                            aria-label={`Toggle task ${task.title}`}
+                            onClick={() => handleAnimatedToggleTask(task)}
+                            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md hover:bg-[var(--bg-hover)] cursor-pointer"
+                          >
+                            <StatusGlyph status={isDone ? 'done' : task.status} />
+                          </button>
+                          <DomainDot domain={task.domain} />
+                          <button
+                            type="button"
                             onClick={() => beginEditTask(task)}
-                            aria-label={`Edit task ${task.title}`}
-                            title="Edit"
+                            className={`min-w-0 truncate text-left text-[13px] cursor-pointer ${
+                              isDone ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
+                            }`}
                           >
-                            <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
-                          </IconButton>
-                          {!isDone && (
-                            <IconButton
-                              size="xs"
-                              onClick={() => onRescheduleTask(task.id, tomorrowIso)}
-                              aria-label={`Move ${task.title} to tomorrow`}
-                              title="Move to tomorrow"
-                            >
-                              <CalendarClock className="h-3.5 w-3.5" strokeWidth={1.5} />
-                            </IconButton>
-                          )}
-                          <IconButton
-                            size="xs"
-                            onClick={() => onDeleteTask(task.id)}
-                            aria-label={`Delete task ${task.title}`}
-                            title="Delete"
-                            className="hover:text-[var(--semantic-danger)]"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                          </IconButton>
+                            <span className="oryn-strike-line truncate" data-struck={isDone ? 'true' : 'false'}>
+                              {task.title}
+                            </span>
+                          </button>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => onCycleTaskPriority(task.id)}
-                          title="Cycle priority"
-                          className={`hidden sm:inline-flex rounded px-1.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
-                            task.priority === 'now'
-                              ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
-                              : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                          }`}
-                        >
-                          {PRIORITY_LABEL[task.priority]}
-                        </button>
-                        <span
-                          data-num=""
-                          className={`font-mono text-[12px] tabular-nums ${
-                            task.dueDate < todayIso && !isDone
-                              ? 'text-[var(--semantic-danger)]'
-                              : 'text-[var(--text-muted)]'
-                          }`}
-                        >
-                          {task.dueDate.slice(5)}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                            <IconButton
+                              size="xs"
+                              onClick={() => beginEditTask(task)}
+                              aria-label={`Edit task ${task.title}`}
+                              title="Edit"
+                            >
+                              <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
+                            </IconButton>
+                            {!isDone && (
+                              <IconButton
+                                size="xs"
+                                onClick={() => onRescheduleTask(task.id, tomorrowIso)}
+                                aria-label={`Move ${task.title} to tomorrow`}
+                                title="Move to tomorrow"
+                              >
+                                <CalendarClock className="h-3.5 w-3.5" strokeWidth={1.5} />
+                              </IconButton>
+                            )}
+                            <IconButton
+                              size="xs"
+                              onClick={() => onDeleteTask(task.id)}
+                              aria-label={`Delete task ${task.title}`}
+                              title="Delete"
+                              className="hover:text-[var(--semantic-danger)]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                            </IconButton>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => onCycleTaskPriority(task.id)}
+                            title={`Priority: ${PRIORITY_LABEL[task.priority]} (click to cycle)`}
+                            aria-label={`Cycle priority, currently ${PRIORITY_LABEL[task.priority]}`}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                          >
+                            <PriorityGlyph priority={task.priority} />
+                          </button>
+                          <span
+                            data-num=""
+                            className={`font-mono text-[12px] tabular-nums ${
+                              task.dueDate < todayIso && !isDone
+                                ? 'text-[var(--semantic-danger)]'
+                                : 'text-[var(--text-muted)]'
+                            }`}
+                          >
+                            {task.dueDate.slice(5)}
+                          </span>
+                        </div>
                       </div>
                     </li>
                   );
@@ -1011,6 +1272,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                     {dailyTab === 'habits' &&
                       (goodHabits.length === 0 ? (
                         <EmptyState
+                          artwork="habits"
                           title="No daily habits configured"
                           description="Add a recurring habit to track check-ins here."
                           action={
@@ -1023,6 +1285,11 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                         <ul className="divide-y divide-[var(--border-subtle)]">
                           {goodHabits.map((habit: HabitItem) => {
                             const checkedToday = habit.completedDates.includes(todayIso);
+                            const dotDays = last7DaysIso.map((iso) => ({
+                              iso,
+                              done: habit.completedDates.includes(iso),
+                              isToday: iso === todayIso,
+                            }));
                             return (
                               <li
                                 key={habit.id}
@@ -1044,12 +1311,15 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                                     {habit.title}
                                   </span>
                                 </div>
-                                <span
-                                  data-num=""
-                                  className="shrink-0 font-mono text-[12px] text-[var(--text-muted)]"
-                                >
-                                  {habit.completedDates.length}d
-                                </span>
+                                <div className="flex shrink-0 items-center gap-2.5">
+                                  <HabitStreakDots days={dotDays} className="hidden sm:inline-flex" />
+                                  <span
+                                    data-num=""
+                                    className="w-8 text-right font-mono text-[12px] tabular-nums text-[var(--text-muted)]"
+                                  >
+                                    {habit.completedDates.length}d
+                                  </span>
+                                </div>
                               </li>
                             );
                           })}
@@ -1462,6 +1732,106 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
           </div>
         </div>
       )}
+      </div>
+
+      {/* Sticky 280px Right Context Rail (>=1280px only) */}
+      <aside
+        aria-label="Context rail"
+        className="hidden xl:flex xl:w-[280px] xl:shrink-0 xl:flex-col xl:sticky xl:top-16 xl:self-start border-l border-[var(--border-subtle)] pl-6 space-y-6"
+      >
+        <section>
+          <FocusPomodoroWidget
+            instanceId="overview-rail"
+            showSolarArc={false}
+            solarHour={solarHour}
+            focusMinutes={preferences.focusMinutes}
+            shortBreakMinutes={preferences.shortBreakMinutes}
+            longBreakMinutes={preferences.longBreakMinutes}
+            autoAdvanceBreaks={preferences.autoAdvanceBreaks}
+            defaultAmbient={preferences.defaultAmbient}
+            focusChimeEnabled={preferences.focusChimeEnabled}
+            browserAlertsEnabled={preferences.browserAlertsEnabled}
+            timeFormat={preferences.timeFormat}
+          />
+        </section>
+
+        <section className="space-y-2 border-t border-[var(--border-subtle)] pt-4">
+          <div className="flex items-center justify-between">
+            <p className="text-[13px] font-semibold text-[var(--text-primary)]">This week</p>
+            <button
+              type="button"
+              onClick={() => onNavigate('calendar')}
+              className="text-[12px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              Calendar
+            </button>
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {currentWeekMini.map((day) => {
+              const pct = calculateDailyProgress(data.tasks, data.habits, day.iso).overallPercent;
+              const isSelected = selectedCalendarDate === day.iso;
+              const isToday = day.iso === todayIso;
+              const heatBg =
+                pct >= 75
+                  ? 'color-mix(in srgb, var(--accent-primary) 55%, transparent)'
+                  : pct >= 35
+                    ? 'color-mix(in srgb, var(--accent-primary) 26%, transparent)'
+                    : pct > 0
+                      ? 'color-mix(in srgb, var(--accent-primary) 12%, transparent)'
+                      : 'transparent';
+              return (
+                <button
+                  key={day.iso}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCalendarDate(day.iso);
+                    setTaskTab('today');
+                  }}
+                  title={`${day.label} ${day.dayNum} · ${pct}%`}
+                  style={{ backgroundColor: heatBg }}
+                  className={`flex flex-col items-center justify-center gap-0.5 rounded-md border py-1.5 transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'border-[var(--accent-primary)] text-[var(--text-primary)]'
+                      : isToday
+                        ? 'border-[var(--border-strong)] text-[var(--accent-primary)]'
+                        : 'border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--border-strong)]'
+                  }`}
+                >
+                  <span className="text-[11px] leading-none">{day.label.slice(0, 1)}</span>
+                  <span data-num="" className="font-mono text-[11px] font-medium tabular-nums leading-none text-[var(--text-primary)]">
+                    {day.dayNum}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="space-y-2 border-t border-[var(--border-subtle)] pt-4">
+          <p className="text-[13px] font-semibold text-[var(--text-primary)]">Upcoming</p>
+          {upcomingThree.length === 0 ? (
+            <p className="text-[12px] text-[var(--text-muted)]">No upcoming tasks scheduled.</p>
+          ) : (
+            <ul className="divide-y divide-[var(--border-subtle)]">
+              {upcomingThree.map((task) => (
+                <li key={task.id} className="flex h-8 items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleAnimatedToggleTask(task)}
+                    className="flex min-w-0 items-center gap-2 text-left text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <DomainDot domain={task.domain} />
+                    <span className="truncate">{task.title}</span>
+                  </button>
+                  <span data-num="" className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                    {task.dueDate.slice(5)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </aside>
     </ClipPathStageReveal>
   );
 };

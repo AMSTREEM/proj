@@ -279,6 +279,53 @@ export const MotionProgressBar: React.FC<MotionProgressBarProps> = ({
   );
 };
 
+interface RollingNumberProps {
+  value: number;
+  suffix?: string;
+  className?: string;
+}
+
+export const RollingNumber: React.FC<RollingNumberProps> = ({
+  value,
+  suffix = '',
+  className = '',
+}) => {
+  const prefersReducedMotion = useReducedMotion();
+  const [display, setDisplay] = useState(value);
+  const currentRef = useRef(value);
+
+  useEffect(() => {
+    if (prefersReducedMotion || isReducedMotionActive()) {
+      currentRef.current = value;
+      setDisplay(value);
+      return;
+    }
+    const controls = animate(currentRef.current, value, {
+      duration: 0.28,
+      ease: [0.16, 1, 0.3, 1],
+      onUpdate: (latest) => {
+        const rounded = Math.round(latest);
+        if (rounded !== currentRef.current) {
+          currentRef.current = rounded;
+          setDisplay(rounded);
+        }
+      },
+      onComplete: () => {
+        currentRef.current = value;
+        setDisplay(value);
+      },
+    });
+    return () => controls.stop();
+  }, [prefersReducedMotion, value]);
+
+  return (
+    <span data-num="" className={`font-mono tabular-nums ${className}`}>
+      {display}
+      {suffix}
+    </span>
+  );
+};
+
 const STAGE_REVEAL_SESSION_PREFIX = 'oryn_stage_revealed_v1:';
 
 function hasRevealedStage(stageKey: string): boolean {

@@ -25,8 +25,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { CurrencyCode, OptionalModuleId, WorkspaceView } from '../types/os';
 import { isModuleEnabled } from '../utils/osLogic';
 import { EASE_SETTLE } from '../utils/motionConfig';
+import { VIEW_ENTITY_TONE } from '../utils/workspaceUiHelpers';
 import { CollapsiblePanel } from './MotionPrimitives';
-import { IconButton, Skeleton, Tooltip } from './DesignSystem';
+import { Avatar, IconButton, IconTile, Skeleton, Tooltip } from './DesignSystem';
 
 const SIDEBAR_SECTIONS_STORAGE_KEY = 'oryn_sidebar_sections_v1';
 
@@ -250,8 +251,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
         onClick={() => handleSelect(item.id)}
         aria-label={item.label}
         aria-current={isActive ? 'page' : undefined}
-        className={`oryn-nav-item flex h-7 w-full items-center gap-2 rounded-md squircle-control text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-          visuallyCollapsed ? 'lg:justify-center lg:px-0 px-2 justify-between' : 'justify-between px-2'
+        className={`oryn-nav-item group flex h-8 w-full items-center gap-2 rounded-md squircle-control text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+          visuallyCollapsed ? 'lg:justify-center lg:px-0 px-1.5 justify-between' : 'justify-between px-1.5'
         } ${
           isActive
             ? 'bg-[var(--bg-active)] text-[var(--text-primary)]'
@@ -259,7 +260,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
         }`}
       >
         <span className="flex items-center gap-2 min-w-0">
-          <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+          <IconTile
+            entity={VIEW_ENTITY_TONE[item.id]}
+            size="sm"
+            muted={!isActive}
+            className="group-hover:opacity-100"
+            icon={<Icon className="h-3.5 w-3.5" strokeWidth={1.6} />}
+          />
           <span className={`truncate ${visuallyCollapsed ? 'lg:hidden' : ''}`}>{item.label}</span>
         </span>
         {item.count !== undefined && item.count > 0 && (
@@ -439,20 +446,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={onAuthAction}
               disabled={isSyncing}
               title={userEmail ? `Synced: ${userEmail}` : 'Local mode · Sign in to sync'}
-              className={`flex h-7 w-full items-center gap-2 rounded-md squircle-control text-[12px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-60 ${
-                visuallyCollapsed ? 'lg:justify-center lg:px-0 px-2' : 'px-2'
+              className={`flex h-8 w-full items-center gap-2 rounded-md squircle-control text-[12px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-60 ${
+                visuallyCollapsed ? 'lg:justify-center lg:px-0 px-1.5' : 'px-1.5'
               }`}
             >
-              <span
-                aria-hidden="true"
-                className={`h-2 w-2 shrink-0 rounded-full ${
-                  isSyncing
-                    ? 'bg-[var(--accent-primary)]'
-                    : userEmail
-                      ? 'bg-[var(--semantic-success)]'
-                      : 'bg-[var(--text-faint)]'
-                }`}
-              />
+              <span className="relative inline-flex shrink-0">
+                <Avatar name={accountLabel} size="sm" />
+                {(isSyncing || userEmail) && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-[var(--bg-shell)] ${
+                      isSyncing ? 'bg-[var(--accent-primary)]' : 'bg-[var(--chart-income)]'
+                    }`}
+                  />
+                )}
+              </span>
               {isSyncing ? (
                 <Skeleton className={`h-3 w-24 ${visuallyCollapsed ? 'lg:hidden' : ''}`} />
               ) : (

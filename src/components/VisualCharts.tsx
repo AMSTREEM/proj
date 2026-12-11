@@ -104,13 +104,13 @@ const ConstellationAnchorNode: React.FC<NodeProps<Node<AnchorNodeData>>> = ({ da
       }`}
       style={{ opacity: data.dimmed ? 0.35 : 1 }}
     >
-      <Handle type="target" position={Position.Top} className="!opacity-0 !w-1 !h-1" />
+      <Handle type="target" position={Position.Top} className="opacity-0 w-1 h-1" />
       <span className="h-2 w-2 rounded-none shrink-0" style={{ backgroundColor: color }} />
       <span className="whitespace-nowrap">{data.label}</span>
       <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
         {data.openTasks}
       </span>
-      <Handle type="source" position={Position.Bottom} className="!opacity-0 !w-1 !h-1" />
+      <Handle type="source" position={Position.Bottom} className="opacity-0 w-1 h-1" />
     </div>
   );
 };
@@ -129,7 +129,7 @@ const ConstellationItemNode: React.FC<NodeProps<Node<ItemNodeData>>> = ({ data }
         opacity: data.dimmed ? 0.25 : data.done ? 0.45 : 1,
       }}
     >
-      <Handle type="target" position={Position.Top} className="!opacity-0 !w-1 !h-1" />
+      <Handle type="target" position={Position.Top} className="opacity-0 w-1 h-1" />
       <span
         className="block rounded-none transition-transform group-hover:scale-125"
         style={{
@@ -145,7 +145,7 @@ const ConstellationItemNode: React.FC<NodeProps<Node<ItemNodeData>>> = ({ data }
           outlineOffset: '2px',
         }}
       />
-      <Handle type="source" position={Position.Bottom} className="!opacity-0 !w-1 !h-1" />
+      <Handle type="source" position={Position.Bottom} className="opacity-0 w-1 h-1" />
     </div>
   );
 };
@@ -679,7 +679,7 @@ export const SemicircleSolarArc: React.FC<{
                 y={ly}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                fontSize="8"
+                fontSize="11"
                 className="font-mono"
                 fill="var(--text-muted)"
               >
@@ -743,7 +743,7 @@ export const WheelOfLifeRadar: React.FC<{ points: RadarPoint[]; compact?: boolea
               dataKey="label"
               tick={{
                 fill: 'var(--text-secondary)',
-                fontSize: 10,
+                fontSize: 11,
                 fontFamily: 'var(--font-sans)',
               }}
             />
@@ -752,7 +752,7 @@ export const WheelOfLifeRadar: React.FC<{ points: RadarPoint[]; compact?: boolea
                 if (!active || !payload?.length) return null;
                 const item = payload[0].payload as RadarPoint;
                 return (
-                  <div className="px-2.5 py-1 rounded-none border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-[11px] tabular-nums text-[var(--text-primary)]">
+                  <div className="px-2.5 py-1 rounded-md border border-[var(--border-default)] bg-[var(--bg-floating)] font-mono text-[11px] tabular-nums text-[var(--text-primary)]">
                     {item.label} ·{' '}
                     <span className="text-[var(--text-primary)] font-semibold">{item.score}/100</span>
                   </div>
@@ -763,12 +763,12 @@ export const WheelOfLifeRadar: React.FC<{ points: RadarPoint[]; compact?: boolea
               name="Domain Score"
               dataKey="score"
               isAnimationActive={false}
-              stroke="var(--text-primary)"
+              stroke="var(--accent-primary)"
               strokeWidth={1.5}
-              fill="var(--text-primary)"
-              fillOpacity={0.08}
-              dot={{ r: 2.5, fill: 'var(--text-primary)', strokeWidth: 0 }}
-              activeDot={{ r: 4, fill: 'var(--text-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }}
+              fill="var(--accent-primary)"
+              fillOpacity={0.12}
+              dot={{ r: 2.5, fill: 'var(--accent-primary)', strokeWidth: 0 }}
+              activeDot={{ r: 4, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }}
             />
           </RadarChart>
         </ResponsiveContainer>
@@ -792,8 +792,8 @@ export const FinanceAreaChart: React.FC<{
   const currencyMeta = getCurrencyMeta(currencyCode);
   const monthlyNet = monthlyIncome - monthlyExpense;
   const bars = [
-    { label: 'Income', amount: Math.max(0, monthlyIncome), fill: 'var(--semantic-success)' },
-    { label: 'Expenses', amount: Math.max(0, monthlyExpense), fill: 'var(--semantic-danger)' },
+    { label: 'Income', amount: Math.max(0, monthlyIncome), fill: 'var(--chart-income)', opacity: 1 },
+    { label: 'Expenses', amount: Math.max(0, monthlyExpense), fill: 'var(--chart-expense)', opacity: 0.85 },
   ];
 
   return (
@@ -803,7 +803,7 @@ export const FinanceAreaChart: React.FC<{
           <h3 className="font-sans text-[13px] font-semibold text-[var(--text-primary)]">
             Monthly cash flow ({currencyMeta.code})
           </h3>
-          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+          <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
             Recorded income and expenses for the selected month
           </p>
         </div>
@@ -822,32 +822,34 @@ export const FinanceAreaChart: React.FC<{
             <XAxis
               type="number"
               tickFormatter={(value: number) => formatCurrency(value, currencyCode, { compact: true })}
-              tick={{ fill: 'var(--text-muted)', fontSize: 9, fontFamily: 'var(--font-mono)' }}
+              tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
               type="category"
               dataKey="label"
-              width={62}
-              tick={{ fill: 'var(--text-secondary)', fontSize: 10 }}
+              width={68}
+              tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
               axisLine={false}
               tickLine={false}
             />
             <RechartsTooltip
               cursor={{ fill: 'var(--bg-hover)' }}
               formatter={(value) => formatCurrency(Number(value), currencyCode)}
-              contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', borderRadius: 2, fontSize: 11 }}
+              contentStyle={{ background: 'var(--bg-floating)', border: '1px solid var(--border-default)', borderRadius: 6, fontSize: 11 }}
             />
-            <Bar dataKey="amount" barSize={20} radius={[0, 0, 0, 0]} isAnimationActive={false}>
-              {bars.map((bar) => <Cell key={bar.label} fill={bar.fill} />)}
+            <Bar dataKey="amount" barSize={20} radius={[0, 3, 3, 0]} isAnimationActive={false}>
+              {bars.map((bar) => (
+                <Cell key={bar.label} fill={bar.fill} fillOpacity={bar.opacity} />
+              ))}
             </Bar>
           </ComposedChart>
         </ResponsiveContainer>
       </div>
       <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2">
-        <span className="text-[11px] text-[var(--text-muted)]">Recorded monthly net</span>
-        <span className={`font-mono text-xs font-semibold tabular-nums ${monthlyNet >= 0 ? 'text-[var(--semantic-success)]' : 'text-[var(--semantic-danger)]'}`}>
+        <span className="text-[12px] text-[var(--text-muted)]">Recorded monthly net</span>
+        <span className={`font-mono text-xs font-semibold tabular-nums ${monthlyNet >= 0 ? 'text-[var(--chart-income)]' : 'text-[var(--chart-expense)]'}`}>
           {formatCurrency(monthlyNet, currencyCode, { signed: true })}
         </span>
       </div>
@@ -919,35 +921,35 @@ export const ExecutionMomentumChart: React.FC<{
             <XAxis
               dataKey="label"
               interval={Math.max(0, Math.floor(daysCount / 7) - 1)}
-              tick={{ fill: 'var(--text-muted)', fontSize: 9.5, fontFamily: 'var(--font-mono)' }}
+              tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
               allowDecimals={false}
-              width={24}
-              tick={{ fill: 'var(--text-muted)', fontSize: 9.5, fontFamily: 'var(--font-mono)' }}
+              width={28}
+              tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }}
               axisLine={false}
               tickLine={false}
             />
             <RechartsTooltip
-              cursor={{ stroke: 'var(--text-primary)', strokeWidth: 1, strokeDasharray: '2 2' }}
+              cursor={{ stroke: 'var(--border-strong)', strokeWidth: 1, strokeDasharray: '2 2' }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const point = payload[0].payload as (typeof series)[number];
                 return (
-                  <div className="space-y-1 border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2.5 py-2 font-mono text-[11px] tabular-nums">
+                  <div className="space-y-1 rounded-md border border-[var(--border-default)] bg-[var(--bg-floating)] px-2.5 py-2 font-mono text-[11px] tabular-nums">
                     <p className="text-[var(--text-muted)]">{point.iso}</p>
-                    <p className="text-[var(--domain-student)]">{point.tasksDone}/{point.tasksDue} tasks completed</p>
-                    <p className="text-[var(--text-primary)]">{point.habitLogs} positive habit check-offs</p>
-                    <p className="text-[var(--semantic-danger)]">{point.slipLogs} slip records</p>
+                    <p className="text-[var(--entity-student)]">{point.tasksDone}/{point.tasksDue} tasks completed</p>
+                    <p className="text-[var(--accent-primary)]">{point.habitLogs} positive habit check-offs</p>
+                    <p className="text-[var(--chart-expense)]">{point.slipLogs} slip records</p>
                   </div>
                 );
               }}
             />
-            <Bar dataKey="tasksDone" name="Tasks completed" isAnimationActive={false} barSize={5} radius={[0, 0, 0, 0]} fill="var(--domain-student)" fillOpacity={0.65} />
-            <Line type="linear" dataKey="habitLogs" name="Habit check-offs" isAnimationActive={false} stroke="var(--text-primary)" strokeWidth={1.8} dot={{ r: 2, fill: 'var(--bg-surface)', stroke: 'var(--text-primary)', strokeWidth: 1.25 }} activeDot={{ r: 4, fill: 'var(--text-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }} />
-            <Line type="linear" dataKey="slipLogs" name="Slip records" isAnimationActive={false} stroke="var(--semantic-danger)" strokeDasharray="4 3" strokeWidth={1.3} dot={false} />
+            <Bar dataKey="tasksDone" name="Tasks completed" isAnimationActive={false} barSize={6} radius={[2, 2, 0, 0]} fill="var(--entity-student)" fillOpacity={0.7} />
+            <Line type="linear" dataKey="habitLogs" name="Habit check-offs" isAnimationActive={false} stroke="var(--accent-primary)" strokeWidth={1.5} dot={{ r: 2, fill: 'var(--bg-surface)', stroke: 'var(--accent-primary)', strokeWidth: 1.5 }} activeDot={{ r: 4, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }} />
+            <Line type="linear" dataKey="slipLogs" name="Slip records" isAnimationActive={false} stroke="var(--chart-expense)" strokeOpacity={0.85} strokeDasharray="4 3" strokeWidth={1.5} dot={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
@@ -991,19 +993,22 @@ export const ConsistencyHeatmap: React.FC<{
   const levelStyle = (level: number): React.CSSProperties => {
     switch (level) {
       case 1:
-        return { backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-default)' };
+        return {
+          backgroundColor: 'color-mix(in srgb, var(--accent-primary) 16%, transparent)',
+          borderColor: 'color-mix(in srgb, var(--accent-primary) 26%, transparent)',
+        };
       case 2:
         return {
-          backgroundColor: 'color-mix(in srgb, var(--text-primary) 18%, var(--bg-surface))',
-          borderColor: 'var(--border-strong)',
+          backgroundColor: 'color-mix(in srgb, var(--accent-primary) 36%, transparent)',
+          borderColor: 'color-mix(in srgb, var(--accent-primary) 45%, transparent)',
         };
       case 3:
         return {
-          backgroundColor: 'color-mix(in srgb, var(--text-primary) 52%, var(--bg-surface))',
-          borderColor: 'var(--text-primary)',
+          backgroundColor: 'color-mix(in srgb, var(--accent-primary) 68%, transparent)',
+          borderColor: 'var(--accent-primary)',
         };
       case 4:
-        return { backgroundColor: 'var(--text-primary)', borderColor: 'var(--text-primary)' };
+        return { backgroundColor: 'var(--accent-primary)', borderColor: 'var(--accent-primary)' };
       default:
         return { backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border-subtle)' };
     }
@@ -1204,7 +1209,7 @@ export const MiniMonthCalendar: React.FC<{
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-primary)]">
+        <h3 className="text-xs font-semibold text-[var(--text-primary)]">
           {monthTitle}
         </h3>
         <div className="flex items-center gap-1">
@@ -1212,7 +1217,7 @@ export const MiniMonthCalendar: React.FC<{
             <button
               type="button"
               onClick={jumpToday}
-              className="px-1.5 py-0.5 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] font-mono text-[11px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors mr-0.5"
+              className="px-1.5 py-0.5 rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[11px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors mr-0.5"
             >
               Today
             </button>

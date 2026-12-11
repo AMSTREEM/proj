@@ -3,8 +3,9 @@ import { Briefcase, Download, Eraser, GraduationCap, RotateCcw, Upload, Wallet, 
 import { AnimatePresence } from 'motion/react';
 import { OptionalModuleId, WorkspaceData } from '../types/os';
 import { isModuleEnabled, validateImportedWorkspace } from '../utils/osLogic';
+import { EntityTone } from '../utils/workspaceUiHelpers';
 import { CollapsiblePanel, SwipeToDismissSheet } from './MotionPrimitives';
-import { ActionButton } from './DesignSystem';
+import { ActionButton, IconTile, Toggle } from './DesignSystem';
 
 interface WorkspaceDataModalProps {
   open: boolean;
@@ -22,24 +23,28 @@ const MODULE_DESCRIPTIONS: {
   id: OptionalModuleId;
   label: string;
   description: string;
+  entity: EntityTone;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   {
     id: 'academics',
     label: 'Academics',
     description: 'Course GPA projection, exams, and study streak',
+    entity: 'student',
     icon: GraduationCap,
   },
   {
     id: 'agency',
     label: 'Agency CRM',
     description: 'Client pipeline, retainers, and deliverables',
+    entity: 'agency',
     icon: Briefcase,
   },
   {
     id: 'finance',
     label: 'Finance',
     description: 'Accounts, multi-currency ledger, and cashflow',
+    entity: 'finance',
     icon: Wallet,
   },
 ];
@@ -70,9 +75,8 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
       setImportError('');
       return;
     }
-    previouslyFocusedRef.current = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
+    previouslyFocusedRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -85,7 +89,10 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
         dialogRef.current?.querySelectorAll<HTMLElement>(
           'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
         ) ?? [],
-      ).filter((element) => element.getClientRects().length > 0 && !element.closest('[aria-hidden="true"]'));
+      ).filter(
+        (element) =>
+          element.getClientRects().length > 0 && !element.closest('[aria-hidden="true"]'),
+      );
       if (!focusable.length) {
         event.preventDefault();
         return;
@@ -140,13 +147,13 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
             <>
               <div
                 onPointerDown={startDrag}
-                className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] touch-none sm:touch-auto select-none sm:select-auto shrink-0"
+                className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-floating)] touch-none sm:touch-auto select-none sm:select-auto shrink-0"
               >
                 <div>
-                  <h2 className="font-semibold text-base font-normal tracking-tight text-[var(--text-primary)]">
+                  <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
                     Workspace Settings, Modules &amp; Backups
                   </h2>
-                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                  <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
                     Configure active modules, export portable JSON backups, or reset data
                   </p>
                 </div>
@@ -154,179 +161,191 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
                   type="button"
                   onClick={onClose}
                   aria-label="Close workspace settings dialog"
-                  className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                  className="p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              <div className="p-4 space-y-4 overflow-y-auto flex-1 min-h-0">
-              <div className="rounded-none border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-medium text-[var(--text-secondary)]">Current Workspace</span>
-                <span className="font-mono text-[11px] tabular-nums text-[var(--text-primary)]">
-                  {data.tasks.length} tasks · {data.habits.length} habits · {data.projects.length} goals · {data.vault.length} notes
-                </span>
-              </div>
-
-              {/* Optional Modules */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="ui-section-label">Optional Modules</p>
-                  <span className="text-[11px] text-[var(--text-muted)]">
-                    Hidden modules keep all stored records safe
+              <div className="p-4 space-y-5 overflow-y-auto flex-1 min-h-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)] text-[12px]">
+                  <span className="font-medium text-[var(--text-secondary)]">
+                    Current workspace
+                  </span>
+                  <span className="text-[var(--text-muted)]">
+                    <span className="font-mono tabular-nums text-[var(--text-primary)]">
+                      {data.tasks.length}
+                    </span>{' '}
+                    tasks ·{' '}
+                    <span className="font-mono tabular-nums text-[var(--text-primary)]">
+                      {data.habits.length}
+                    </span>{' '}
+                    habits ·{' '}
+                    <span className="font-mono tabular-nums text-[var(--text-primary)]">
+                      {data.projects.length}
+                    </span>{' '}
+                    goals ·{' '}
+                    <span className="font-mono tabular-nums text-[var(--text-primary)]">
+                      {data.vault.length}
+                    </span>{' '}
+                    notes
                   </span>
                 </div>
-                <div className="border border-[var(--border-subtle)] rounded-none divide-y divide-[var(--border-subtle)] bg-[var(--bg-surface)]">
-                  {MODULE_DESCRIPTIONS.map((mod) => {
-                    const enabled = isModuleEnabled(enabledModules, mod.id);
-                    const Icon = mod.icon;
-                    return (
-                      <div
-                        key={mod.id}
-                        className="flex items-center justify-between gap-3 px-3 py-2"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <Icon
-                            className={`h-3.5 w-3.5 shrink-0 ${
-                              enabled ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
-                            }`}
-                          />
-                          <div className="min-w-0">
-                            <p className="text-xs font-medium text-[var(--text-primary)]">
-                              {mod.label}
-                            </p>
-                            <p className="text-[11px] text-[var(--text-muted)] truncate">
-                              {mod.description}
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={enabled}
-                          aria-label={`Toggle ${mod.label} module`}
-                          onClick={() => onToggleModule(mod.id)}
-                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded border transition-colors ${
-                            enabled
-                              ? 'bg-[var(--text-primary)] border-[var(--text-primary)]'
-                              : 'bg-[var(--bg-sunken)] border-[var(--border-default)]'
-                          }`}
+
+                {/* Optional Modules */}
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[12px] font-semibold text-[var(--text-primary)]">
+                      Optional modules
+                    </p>
+                    <span className="text-[11px] text-[var(--text-muted)]">
+                      Hidden modules keep all stored records safe
+                    </span>
+                  </div>
+                  <div className="border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
+                    {MODULE_DESCRIPTIONS.map((mod) => {
+                      const enabled = isModuleEnabled(enabledModules, mod.id);
+                      const Icon = mod.icon;
+                      return (
+                        <div
+                          key={mod.id}
+                          className="flex items-center justify-between gap-3 py-2.5"
                         >
-                          <span
-                            className={`inline-block h-3.5 w-3.5 rounded-none transition-transform ${
-                              enabled
-                                ? 'translate-x-4.5 bg-[var(--bg-surface)]'
-                                : 'translate-x-0.5 bg-[var(--text-primary)]'
-                            }`}
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <IconTile
+                              entity={mod.entity}
+                              icon={<Icon className="h-3.5 w-3.5" />}
+                              size="sm"
+                              muted={!enabled}
+                            />
+                            <div className="min-w-0">
+                              <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                                {mod.label}
+                              </p>
+                              <p className="text-[12px] text-[var(--text-muted)] truncate">
+                                {mod.description}
+                              </p>
+                            </div>
+                          </div>
+                          <Toggle
+                            checked={enabled}
+                            onChange={() => onToggleModule(mod.id)}
+                            ariaLabel={`Toggle ${mod.label} module`}
                           />
-                        </button>
-                      </div>
-                    );
-                  })}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              {/* Portable JSON Backup */}
-              <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
-                <p className="ui-section-label">Portable JSON Backup</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <ActionButton variant="secondary" size="md" onClick={onExportBackup}>
-                    <Download className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                    <span>Export Backup (.json)</span>
-                  </ActionButton>
-                  <ActionButton
-                    variant="secondary"
-                    size="md"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <Upload className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                    <span>Import Backup (.json)</span>
-                  </ActionButton>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".json,application/json"
-                    aria-label="Import ORYN JSON backup file"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                </div>
-                {importError && (
-                  <p role="alert" className="text-xs text-[var(--semantic-danger)]">
-                    {importError}
+                {/* Portable JSON Backup */}
+                <div className="pt-4 border-t border-[var(--border-subtle)] space-y-2.5">
+                  <p className="text-[12px] font-semibold text-[var(--text-primary)]">
+                    Portable JSON backup
                   </p>
-                )}
-              </div>
-
-              {/* Reset Options */}
-              <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2.5">
-                <p className="ui-section-label">Workspace Reset</p>
-
-                {confirmMode === 'none' && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <ActionButton
-                      variant="secondary"
-                      size="md"
-                      onClick={() => setConfirmMode('blank')}
-                    >
-                      <Eraser className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                      <span>Start Blank Workspace</span>
+                    <ActionButton variant="secondary" size="md" onClick={onExportBackup}>
+                      <Download className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                      <span>Export Backup (.json)</span>
                     </ActionButton>
                     <ActionButton
                       variant="secondary"
                       size="md"
-                      onClick={() => setConfirmMode('sample')}
+                      onClick={() => fileInputRef.current?.click()}
                     >
-                      <RotateCcw className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                      <span>Restore Sample Data</span>
+                      <Upload className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                      <span>Import Backup (.json)</span>
                     </ActionButton>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".json,application/json"
+                      aria-label="Import ORYN JSON backup file"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
                   </div>
-                )}
-
-                <CollapsiblePanel open={confirmMode === 'blank'}>
-                  <div className="rounded-none border border-[var(--semantic-danger)]/35 bg-[var(--semantic-danger-soft)] p-3 space-y-2.5">
-                    <p className="text-xs text-[var(--text-primary)] leading-relaxed">
-                      Clear all sample tasks, habits, courses, clients, and ledger entries to begin fresh? Your name, theme, currency, and module selection stay intact, and you can undo right after.
+                  {importError && (
+                    <p role="alert" className="text-[12px] text-[var(--semantic-danger)]">
+                      {importError}
                     </p>
-                    <div className="flex items-center gap-2">
+                  )}
+                </div>
+
+                {/* Reset Options */}
+                <div className="pt-4 border-t border-[var(--border-subtle)] space-y-2.5">
+                  <p className="text-[12px] font-semibold text-[var(--text-primary)]">
+                    Workspace reset
+                  </p>
+
+                  {confirmMode === 'none' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <ActionButton
-                        variant="danger"
-                        onClick={() => {
-                          onStartBlank();
-                          onClose();
-                        }}
+                        variant="secondary"
+                        size="md"
+                        onClick={() => setConfirmMode('blank')}
                       >
-                        Confirm Blank Slate
+                        <Eraser className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                        <span>Start Blank Workspace</span>
                       </ActionButton>
-                      <ActionButton variant="ghost" onClick={() => setConfirmMode('none')}>
-                        Cancel
+                      <ActionButton
+                        variant="secondary"
+                        size="md"
+                        onClick={() => setConfirmMode('sample')}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                        <span>Restore Sample Data</span>
                       </ActionButton>
                     </div>
-                  </div>
-                </CollapsiblePanel>
+                  )}
 
-                <CollapsiblePanel open={confirmMode === 'sample'}>
-                  <div className="rounded-none border border-[var(--border-default)] bg-[var(--bg-sunken)] p-3 space-y-2.5">
-                    <p className="text-xs text-[var(--text-primary)] leading-relaxed">
-                      Replace current entries with the 2027 sample workspace template? You can undo right after if needed.
-                    </p>
-                    <div className="flex items-center gap-2">
-                      <ActionButton
-                        variant="primary"
-                        onClick={() => {
-                          onRestoreSample();
-                          onClose();
-                        }}
-                      >
-                        Confirm Restore Sample
-                      </ActionButton>
-                      <ActionButton variant="ghost" onClick={() => setConfirmMode('none')}>
-                        Cancel
-                      </ActionButton>
+                  <CollapsiblePanel open={confirmMode === 'blank'}>
+                    <div className="rounded-md border border-[var(--semantic-danger)]/35 bg-[var(--semantic-danger-soft)] p-3 space-y-2.5">
+                      <p className="text-[12px] text-[var(--text-primary)] leading-relaxed">
+                        Clear all sample tasks, habits, courses, clients, and ledger entries to
+                        begin fresh? Your name, theme, currency, and module selection stay intact,
+                        and you can undo right after.
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <ActionButton
+                          variant="danger"
+                          onClick={() => {
+                            onStartBlank();
+                            onClose();
+                          }}
+                        >
+                          Confirm Blank Slate
+                        </ActionButton>
+                        <ActionButton variant="ghost" onClick={() => setConfirmMode('none')}>
+                          Cancel
+                        </ActionButton>
+                      </div>
                     </div>
-                  </div>
-                </CollapsiblePanel>
-              </div>
+                  </CollapsiblePanel>
+
+                  <CollapsiblePanel open={confirmMode === 'sample'}>
+                    <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-sunken)] p-3 space-y-2.5">
+                      <p className="text-[12px] text-[var(--text-primary)] leading-relaxed">
+                        Replace current entries with the 2027 sample workspace template? You can
+                        undo right after if needed.
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <ActionButton
+                          variant="primary"
+                          onClick={() => {
+                            onRestoreSample();
+                            onClose();
+                          }}
+                        >
+                          Confirm Restore Sample
+                        </ActionButton>
+                        <ActionButton variant="ghost" onClick={() => setConfirmMode('none')}>
+                          Cancel
+                        </ActionButton>
+                      </div>
+                    </div>
+                  </CollapsiblePanel>
+                </div>
               </div>
             </>
           )}

@@ -1,7 +1,9 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
+  Calendar as CalendarIcon,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Loader2,
   MoreHorizontal,
@@ -9,9 +11,16 @@ import {
   Star,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { DomainType, TaskPriority, TaskStatus } from '../types/os';
 import { SPRINGS } from '../utils/motionConfig';
 import { getThemePreset, THEME_PRESETS, ThemeVariant } from '../utils/themeTokens';
-import { formatPlatformShortcut } from '../utils/workspaceUiHelpers';
+import {
+  DOMAIN_ENTITY_TONE,
+  EntityTone,
+  formatPlatformShortcut,
+  getAvatarTone,
+  getInitials,
+} from '../utils/workspaceUiHelpers';
 
 type SurfaceVariant = 'default' | 'elevated' | 'floating' | 'sunken' | 'recessed';
 
@@ -118,7 +127,7 @@ export const ActionButton = React.forwardRef<HTMLButtonElement, ActionButtonProp
         aria-busy={loading || undefined}
         whileTap={{ scale: 0.985 }}
         transition={SPRINGS.press}
-        className={`oryn-action-button oryn-touch-target font-sans font-medium inline-flex items-center justify-center whitespace-nowrap transition-colors cursor-pointer disabled:opacity-45 disabled:pointer-events-none ${radiusCls} ${BUTTON_SIZE_CLASS[size]} ${BUTTON_VARIANT_CLASS[variant]} ${className}`}
+        className={`oryn-action-button oryn-touch-target font-sans font-medium inline-flex items-center justify-center whitespace-nowrap transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${radiusCls} ${BUTTON_SIZE_CLASS[size]} ${BUTTON_VARIANT_CLASS[variant]} ${className}`}
         {...rest}
       >
         {loading ? (
@@ -128,7 +137,9 @@ export const ActionButton = React.forwardRef<HTMLButtonElement, ActionButtonProp
         )}
         {children}
         {shortcut && (
-          <Keycap tone={variant === 'primary' ? 'accent' : 'surface'}>{shortcut}</Keycap>
+          <span className="hidden sm:inline-flex">
+            <Keycap tone={variant === 'primary' ? 'accent' : 'surface'}>{shortcut}</Keycap>
+          </span>
         )}
       </motion.button>
     );
@@ -163,7 +174,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
       type={type}
       whileTap={{ scale: 0.96 }}
       transition={SPRINGS.press}
-      className={`oryn-touch-target inline-flex shrink-0 items-center justify-center border border-transparent transition-colors cursor-pointer disabled:opacity-45 disabled:pointer-events-none ${
+      className={`oryn-touch-target inline-flex shrink-0 items-center justify-center border border-transparent transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
         pill ? 'rounded-full' : 'rounded-md squircle-control'
       } ${ICON_BTN_SIZE[size]} ${
         active
@@ -280,7 +291,7 @@ export const PillSelect: React.FC<PillSelectProps> = ({
   ...rest
 }) => (
   <span
-    className={`relative inline-flex h-6 items-center border border-[var(--border-default)] bg-transparent text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors ${
+    className={`relative inline-flex h-7 items-center border border-[var(--border-default)] bg-transparent text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors ${
       shape === 'pill' ? 'rounded-full' : 'rounded-md squircle-control'
     } ${containerClassName}`}
   >
@@ -291,7 +302,7 @@ export const PillSelect: React.FC<PillSelectProps> = ({
     )}
     <select
       {...rest}
-      className={`appearance-none bg-transparent h-full text-[12px] font-medium text-inherit focus:outline-none cursor-pointer pr-6 ${
+      className={`appearance-none bg-transparent h-full w-full text-[12px] font-medium text-inherit focus:outline-none cursor-pointer pr-6 ${
         leadingIcon ? 'pl-1' : 'pl-2'
       } ${className}`}
     >
@@ -338,7 +349,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   className = '',
 }) => (
   <header
-    className={`sticky top-0 z-30 flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 sm:px-5 ${className}`}
+    className={`sticky top-0 z-30 flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 sm:px-5 safe-area-top ${className}`}
   >
     <div className="flex min-w-0 items-center gap-1">
       {leadingSlot}
@@ -697,8 +708,149 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
   );
 };
 
+export type EmptyArtworkKind =
+  | 'tasks'
+  | 'habits'
+  | 'calendar'
+  | 'finance'
+  | 'agency'
+  | 'academics'
+  | 'projects'
+  | 'contacts'
+  | 'vault'
+  | 'inbox'
+  | 'health'
+  | 'review';
+
+export const EmptyArtwork: React.FC<{ kind: EmptyArtworkKind; className?: string }> = ({
+  kind,
+  className = '',
+}) => {
+  const common = {
+    viewBox: '0 0 64 64',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+    className: `h-16 w-16 text-[var(--text-faint)] ${className}`,
+  };
+  switch (kind) {
+    case 'tasks':
+      return (
+        <svg {...common}>
+          <rect x="10" y="14" width="44" height="36" rx="4" />
+          <circle cx="20" cy="26" r="3" />
+          <path d="M28 26h18" />
+          <circle cx="20" cy="38" r="3" />
+          <path d="M18.6 38l1.1 1.1 2-2.2" />
+          <path d="M28 38h14" />
+        </svg>
+      );
+    case 'habits':
+      return (
+        <svg {...common}>
+          {[0, 1, 2, 3].map((col) =>
+            [0, 1, 2].map((row) => (
+              <rect
+                key={`${col}-${row}`}
+                x={12 + col * 11}
+                y={16 + row * 11}
+                width="7"
+                height="7"
+                rx="1.5"
+                fill={(col + row) % 3 === 0 ? 'currentColor' : 'none'}
+                fillOpacity={(col + row) % 3 === 0 ? 0.18 : 0}
+              />
+            )),
+          )}
+        </svg>
+      );
+    case 'calendar':
+      return (
+        <svg {...common}>
+          <rect x="10" y="16" width="44" height="36" rx="4" />
+          <path d="M10 26h44M22 11v8M42 11v8" />
+          <rect x="18" y="33" width="8" height="6" rx="1" />
+          <rect x="30" y="33" width="8" height="6" rx="1" />
+        </svg>
+      );
+    case 'finance':
+      return (
+        <svg {...common}>
+          <path d="M10 46h44" />
+          <path d="M16 40l10-10 9 6 13-16" />
+          <circle cx="48" cy="20" r="2.5" />
+          <path d="M14 52h12M30 52h18" />
+        </svg>
+      );
+    case 'agency':
+      return (
+        <svg {...common}>
+          <rect x="10" y="20" width="44" height="30" rx="4" />
+          <path d="M24 20v-4a3 3 0 013-3h10a3 3 0 013 3v4" />
+          <path d="M10 33h44M29 33v4h6v-4" />
+        </svg>
+      );
+    case 'academics':
+      return (
+        <svg {...common}>
+          <path d="M32 16L10 27l22 11 22-11-22-11z" />
+          <path d="M18 31v12c0 3 6.3 6 14 6s14-3 14-6V31" />
+          <path d="M54 27v13" />
+        </svg>
+      );
+    case 'projects':
+      return (
+        <svg {...common}>
+          <rect x="10" y="14" width="12" height="36" rx="2" />
+          <rect x="26" y="14" width="12" height="26" rx="2" />
+          <rect x="42" y="14" width="12" height="18" rx="2" />
+        </svg>
+      );
+    case 'contacts':
+      return (
+        <svg {...common}>
+          <circle cx="26" cy="25" r="7" />
+          <path d="M14 48c0-6.6 5.4-11 12-11s12 4.4 12 11" />
+          <circle cx="44" cy="27" r="5" />
+          <path d="M40 48h12c0-4.8-3.2-8.2-8-8.8" />
+        </svg>
+      );
+    case 'vault':
+      return (
+        <svg {...common}>
+          <path d="M14 14h24l12 12v24a2 2 0 01-2 2H14a2 2 0 01-2-2V16a2 2 0 012-2z" />
+          <path d="M38 14v12h12M20 34h22M20 42h15" />
+        </svg>
+      );
+    case 'inbox':
+      return (
+        <svg {...common}>
+          <path d="M12 36l6-20h28l6 20v12a2 2 0 01-2 2H14a2 2 0 01-2-2V36z" />
+          <path d="M12 36h12l3 5h10l3-5h12" />
+        </svg>
+      );
+    case 'health':
+      return (
+        <svg {...common}>
+          <path d="M8 34h12l5-14 7 26 5-16 4 4h15" />
+        </svg>
+      );
+    case 'review':
+      return (
+        <svg {...common}>
+          <circle cx="32" cy="32" r="19" />
+          <path d="M32 20v12l8 5" />
+        </svg>
+      );
+  }
+};
+
 interface EmptyStateProps {
   icon?: React.ReactNode;
+  artwork?: EmptyArtworkKind;
   title: string;
   description?: string;
   action?: React.ReactNode;
@@ -707,6 +859,7 @@ interface EmptyStateProps {
 
 export const EmptyState: React.FC<EmptyStateProps> = ({
   icon,
+  artwork,
   title,
   description,
   action,
@@ -716,10 +869,16 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
     <div
       className={`flex flex-col items-start justify-center border-t border-[var(--border-subtle)] py-6 text-left ${className}`}
     >
-      {icon && (
-        <div className="mb-2 flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] text-[var(--text-muted)]">
-          {icon}
+      {artwork ? (
+        <div className="mb-2">
+          <EmptyArtwork kind={artwork} />
         </div>
+      ) : (
+        icon && (
+          <div className="mb-2 flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] text-[var(--text-muted)]">
+            {icon}
+          </div>
+        )
       )}
       <p className="text-[14px] font-medium text-[var(--text-primary)]">{title}</p>
       {description && (
@@ -861,3 +1020,765 @@ export const AsyncPanelSkeleton: React.FC<{ rows?: number; label?: string }> = (
     ))}
   </div>
 );
+
+/* ==========================================================================
+   Identity & Data Primitives (Flat Hairline Language)
+   ========================================================================== */
+
+const ENTITY_STYLE_MAP: Record<EntityTone, React.CSSProperties> = {
+  life: {
+    color: 'var(--entity-life)',
+    backgroundColor: 'var(--entity-life-soft)',
+    borderColor: 'var(--entity-life-border)',
+  },
+  student: {
+    color: 'var(--entity-student)',
+    backgroundColor: 'var(--entity-student-soft)',
+    borderColor: 'var(--entity-student-border)',
+  },
+  agency: {
+    color: 'var(--entity-agency)',
+    backgroundColor: 'var(--entity-agency-soft)',
+    borderColor: 'var(--entity-agency-border)',
+  },
+  finance: {
+    color: 'var(--entity-finance)',
+    backgroundColor: 'var(--entity-finance-soft)',
+    borderColor: 'var(--entity-finance-border)',
+  },
+  health: {
+    color: 'var(--entity-health)',
+    backgroundColor: 'var(--entity-health-soft)',
+    borderColor: 'var(--entity-health-border)',
+  },
+  vault: {
+    color: 'var(--entity-vault)',
+    backgroundColor: 'var(--entity-vault-soft)',
+    borderColor: 'var(--entity-vault-border)',
+  },
+  accent: {
+    color: 'var(--entity-accent)',
+    backgroundColor: 'var(--entity-accent-soft)',
+    borderColor: 'var(--entity-accent-border)',
+  },
+};
+
+const ICON_TILE_SIZE = {
+  xs: 'h-5 w-5',
+  sm: 'h-6 w-6',
+  md: 'h-8 w-8',
+  lg: 'h-10 w-10',
+} as const;
+
+interface IconTileProps {
+  entity: EntityTone;
+  icon: React.ReactNode;
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+  muted?: boolean;
+  className?: string;
+}
+
+export const IconTile: React.FC<IconTileProps> = ({
+  entity,
+  icon,
+  size = 'sm',
+  muted = false,
+  className = '',
+}) => (
+  <span
+    aria-hidden="true"
+    style={ENTITY_STYLE_MAP[entity]}
+    className={`inline-flex shrink-0 items-center justify-center rounded-md border ${ICON_TILE_SIZE[size]} ${
+      muted ? 'opacity-70' : 'opacity-100'
+    } transition-opacity ${className}`}
+  >
+    {icon}
+  </span>
+);
+
+interface ViewHeaderProps {
+  entity: EntityTone;
+  icon: React.ReactNode;
+  title: string;
+  subtitle?: string;
+  rightSlot?: React.ReactNode;
+  className?: string;
+}
+
+export const ViewHeader: React.FC<ViewHeaderProps> = ({
+  entity,
+  icon,
+  title,
+  subtitle,
+  rightSlot,
+  className = '',
+}) => (
+  <div className={`flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-[var(--border-subtle)] ${className}`}>
+    <div className="flex min-w-0 items-center gap-3">
+      <IconTile entity={entity} icon={icon} size="lg" />
+      <div className="min-w-0">
+        <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[var(--text-primary)]">
+          {title}
+        </h1>
+        {subtitle && (
+          <p className="mt-0.5 text-[14px] leading-snug text-[var(--text-muted)]">
+            {subtitle}
+          </p>
+        )}
+      </div>
+    </div>
+    {rightSlot && <div className="flex flex-wrap items-center gap-1.5 shrink-0">{rightSlot}</div>}
+  </div>
+);
+
+export interface HeroMetricItem {
+  label: string;
+  value: React.ReactNode;
+  delta?: string;
+  deltaTone?: 'positive' | 'negative' | 'neutral';
+  testId?: string;
+  subtext?: React.ReactNode;
+}
+
+export const HeroMetricsRow: React.FC<{
+  items: HeroMetricItem[];
+  className?: string;
+}> = ({ items, className = '' }) => (
+  <div
+    className={`grid grid-cols-2 sm:flex sm:flex-wrap sm:items-stretch border-b border-[var(--border-subtle)] ${className}`}
+  >
+    {items.map((item, idx) => (
+      <div
+        key={item.label}
+        className={`flex-1 min-w-[130px] py-3.5 ${
+          idx > 0 ? 'sm:border-l sm:border-[var(--border-subtle)] sm:pl-5' : ''
+        } ${idx < items.length - 1 ? 'sm:pr-5' : ''} ${
+          idx % 2 === 1 ? 'border-l border-[var(--border-subtle)] pl-4 sm:pl-5' : 'pr-4 sm:pr-5'
+        } ${idx >= 2 ? 'border-t border-[var(--border-subtle)] sm:border-t-0' : ''}`}
+      >
+        <p className="text-[12px] font-medium text-[var(--text-muted)] leading-snug">
+          {item.label}
+        </p>
+        <div className="mt-1 flex items-baseline gap-2">
+          <span
+            data-num=""
+            data-testid={item.testId}
+            className="font-mono text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-[var(--text-primary)]"
+          >
+            {item.value}
+          </span>
+          {item.delta && (
+            <span
+              data-num=""
+              className={`font-mono text-[11px] font-medium tabular-nums ${
+                item.deltaTone === 'positive'
+                  ? 'text-[var(--chart-income)]'
+                  : item.deltaTone === 'negative'
+                    ? 'text-[var(--chart-expense)]'
+                    : 'text-[var(--text-muted)]'
+              }`}
+            >
+              {item.delta}
+            </span>
+          )}
+        </div>
+        {item.subtext && (
+          <div className="mt-1 text-[12px] text-[var(--text-muted)]">{item.subtext}</div>
+        )}
+      </div>
+    ))}
+  </div>
+);
+
+interface CollapsibleSectionProps {
+  title: string;
+  count?: number;
+  defaultOpen?: boolean;
+  open?: boolean;
+  onToggle?: () => void;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}
+
+export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
+  title,
+  count,
+  defaultOpen = true,
+  open: controlledOpen,
+  onToggle,
+  action,
+  children,
+  className = '',
+}) => {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const isOpen = controlledOpen !== undefined ? controlledOpen : uncontrolledOpen;
+  const handleToggle = () => {
+    if (onToggle) onToggle();
+    else setUncontrolledOpen((prev) => !prev);
+  };
+
+  return (
+    <section className={`group space-y-2 ${className}`}>
+      <div className="flex h-7 items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
+        <button
+          type="button"
+          onClick={handleToggle}
+          aria-expanded={isOpen}
+          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-primary)] hover:text-[var(--text-primary)] cursor-pointer"
+        >
+          {isOpen ? (
+            <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" strokeWidth={1.6} />
+          ) : (
+            <ChevronRight className="h-3.5 w-3.5 text-[var(--text-muted)]" strokeWidth={1.6} />
+          )}
+          <span>{title}</span>
+          {count !== undefined && (
+            <span data-num="" className="font-mono text-[12px] font-normal tabular-nums text-[var(--text-muted)]">
+              {count}
+            </span>
+          )}
+        </button>
+        {action && (
+          <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+            {action}
+          </div>
+        )}
+      </div>
+      {isOpen && <div>{children}</div>}
+    </section>
+  );
+};
+
+const PRIORITY_META: Record<TaskPriority, { label: string; bars: number; color: string }> = {
+  now: { label: 'Urgent (Now)', bars: 3, color: 'var(--entity-health)' },
+  high: { label: 'High priority', bars: 3, color: 'var(--entity-finance)' },
+  normal: { label: 'Normal priority', bars: 2, color: 'var(--text-muted)' },
+  quick: { label: 'Quick win', bars: 1, color: 'var(--accent-primary)' },
+};
+
+export const PriorityGlyph: React.FC<{ priority: TaskPriority; className?: string }> = ({
+  priority,
+  className = '',
+}) => {
+  const meta = PRIORITY_META[priority] ?? PRIORITY_META.normal;
+  return (
+    <span
+      title={meta.label}
+      aria-label={meta.label}
+      className={`inline-flex h-4 w-4 shrink-0 items-end justify-center gap-0.5 pb-0.5 ${className}`}
+    >
+      {[1, 2, 3].map((bar) => (
+        <span
+          key={bar}
+          aria-hidden="true"
+          style={{
+            height: bar === 1 ? '4px' : bar === 2 ? '7px' : '10px',
+            backgroundColor: bar <= meta.bars ? meta.color : 'var(--border-strong)',
+          }}
+          className="w-0.5 rounded-full"
+        />
+      ))}
+    </span>
+  );
+};
+
+const STATUS_LABEL: Record<TaskStatus, string> = {
+  todo: 'To do',
+  doing: 'In progress',
+  done: 'Done',
+};
+
+export const StatusGlyph: React.FC<{ status: TaskStatus; className?: string }> = ({
+  status,
+  className = '',
+}) => {
+  const label = STATUS_LABEL[status] ?? 'To do';
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      aria-label={label}
+      className={`h-4 w-4 shrink-0 ${className}`}
+    >
+      <title>{label}</title>
+      {status === 'done' ? (
+        <>
+          <circle cx="8" cy="8" r="6.5" fill="var(--accent-primary)" />
+          <path
+            d="M5.2 8.2L7.1 10.1L10.9 6.1"
+            fill="none"
+            stroke="var(--text-on-accent)"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </>
+      ) : status === 'doing' ? (
+        <>
+          <circle cx="8" cy="8" r="6" fill="none" stroke="var(--accent-primary)" strokeWidth="1.4" />
+          <path d="M8 2a6 6 0 010 12V2z" fill="var(--accent-primary)" />
+        </>
+      ) : (
+        <circle cx="8" cy="8" r="6" fill="none" stroke="var(--border-strong)" strokeWidth="1.4" />
+      )}
+    </svg>
+  );
+};
+
+const DOMAIN_LABEL: Record<DomainType, string> = {
+  life: 'Personal',
+  student: 'Academics',
+  agency: 'Agency',
+};
+
+export const DomainDot: React.FC<{
+  domain: DomainType;
+  showLabel?: boolean;
+  className?: string;
+}> = ({ domain, showLabel = false, className = '' }) => {
+  const tone = DOMAIN_ENTITY_TONE[domain] ?? 'life';
+  const label = DOMAIN_LABEL[domain] ?? domain;
+  return (
+    <span
+      title={label}
+      className={`inline-flex items-center gap-1.5 text-[12px] text-[var(--text-muted)] whitespace-nowrap ${className}`}
+    >
+      <span
+        aria-hidden="true"
+        style={{ backgroundColor: `var(--entity-${tone})` }}
+        className="h-1.5 w-1.5 shrink-0 rounded-full"
+      />
+      {showLabel && <span>{label}</span>}
+    </span>
+  );
+};
+
+export const Avatar: React.FC<{
+  name: string;
+  size?: 'sm' | 'md';
+  className?: string;
+}> = ({ name, size = 'sm', className = '' }) => {
+  const tone = getAvatarTone(name);
+  const initials = getInitials(name);
+  return (
+    <span
+      aria-hidden="true"
+      title={name}
+      style={ENTITY_STYLE_MAP[tone]}
+      className={`inline-flex shrink-0 items-center justify-center rounded-md border font-medium leading-none select-none ${
+        size === 'md' ? 'h-7 w-7 text-[11px]' : 'h-5 w-5 text-[11px]'
+      } ${className}`}
+    >
+      {initials}
+    </span>
+  );
+};
+
+interface ToggleProps {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  ariaLabel: string;
+  id?: string;
+  disabled?: boolean;
+  className?: string;
+}
+
+export const Toggle: React.FC<ToggleProps> = ({
+  checked,
+  onChange,
+  ariaLabel,
+  id,
+  disabled = false,
+  className = '',
+}) => (
+  <button
+    id={id}
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={ariaLabel}
+    disabled={disabled}
+    onClick={() => onChange(!checked)}
+    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+      checked
+        ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)]'
+        : 'bg-transparent border-[var(--border-strong)] hover:border-[var(--text-muted)]'
+    } ${className}`}
+  >
+    <span
+      aria-hidden="true"
+      className={`block h-3.5 w-3.5 rounded-full transition-transform duration-150 ${
+        checked
+          ? 'translate-x-4 bg-[var(--text-on-accent)]'
+          : 'translate-x-0.5 bg-[var(--text-muted)]'
+      }`}
+    />
+  </button>
+);
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+function toIsoLocal(d: Date): string {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+function parseIsoDate(iso: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+  return dt;
+}
+
+function addDaysIso(base: Date, days: number): string {
+  const next = new Date(base.getFullYear(), base.getMonth(), base.getDate() + days);
+  return toIsoLocal(next);
+}
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAY_SHORT = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+interface DatePillProps {
+  value: string;
+  onChange: (iso: string) => void;
+  ariaLabel?: string;
+  id?: string;
+  placeholder?: string;
+  required?: boolean;
+  allowClear?: boolean;
+  className?: string;
+  align?: 'left' | 'right';
+}
+
+export const DatePill: React.FC<DatePillProps> = ({
+  value,
+  onChange,
+  ariaLabel = 'Select date',
+  id,
+  placeholder = 'Pick date',
+  allowClear = false,
+  className = '',
+  align = 'left',
+}) => {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const initialDate = parseIsoDate(value) ?? new Date();
+  const [viewYear, setViewYear] = useState(initialDate.getFullYear());
+  const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setDraft(value);
+    const parsed = parseIsoDate(value);
+    if (parsed) {
+      setViewYear(parsed.getFullYear());
+      setViewMonth(parsed.getMonth());
+    }
+  }, [value]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: MouseEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onPointer);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onPointer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const today = new Date();
+  const todayIso = toIsoLocal(today);
+  const tomorrowIso = addDaysIso(today, 1);
+  const nextWeekIso = addDaysIso(today, 7);
+
+  const firstOfMonth = new Date(viewYear, viewMonth, 1);
+  const startOffset = firstOfMonth.getDay();
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const cells: Array<{ iso: string; day: number; inMonth: boolean }> = [];
+  for (let i = 0; i < 42; i += 1) {
+    const dayNum = i - startOffset + 1;
+    const cellDate = new Date(viewYear, viewMonth, dayNum);
+    cells.push({
+      iso: toIsoLocal(cellDate),
+      day: cellDate.getDate(),
+      inMonth: dayNum >= 1 && dayNum <= daysInMonth,
+    });
+  }
+
+  const pick = (iso: string) => {
+    onChange(iso);
+    setDraft(iso);
+    setOpen(false);
+  };
+
+  const stepMonth = (delta: number) => {
+    const next = new Date(viewYear, viewMonth + delta, 1);
+    setViewYear(next.getFullYear());
+    setViewMonth(next.getMonth());
+  };
+
+  const displayLabel = (() => {
+    if (!value) return placeholder;
+    if (value === todayIso) return 'Today';
+    if (value === tomorrowIso) return 'Tomorrow';
+    const parsed = parseIsoDate(value);
+    if (!parsed) return value;
+    return `${MONTH_NAMES[parsed.getMonth()]} ${parsed.getDate()}${
+      parsed.getFullYear() !== today.getFullYear() ? `, ${parsed.getFullYear()}` : ''
+    }`;
+  })();
+
+  return (
+    <div ref={rootRef} className={`relative inline-flex ${className}`}>
+      <button
+        id={id}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label={ariaLabel}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className="inline-flex h-7 w-full items-center justify-between gap-1.5 rounded-md border border-[var(--border-default)] bg-transparent px-2 text-[12px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap cursor-pointer"
+      >
+        <span className="inline-flex items-center gap-1.5 min-w-0">
+          <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
+          <span data-num="" className={value ? 'font-mono text-[12px] tabular-nums text-[var(--text-primary)] truncate' : 'text-[var(--text-muted)] truncate'}>
+            {displayLabel}
+          </span>
+        </span>
+      </button>
+
+      {open && (
+        <div
+          role="dialog"
+          aria-label={ariaLabel}
+          className={`absolute top-full mt-1.5 z-50 w-60 rounded-xl border border-[var(--border-default)] bg-[var(--bg-floating)] p-2.5 space-y-2 ${
+            align === 'right' ? 'right-0' : 'left-0'
+          }`}
+        >
+          <div className="flex items-center gap-1">
+            {[
+              { label: 'Today', iso: todayIso },
+              { label: 'Tomorrow', iso: tomorrowIso },
+              { label: '+7d', iso: nextWeekIso },
+            ].map((quick) => (
+              <button
+                key={quick.label}
+                type="button"
+                onClick={() => pick(quick.iso)}
+                className={`flex-1 h-6 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
+                  value === quick.iso
+                    ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                    : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {quick.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => stepMonth(-1)}
+              aria-label="Previous month"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <span data-num="" className="text-[12px] font-medium text-[var(--text-primary)] tabular-nums">
+              {MONTH_NAMES[viewMonth]} {viewYear}
+            </span>
+            <button
+              type="button"
+              onClick={() => stepMonth(1)}
+              aria-label="Next month"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-7 gap-0.5 text-center">
+            {WEEKDAY_SHORT.map((wd) => (
+              <span key={wd} className="text-[11px] text-[var(--text-faint)] py-0.5">
+                {wd}
+              </span>
+            ))}
+            {cells.map((cell) => {
+              const selected = cell.iso === value;
+              const isToday = cell.iso === todayIso;
+              return (
+                <button
+                  key={cell.iso}
+                  type="button"
+                  onClick={() => pick(cell.iso)}
+                  data-num=""
+                  className={`h-7 w-full rounded-md font-mono text-[11px] tabular-nums transition-colors cursor-pointer ${
+                    selected
+                      ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)] font-semibold'
+                      : isToday
+                        ? 'border border-[var(--accent-primary)] text-[var(--accent-primary)]'
+                        : cell.inMonth
+                          ? 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+                          : 'text-[var(--text-faint)] hover:bg-[var(--bg-hover)]'
+                  }`}
+                >
+                  {cell.day}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-1.5 pt-1 border-t border-[var(--border-subtle)]">
+            <input
+              type="text"
+              inputMode="numeric"
+              aria-label={`${ariaLabel} (YYYY-MM-DD)`}
+              placeholder="YYYY-MM-DD"
+              value={draft}
+              onChange={(e) => {
+                const next = e.target.value;
+                setDraft(next);
+                if (parseIsoDate(next)) onChange(next);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && parseIsoDate(draft)) {
+                  e.preventDefault();
+                  pick(draft);
+                }
+              }}
+              className="ui-input h-7 min-w-0 flex-1 px-2 font-mono text-[12px] tabular-nums"
+            />
+            {allowClear && value && (
+              <button
+                type="button"
+                onClick={() => pick('')}
+                className="h-7 px-2 rounded-md border border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const CompletionRing: React.FC<{
+  percent: number;
+  size?: number;
+  strokeWidth?: number;
+  className?: string;
+}> = ({ percent, size = 32, strokeWidth = 2, className = '' }) => {
+  const clamped = Math.max(0, Math.min(100, percent));
+  const r = (size - strokeWidth) / 2;
+  const c = 2 * Math.PI * r;
+  const offset = c - (clamped / 100) * c;
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      aria-hidden="true"
+      className={`shrink-0 -rotate-90 ${className}`}
+    >
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={r}
+        fill="none"
+        stroke="var(--border-strong)"
+        strokeWidth={strokeWidth}
+      />
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={r}
+        fill="none"
+        stroke="var(--accent-primary)"
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeDasharray={c}
+        strokeDashoffset={offset}
+        style={{ transition: 'stroke-dashoffset 280ms cubic-bezier(0.16, 1, 0.3, 1)' }}
+      />
+    </svg>
+  );
+};
+
+export const Sparkline: React.FC<{
+  values: number[];
+  width?: number;
+  height?: number;
+  ariaLabel?: string;
+  className?: string;
+}> = ({ values, width = 120, height = 24, ariaLabel = '7-day trend', className = '' }) => {
+  const safe = values.length >= 2 ? values : [0, ...(values.length ? values : [0])];
+  const max = Math.max(100, ...safe);
+  const padY = 2;
+  const stepX = width / (safe.length - 1);
+  const pts = safe.map((v, idx) => {
+    const x = idx * stepX;
+    const y = height - padY - (Math.max(0, v) / max) * (height - padY * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const linePath = `M ${pts.join(' L ')}`;
+  const areaPath = `${linePath} L ${width},${height} L 0,${height} Z`;
+
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-label={ariaLabel}
+      className={`shrink-0 overflow-visible ${className}`}
+    >
+      <path d={areaPath} fill="var(--accent-primary)" fillOpacity={0.12} />
+      <path
+        d={linePath}
+        fill="none"
+        stroke="var(--accent-primary)"
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+};
+
+export const HabitStreakDots: React.FC<{
+  days: Array<{ iso: string; done: boolean; isToday: boolean }>;
+  className?: string;
+}> = ({ days, className = '' }) => (
+  <span className={`inline-flex items-center gap-1 ${className}`} aria-hidden="true">
+    {days.map((day) => (
+      <span
+        key={day.iso}
+        title={`${day.iso}: ${day.done ? 'Done' : 'Open'}`}
+        className={`h-2 w-2 rounded-full border transition-colors ${
+          day.done
+            ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)]'
+            : day.isToday
+              ? 'bg-transparent border-[var(--accent-primary)]'
+              : 'bg-transparent border-[var(--border-strong)]'
+        }`}
+      />
+    ))}
+  </span>
+);
+

@@ -27,14 +27,19 @@ import {
 import { AnimatePresence } from 'motion/react';
 import { CurrencyCode, OptionalModuleId, WorkspaceData, WorkspaceView } from '../types/os';
 import {
-  getShortcutNavigationOrder,
   isModuleEnabled,
   SUPPORTED_CURRENCIES,
 } from '../utils/osLogic';
+import {
+  DOMAIN_ENTITY_TONE,
+  EntityTone,
+  getSidebarViewOrder,
+  VIEW_ENTITY_TONE,
+} from '../utils/workspaceUiHelpers';
 import { THEME_PRESETS, ThemeVariant } from '../utils/themeTokens';
 import { QuickCaptureTab } from './QuickCaptureModal';
 import { SwipeToDismissSheet } from './MotionPrimitives';
-import { Keycap } from './DesignSystem';
+import { IconTile, Keycap } from './DesignSystem';
 
 const RECENT_COMMANDS_KEY = 'oryn_recent_commands_v1';
 
@@ -48,6 +53,8 @@ interface CommandItem {
   hint?: string;
   shortcut?: string;
   keywords?: string;
+  entity?: EntityTone;
+  numericHint?: boolean;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   onRun: () => void;
 }
@@ -80,6 +87,7 @@ interface CommandPaletteProps {
   themeVariant: ThemeVariant;
   currencyCode: CurrencyCode;
   enabledModules: OptionalModuleId[];
+  favoriteViews?: WorkspaceView[];
   onClose: () => void;
   onNavigate: (view: WorkspaceView) => void;
   onOpenQuickCapture: (tab: QuickCaptureTab) => void;
@@ -98,6 +106,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   themeVariant,
   currencyCode,
   enabledModules,
+  favoriteViews = [],
   onClose,
   onNavigate,
   onOpenQuickCapture,
@@ -128,45 +137,43 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   }, [open]);
 
   const allItems = useMemo<CommandItem[]>(() => {
-    const shortcutOrder = getShortcutNavigationOrder(enabledModules);
+    const shortcutOrder = getSidebarViewOrder(enabledModules, favoriteViews);
     const keycapForView = (view: WorkspaceView): string | undefined => {
       const idx = shortcutOrder.indexOf(view);
       return idx >= 0 && idx < 9 ? String(idx + 1) : undefined;
     };
 
-    const navItems: CommandItem[] = [
-      { id: 'nav-command', group: 'Navigate', label: 'Overview', shortcut: keycapForView('command'), icon: LayoutDashboard, onRun: () => onNavigate('command') },
-      { id: 'nav-inbox', group: 'Navigate', label: 'Inbox', hint: `${data.vault.filter((v) => v.kind === 'inbox').length}`, shortcut: keycapForView('inbox'), icon: Inbox, onRun: () => onNavigate('inbox') },
-      { id: 'nav-projects', group: 'Navigate', label: 'Projects & Goals', shortcut: keycapForView('projects'), icon: FolderKanban, onRun: () => onNavigate('projects') },
-      { id: 'nav-habits', group: 'Navigate', label: 'Habits', shortcut: keycapForView('habits'), icon: CheckSquare, onRun: () => onNavigate('habits') },
-      { id: 'nav-health', group: 'Navigate', label: 'Gym', shortcut: keycapForView('health'), icon: Dumbbell, onRun: () => onNavigate('health') },
-      { id: 'nav-calendar', group: 'Navigate', label: 'Calendar', shortcut: keycapForView('calendar'), icon: Calendar, onRun: () => onNavigate('calendar') },
-      { id: 'nav-contacts', group: 'Navigate', label: 'Personal CRM', shortcut: keycapForView('contacts'), icon: Users, onRun: () => onNavigate('contacts') },
-      { id: 'nav-vault', group: 'Navigate', label: 'Knowledge Vault', shortcut: keycapForView('vault'), icon: BookOpen, onRun: () => onNavigate('vault') },
-      ...(academicsEnabled
-        ? [{ id: 'nav-student', group: 'Navigate' as const, label: 'Academics', shortcut: keycapForView('student'), icon: GraduationCap, onRun: () => onNavigate('student') }]
-        : []),
-      ...(agencyEnabled
-        ? [{ id: 'nav-agency', group: 'Navigate' as const, label: 'Agency CRM', shortcut: keycapForView('agency'), icon: Briefcase, onRun: () => onNavigate('agency') }]
-        : []),
-      ...(financeEnabled
-        ? [{ id: 'nav-finance', group: 'Navigate' as const, label: 'Finance', shortcut: keycapForView('finance'), icon: Wallet, onRun: () => onNavigate('finance') }]
-        : []),
-      { id: 'nav-reset', group: 'Navigate', label: 'Review Studio', shortcut: keycapForView('reset'), icon: RefreshCw, onRun: () => onNavigate('reset') },
-    ];
+    const navRegistry: Record<Exclude<WorkspaceView, 'settings'>, CommandItem> = {
+      command: { id: 'nav-command', group: 'Navigate', label: 'Overview', entity: VIEW_ENTITY_TONE.command, shortcut: keycapForView('command'), icon: LayoutDashboard, onRun: () => onNavigate('command') },
+      inbox: { id: 'nav-inbox', group: 'Navigate', label: 'Inbox', entity: VIEW_ENTITY_TONE.inbox, hint: `${data.vault.filter((v) => v.kind === 'inbox').length}`, numericHint: true, shortcut: keycapForView('inbox'), icon: Inbox, onRun: () => onNavigate('inbox') },
+      projects: { id: 'nav-projects', group: 'Navigate', label: 'Projects & Goals', entity: VIEW_ENTITY_TONE.projects, shortcut: keycapForView('projects'), icon: FolderKanban, onRun: () => onNavigate('projects') },
+      habits: { id: 'nav-habits', group: 'Navigate', label: 'Habits', entity: VIEW_ENTITY_TONE.habits, shortcut: keycapForView('habits'), icon: CheckSquare, onRun: () => onNavigate('habits') },
+      health: { id: 'nav-health', group: 'Navigate', label: 'Gym', entity: VIEW_ENTITY_TONE.health, shortcut: keycapForView('health'), icon: Dumbbell, onRun: () => onNavigate('health') },
+      calendar: { id: 'nav-calendar', group: 'Navigate', label: 'Calendar', entity: VIEW_ENTITY_TONE.calendar, shortcut: keycapForView('calendar'), icon: Calendar, onRun: () => onNavigate('calendar') },
+      contacts: { id: 'nav-contacts', group: 'Navigate', label: 'Personal CRM', entity: VIEW_ENTITY_TONE.contacts, shortcut: keycapForView('contacts'), icon: Users, onRun: () => onNavigate('contacts') },
+      vault: { id: 'nav-vault', group: 'Navigate', label: 'Knowledge Vault', entity: VIEW_ENTITY_TONE.vault, shortcut: keycapForView('vault'), icon: BookOpen, onRun: () => onNavigate('vault') },
+      student: { id: 'nav-student', group: 'Navigate', label: 'Academics', entity: VIEW_ENTITY_TONE.student, shortcut: keycapForView('student'), icon: GraduationCap, onRun: () => onNavigate('student') },
+      agency: { id: 'nav-agency', group: 'Navigate', label: 'Agency CRM', entity: VIEW_ENTITY_TONE.agency, shortcut: keycapForView('agency'), icon: Briefcase, onRun: () => onNavigate('agency') },
+      finance: { id: 'nav-finance', group: 'Navigate', label: 'Finance', entity: VIEW_ENTITY_TONE.finance, shortcut: keycapForView('finance'), icon: Wallet, onRun: () => onNavigate('finance') },
+      reset: { id: 'nav-reset', group: 'Navigate', label: 'Review Studio', entity: VIEW_ENTITY_TONE.reset, shortcut: keycapForView('reset'), icon: RefreshCw, onRun: () => onNavigate('reset') },
+    };
+
+    const navItems: CommandItem[] = shortcutOrder
+      .filter((v): v is Exclude<WorkspaceView, 'settings'> => v !== 'settings')
+      .map((v) => navRegistry[v]);
 
     const createItems: CommandItem[] = [
-      { id: 'new-task', group: 'Create', label: 'New task', shortcut: 'C', icon: Plus, onRun: () => onOpenQuickCapture('task') },
-      { id: 'new-inbox', group: 'Create', label: 'New note or idea', icon: Plus, onRun: () => onOpenQuickCapture('inbox') },
-      { id: 'new-habit', group: 'Create', label: 'New habit', icon: Plus, onRun: () => onOpenQuickCapture('habit') },
+      { id: 'new-task', group: 'Create', label: 'New task', entity: 'accent', shortcut: 'C', icon: Plus, onRun: () => onOpenQuickCapture('task') },
+      { id: 'new-inbox', group: 'Create', label: 'New note or idea', entity: 'vault', icon: Plus, onRun: () => onOpenQuickCapture('inbox') },
+      { id: 'new-habit', group: 'Create', label: 'New habit', entity: 'life', icon: Plus, onRun: () => onOpenQuickCapture('habit') },
       ...(agencyEnabled
-        ? [{ id: 'new-client', group: 'Create' as const, label: 'New agency lead', icon: Plus, onRun: () => onOpenQuickCapture('client') }]
+        ? [{ id: 'new-client', group: 'Create' as const, label: 'New agency lead', entity: 'agency' as const, icon: Plus, onRun: () => onOpenQuickCapture('client') }]
         : []),
       ...(financeEnabled
-        ? [{ id: 'new-finance', group: 'Create' as const, label: 'Log transaction', hint: currencyCode, icon: Plus, onRun: () => onOpenQuickCapture('finance') }]
+        ? [{ id: 'new-finance', group: 'Create' as const, label: 'Log transaction', entity: 'finance' as const, hint: currencyCode, icon: Plus, onRun: () => onOpenQuickCapture('finance') }]
         : []),
       ...(onOpenAssistant
-        ? [{ id: 'open-assistant', group: 'Create' as const, label: 'Ask workspace assistant', shortcut: 'A', keywords: 'ai chat query', icon: Sparkles, onRun: onOpenAssistant }]
+        ? [{ id: 'open-assistant', group: 'Create' as const, label: 'Ask workspace assistant', entity: 'accent' as const, shortcut: 'A', keywords: 'ai chat query', icon: Sparkles, onRun: onOpenAssistant }]
         : []),
     ];
 
@@ -178,7 +185,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           id: `rec-task-${t.id}`,
           group: 'Records' as const,
           label: t.title,
+          entity: DOMAIN_ENTITY_TONE[t.domain],
           hint: t.dueDate,
+          numericHint: true,
           icon: Compass,
           onRun: () =>
             onNavigate(
@@ -193,7 +202,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: `rec-proj-${p.id}`,
         group: 'Records' as const,
         label: p.title,
+        entity: 'life' as const,
         hint: p.quarter,
+        numericHint: true,
         icon: FolderKanban,
         onRun: () => onNavigate('projects'),
       })),
@@ -202,6 +213,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             id: `rec-client-${c.id}`,
             group: 'Records' as const,
             label: `${c.company} — ${c.name}`,
+            entity: 'agency' as const,
             hint: c.stage,
             icon: Briefcase,
             onRun: () => onNavigate('agency'),
@@ -212,6 +224,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             id: `rec-course-${course.id}`,
             group: 'Records' as const,
             label: `${course.code}: ${course.name}`,
+            entity: 'student' as const,
             hint: course.letterGrade,
             icon: GraduationCap,
             onRun: () => onNavigate('student'),
@@ -279,6 +292,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     data.tasks,
     data.vault,
     enabledModules,
+    favoriteViews,
     financeEnabled,
     onChangeCurrency,
     onExportBackup,
@@ -411,24 +425,26 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                           aria-selected={selected}
                           onMouseEnter={() => setSelectedIndex(idx)}
                           onClick={() => runItem(item)}
-                          className={`flex h-8 w-full items-center justify-between gap-3 rounded-md squircle-control px-2.5 text-left transition-colors cursor-pointer ${
+                          className={`flex h-9 w-full items-center justify-between gap-3 rounded-md squircle-control px-2 text-left transition-colors cursor-pointer ${
                             selected
                               ? 'bg-[var(--bg-active)] text-[var(--text-primary)]'
                               : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                           }`}
                         >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <Icon
-                              className={`h-4 w-4 shrink-0 ${
-                                selected ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
-                              }`}
-                              strokeWidth={1.5}
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <IconTile
+                              entity={item.entity ?? 'vault'}
+                              size="sm"
+                              muted={!selected}
+                              icon={<Icon className="h-3.5 w-3.5" strokeWidth={1.6} />}
                             />
                             <span className="truncate text-[13px] font-medium">{item.label}</span>
                             {item.hint && (
                               <span
-                                data-num=""
-                                className="hidden sm:inline truncate font-mono text-[12px] text-[var(--text-muted)]"
+                                data-num={item.numericHint ? '' : undefined}
+                                className={`hidden sm:inline truncate text-[12px] text-[var(--text-muted)] ${
+                                  item.numericHint ? 'font-mono tabular-nums' : ''
+                                }`}
                               >
                                 {item.hint}
                               </span>

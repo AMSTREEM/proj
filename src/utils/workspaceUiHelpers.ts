@@ -262,3 +262,97 @@ export function formatPlatformShortcut(shortcut: string): string {
   if (isApplePlatform()) return shortcut;
   return shortcut.replace(/⌘/g, 'Ctrl+').replace(/\+\+/g, '+');
 }
+
+export type EntityTone = 'life' | 'student' | 'agency' | 'finance' | 'health' | 'vault' | 'accent';
+
+const AVATAR_TONES: EntityTone[] = ['life', 'student', 'agency', 'finance', 'health', 'vault'];
+
+export function getAvatarTone(name: string): EntityTone {
+  const normalized = name.trim().toLowerCase();
+  if (!normalized) return 'vault';
+  let hash = 0;
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash = (hash * 31 + normalized.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_TONES[hash % AVATAR_TONES.length];
+}
+
+export function getInitials(name: string): string {
+  const parts = name
+    .trim()
+    .split(/[\s@._-]+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'O';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+export const VIEW_ENTITY_TONE: Record<
+  import('../types/os').WorkspaceView,
+  EntityTone
+> = {
+  command: 'accent',
+  inbox: 'vault',
+  projects: 'life',
+  habits: 'life',
+  health: 'health',
+  calendar: 'student',
+  contacts: 'life',
+  vault: 'vault',
+  student: 'student',
+  agency: 'agency',
+  finance: 'finance',
+  reset: 'accent',
+  settings: 'vault',
+};
+
+export const DOMAIN_ENTITY_TONE: Record<import('../types/os').DomainType, EntityTone> = {
+  life: 'life',
+  student: 'student',
+  agency: 'agency',
+};
+
+/**
+ * Exact top-to-bottom visual order shown in the desktop Sidebar (Favorites -> Workspace -> Views, deduped),
+ * excluding Settings which has its own ⌘, shortcut. Used to keep CommandPalette 1–9 hints synced with Sidebar.
+ */
+export function getSidebarViewOrder(
+  enabledModules: import('../types/os').OptionalModuleId[],
+  favoriteViews: import('../types/os').WorkspaceView[] = [],
+): import('../types/os').WorkspaceView[] {
+  const hasAcademics = enabledModules.includes('academics');
+  const hasAgency = enabledModules.includes('agency');
+  const hasFinance = enabledModules.includes('finance');
+
+  const isEnabled = (view: import('../types/os').WorkspaceView): boolean => {
+    if (view === 'student') return hasAcademics;
+    if (view === 'agency') return hasAgency;
+    if (view === 'finance') return hasFinance;
+    return true;
+  };
+
+  const ordered: import('../types/os').WorkspaceView[] = [];
+  const pushUnique = (view: import('../types/os').WorkspaceView) => {
+    if (view === 'settings' || !isEnabled(view) || ordered.includes(view)) return;
+    ordered.push(view);
+  };
+
+  // Favorites section
+  pushUnique('command');
+  pushUnique('inbox');
+  for (const fav of favoriteViews) pushUnique(fav);
+
+  // Workspace section
+  for (const view of ['projects', 'habits', 'health', 'calendar', 'contacts', 'vault'] as const) {
+    pushUnique(view);
+  }
+
+  // Views section
+  if (hasAcademics) pushUnique('student');
+  if (hasAgency) pushUnique('agency');
+  if (hasFinance) pushUnique('finance');
+  pushUnique('reset');
+
+  return ordered;
+}
+
