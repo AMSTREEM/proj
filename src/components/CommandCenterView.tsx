@@ -771,7 +771,10 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 className="mt-0.5"
                 icon={<LayoutDashboard className="h-5 w-5" strokeWidth={1.6} />}
               />
-              <div className="min-w-0 space-y-0.5">
+              <div className="min-w-0 space-y-1">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--text-faint)]">
+                  Your day, in motion
+                </p>
                 <p data-num="" className="font-mono text-[12px] text-[var(--text-muted)] tabular-nums">
                   {solarWindow.timeLabel} · {todayIso}
                 </p>

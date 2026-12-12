@@ -269,8 +269,8 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
       <ViewHeader
         entity="agency"
         icon={<Briefcase className="h-5 w-5" strokeWidth={1.6} />}
-        title="Agency"
-        subtitle="Pipeline, retainers, deliverables and the next client action."
+        title="Agency OS"
+        subtitle="Client pipeline, retainers, delivery, and the next operating action."
         rightSlot={
           <ActionButton
             variant={showClientForm ? 'secondary' : 'primary'}

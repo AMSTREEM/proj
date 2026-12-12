@@ -88,8 +88,23 @@ export const InboxView: React.FC<InboxViewProps> = ({
         entity="vault"
         icon={<Inbox className="h-5 w-5" strokeWidth={1.6} />}
         title="Capture Inbox"
-        subtitle="Pre-categorize raw thoughts, product ideas, study notes, and links before routing them."
+        subtitle="The entry point to your Second Brain. Capture quickly, then clarify, connect, and create."
       />
+
+      <section aria-label="The 4C knowledge workflow" className="grid grid-cols-2 gap-x-5 gap-y-3 border-y border-[var(--border-subtle)] py-4 sm:grid-cols-4">
+        {[
+          { step: '01', title: 'Capture', detail: 'Collect without friction.' },
+          { step: '02', title: 'Clarify', detail: 'Decide what it means.' },
+          { step: '03', title: 'Connect', detail: 'Link it to an area or project.' },
+          { step: '04', title: 'Create', detail: 'Turn knowledge into action.' },
+        ].map((stage) => (
+          <div key={stage.step} className="min-w-0 space-y-1">
+            <p className="font-mono text-[10px] tabular-nums text-[var(--text-faint)]">{stage.step}</p>
+            <p className="text-[13px] font-semibold text-[var(--text-primary)]">{stage.title}</p>
+            <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">{stage.detail}</p>
+          </div>
+        ))}
+      </section>
 
       <form
         onSubmit={handleCapture}
@@ -365,8 +380,8 @@ export const VaultView: React.FC<VaultViewProps> = ({
       <ViewHeader
         entity="vault"
         icon={<BookMarked className="h-5 w-5" strokeWidth={1.6} />}
-        title="Knowledge Vault"
-        subtitle="A searchable library for the information worth keeping."
+        title="Second Brain"
+        subtitle="A searchable PARA library connecting projects, areas, resources, and archives."
         rightSlot={
           <>
             <div className="relative">

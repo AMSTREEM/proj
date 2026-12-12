@@ -262,8 +262,8 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
       <ViewHeader
         entity="student"
         icon={<GraduationCap className="h-5 w-5" strokeWidth={1.6} />}
-        title="Academics"
-        subtitle="Course load, GPA standing, assignments and exam cadence."
+        title="Student OS"
+        subtitle="Coursework, study execution, deadlines, and academic progress."
         rightSlot={
           <div className="flex items-center gap-2">
             <PillSelect

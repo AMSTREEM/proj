@@ -134,16 +134,16 @@ const SIDEBAR_COLLAPSED_KEY = 'kairos_sidebar_collapsed_v2';
 
 const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = {
   command: { title: 'Overview', subtitle: 'Daily queue, recurring schedule, and recorded metrics' },
-  inbox: { title: 'Inbox', subtitle: 'Unfiled notes, links, and raw captures awaiting routing' },
+  inbox: { title: 'Capture Inbox', subtitle: 'The front door to your Second Brain: capture, clarify, connect, and create' },
   projects: { title: 'Projects & Goals', subtitle: 'Quarterly milestones, concrete deliverables, and progress' },
   habits: { title: 'Habits', subtitle: 'Daily protocol adherence and historical check-off matrix' },
   health: { title: 'Gym', subtitle: 'Seven-day training split, session records, and progression' },
   calendar: { title: 'Calendar', subtitle: 'Master chronological ledger of tasks, bills, and milestones' },
   contacts: { title: 'Personal CRM', subtitle: 'Directory of contacts, notes, and scheduled follow-ups' },
-  student: { title: 'Academics', subtitle: 'Semester coursework, examination dates, and GPA standing' },
-  agency: { title: 'Agency CRM', subtitle: 'Client retainers, active pipeline, and scheduled deliverables' },
+  student: { title: 'Student OS', subtitle: 'Courses, study execution, deadlines, and academic progress' },
+  agency: { title: 'Agency OS', subtitle: 'Clients, pipeline, delivery, and the operating system for your agency' },
   finance: { title: 'Finance', subtitle: 'Operating balances, monthly cashflow, and ledger entries' },
-  vault: { title: 'Knowledge Vault', subtitle: 'Indexed reference notes, reading logs, and daily records' },
+  vault: { title: 'Second Brain', subtitle: 'A PARA-organised knowledge system connecting notes, resources, projects, and action' },
   reset: { title: 'Review Studio', subtitle: 'Weekly operational audit and execution telemetry' },
   settings: { title: 'Settings', subtitle: 'Palette, typography, active modules, and backup controls' },
 };
