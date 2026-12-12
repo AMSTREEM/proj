@@ -380,8 +380,8 @@ export const VaultView: React.FC<VaultViewProps> = ({
       <ViewHeader
         entity="vault"
         icon={<BookMarked className="h-5 w-5" strokeWidth={1.6} />}
-        title="Knowledge Vault"
-        subtitle="A searchable library for the information worth keeping."
+        title="Second Brain"
+        subtitle="A searchable PARA library connecting projects, areas, resources, and archives."
         rightSlot={
           <>
             <div className="relative">
