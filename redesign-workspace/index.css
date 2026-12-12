@@ -1,0 +1,1203 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+
+@theme inline {
+  --font-sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* ==========================================================================
+   Flat Design Tokens — Dark Default (universal)
+   ========================================================================== */
+
+:root,
+[data-theme="universal"],
+[data-theme="blackout"],
+[data-theme="knightfall"] {
+  color-scheme: dark;
+
+  --font-sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: var(--font-sans);
+
+  --bg-shell: #08090B;
+  --bg-canvas: #0D0E11;
+  --bg-surface: #111317;
+  --bg-floating: #16181D;
+  --bg-elevated: #16181D;
+  --bg-sunken: #0A0B0E;
+  --bg-recessed: #0A0B0E;
+  --bg-hover: rgba(255, 255, 255, 0.045);
+  --bg-active: #1B1E24;
+  --bg-backdrop: rgba(3, 4, 6, 0.62);
+
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-default: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+
+  --text-primary: #F2F3F5;
+  --text-secondary: #B4B8C0;
+  --text-muted: #8B909A;
+  --text-faint: #5C616B;
+
+  --accent-primary: #4C8DFF;
+  --accent-primary-hover: #6A9FFF;
+  --accent-primary-soft: rgba(76, 141, 255, 0.13);
+  --text-on-accent: #FFFFFF;
+
+  --semantic-success: #4ade80;
+  --semantic-success-soft: rgba(74, 222, 128, 0.12);
+  --semantic-warning: #facc15;
+  --semantic-warning-soft: rgba(250, 204, 21, 0.12);
+  --semantic-danger: #f87171;
+  --semantic-danger-soft: rgba(248, 113, 113, 0.12);
+
+  --domain-life: #9A8CF2;
+  --domain-student: #5DA9F0;
+  --domain-agency: #4FC38A;
+  --domain-finance: #E0A94F;
+
+  --entity-life: #9A8CF2;
+  --entity-life-soft: rgba(154, 140, 242, 0.12);
+  --entity-life-border: rgba(154, 140, 242, 0.25);
+  --entity-student: #5DA9F0;
+  --entity-student-soft: rgba(93, 169, 240, 0.12);
+  --entity-student-border: rgba(93, 169, 240, 0.25);
+  --entity-agency: #4FC38A;
+  --entity-agency-soft: rgba(79, 195, 138, 0.12);
+  --entity-agency-border: rgba(79, 195, 138, 0.25);
+  --entity-finance: #E0A94F;
+  --entity-finance-soft: rgba(224, 169, 79, 0.12);
+  --entity-finance-border: rgba(224, 169, 79, 0.25);
+  --entity-health: #E5736B;
+  --entity-health-soft: rgba(229, 115, 107, 0.12);
+  --entity-health-border: rgba(229, 115, 107, 0.25);
+  --entity-vault: #8A8F98;
+  --entity-vault-soft: rgba(138, 143, 152, 0.12);
+  --entity-vault-border: rgba(138, 143, 152, 0.25);
+  --entity-accent: var(--accent-primary);
+  --entity-accent-soft: var(--accent-primary-soft);
+  --entity-accent-border: rgba(76, 141, 255, 0.28);
+
+  --chart-income: #3FB27F;
+  --chart-expense: #E5736B;
+
+  --radius-control: 8px;
+  --radius-surface: 12px;
+  --radius-panel: 16px;
+  --radius-pill: 999px;
+
+  --space-row-y: 6px;
+  --space-section-y: 16px;
+  --space-panel-pad: 12px;
+  --space-control-gap: 6px;
+}
+
+/* Flat Light (steel-light) */
+[data-theme="steel-light"],
+[data-theme="porcelain"],
+[data-theme="swiss"] {
+  color-scheme: light;
+
+  --bg-shell: #F3F3F4;
+  --bg-canvas: #FBFBFC;
+  --bg-surface: #FBFBFC;
+  --bg-floating: #FFFFFF;
+  --bg-elevated: #FFFFFF;
+  --bg-sunken: #F3F3F4;
+  --bg-recessed: #F3F3F4;
+  --bg-hover: rgba(0, 0, 0, 0.04);
+  --bg-active: #E8E9EB;
+  --bg-backdrop: rgba(0, 0, 0, 0.36);
+
+  --border-subtle: rgba(0, 0, 0, 0.08);
+  --border-default: rgba(0, 0, 0, 0.08);
+  --border-strong: rgba(0, 0, 0, 0.16);
+
+  --text-primary: #15161A;
+  --text-secondary: #4B4F56;
+  --text-muted: #6B6F76;
+  --text-faint: #8D929B;
+
+  --accent-primary: #0F948C;
+  --accent-primary-hover: #0B7D76;
+  --accent-primary-soft: rgba(15, 148, 140, 0.12);
+  --text-on-accent: #FFFFFF;
+
+  --semantic-success: #16a34a;
+  --semantic-success-soft: rgba(22, 163, 74, 0.12);
+  --semantic-warning: #ca8a04;
+  --semantic-warning-soft: rgba(202, 138, 4, 0.12);
+  --semantic-danger: #dc2626;
+  --semantic-danger-soft: rgba(220, 38, 38, 0.12);
+
+  --domain-life: #6E5CE0;
+  --domain-student: #247AD1;
+  --domain-agency: #1F965E;
+  --domain-finance: #B07A1C;
+
+  --entity-life: #6E5CE0;
+  --entity-life-soft: rgba(110, 92, 224, 0.11);
+  --entity-life-border: rgba(110, 92, 224, 0.25);
+  --entity-student: #247AD1;
+  --entity-student-soft: rgba(36, 122, 209, 0.11);
+  --entity-student-border: rgba(36, 122, 209, 0.25);
+  --entity-agency: #1F965E;
+  --entity-agency-soft: rgba(31, 150, 94, 0.11);
+  --entity-agency-border: rgba(31, 150, 94, 0.25);
+  --entity-finance: #B07A1C;
+  --entity-finance-soft: rgba(176, 122, 28, 0.11);
+  --entity-finance-border: rgba(176, 122, 28, 0.25);
+  --entity-health: #C74B43;
+  --entity-health-soft: rgba(199, 75, 67, 0.11);
+  --entity-health-border: rgba(199, 75, 67, 0.25);
+  --entity-vault: #5F656E;
+  --entity-vault-soft: rgba(95, 101, 110, 0.11);
+  --entity-vault-border: rgba(95, 101, 110, 0.25);
+  --entity-accent: var(--accent-primary);
+  --entity-accent-soft: var(--accent-primary-soft);
+  --entity-accent-border: rgba(15, 148, 140, 0.25);
+
+  --chart-income: #1F965E;
+  --chart-expense: #C74B43;
+}
+
+/* Cool Neutral Dark (steel-dark) */
+[data-theme="steel-dark"],
+[data-theme="graphite"] {
+  color-scheme: dark;
+
+  --bg-shell: #0B0E12;
+  --bg-canvas: #101419;
+  --bg-surface: #101419;
+  --bg-floating: #161C24;
+  --bg-elevated: #161C24;
+  --bg-sunken: #0B0E12;
+  --bg-recessed: #0B0E12;
+  --bg-hover: rgba(255, 255, 255, 0.04);
+  --bg-active: #1B232D;
+  --bg-backdrop: rgba(0, 0, 0, 0.56);
+
+  --border-subtle: rgba(215, 230, 248, 0.08);
+  --border-default: rgba(215, 230, 248, 0.08);
+  --border-strong: rgba(215, 230, 248, 0.16);
+
+  --text-primary: #ECF0F4;
+  --text-secondary: #AEB7C2;
+  --text-muted: #8692A0;
+  --text-faint: #5B6673;
+
+  --accent-primary: #4DA6B8;
+  --accent-primary-hover: #5DB7C9;
+  --accent-primary-soft: rgba(77, 166, 184, 0.12);
+  --text-on-accent: #061A1F;
+}
+
+/* Warm Neutral Light (rose-light) */
+[data-theme="rose-light"],
+[data-theme="rose"] {
+  color-scheme: light;
+
+  --bg-shell: #F2EFF0;
+  --bg-canvas: #FAF8F9;
+  --bg-surface: #FAF8F9;
+  --bg-floating: #FFFFFF;
+  --bg-elevated: #FFFFFF;
+  --bg-sunken: #F2EFF0;
+  --bg-recessed: #F2EFF0;
+  --bg-hover: rgba(27, 21, 24, 0.04);
+  --bg-active: #E8E2E4;
+  --bg-backdrop: rgba(27, 21, 24, 0.36);
+
+  --border-subtle: rgba(32, 20, 26, 0.08);
+  --border-default: rgba(32, 20, 26, 0.08);
+  --border-strong: rgba(32, 20, 26, 0.16);
+
+  --text-primary: #1B1518;
+  --text-secondary: #51464B;
+  --text-muted: #72656B;
+  --text-faint: #96898F;
+
+  --accent-primary: #9E5269;
+  --accent-primary-hover: #894459;
+  --accent-primary-soft: rgba(158, 82, 105, 0.12);
+  --text-on-accent: #FFFFFF;
+
+  --semantic-success: #16a34a;
+  --semantic-success-soft: rgba(22, 163, 74, 0.12);
+  --semantic-warning: #ca8a04;
+  --semantic-warning-soft: rgba(202, 138, 4, 0.12);
+  --semantic-danger: #dc2626;
+  --semantic-danger-soft: rgba(220, 38, 38, 0.12);
+
+  --domain-life: #6E5CE0;
+  --domain-student: #247AD1;
+  --domain-agency: #1F965E;
+  --domain-finance: #B07A1C;
+
+  --entity-life: #6E5CE0;
+  --entity-life-soft: rgba(110, 92, 224, 0.11);
+  --entity-life-border: rgba(110, 92, 224, 0.25);
+  --entity-student: #247AD1;
+  --entity-student-soft: rgba(36, 122, 209, 0.11);
+  --entity-student-border: rgba(36, 122, 209, 0.25);
+  --entity-agency: #1F965E;
+  --entity-agency-soft: rgba(31, 150, 94, 0.11);
+  --entity-agency-border: rgba(31, 150, 94, 0.25);
+  --entity-finance: #B07A1C;
+  --entity-finance-soft: rgba(176, 122, 28, 0.11);
+  --entity-finance-border: rgba(176, 122, 28, 0.25);
+  --entity-health: #C74B43;
+  --entity-health-soft: rgba(199, 75, 67, 0.11);
+  --entity-health-border: rgba(199, 75, 67, 0.25);
+  --entity-vault: #5F656E;
+  --entity-vault-soft: rgba(95, 101, 110, 0.11);
+  --entity-vault-border: rgba(95, 101, 110, 0.25);
+  --entity-accent: var(--accent-primary);
+  --entity-accent-soft: var(--accent-primary-soft);
+  --entity-accent-border: rgba(158, 82, 105, 0.25);
+
+  --chart-income: #1F965E;
+  --chart-expense: #C74B43;
+}
+
+/* Warm Plum Dark (rose-dark) */
+[data-theme="rose-dark"],
+[data-theme="nocturne"] {
+  color-scheme: dark;
+
+  --bg-shell: #0F0C0E;
+  --bg-canvas: #141013;
+  --bg-surface: #141013;
+  --bg-floating: #1C161B;
+  --bg-elevated: #1C161B;
+  --bg-sunken: #0F0C0E;
+  --bg-recessed: #0F0C0E;
+  --bg-hover: rgba(255, 240, 246, 0.04);
+  --bg-active: #231C22;
+  --bg-backdrop: rgba(0, 0, 0, 0.56);
+
+  --border-subtle: rgba(246, 224, 234, 0.08);
+  --border-default: rgba(246, 224, 234, 0.08);
+  --border-strong: rgba(246, 224, 234, 0.16);
+
+  --text-primary: #F1ECEE;
+  --text-secondary: #BCB1B6;
+  --text-muted: #93868C;
+  --text-faint: #675C61;
+
+  --accent-primary: #BD7B92;
+  --accent-primary-hover: #CC8CA2;
+  --accent-primary-soft: rgba(189, 123, 146, 0.12);
+  --text-on-accent: #1E0D14;
+}
+
+/* Shared derived tokens (work across every theme) */
+:root {
+  --accent-primary-border: color-mix(in oklab, var(--accent-primary) 45%, transparent);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.18), 0 0 0 1px color-mix(in oklab, var(--text-primary) 3%, transparent);
+  --shadow-md: 0 6px 20px -6px rgba(0, 0, 0, 0.35), 0 2px 6px -2px rgba(0, 0, 0, 0.2);
+  --shadow-lg: 0 24px 60px -18px rgba(0, 0, 0, 0.55), 0 8px 20px -8px rgba(0, 0, 0, 0.3);
+}
+
+[data-theme="steel-light"],
+[data-theme="rose-light"],
+[data-theme="rose"],
+[data-theme="paper"] {
+  --shadow-sm: 0 1px 2px rgba(16, 18, 24, 0.06), 0 0 0 1px rgba(16, 18, 24, 0.02);
+  --shadow-md: 0 6px 20px -6px rgba(16, 18, 24, 0.12), 0 2px 6px -2px rgba(16, 18, 24, 0.06);
+  --shadow-lg: 0 24px 60px -18px rgba(16, 18, 24, 0.22), 0 8px 20px -8px rgba(16, 18, 24, 0.1);
+}
+
+/* Preference Modifiers */
+html[data-font-preset="technical"] :is(h1, h2, h3) {
+  font-family: var(--font-mono);
+}
+
+html[data-radius-mode="crisp"] {
+  --radius-control: 8px;
+  --radius-surface: 12px;
+  --radius-panel: 16px;
+}
+
+html[data-radius-mode="sharp"] {
+  --radius-control: 4px;
+  --radius-surface: 4px;
+  --radius-panel: 8px;
+}
+
+html[data-density="compact"] {
+  --space-row-y: 4px;
+  --space-section-y: 12px;
+  --space-panel-pad: 8px;
+  --space-control-gap: 4px;
+}
+
+html[data-contrast="high"] {
+  --border-subtle: rgba(255, 255, 255, 0.18);
+  --border-default: rgba(255, 255, 255, 0.22);
+  --border-strong: rgba(255, 255, 255, 0.36);
+}
+
+html[data-theme="steel-light"][data-contrast="high"],
+html[data-theme="rose-light"][data-contrast="high"] {
+  --border-subtle: rgba(0, 0, 0, 0.18);
+  --border-default: rgba(0, 0, 0, 0.22);
+  --border-strong: rgba(0, 0, 0, 0.38);
+}
+
+html[data-shortcuts="hidden"] [data-shortcut] {
+  display: none;
+}
+
+@media (pointer: coarse), (hover: none) {
+  [data-shortcut] {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Base Document Styles
+   ========================================================================== */
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 90.6%;
+    background-color: var(--bg-shell);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html[data-text-size="compact"] {
+    font-size: 84.4%;
+  }
+
+  html[data-text-size="normal"] {
+    font-size: 90.6%;
+  }
+
+  html[data-text-size="large"] {
+    font-size: 103%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--bg-shell);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 0.965rem;
+    line-height: 1.55;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-sans);
+    color: var(--text-primary);
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+  }
+
+  table,
+  td,
+  th,
+  time,
+  kbd,
+  output,
+  [data-num] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(
+    button,
+    a,
+    input,
+    select,
+    textarea,
+    [tabindex]:not([tabindex="-1"]),
+    summary
+  ):focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 1px;
+  }
+
+  ::selection {
+    background-color: var(--accent-primary-soft);
+    color: var(--text-primary);
+  }
+}
+
+/* ==========================================================================
+   Flat Component Primitives
+   ========================================================================== */
+
+@layer components {
+  .surface-card,
+  .surface-elevated,
+  .surface-recessed,
+  .surface-sunken {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-surface);
+  }
+
+  .surface-recessed,
+  .surface-sunken {
+    background-color: var(--bg-sunken);
+    border-color: var(--border-subtle);
+  }
+
+  .oryn-main,
+  .oryn-page-frame,
+  .oryn-action-button,
+  .oryn-nav-item,
+  .oryn-section-header,
+  .oryn-module,
+  .oryn-module--today,
+  .oryn-module--inbox,
+  .oryn-module--projects,
+  .oryn-module--habits,
+  .oryn-module--gym,
+  .oryn-module--calendar,
+  .oryn-module--contacts,
+  .oryn-module--vault,
+  .oryn-module--academics,
+  .oryn-module--agency,
+  .oryn-module--finance,
+  .oryn-module--review,
+  .oryn-module--settings {
+    min-width: 0;
+  }
+
+  .oryn-doc {
+    width: 100%;
+    max-width: 760px;
+    margin-inline: auto;
+  }
+
+  .oryn-doc-wide {
+    width: 100%;
+    max-width: 1040px;
+    margin-inline: auto;
+  }
+
+  .oryn-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  .oryn-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    height: 30px;
+    padding: 0 8px;
+    text-align: left;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    background-color: var(--bg-canvas);
+    border-bottom: 1px solid var(--border-subtle);
+    white-space: nowrap;
+  }
+
+  .oryn-table tbody tr {
+    height: 32px;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 100ms ease;
+  }
+
+  .oryn-table tbody tr:hover {
+    background-color: var(--bg-hover);
+  }
+
+  .oryn-table tbody td {
+    padding: 4px 8px;
+    vertical-align: middle;
+    color: var(--text-primary);
+  }
+
+  .oryn-strike-line {
+    position: relative;
+    display: inline-block;
+  }
+
+  .oryn-strike-line::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 52%;
+    height: 1px;
+    background-color: var(--text-muted);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .oryn-strike-line[data-struck="true"]::after {
+    transform: scaleX(1);
+  }
+
+  .oryn-row-collapse {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transition: grid-template-rows 220ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease;
+  }
+
+  .oryn-row-collapse[data-collapsing="true"] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+
+  .oryn-row-collapse-inner {
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .surface-floating {
+    background-color: var(--bg-floating);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-panel);
+  }
+
+  .squircle-control {
+    border-radius: var(--radius-control);
+  }
+
+  .squircle-surface {
+    border-radius: var(--radius-surface);
+  }
+
+  .squircle-panel {
+    border-radius: var(--radius-panel);
+  }
+
+  @supports (corner-shape: squircle) {
+    .squircle-control,
+    .squircle-surface,
+    .squircle-panel {
+      corner-shape: squircle;
+    }
+  }
+
+  .ui-section-label {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: 0;
+    color: var(--text-muted);
+    text-transform: none;
+  }
+
+  .ui-input {
+    background-color: transparent;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.4;
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+
+  .ui-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .ui-input:hover:not(:disabled) {
+    border-color: var(--border-strong);
+  }
+
+  .ui-input:focus {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 1px;
+    border-color: var(--border-strong);
+  }
+
+  .oryn-popover {
+    width: 100%;
+    max-width: 680px;
+    background-color: var(--bg-floating);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-panel);
+    padding: 6px;
+  }
+
+  .oryn-sidebar {
+    background-color: var(--bg-shell);
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  .oryn-sidebar-desktop-expanded {
+    width: 220px;
+  }
+
+  .oryn-sidebar-desktop-collapsed {
+    width: 48px;
+  }
+
+  .oryn-view-frame {
+    view-transition-name: oryn-view;
+  }
+
+  .oryn-collapsible {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 140ms ease;
+  }
+
+  .oryn-collapsible[data-open="true"] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .oryn-collapsible-inner {
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .oryn-skeleton {
+    background-color: var(--bg-active);
+    border-radius: var(--radius-control);
+    animation: oryn-skeleton-fade 1.6s ease-in-out infinite;
+  }
+
+  /* Coarse pointer targets (touch screens) */
+  @media (pointer: coarse) {
+    .oryn-touch-target {
+      min-height: 40px;
+    }
+  }
+
+  /* Safe-area inset helpers */
+  .safe-area-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .safe-area-right {
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  .safe-area-x {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  /* Assistant chat */
+  .oryn-assistant-orb {
+    background:
+      radial-gradient(120% 120% at 30% 20%, color-mix(in oklab, var(--accent-primary-hover) 90%, white 10%) 0%, var(--accent-primary) 55%, color-mix(in oklab, var(--accent-primary) 70%, black 30%) 100%);
+    box-shadow: 0 0 0 1px var(--accent-primary-border), 0 8px 24px -8px var(--accent-primary);
+  }
+
+  .oryn-chat-scroll {
+    background:
+      radial-gradient(80% 50% at 50% 0%, var(--accent-primary-soft), transparent 70%),
+      var(--bg-canvas);
+  }
+
+  .oryn-msg-in {
+    animation: oryn-msg-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .oryn-typing-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background-color: var(--text-muted);
+    animation: oryn-typing 1s ease-in-out infinite;
+  }
+
+  /* Elevated surfaces get gentle depth */
+  .surface-floating,
+  .oryn-popover {
+    box-shadow: var(--shadow-lg);
+  }
+
+  /* React Flow flat overrides (specificity over library style, zero overrides) */
+  .oryn-shell .react-flow__controls {
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    background-color: var(--bg-floating);
+    overflow: hidden;
+  }
+
+  .oryn-shell .react-flow__controls-button {
+    background-color: var(--bg-floating);
+    border-bottom: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    fill: currentColor;
+  }
+
+  .oryn-shell .react-flow__controls-button:hover {
+    background-color: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .oryn-shell .react-flow__attribution {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Scrollbars
+   ========================================================================== */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+  border-radius: 999px;
+}
+
+/* ==========================================================================
+   Keyframes & View Transitions
+   ========================================================================== */
+
+@keyframes oryn-skeleton-fade {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.78;
+  }
+}
+
+@keyframes oryn-msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes oryn-typing {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes oryn-vt-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes oryn-vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+::view-transition-old(oryn-view) {
+  animation: oryn-vt-out 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+::view-transition-new(oryn-view) {
+  animation: oryn-vt-in 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ==========================================================================
+   ORYN Elevated Layer — depth, ledger grid, motion
+   ========================================================================== */
+
+:root {
+  --radius-control: 8px;
+  --radius-surface: 12px;
+  --radius-panel: 16px;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --surface-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 42%);
+  --accent-glow: 0 0 0 1px color-mix(in oklab, var(--accent-primary) 45%, transparent),
+    0 8px 24px -8px color-mix(in oklab, var(--accent-primary) 60%, transparent);
+  --grid-dot: rgba(255, 255, 255, 0.045);
+}
+
+[data-theme="steel-light"],
+[data-theme="rose-light"],
+[data-theme="rose"],
+[data-theme="paper"],
+[data-theme="porcelain"],
+[data-theme="swiss"] {
+  --surface-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 42%);
+  --grid-dot: rgba(0, 0, 0, 0.06);
+}
+
+/* Ledger dot-grid canvas: fades out below the fold so content stays calm */
+.oryn-main {
+  position: relative;
+  isolation: isolate;
+}
+
+.oryn-main::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 520px;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 18px 18px;
+  mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
+}
+
+/* Page entrance: every view rises in with a staggered cascade of its direct sections */
+.oryn-view-frame > * {
+  animation: oryn-rise 520ms var(--ease-out-expo) both;
+}
+.oryn-view-frame > *:nth-child(2) { animation-delay: 40ms; }
+.oryn-view-frame > *:nth-child(3) { animation-delay: 80ms; }
+.oryn-view-frame > *:nth-child(4) { animation-delay: 120ms; }
+.oryn-view-frame > *:nth-child(5) { animation-delay: 160ms; }
+.oryn-view-frame > *:nth-child(n + 6) { animation-delay: 200ms; }
+
+.oryn-stagger > * {
+  animation: oryn-rise 560ms var(--ease-out-expo) both;
+}
+.oryn-stagger > *:nth-child(1) { animation-delay: 60ms; }
+.oryn-stagger > *:nth-child(2) { animation-delay: 110ms; }
+.oryn-stagger > *:nth-child(3) { animation-delay: 160ms; }
+.oryn-stagger > *:nth-child(4) { animation-delay: 210ms; }
+.oryn-stagger > *:nth-child(n + 5) { animation-delay: 260ms; }
+
+@keyframes oryn-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+/* Surfaces gain a top sheen and a soft drop so cards read as physical objects */
+.oryn-surface {
+  background-image: var(--surface-sheen);
+  box-shadow: var(--shadow-sm);
+}
+
+.oryn-lift {
+  transition:
+    transform 260ms var(--ease-out-expo),
+    box-shadow 260ms var(--ease-out-expo),
+    border-color 200ms ease;
+}
+.oryn-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-strong);
+}
+
+/* Cursor-tracked spotlight, driven by --mx/--my set from JS */
+.oryn-spotlight {
+  position: relative;
+  overflow: hidden;
+}
+.oryn-spotlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 240ms ease;
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in oklab, var(--spot, var(--accent-primary)) 14%, transparent),
+    transparent 70%
+  );
+}
+.oryn-spotlight:hover::after {
+  opacity: 1;
+}
+
+/* Primary button: accent fill with a light sweep on hover */
+.oryn-btn-primary {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--accent-primary);
+  color: var(--text-on-accent);
+  border-color: var(--accent-primary);
+  box-shadow: var(--accent-glow);
+}
+.oryn-btn-primary:hover {
+  background-color: var(--accent-primary-hover);
+}
+.oryn-btn-primary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%) skewX(-20deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  pointer-events: none;
+}
+.oryn-btn-primary:hover::before {
+  transform: translateX(120%) skewX(-20deg);
+  transition: transform 700ms var(--ease-out-expo);
+}
+
+/* Icon tile glow for the active / hero state */
+.oryn-tile-glow {
+  box-shadow: 0 0 0 4px color-mix(in oklab, currentColor 10%, transparent),
+    0 10px 28px -10px currentColor;
+}
+
+/* Metric card accent rule that draws in on mount */
+.oryn-metric-rule {
+  transform-origin: left;
+  animation: oryn-draw 900ms var(--ease-out-expo) both;
+  animation-delay: 220ms;
+}
+@keyframes oryn-draw {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* Live pulse dot */
+.oryn-pulse {
+  position: relative;
+}
+.oryn-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  animation: oryn-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes oryn-ping {
+  0% { transform: scale(1); opacity: 0.6; }
+  80%, 100% { transform: scale(2.6); opacity: 0; }
+}
+
+/* Thin, themed scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* Form fields: consistent focus ring treatment across all modules */
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select) {
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea):focus-visible {
+  outline: none;
+  border-color: color-mix(in oklab, var(--accent-primary) 70%, transparent);
+  box-shadow: 0 0 0 3px var(--accent-primary-soft);
+}
+
+/* ==========================================================================
+   Reduced Motion
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.001ms;
+    scroll-behavior: auto;
+  }
+
+  ::view-transition-old(oryn-view),
+  ::view-transition-new(oryn-view) {
+    animation: none;
+  }
+}
+
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  animation-duration: 0.001ms;
+  animation-iteration-count: 1;
+  transition-duration: 0.001ms;
+  scroll-behavior: auto;
+}
+
+/* ==========================================================================
+   Dashboard shell — inset layout (shadcn dashboard style)
+   ========================================================================== */
+
+.oryn-sidebar {
+  background-color: var(--bg-shell);
+  border-right-color: transparent;
+}
+
+@media (min-width: 1024px) {
+  .oryn-inset {
+    margin: 8px 8px 8px 0;
+    min-height: calc(100dvh - 16px);
+    border: 1px solid var(--border-default);
+    border-radius: 16px;
+    background-color: var(--bg-canvas);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, var(--shadow-md);
+    overflow: clip;
+  }
+}
+
+.oryn-inset > header,
+.oryn-inset header:first-child {
+  backdrop-filter: saturate(140%) blur(10px);
+}
+
+/* Cards read like shadcn "section cards": tinted gradient from the accent */
+.oryn-shell .surface-card,
+.oryn-shell .oryn-surface {
+  background-image: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--accent-primary) 4%, transparent),
+    transparent 65%
+  ), var(--surface-sheen);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.oryn-main::before {
+  background-image:
+    radial-gradient(60% 100% at 50% 0%, color-mix(in oklab, var(--accent-primary) 9%, transparent), transparent 70%),
+    radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 100% 100%, 22px 22px;
+}
+
+/* ==========================================================================
+   Marketing / landing
+   ========================================================================== */
+
+.oryn-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 30%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 30%, transparent 100%);
+}
+
+.oryn-beam {
+  background: radial-gradient(50% 50% at 50% 0%, color-mix(in oklab, var(--accent-primary) 35%, transparent), transparent 70%);
+}
+
+.oryn-text-shine {
+  background: linear-gradient(110deg, var(--text-primary) 35%, var(--accent-primary-hover) 50%, var(--text-primary) 65%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: oryn-shine 6s linear infinite;
+}
+
+@keyframes oryn-shine {
+  from { background-position: 100% 0; }
+  to { background-position: -150% 0; }
+}
+
+.oryn-border-glow {
+  position: relative;
+  isolation: isolate;
+}
+.oryn-border-glow::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(from var(--glow-angle, 0deg), transparent 0 70%, var(--accent-primary) 85%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: oryn-spin-glow 6s linear infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+@property --glow-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes oryn-spin-glow {
+  to { --glow-angle: 360deg; }
+}
+
+.oryn-marquee {
+  display: flex;
+  width: max-content;
+  animation: oryn-marquee 38s linear infinite;
+}
+@keyframes oryn-marquee {
+  to { transform: translateX(-50%); }
+}
+
+/* Voice waveform bars */
+.oryn-wave-bar {
+  width: 3px;
+  border-radius: 999px;
+  background-color: var(--accent-primary);
+  transition: height 80ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oryn-text-shine,
+  .oryn-border-glow::before,
+  .oryn-marquee {
+    animation: none;
+  }
+}

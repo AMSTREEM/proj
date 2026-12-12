@@ -1,0 +1,800 @@
+import React, { useMemo, useState } from 'react';
+import { Check, Pencil, Plus, Search, Trash2, Wallet, X } from 'lucide-react';
+import { motion } from 'motion/react';
+import { CurrencyCode, FinanceEntry, FinanceEntryType, FinanceTxType } from '../types/os';
+import {
+  calculateFinanceSummary,
+  formatCurrency,
+  getCurrencyMeta,
+  makeSafeId,
+  SUPPORTED_CURRENCIES,
+  toLocalIsoDate,
+} from '../utils/osLogic';
+import { EASE_SETTLE } from '../utils/motionConfig';
+import { CollapsiblePanel } from './MotionPrimitives';
+import { FinanceAreaChart } from './VisualCharts';
+import {
+  ActionButton,
+  DatePill,
+  EmptyState,
+  HeroMetricsRow,
+  PillSelect,
+  ViewHeader,
+} from './DesignSystem';
+
+interface FinanceViewProps {
+  entries: FinanceEntry[];
+  currencyCode: CurrencyCode;
+  onChangeCurrency: (code: CurrencyCode) => void;
+  onAddFinance: (entry: FinanceEntry) => void;
+  onUpdateFinance: (entryId: string, patch: Partial<FinanceEntry>) => void;
+  onDeleteFinance: (entryId: string) => void;
+}
+
+const EXPENSE_PALETTE = [
+  'var(--chart-expense)',
+  'var(--entity-finance)',
+  'var(--entity-agency)',
+  'var(--entity-student)',
+  'var(--text-muted)',
+];
+
+const INCOME_PALETTE = [
+  'var(--chart-income)',
+  'var(--accent-primary)',
+  'var(--entity-student)',
+  'var(--entity-agency)',
+  'var(--text-secondary)',
+];
+
+const DonutChart: React.FC<{
+  title: string;
+  totalLabel: string;
+  items: { category: string; amount: number; percent: number }[];
+  palette: string[];
+  currencyCode: CurrencyCode;
+}> = ({ title, totalLabel, items, palette, currencyCode }) => {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const radius = 38;
+  const circumference = 2 * Math.PI * radius;
+  let accumulated = 0;
+
+  const hoveredItem = hoveredIdx !== null ? items[hoveredIdx] ?? null : null;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">{title}</h3>
+        {hoveredItem && (
+          <span className="text-[11px] text-[var(--text-muted)]">
+            {hoveredItem.category} ·{' '}
+            <span className="font-mono tabular-nums text-[var(--text-primary)]">
+              {hoveredItem.percent}%
+            </span>
+          </span>
+        )}
+      </div>
+      <div className="flex flex-col sm:flex-row items-center gap-4">
+        <div
+          className="relative h-28 w-28 shrink-0 flex items-center justify-center"
+          onMouseLeave={() => setHoveredIdx(null)}
+        >
+          <svg className="h-28 w-28 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
+            <circle
+              cx="50"
+              cy="50"
+              r={radius}
+              fill="none"
+              stroke="var(--border-subtle)"
+              strokeWidth="7"
+            />
+            {items.map((item, idx) => {
+              const dash = (item.percent / 100) * circumference;
+              const offset = -accumulated;
+              accumulated += dash;
+              const isHovered = hoveredIdx === idx;
+              const dimmed = hoveredIdx !== null && !isHovered;
+              const color = palette[idx % palette.length];
+              return (
+                <motion.circle
+                  key={item.category}
+                  cx="50"
+                  cy="50"
+                  r={radius}
+                  fill="none"
+                  stroke={color}
+                  className="cursor-pointer transition-opacity"
+                  style={{ opacity: dimmed ? 0.3 : 1 }}
+                  strokeWidth={isHovered ? 9.5 : 7}
+                  strokeDasharray={`${dash} ${circumference}`}
+                  strokeDashoffset={offset}
+                  initial={{ strokeDasharray: `0 ${circumference}` }}
+                  animate={{ strokeDasharray: `${dash} ${circumference}` }}
+                  transition={{ duration: 0.45, ease: EASE_SETTLE }}
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                />
+              );
+            })}
+          </svg>
+          <span className="absolute font-mono text-[11px] font-semibold tabular-nums text-[var(--text-primary)] px-2 text-center pointer-events-none">
+            {hoveredItem
+              ? formatCurrency(hoveredItem.amount, currencyCode, { compact: true })
+              : totalLabel}
+          </span>
+        </div>
+
+        <ul
+          className="flex-1 w-full space-y-1 text-[12px] min-w-0"
+          onMouseLeave={() => setHoveredIdx(null)}
+        >
+          {items.length === 0 ? (
+            <li className="text-[12px] text-[var(--text-muted)]">No entries recorded this month</li>
+          ) : (
+            items.map((item, idx) => {
+              const isHovered = hoveredIdx === idx;
+              const color = palette[idx % palette.length];
+              return (
+                <li
+                  key={item.category}
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                  className={`flex items-center justify-between gap-2 px-2 py-1 rounded-md cursor-pointer transition-colors ${
+                    isHovered ? 'bg-[var(--bg-hover)]' : ''
+                  }`}
+                >
+                  <span
+                    className={`flex items-center gap-2 min-w-0 ${
+                      isHovered
+                        ? 'text-[var(--text-primary)] font-medium'
+                        : 'text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full shrink-0"
+                      style={{ backgroundColor: color }}
+                    />
+                    <span className="truncate">{item.category}</span>
+                  </span>
+                  <span
+                    className={`font-mono text-[11px] tabular-nums shrink-0 ${
+                      isHovered
+                        ? 'text-[var(--text-primary)] font-semibold'
+                        : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {formatCurrency(item.amount, currencyCode)} ({item.percent}%)
+                  </span>
+                </li>
+              );
+            })
+          )}
+        </ul>
+      </div>
+    </div>
+  );
+};
+
+export const FinanceView: React.FC<FinanceViewProps> = ({
+  entries,
+  currencyCode,
+  onChangeCurrency,
+  onAddFinance,
+  onUpdateFinance,
+  onDeleteFinance,
+}) => {
+  const todayIso = toLocalIsoDate();
+  const monthPrefix = todayIso.slice(0, 7);
+  const currencyMeta = getCurrencyMeta(currencyCode);
+  const summary = useMemo(
+    () => calculateFinanceSummary(entries, monthPrefix),
+    [entries, monthPrefix],
+  );
+
+  const accounts = entries.filter((e) => e.entryType === 'account');
+  const [showRecordForm, setShowRecordForm] = useState(false);
+  const [entryType, setEntryType] = useState<FinanceEntryType>('transaction');
+  const [txType, setTxType] = useState<FinanceTxType>('expense');
+  const [title, setTitle] = useState('');
+  const [amount, setAmount] = useState('');
+  const [category, setCategory] = useState('Operations');
+  const [accountName, setAccountName] = useState(accounts[0]?.accountName ?? 'Main Checking');
+  const [date, setDate] = useState(todayIso);
+  const [err, setErr] = useState('');
+  const [transactionSearch, setTransactionSearch] = useState('');
+  const [transactionFilter, setTransactionFilter] = useState<'all' | 'income' | 'expense'>('all');
+
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editCategory, setEditCategory] = useState('');
+  const [editAmount, setEditAmount] = useState('');
+  const [editDate, setEditDate] = useState(todayIso);
+  const transactions = entries.filter((e) => e.entryType === 'transaction');
+  const subscriptions = entries.filter((e) => e.entryType === 'subscription');
+  const visibleTransactions = transactions.filter((tx) => {
+    if (transactionFilter !== 'all' && tx.txType !== transactionFilter) return false;
+    const q = transactionSearch.trim().toLowerCase();
+    return (
+      !q || (tx.title + ' ' + tx.category + ' ' + tx.accountName).toLowerCase().includes(q)
+    );
+  });
+
+  const beginEditEntry = (entry: FinanceEntry) => {
+    setEditingEntryId(entry.id);
+    setEditTitle(entry.title);
+    setEditCategory(entry.category);
+    setEditAmount(String(entry.amount));
+    setEditDate(entry.date || todayIso);
+  };
+
+  const saveEditEntry = (entryId: string) => {
+    const cleanTitle = editTitle.trim();
+    const num = Number(editAmount);
+    if (!cleanTitle || !Number.isFinite(num) || num <= 0) {
+      setEditingEntryId(null);
+      return;
+    }
+    onUpdateFinance(entryId, {
+      title: cleanTitle,
+      category: editCategory.trim() || 'General',
+      amount: num,
+      date: editDate || todayIso,
+    });
+    setEditingEntryId(null);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const num = Number(amount);
+    if (!title.trim() || !Number.isFinite(num) || num <= 0) {
+      setErr('Enter a valid description and positive amount.');
+      return;
+    }
+    setErr('');
+    onAddFinance({
+      id: makeSafeId('fin'),
+      entryType,
+      title: title.trim(),
+      amount: num,
+      txType:
+        entryType === 'account' ? 'balance' : entryType === 'subscription' ? 'expense' : txType,
+      category: category.trim() || 'General',
+      accountName: accountName.trim() || 'Main Checking',
+      date: date || todayIso,
+      cadence: entryType === 'subscription' ? 'monthly' : undefined,
+    });
+    setTitle('');
+    setAmount('');
+    setDate(todayIso);
+    setShowRecordForm(false);
+  };
+
+  return (
+    <div className="oryn-module oryn-module--finance oryn-doc-wide space-y-8 pb-12">
+      <ViewHeader
+        entity="finance"
+        icon={<Wallet className="h-5 w-5" strokeWidth={1.6} />}
+        title="Finance"
+        subtitle="Balances, income, spending and recurring commitments."
+        rightSlot={
+          <>
+            <label htmlFor="finance-currency-select" className="sr-only">
+              Switch currency
+            </label>
+            <PillSelect
+              id="finance-currency-select"
+              aria-label="Finance currency selector"
+              value={currencyCode}
+              onChange={(e) => onChangeCurrency(e.target.value as CurrencyCode)}
+              options={SUPPORTED_CURRENCIES.map((c) => ({
+                value: c.code,
+                label: `${c.code} (${c.symbol.trim()})`,
+              }))}
+            />
+            <ActionButton
+              variant={showRecordForm ? 'secondary' : 'primary'}
+              size="sm"
+              onClick={() => setShowRecordForm((v) => !v)}
+              aria-expanded={showRecordForm}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{showRecordForm ? 'Close' : 'Log Entry'}</span>
+            </ActionButton>
+          </>
+        }
+      />
+
+      <CollapsiblePanel open={showRecordForm}>
+        <div className="border-b border-[var(--border-subtle)] pb-5 space-y-3">
+          <div>
+            <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
+              Record transaction, account, or subscription
+            </h2>
+            <p className="text-[12px] text-[var(--text-muted)]">
+              Amounts entered in {currencyMeta.code} ({currencyMeta.symbol.trim()})
+            </p>
+          </div>
+          <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-6 gap-2">
+            <PillSelect
+              aria-label="Finance entry type"
+              value={entryType}
+              onChange={(e) => setEntryType(e.target.value as FinanceEntryType)}
+              containerClassName="h-8 w-full"
+              options={[
+                { value: 'transaction', label: 'Transaction' },
+                { value: 'subscription', label: 'Subscription' },
+                { value: 'account', label: 'Account' },
+              ]}
+            />
+            {entryType === 'transaction' && (
+              <PillSelect
+                aria-label="Income or expense"
+                value={txType}
+                onChange={(e) => setTxType(e.target.value as FinanceTxType)}
+                containerClassName="h-8 w-full"
+                options={[
+                  { value: 'expense', label: 'Expense' },
+                  { value: 'income', label: 'Income' },
+                ]}
+              />
+            )}
+            <input
+              type="text"
+              autoFocus
+              aria-label="Finance title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Description"
+              className="ui-input h-8 px-2.5 text-[12px]"
+            />
+            <input
+              type="number"
+              step="0.01"
+              aria-label="Finance amount"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder={`Amount (${currencyMeta.symbol.trim()})`}
+              className="ui-input h-8 px-2.5 text-[12px] font-mono tabular-nums"
+            />
+            <input
+              type="text"
+              aria-label="Finance category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              placeholder="Category"
+              className="ui-input h-8 px-2.5 text-[12px]"
+            />
+            <input
+              type="text"
+              aria-label="Account or cash source"
+              value={accountName}
+              onChange={(e) => setAccountName(e.target.value)}
+              placeholder="Account / source"
+              className="ui-input h-8 px-2.5 text-[12px]"
+            />
+            <div className="flex items-center">
+              <DatePill value={date} onChange={setDate} ariaLabel="Transaction date" />
+            </div>
+            <ActionButton type="submit" variant="primary" size="md">
+              <Plus className="h-3.5 w-3.5" />
+              <span>Save Entry</span>
+            </ActionButton>
+            {err && (
+              <p role="alert" className="sm:col-span-6 text-[12px] text-[var(--semantic-danger)]">
+                {err}
+              </p>
+            )}
+          </form>
+        </div>
+      </CollapsiblePanel>
+
+      <section aria-label="Finance Overview">
+        <HeroMetricsRow
+          items={[
+            {
+              label: 'Total net balance',
+              value: formatCurrency(summary.totalBalance, currencyCode),
+              testId: 'finance-total-balance',
+            },
+            {
+              label: 'Monthly income',
+              value: (
+                <span className="text-[var(--chart-income)]">
+                  {formatCurrency(summary.monthlyIncome, currencyCode, { signed: true })}
+                </span>
+              ),
+              testId: 'finance-monthly-income',
+            },
+            {
+              label: 'Monthly expenses',
+              value: (
+                <span className="text-[var(--chart-expense)]">
+                  -{formatCurrency(summary.monthlyExpense, currencyCode)}
+                </span>
+              ),
+              testId: 'finance-monthly-expense',
+            },
+            {
+              label: 'Subscriptions / mo',
+              value: formatCurrency(summary.monthlySubscriptions, currencyCode),
+            },
+          ]}
+        />
+      </section>
+
+      {/* Net Worth Trajectory + Category Donuts */}
+      <section className="space-y-6">
+        <FinanceAreaChart
+          currentBalance={summary.totalBalance}
+          monthlyIncome={summary.monthlyIncome}
+          monthlyExpense={summary.monthlyExpense}
+          currencyCode={currencyCode}
+        />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 border-t border-[var(--border-subtle)] pt-6">
+          <DonutChart
+            title="Current expenses"
+            totalLabel={formatCurrency(summary.monthlyExpense, currencyCode, { compact: true })}
+            items={summary.expenseByCategory}
+            palette={EXPENSE_PALETTE}
+            currencyCode={currencyCode}
+          />
+          <div className="lg:border-l lg:border-[var(--border-subtle)] lg:pl-8">
+            <DonutChart
+              title="Current income"
+              totalLabel={formatCurrency(summary.monthlyIncome, currencyCode, { compact: true })}
+              items={summary.incomeByCategory}
+              palette={INCOME_PALETTE}
+              currencyCode={currencyCode}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Accounts Strip */}
+      <section className="space-y-3 border-t border-[var(--border-subtle)] pt-6">
+        <div>
+          <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Accounts</h2>
+          <p className="text-[12px] text-[var(--text-muted)]">Liquid balances &amp; reserve buckets</p>
+        </div>
+        {accounts.length === 0 ? (
+          <EmptyState
+            artwork="finance"
+            title="No accounts added yet"
+            description="Log an account entry above to track checking, savings, or reserve balances."
+          />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 border-t border-b border-[var(--border-subtle)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+            {accounts.map((acc, idx) => (
+              <div
+                key={acc.id}
+                className={`py-3 flex items-center justify-between gap-3 ${idx > 0 ? 'sm:pl-4' : ''} ${idx < accounts.length - 1 ? 'sm:pr-4' : ''}`}
+              >
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-[var(--text-primary)] truncate">
+                    {acc.title}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                    {acc.accountName} · {acc.category}
+                  </p>
+                </div>
+                <span className="font-mono text-[14px] font-semibold tabular-nums text-[var(--text-primary)] shrink-0">
+                  {formatCurrency(acc.amount, currencyCode)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Transactions & Subscriptions */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 border-t border-[var(--border-subtle)] pt-6">
+        <section className="lg:col-span-8 space-y-3 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                Transaction activity
+              </h2>
+              <p className="text-[12px] text-[var(--text-muted)]">
+                Select a description to edit inline.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <label className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                <input
+                  type="search"
+                  aria-label="Search transactions"
+                  value={transactionSearch}
+                  onChange={(e) => setTransactionSearch(e.target.value)}
+                  placeholder="Search..."
+                  className="ui-input h-7 w-40 sm:w-48 pl-8 pr-2.5 text-[12px]"
+                />
+              </label>
+              <PillSelect
+                aria-label="Filter transaction type"
+                value={transactionFilter}
+                onChange={(e) =>
+                  setTransactionFilter(e.target.value as 'all' | 'income' | 'expense')
+                }
+                options={[
+                  { value: 'all', label: 'All activity' },
+                  { value: 'income', label: 'Income only' },
+                  { value: 'expense', label: 'Expenses only' },
+                ]}
+              />
+            </div>
+          </div>
+
+          {transactions.length === 0 ? (
+            <EmptyState
+              artwork="finance"
+              title="No transactions recorded"
+              description="Use Log Entry above to capture income or expenses."
+            />
+          ) : visibleTransactions.length === 0 ? (
+            <EmptyState
+              artwork="finance"
+              title="No matching transactions"
+              description="Adjust the search or activity filter."
+            />
+          ) : (
+            <div className="overflow-x-auto border-t border-[var(--border-subtle)]">
+              <table className="oryn-table w-full min-w-[540px]">
+                <thead>
+                  <tr>
+                    <th className="sticky left-0 z-20 min-w-[96px] bg-[var(--bg-canvas)]">Date</th>
+                    <th>Description</th>
+                    <th>Category</th>
+                    <th className="text-right">Amount</th>
+                    <th className="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleTransactions.map((tx) => {
+                    const isEditing = editingEntryId === tx.id;
+                    return (
+                      <tr key={tx.id} className="group">
+                        <td className="sticky left-0 z-10 min-w-[96px] bg-[var(--bg-canvas)] font-mono text-[11px] tabular-nums text-[var(--text-muted)] whitespace-nowrap">
+                          {isEditing ? (
+                            <DatePill
+                              value={editDate}
+                              onChange={setEditDate}
+                              ariaLabel={`Edit date for ${tx.title}`}
+                            />
+                          ) : (
+                            tx.date
+                          )}
+                        </td>
+                        <td className="font-medium text-[var(--text-primary)]">
+                          {isEditing ? (
+                            <input
+                              type="text"
+                              autoFocus
+                              aria-label={`Edit description for ${tx.title}`}
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  saveEditEntry(tx.id);
+                                } else if (e.key === 'Escape') {
+                                  setEditingEntryId(null);
+                                }
+                              }}
+                              className="ui-input h-7 w-full px-2 text-[12px]"
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => beginEditEntry(tx)}
+                              title="Click to edit transaction"
+                              className="text-left hover:underline cursor-pointer"
+                            >
+                              {tx.title}
+                            </button>
+                          )}
+                        </td>
+                        <td className="text-[var(--text-muted)]">
+                          {isEditing ? (
+                            <input
+                              type="text"
+                              aria-label={`Edit category for ${tx.title}`}
+                              value={editCategory}
+                              onChange={(e) => setEditCategory(e.target.value)}
+                              className="ui-input h-7 w-28 px-2 text-[12px]"
+                            />
+                          ) : (
+                            tx.category
+                          )}
+                        </td>
+                        <td
+                          className={`text-right font-mono font-medium tabular-nums whitespace-nowrap ${
+                            tx.txType === 'income'
+                              ? 'text-[var(--chart-income)]'
+                              : 'text-[var(--chart-expense)]'
+                          }`}
+                        >
+                          {isEditing ? (
+                            <input
+                              type="number"
+                              step="0.01"
+                              aria-label={`Edit amount for ${tx.title}`}
+                              value={editAmount}
+                              onChange={(e) => setEditAmount(e.target.value)}
+                              className="ui-input h-7 w-24 px-2 text-right text-[12px] font-mono tabular-nums"
+                            />
+                          ) : tx.txType === 'income' ? (
+                            formatCurrency(tx.amount, currencyCode, { signed: true })
+                          ) : (
+                            `-${formatCurrency(tx.amount, currencyCode)}`
+                          )}
+                        </td>
+                        <td className="text-right whitespace-nowrap">
+                          {isEditing ? (
+                            <div className="inline-flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                onClick={() => saveEditEntry(tx.id)}
+                                aria-label={`Save transaction ${tx.title}`}
+                                className="inline-flex h-6 w-6 items-center justify-center rounded text-[var(--accent-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingEntryId(null)}
+                                aria-label={`Cancel editing ${tx.title}`}
+                                className="inline-flex h-6 w-6 items-center justify-center rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                onClick={() => beginEditEntry(tx)}
+                                aria-label={`Edit transaction ${tx.title}`}
+                                className="inline-flex h-6 w-6 items-center justify-center rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onDeleteFinance(tx.id)}
+                                aria-label={`Delete transaction ${tx.title}`}
+                                className="inline-flex h-6 w-6 items-center justify-center rounded text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section className="lg:col-span-4 lg:border-l lg:border-[var(--border-subtle)] lg:pl-8 space-y-3 min-w-0">
+          <div>
+            <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+              Recurring subscriptions
+            </h2>
+            <p className="text-[12px] text-[var(--text-muted)]">
+              Fixed monthly software &amp; retainers
+            </p>
+          </div>
+          {subscriptions.length === 0 ? (
+            <EmptyState
+              artwork="finance"
+              title="No recurring subscriptions"
+              description="Track tools or memberships to include them in monthly burn."
+            />
+          ) : (
+            <ul className="border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)] text-[12px]">
+              {subscriptions.map((sub) => {
+                const isEditing = editingEntryId === sub.id;
+                return (
+                  <li key={sub.id} className="group py-2.5">
+                    {isEditing ? (
+                      <div className="space-y-2">
+                        <input
+                          type="text"
+                          autoFocus
+                          aria-label={`Edit subscription title for ${sub.title}`}
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              saveEditEntry(sub.id);
+                            } else if (e.key === 'Escape') {
+                              setEditingEntryId(null);
+                            }
+                          }}
+                          className="ui-input h-7 w-full px-2 text-[12px]"
+                        />
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            aria-label={`Edit subscription category for ${sub.title}`}
+                            value={editCategory}
+                            onChange={(e) => setEditCategory(e.target.value)}
+                            className="ui-input h-7 flex-1 min-w-0 px-2 text-[12px]"
+                          />
+                          <input
+                            type="number"
+                            step="0.01"
+                            aria-label={`Edit subscription amount for ${sub.title}`}
+                            value={editAmount}
+                            onChange={(e) => setEditAmount(e.target.value)}
+                            className="ui-input h-7 w-20 px-2 text-right text-[12px] font-mono tabular-nums"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => saveEditEntry(sub.id)}
+                            aria-label={`Save subscription ${sub.title}`}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded text-[var(--accent-primary)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingEntryId(null)}
+                            aria-label={`Cancel editing subscription ${sub.title}`}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => beginEditEntry(sub)}
+                          title="Click to edit subscription"
+                          className="text-left min-w-0 cursor-pointer"
+                        >
+                          <p className="font-medium text-[var(--text-primary)] hover:underline truncate">
+                            {sub.title}
+                          </p>
+                          <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                            {sub.category} · {sub.cadence || 'monthly'}
+                          </p>
+                        </button>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <span className="font-mono font-medium tabular-nums text-[var(--text-primary)] mr-1">
+                            {formatCurrency(sub.amount, currencyCode)}/mo
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => beginEditEntry(sub)}
+                            aria-label={`Edit subscription ${sub.title}`}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteFinance(sub.id)}
+                            aria-label={`Delete subscription ${sub.title}`}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+};
