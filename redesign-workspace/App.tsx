@@ -204,28 +204,50 @@ function WorkspaceShell() {
   );
   const [activeView, setActiveView] = useState<WorkspaceView>('command');
 
-  // Navigation should always open a page at its own beginning. The workspace can
-  // be hosted in either the document scroller or an inset scroll container,
-  // so reset both the document and any scrollable ancestors of the page content.
+  // Reset every possible workspace scroll surface after navigation. Two animation
+  // frames are intentional: the first commits the new view (including lazy modules),
+  // and the second runs after its layout has settled. This covers document scrolling,
+  // the inset shell, the main page scroller, and nested module panes consistently.
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+    let firstFrame = 0;
+    let secondFrame = 0;
+    const resetScroll = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+      const scrollingElement = document.scrollingElement;
+      if (scrollingElement) scrollingElement.scrollTop = 0;
 
-      let element = document.querySelector<HTMLElement>('.oryn-main');
-      while (element && element !== document.body) {
-        const overflowY = window.getComputedStyle(element).overflowY;
-        if (
-          element.scrollHeight > element.clientHeight &&
-          (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay')
-        ) {
-          element.scrollTop = 0;
-        }
-        element = element.parentElement;
+      const main = document.querySelector<HTMLElement>('.oryn-main');
+      const inset = document.querySelector<HTMLElement>('.oryn-inset');
+      for (const root of [main, inset]) {
+        if (!root) continue;
+        root.scrollTop = 0;
+        root.scrollLeft = 0;
+        root.querySelectorAll<HTMLElement>('*').forEach((child) => {
+          const style = window.getComputedStyle(child);
+          if (
+            child.scrollHeight > child.clientHeight + 1 &&
+            /(auto|scroll|overlay)/.test(style.overflowY)
+          ) {
+            child.scrollTop = 0;
+          }
+          if (
+            child.scrollWidth > child.clientWidth + 1 &&
+            /(auto|scroll|overlay)/.test(style.overflowX)
+          ) {
+            child.scrollLeft = 0;
+          }
+        });
       }
-    });
+    };
 
-    return () => window.cancelAnimationFrame(frame);
+    firstFrame = window.requestAnimationFrame(() => {
+      resetScroll();
+      secondFrame = window.requestAnimationFrame(resetScroll);
+    });
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      window.cancelAnimationFrame(secondFrame);
+    };
   }, [activeView]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
