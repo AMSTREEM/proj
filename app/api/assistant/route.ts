@@ -164,7 +164,6 @@ async function callOpenAICompatible(options: {
       ],
       temperature: 0.35,
       max_tokens: 1800,
-      response_format: { type: 'json_object' },
     }),
     cache: 'no-store',
     signal: AbortSignal.timeout(45_000),
@@ -188,7 +187,9 @@ export async function POST(request: NextRequest) {
     const user = await verifyFirebaseToken(token)
     if (!user) return jsonError('Your session could not be verified. Sign in again.', 401)
 
-    const body: unknown = await request.json()
+    const rawBody = await request.text()
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) return jsonError('Request is too large.', 413)
+    const body: unknown = JSON.parse(rawBody)
     if (!isRecord(body)) return jsonError('Invalid request body.', 400)
     const message = safeText(body.message, MAX_MESSAGE_CHARS).trim()
     if (!message) return jsonError('Enter a message first.', 400)
