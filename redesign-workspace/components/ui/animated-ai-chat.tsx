@@ -168,8 +168,8 @@ export function AnimatedAIChat({
           >
             <Sparkles className="h-3.5 w-3.5" />
           </motion.span>
-          <span className="text-[9px] font-medium uppercase tracking-[0.18em] text-[#858585]">Message ORYN</span>
-          <span className="ml-auto flex items-center gap-1 font-mono text-[9px] uppercase tracking-[.12em] text-[#666]">
+          <span className="text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--text-muted)]">Message ORYN</span>
+          <span className="ml-auto flex items-center gap-1 font-mono text-[10px] uppercase tracking-[.1em] text-[var(--text-muted)]">
             <AudioLines className="h-3 w-3" /> AI workspace
           </span>
         </div>
@@ -185,10 +185,10 @@ export function AnimatedAIChat({
           rows={2}
           maxLength={4000}
           placeholder={placeholder}
-          className="oryn-composer-textarea block max-h-40 min-h-[58px] w-full resize-none bg-transparent px-3 pb-2 pt-2.5 text-[13px] leading-relaxed text-[#ededed] outline-none placeholder:text-[#686868]"
+          className="oryn-composer-textarea block max-h-40 min-h-[58px] w-full resize-none bg-transparent px-3 pb-2 pt-2.5 text-[13px] leading-relaxed text-[var(--text-primary)] outline-none placeholder:text-[var(--text-faint)]"
         />
 
-        <div className="flex items-center justify-between gap-2 border-t border-white/[.07] px-2.5 py-2">
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-2.5 py-2">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -214,14 +214,14 @@ export function AnimatedAIChat({
             </button>
           </div>
           <div className="flex items-center gap-2">
-            <span className="hidden font-mono text-[9px] text-[#666] sm:inline">Shift + Enter for newline</span>
+            <span className="hidden font-mono text-[10px] text-[var(--text-muted)] sm:inline">Shift + Enter for newline</span>
             <motion.button
               type="submit"
               whileHover={value.trim() && !loading ? { scale: 1.04, y: -1 } : undefined}
               whileTap={{ scale: 0.94 }}
               disabled={!value.trim() || loading}
               aria-label="Send message"
-              className="oryn-composer-send inline-flex h-8 items-center gap-1.5 px-3 text-[10px] font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-30"
+              className="oryn-composer-send inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[11px] font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-30"
             >
               {loading ? <motion.span animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }}><Sparkles className="h-3.5 w-3.5" /></motion.span> : <ArrowUp className="h-3.5 w-3.5" />}
               <span>{loading ? "Thinking" : "Send"}</span>
@@ -229,22 +229,21 @@ export function AnimatedAIChat({
           </div>
         </div>
       </form>
-      <p className="mt-2 px-1 font-mono text-[8px] uppercase tracking-[.1em] text-[#626262]">Enter to send · Start with <span className="font-mono text-[var(--text-muted)]">/</span> for actions ORYN can perform.</p>
+      <p className="mt-2 px-1 font-mono text-[9px] uppercase tracking-[.08em] text-[var(--text-muted)]">Enter to send · Start with <span className="font-mono text-[var(--text-primary)]">/</span> for actions ORYN can perform.</p>
 
       <style jsx global>{`
-        .oryn-ink-composer{border-top:1px solid rgba(255,255,255,.1);background:rgba(9,9,9,.98);padding:13px 15px 12px}
-        .oryn-ink-composer-form{border:1px solid rgba(255,255,255,.14);background:linear-gradient(145deg,#151515,#0d0d0d);box-shadow:0 10px 35px rgba(0,0,0,.28)}
-        .oryn-ink-composer-form:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 1px,transparent 1px 10px)}
-        .oryn-ink-composer-form.is-focused{border-color:rgba(177,55,55,.65);box-shadow:0 0 0 2px rgba(150,35,35,.12),0 14px 38px rgba(0,0,0,.3)}
-        .oryn-composer-glyph{color:#d2d2d2;border:1px solid rgba(255,255,255,.13);background:#202020}
+        .oryn-ink-composer{border-top:1px solid var(--border-subtle);background:var(--bg-surface);padding:13px 15px 12px}
+        .oryn-ink-composer-form{border-radius:10px;border:1px solid var(--border-default);background:var(--bg-elevated)}
+        .oryn-ink-composer-form.is-focused{border-color:var(--accent-primary);box-shadow:0 0 0 2px var(--accent-primary-soft)}
+        .oryn-composer-glyph{color:var(--accent-primary);border:1px solid var(--border-default);background:var(--accent-primary-soft)}
         .oryn-composer-textarea{position:relative;z-index:1}
-        .oryn-composer-utility,.oryn-composer-mic{position:relative;z-index:1;color:#858585}
-        .oryn-composer-utility:hover,.oryn-composer-mic:hover{background:rgba(255,255,255,.06);color:#eee}
-        .oryn-composer-mic.is-listening{color:#e58b8b;background:rgba(150,35,35,.16)}
-        .oryn-composer-send{position:relative;z-index:1;background:#e7e7e7;color:#111}
-        .oryn-composer-send:hover:not(:disabled){background:#fff;transform:translateY(-1px)}
-        .oryn-ink-composer [role="listbox"]{border-color:rgba(255,255,255,.16);background:#111;box-shadow:0 18px 55px rgba(0,0,0,.55)}
-        .oryn-ink-composer [role="option"][aria-selected="true"]{background:rgba(155,35,35,.16);color:#fff}
+        .oryn-composer-utility,.oryn-composer-mic{position:relative;z-index:1;border-radius:6px;color:var(--text-muted)}
+        .oryn-composer-utility:hover,.oryn-composer-mic:hover{background:var(--bg-hover);color:var(--text-primary)}
+        .oryn-composer-mic.is-listening{color:var(--semantic-danger,#f87171);background:rgba(239,68,68,.14)}
+        .oryn-composer-send{position:relative;z-index:1;background:var(--accent-primary);color:#fff}
+        .oryn-composer-send:hover:not(:disabled){filter:brightness(1.08)}
+        .oryn-ink-composer [role="listbox"]{border-color:var(--border-default);background:var(--bg-floating);box-shadow:var(--shadow-lg)}
+        .oryn-ink-composer [role="option"][aria-selected="true"]{background:var(--accent-primary-soft);color:var(--text-primary)}
         @media(prefers-reduced-motion:reduce){.oryn-ink-composer *{transition:none!important}}
       `}</style>
     </div>

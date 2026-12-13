@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Activity, ArrowUp, ArrowUpRight, Bot, Mic, MicOff, ShieldCheck, Sparkles, Trash2, X } from 'lucide-react';
+import { Activity, ArrowUpRight, ShieldCheck, Sparkles, Trash2, X } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import { auth } from '../firebase';
 import {
@@ -24,9 +24,9 @@ import {
   readPreferences,
   updatePreferences,
 } from '../utils/preferences';
+import { shouldAnimateCharts } from '../utils/motionConfig';
 import { SwipeToDismissSheet } from './MotionPrimitives';
 import { AnimatedAIChat } from './ui/animated-ai-chat';
-import { Skeleton } from './DesignSystem';
 
 type AssistantMessage = { role: 'user' | 'assistant'; content: string };
 type SpeechResult = { transcript: string };
@@ -143,7 +143,7 @@ const AssistantChart: React.FC<{ spec: AssistantChartSpec }> = ({ spec }) => (
             <XAxis dataKey={spec.xKey} tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }} axisLine={false} tickLine={false} />
             <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }} axisLine={false} tickLine={false} />
             <ChartTooltip contentStyle={{ background: 'var(--bg-floating)', border: '1px solid var(--border-default)', borderRadius: 6, fontSize: 11 }} />
-            {spec.series.map((item) => <Bar key={item.key} dataKey={item.key} name={item.label} fill={CHART_TONES[item.tone ?? 'accent']} radius={[2, 2, 0, 0]} isAnimationActive={false} />)}
+            {spec.series.map((item) => <Bar key={item.key} dataKey={item.key} name={item.label} fill={CHART_TONES[item.tone ?? 'accent']} radius={[2, 2, 0, 0]} isAnimationActive={shouldAnimateCharts()} />)}
           </BarChart>
         ) : spec.type === 'area' ? (
           <AreaChart data={spec.data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
@@ -151,7 +151,7 @@ const AssistantChart: React.FC<{ spec: AssistantChartSpec }> = ({ spec }) => (
             <XAxis dataKey={spec.xKey} tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }} axisLine={false} tickLine={false} />
             <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }} axisLine={false} tickLine={false} />
             <ChartTooltip contentStyle={{ background: 'var(--bg-floating)', border: '1px solid var(--border-default)', borderRadius: 6, fontSize: 11 }} />
-            {spec.series.map((item) => <Area key={item.key} type="monotone" dataKey={item.key} name={item.label} stroke={CHART_TONES[item.tone ?? 'accent']} fill={CHART_TONES[item.tone ?? 'accent']} fillOpacity={0.12} strokeWidth={1.5} isAnimationActive={false} />)}
+            {spec.series.map((item) => <Area key={item.key} type="monotone" dataKey={item.key} name={item.label} stroke={CHART_TONES[item.tone ?? 'accent']} fill={CHART_TONES[item.tone ?? 'accent']} fillOpacity={0.12} strokeWidth={1.5} isAnimationActive={shouldAnimateCharts()} />)}
           </AreaChart>
         ) : (
           <LineChart data={spec.data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
@@ -159,7 +159,7 @@ const AssistantChart: React.FC<{ spec: AssistantChartSpec }> = ({ spec }) => (
             <XAxis dataKey={spec.xKey} tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }} axisLine={false} tickLine={false} />
             <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }} axisLine={false} tickLine={false} />
             <ChartTooltip contentStyle={{ background: 'var(--bg-floating)', border: '1px solid var(--border-default)', borderRadius: 6, fontSize: 11 }} />
-            {spec.series.map((item) => <Line key={item.key} type="monotone" dataKey={item.key} name={item.label} stroke={CHART_TONES[item.tone ?? 'accent']} strokeWidth={1.5} dot={{ r: 2 }} activeDot={{ r: 4 }} isAnimationActive={false} />)}
+            {spec.series.map((item) => <Line key={item.key} type="monotone" dataKey={item.key} name={item.label} stroke={CHART_TONES[item.tone ?? 'accent']} strokeWidth={1.5} dot={{ r: 2 }} activeDot={{ r: 4 }} isAnimationActive={shouldAnimateCharts()} />)}
           </LineChart>
         )}
       </ResponsiveContainer>
@@ -213,6 +213,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   const [contextShared, setContextShared] = useState<boolean>(
     () => readPreferences(userId).shareWorkspaceContext,
   );
+  const [pendingDeleteTask, setPendingDeleteTask] = useState<{ task: TaskItem; commandText: string } | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const handledPromptNonceRef = useRef<number>(0);
 
@@ -378,11 +379,11 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
           const priority = raw === 'urgent' ? 'now' : raw === 'standard' ? 'normal' : raw as TaskItem['priority'];
           onUpdateTask(task.id, { priority });
           setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Set “${task.title}” priority to ${priority}.` }]);
-        } else if (deleteMatch && window.confirm(`Delete the task “${task.title}”? This cannot be undone from ORYN.`)) {
-          onDeleteTask(task.id);
-          setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Deleted “${task.title}”.` }]);
         } else if (deleteMatch) {
-          setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: 'Deletion cancelled. The task is unchanged.' }]);
+          setPendingDeleteTask({ task, commandText: content });
+          setDraft('');
+          setError('');
+          return;
         }
       }
       setDraft('');
@@ -412,7 +413,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       setError('Sign in with Google to use the cloud assistant. Task commands still work locally.');
       return;
     }
-    const previous = messages.filter((item) => historyUserId === userId);
+    const previous = messages;
     setMessages((current) => [...current, { role: 'user', content }]);
     setDraft('');
     setError('');
@@ -551,7 +552,6 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <h2 className="text-sm font-semibold tracking-[.02em] text-[var(--text-primary)]">ORYN <span className="font-normal text-[var(--text-muted)]">/ intelligence</span></h2>
-                      <span className="oryn-live-indicator"><i /> LIVE</span>
                     </div>
                     <p className="mt-1 truncate font-mono text-[9px] uppercase tracking-[.16em] text-[var(--text-faint)]">
                       {provider ? `Provider · ${provider}` : isSignedIn ? 'Cloud intelligence connected' : 'Local command layer'}
@@ -581,10 +581,9 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                       <div className="oryn-orbit-cross oryn-cross-x" /><div className="oryn-orbit-cross oryn-cross-y" />
                       <div className="oryn-orbit-core"><Sparkles className="h-6 w-6" /></div>
                       <span className="oryn-orbit-node node-a">TASKS</span><span className="oryn-orbit-node node-b">STUDY</span><span className="oryn-orbit-node node-c">HEALTH</span><span className="oryn-orbit-node node-d">GOALS</span>
-                      <span className="oryn-orbit-pulse" />
                     </div>
                     <div className="max-w-md text-center">
-                      <p className="oryn-section-index">01 / THE INTELLIGENCE LAYER</p>
+                      <p className="oryn-section-index">THE INTELLIGENCE LAYER</p>
                       <h3 className="mt-3 font-display text-3xl font-medium tracking-[-.045em] text-[var(--text-primary)] sm:text-4xl">Bring the whole<br /><span className="text-[var(--text-muted)]">system into focus.</span></h3>
                       <p className="mx-auto mt-4 max-w-sm text-[13px] leading-6 text-[var(--text-muted)]">Ask for clarity, inspect patterns, plan your next move, or let ORYN carry out work across your connected workspace.</p>
                     </div>
@@ -628,59 +627,100 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
 
               <div className="oryn-composer-dock shrink-0">
                 {!isSignedIn && <div className="oryn-signin-strip"><span>Local commands are available. Sign in to unlock cloud intelligence.</span><button type="button" onClick={onSignIn}>Connect account <ArrowUpRight className="h-3 w-3" /></button></div>}
+                {pendingDeleteTask && (
+                  <div
+                    role="alertdialog"
+                    aria-label="Confirm task deletion"
+                    className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-default)] bg-[var(--bg-elevated)] px-4 py-2.5 text-xs text-[var(--text-primary)]"
+                  >
+                    <span className="min-w-0 flex-1 truncate">
+                      Delete task “{pendingDeleteTask.task.title}”? This cannot be undone.
+                    </span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = pendingDeleteTask;
+                          setPendingDeleteTask(null);
+                          setMessages((current) => [
+                            ...current,
+                            { role: 'user', content: target.commandText },
+                            { role: 'assistant', content: 'Deletion cancelled. The task is unchanged.' },
+                          ]);
+                        }}
+                        className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = pendingDeleteTask;
+                          setPendingDeleteTask(null);
+                          onDeleteTask(target.task.id);
+                          setMessages((current) => [
+                            ...current,
+                            { role: 'user', content: target.commandText },
+                            { role: 'assistant', content: `Deleted “${target.task.title}”.` },
+                          ]);
+                        }}
+                        className="rounded-md border border-red-400/40 bg-red-500/20 px-2.5 py-1 text-[11px] font-medium text-red-200 hover:bg-red-500/30"
+                      >
+                        Delete task
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <AnimatedAIChat value={draft} onChange={setDraft} onSubmit={() => void sendMessage()} onDictate={startDictation} loading={loading} listening={listening} placeholder="Give ORYN a direction, ask a question, or issue a command…" />
               </div>
               <style jsx global>{`
-                .oryn-intelligence-shell{background:#080808!important;color:#ededed!important}
-                .oryn-intelligence{--oi-bg:#080808;--oi-panel:#101010;--oi-raised:#151515;--oi-line:rgba(255,255,255,.09);--oi-line-strong:rgba(255,255,255,.2);--oi-ink:#ededed;--oi-muted:#929292;--oi-faint:#626262;background:radial-gradient(ellipse at 50% 26%,rgba(155,25,25,.09),transparent 42%),var(--oi-bg);color:var(--oi-ink);font-family:var(--font-sans,Inter,ui-sans-serif,system-ui);position:relative;isolation:isolate}
-                .oryn-intelligence:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.055) 0 1px,transparent 1px 11px);mask-image:linear-gradient(to bottom,black,transparent 75%)}
-                .oryn-intel-header{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--oi-line);background:rgba(12,12,12,.88);backdrop-filter:blur(18px)}
-                .oryn-intel-mark{width:38px;height:38px;display:grid;place-items:center;position:relative;border:1px solid var(--oi-line-strong);border-radius:11px;background:linear-gradient(145deg,#1b1b1b,#0b0b0b);color:#f1f1f1}
-                .oryn-mark-core{display:grid;place-items:center;z-index:1}.oryn-mark-orbit{position:absolute;inset:-4px;border:1px solid rgba(174,40,40,.42);border-radius:14px;transform:rotate(24deg)}
-                .oryn-live-indicator{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(255,255,255,.1);padding:3px 6px;font:8px ui-monospace,monospace;letter-spacing:.12em;color:#a8a8a8}
-                .oryn-live-indicator i,.oryn-welcome-kicker span{width:5px;height:5px;border-radius:50%;background:#a83232;box-shadow:0 0 10px rgba(190,42,42,.7)}
-                .oryn-icon-action{display:grid;place-items:center;width:34px;height:34px;border:1px solid transparent;color:#777;transition:all .2s}.oryn-icon-action:hover{border-color:var(--oi-line);background:#171717;color:#eee}
-                .oryn-access-strip{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 20px;border-bottom:1px solid var(--oi-line);background:rgba(16,16,16,.78);font:9px ui-monospace,monospace;letter-spacing:.035em;color:#888}
-                .oryn-access-enable,.oryn-signin-strip button{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:#e0e0e0;border-bottom:1px solid rgba(190,55,55,.55);padding:3px 0;font:9px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em}
-                .oryn-intel-scroll{position:relative;z-index:1;scrollbar-width:thin;scrollbar-color:#333 transparent}
+                .oryn-intelligence-shell{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
+                .oryn-intelligence{--oi-bg:var(--bg-canvas);--oi-panel:var(--bg-surface);--oi-raised:var(--bg-elevated);--oi-line:var(--border-subtle);--oi-line-strong:var(--border-default);--oi-ink:var(--text-primary);--oi-muted:var(--text-secondary);--oi-faint:var(--text-muted);background:var(--oi-bg);color:var(--oi-ink);font-family:var(--font-sans,ui-sans-serif,system-ui);position:relative;isolation:isolate}
+                .oryn-intel-header{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--oi-line);background:var(--bg-surface)}
+                .oryn-intel-mark{width:38px;height:38px;display:grid;place-items:center;position:relative;border:1px solid var(--oi-line-strong);border-radius:10px;background:var(--bg-elevated);color:var(--text-primary)}
+                .oryn-mark-core{display:grid;place-items:center;z-index:1}.oryn-mark-orbit{position:absolute;inset:-4px;border:1px solid var(--accent-primary-soft);border-radius:13px;transform:rotate(24deg)}
+                .oryn-welcome-kicker span{width:5px;height:5px;border-radius:2px;background:var(--accent-primary)}
+                .oryn-icon-action{display:grid;place-items:center;width:34px;height:34px;border-radius:6px;border:1px solid transparent;color:var(--text-muted);transition:all .15s}.oryn-icon-action:hover{border-color:var(--oi-line);background:var(--bg-elevated);color:var(--text-primary)}
+                .oryn-access-strip{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 20px;border-bottom:1px solid var(--oi-line);background:var(--bg-sunken);font:10px var(--font-mono,ui-monospace,monospace);letter-spacing:.03em;color:var(--text-muted)}
+                .oryn-access-enable,.oryn-signin-strip button{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:var(--text-primary);border-bottom:1px solid var(--accent-primary);padding:3px 0;font:10px var(--font-mono,ui-monospace,monospace);text-transform:uppercase;letter-spacing:.08em}
+                .oryn-intel-scroll{position:relative;z-index:1;scrollbar-width:thin;scrollbar-color:var(--border-default) transparent}
                 .oryn-intel-welcome{width:min(100%,650px);margin:0 auto;padding:34px 24px 30px;display:flex;flex-direction:column;align-items:center}
-                .oryn-welcome-kicker{display:flex;align-items:center;gap:10px;color:#777;font:8px ui-monospace,monospace;letter-spacing:.22em;text-align:center}
+                .oryn-welcome-kicker{display:flex;align-items:center;gap:10px;color:var(--text-muted);font:9px var(--font-mono,ui-monospace,monospace);letter-spacing:.2em;text-align:center}
                 .oryn-orbit-stage{width:220px;height:190px;position:relative;display:grid;place-items:center;margin:13px auto 3px}
-                .oryn-orbit-ring{position:absolute;border:1px solid rgba(255,255,255,.11);border-radius:50%;transform:rotate(-24deg)}
-                .oryn-ring-one{width:172px;height:112px;animation:oryn-orbit-spin 18s linear infinite}
-                .oryn-ring-two{width:132px;height:176px;transform:rotate(52deg);border-color:rgba(166,43,43,.28);animation:oryn-orbit-spin 24s linear infinite reverse}
-                .oryn-orbit-cross{position:absolute;background:rgba(255,255,255,.06)}.oryn-cross-x{height:1px;width:190px}.oryn-cross-y{width:1px;height:160px}
-                .oryn-orbit-core{width:54px;height:54px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.28);border-radius:16px;background:radial-gradient(circle at 35% 25%,#292929,#101010 70%);box-shadow:0 0 45px rgba(160,30,30,.14),inset 0 0 20px rgba(255,255,255,.035);color:#eee;z-index:2}
-                .oryn-orbit-node{position:absolute;padding:4px 6px;background:#0d0d0d;border:1px solid rgba(255,255,255,.12);color:#777;font:7px ui-monospace,monospace;letter-spacing:.12em}
+                .oryn-orbit-ring{position:absolute;border:1px solid var(--border-default);border-radius:50%;transform:rotate(-24deg)}
+                .oryn-ring-one{width:172px;height:112px;animation:oryn-orbit-spin 22s linear infinite}
+                .oryn-ring-two{width:132px;height:176px;transform:rotate(52deg);border-color:var(--accent-primary-soft);animation:oryn-orbit-spin 28s linear infinite reverse}
+                .oryn-orbit-cross{position:absolute;background:var(--border-subtle)}.oryn-cross-x{height:1px;width:190px}.oryn-cross-y{width:1px;height:160px}
+                .oryn-orbit-core{width:54px;height:54px;display:grid;place-items:center;border:1px solid var(--border-strong);border-radius:14px;background:var(--bg-elevated);color:var(--accent-primary);z-index:2}
+                .oryn-orbit-node{position:absolute;padding:4px 6px;border-radius:4px;background:var(--bg-surface);border:1px solid var(--border-default);color:var(--text-muted);font:8px var(--font-mono,ui-monospace,monospace);letter-spacing:.12em}
                 .node-a{top:15px;left:24px}.node-b{top:18px;right:20px}.node-c{bottom:14px;left:25px}.node-d{bottom:13px;right:21px}
-                .oryn-orbit-pulse{position:absolute;width:7px;height:7px;top:34px;left:50%;border-radius:50%;background:#b33a3a;box-shadow:0 0 14px #a32c2c;animation:oryn-orbit-pulse 2.3s ease-in-out infinite}
-                .oryn-section-index{font:8px ui-monospace,monospace;letter-spacing:.2em;color:#777}
-                .oryn-prompt-heading,.oryn-thread-label{width:100%;display:flex;justify-content:space-between;gap:10px;margin:30px 0 10px;padding-bottom:9px;border-bottom:1px solid var(--oi-line);font:8px ui-monospace,monospace;letter-spacing:.16em;color:#777}
+                .oryn-section-index{font:9px var(--font-mono,ui-monospace,monospace);letter-spacing:.18em;color:var(--text-muted)}
+                .oryn-prompt-heading,.oryn-thread-label{width:100%;display:flex;justify-content:space-between;gap:10px;margin:30px 0 10px;padding-bottom:9px;border-bottom:1px solid var(--oi-line);font:9px var(--font-mono,ui-monospace,monospace);letter-spacing:.14em;color:var(--text-muted)}
                 .oryn-prompt-grid{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-                .oryn-prompt-card{min-height:62px;display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--oi-line);background:linear-gradient(145deg,rgba(255,255,255,.035),rgba(255,255,255,.012));color:#bcbcbc;font-size:11px;line-height:1.45;text-align:left;transition:all .25s}
-                .oryn-prompt-card:hover{border-color:rgba(178,55,55,.55);background:rgba(130,30,30,.08);transform:translateY(-2px);color:#fff}
-                .oryn-prompt-number{font:9px ui-monospace,monospace;color:#8e3a3a}
-                .oryn-command-hints{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;margin-top:18px;color:#686868;font:8px ui-monospace,monospace;letter-spacing:.1em}
-                .oryn-command-hints kbd{padding:4px 6px;border:1px solid var(--oi-line);background:#101010;color:#aaa;letter-spacing:0}
+                .oryn-prompt-card{min-height:62px;display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;border:1px solid var(--oi-line);background:var(--bg-surface);color:var(--text-secondary);font-size:12px;line-height:1.45;text-align:left;transition:border-color .15s,background-color .15s,color .15s}
+                .oryn-prompt-card:hover{border-color:var(--accent-primary);background:var(--accent-primary-soft);color:var(--text-primary)}
+                .oryn-prompt-number{font:10px var(--font-mono,ui-monospace,monospace);color:var(--accent-primary)}
+                .oryn-command-hints{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;margin-top:18px;color:var(--text-muted);font:9px var(--font-mono,ui-monospace,monospace);letter-spacing:.08em}
+                .oryn-command-hints kbd{padding:4px 6px;border-radius:4px;border:1px solid var(--oi-line);background:var(--bg-surface);color:var(--text-secondary);letter-spacing:0}
                 .oryn-thread{width:min(100%,760px);margin:0 auto;padding:24px 22px 30px}
                 .oryn-thread-label{margin:0 0 22px}
-                .oryn-user-entry{width:100%;margin:0 0 24px 34px;max-width:calc(100% - 34px);padding-left:14px;border-left:1px solid rgba(170,50,50,.55)}
-                .oryn-entry-meta{display:flex;gap:10px;margin-bottom:7px;color:#8f4545;font:8px ui-monospace,monospace;letter-spacing:.18em}
-                .oryn-user-content{color:#e2e2e2;font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
-                .oryn-ai-entry{margin:0 0 28px;padding:14px 15px 16px;border:1px solid var(--oi-line);background:linear-gradient(145deg,rgba(255,255,255,.035),rgba(255,255,255,.012));box-shadow:0 12px 34px rgba(0,0,0,.12)}
-                .oryn-ai-signature{display:flex;align-items:center;gap:8px;margin-bottom:12px;color:#9d9d9d;font:8px ui-monospace,monospace;letter-spacing:.17em}
-                .oryn-ai-signature i{height:1px;flex:1;background:linear-gradient(90deg,rgba(255,255,255,.14),transparent)}
-                .oryn-ai-glyph{display:grid;place-items:center;width:23px;height:23px;border:1px solid rgba(177,53,53,.35);color:#c16b6b}
-                .oryn-ai-content{color:#dedede;font-size:13px;line-height:1.75;overflow-wrap:anywhere}.oryn-ai-content p{margin:0 0 9px}.oryn-ai-content p:last-child{margin-bottom:0}
-                .oryn-thinking-state{display:flex;align-items:center;gap:12px;width:min(100%,700px);margin:0 auto 22px;padding:14px 18px;border:1px solid var(--oi-line);background:#101010}
-                .oryn-thinking-orb{width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(178,55,55,.4);color:#c16b6b;animation:oryn-orbit-pulse 1.8s ease-in-out infinite}
-                .oryn-thinking-bars{display:flex;gap:3px;height:13px;align-items:center;margin-top:7px}.oryn-thinking-bars i{width:2px;height:5px;background:#9c3939;animation:oryn-thinking 1s ease-in-out infinite}.oryn-thinking-bars i:nth-child(3n){animation-delay:.18s}.oryn-thinking-bars i:nth-child(2n){animation-delay:.32s}
-                .oryn-intel-error{width:min(100%,700px);margin:0 auto 18px;padding:10px 12px;border:1px solid rgba(180,50,50,.35);background:rgba(130,25,25,.1);color:#d98a8a;font-size:11px}
-                .oryn-composer-dock{position:relative;z-index:2;border-top:1px solid var(--oi-line);background:rgba(10,10,10,.96);box-shadow:0 -16px 44px rgba(0,0,0,.25)}
-                .oryn-signin-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px;border-bottom:1px solid var(--oi-line);color:#888;font-size:10px}
-                @keyframes oryn-orbit-spin{to{rotate:360deg}}@keyframes oryn-orbit-pulse{0%,100%{opacity:.55;scale:.88}50%{opacity:1;scale:1.16}}@keyframes oryn-thinking{0%,100%{height:4px;opacity:.35}50%{height:13px;opacity:1}}
-                @media(max-width:520px){.oryn-intel-header{padding:12px 14px}.oryn-access-strip{padding:8px 13px;font-size:8px}.oryn-intel-welcome{padding:24px 16px}.oryn-prompt-grid{grid-template-columns:1fr}.oryn-thread{padding:18px 14px}.oryn-user-entry{margin-left:12px;max-width:calc(100% - 12px)}.oryn-signin-strip{align-items:flex-start;flex-direction:column}}
-                @media(prefers-reduced-motion:reduce){.oryn-ring-one,.oryn-ring-two,.oryn-orbit-pulse,.oryn-thinking-orb,.oryn-thinking-bars i{animation:none!important}}
+                .oryn-user-entry{width:100%;margin:0 0 24px 34px;max-width:calc(100% - 34px);padding-left:14px;border-left:2px solid var(--accent-primary)}
+                .oryn-entry-meta{display:flex;gap:10px;margin-bottom:7px;color:var(--accent-primary);font:9px var(--font-mono,ui-monospace,monospace);letter-spacing:.16em}
+                .oryn-user-content{color:var(--text-primary);font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+                .oryn-ai-entry{margin:0 0 28px;padding:14px 15px 16px;border-radius:8px;border:1px solid var(--oi-line);background:var(--bg-surface)}
+                .oryn-ai-signature{display:flex;align-items:center;gap:8px;margin-bottom:12px;color:var(--text-muted);font:9px var(--font-mono,ui-monospace,monospace);letter-spacing:.15em}
+                .oryn-ai-signature i{height:1px;flex:1;background:var(--border-subtle)}
+                .oryn-ai-glyph{display:grid;place-items:center;width:23px;height:23px;border-radius:6px;border:1px solid var(--border-default);background:var(--accent-primary-soft);color:var(--accent-primary)}
+                .oryn-ai-content{color:var(--text-primary);font-size:13px;line-height:1.75;overflow-wrap:anywhere}.oryn-ai-content p{margin:0 0 9px}.oryn-ai-content p:last-child{margin-bottom:0}
+                .oryn-thinking-state{display:flex;align-items:center;gap:12px;width:min(100%,700px);margin:0 auto 22px;padding:14px 18px;border-radius:8px;border:1px solid var(--oi-line);background:var(--bg-surface)}
+                .oryn-thinking-orb{width:34px;height:34px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--border-default);background:var(--accent-primary-soft);color:var(--accent-primary)}
+                .oryn-thinking-bars{display:flex;gap:3px;height:13px;align-items:center;margin-top:7px}.oryn-thinking-bars i{width:2px;height:5px;background:var(--accent-primary);animation:oryn-thinking 1s ease-in-out infinite}.oryn-thinking-bars i:nth-child(3n){animation-delay:.18s}.oryn-thinking-bars i:nth-child(2n){animation-delay:.32s}
+                .oryn-intel-error{width:min(100%,700px);margin:0 auto 18px;padding:10px 12px;border-radius:8px;border:1px solid rgba(239,68,68,.38);background:rgba(239,68,68,.12);color:#fca5a5;font-size:12px}
+                .oryn-composer-dock{position:relative;z-index:2;border-top:1px solid var(--oi-line);background:var(--bg-surface)}
+                .oryn-signin-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px;border-bottom:1px solid var(--oi-line);color:var(--text-muted);font-size:11px}
+                @keyframes oryn-orbit-spin{to{rotate:360deg}}@keyframes oryn-thinking{0%,100%{height:4px;opacity:.35}50%{height:13px;opacity:1}}
+                @media(max-width:520px){.oryn-intel-header{padding:12px 14px}.oryn-access-strip{padding:8px 13px;font-size:9px}.oryn-intel-welcome{padding:24px 16px}.oryn-prompt-grid{grid-template-columns:1fr}.oryn-thread{padding:18px 14px}.oryn-user-entry{margin-left:12px;max-width:calc(100% - 12px)}.oryn-signin-strip{align-items:flex-start;flex-direction:column}}
+                @media(prefers-reduced-motion:reduce){.oryn-ring-one,.oryn-ring-two,.oryn-thinking-bars i{animation:none!important}}
               `}</style>
             </section>
           )}

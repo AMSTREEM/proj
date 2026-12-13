@@ -65,7 +65,7 @@ export function VaultView() {
         onSubmit={capture}
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="border-beam surface flex flex-col gap-2 rounded-2xl p-4"
+        className="surface flex flex-col gap-2 rounded-2xl p-4"
       >
         <Input
           value={draft.title}
@@ -94,7 +94,7 @@ export function VaultView() {
           <button
             type="button"
             onClick={() => setKind('all')}
-            className={cn('rounded-full border px-3 py-1 text-xs transition-colors', kind === 'all' ? 'border-primary bg-primary/15 text-primary' : 'hover:bg-secondary')}
+            className={cn('rounded-md border px-3 py-1.5 text-xs transition-colors', kind === 'all' ? 'border-primary bg-primary/15 text-primary' : 'hover:bg-secondary')}
           >
             All
           </button>
@@ -104,7 +104,7 @@ export function VaultView() {
               type="button"
               onClick={() => setKind(k.id)}
               className={cn(
-                'flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors',
+                'flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition-colors',
                 kind === k.id ? 'border-primary bg-primary/15 text-primary' : 'hover:bg-secondary',
               )}
             >
@@ -138,7 +138,7 @@ export function VaultView() {
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <K.icon className="size-3.5 text-primary" />
                     {K.label}
-                    <span>· {formatShort(v.createdDate)}</span>
+                    {formatShort(v.createdDate) && <span>· {formatShort(v.createdDate)}</span>}
                     <div className="ml-auto flex items-center gap-1">
                       <button
                         type="button"
@@ -161,7 +161,7 @@ export function VaultView() {
                   </div>
                   <h3 className="font-medium leading-snug">{v.title}</h3>
                   {v.body && <p className="line-clamp-6 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{v.body}</p>}
-                  {v.url && (
+                  {v.url && /^https?:\/\//i.test(v.url) && (
                     <a href={v.url} target="_blank" rel="noopener noreferrer" className="truncate text-xs text-primary hover:underline">
                       {v.url}
                     </a>

@@ -63,10 +63,10 @@ export function OverviewView() {
       >
         <div className="grid-lines pointer-events-none absolute inset-0 opacity-40 [mask-image:linear-gradient(to_left,black,transparent)]" />
         <div className="relative flex-1">
-          <p className="text-sm text-muted-foreground">
+          <p suppressHydrationWarning className="text-sm text-muted-foreground">
             {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
           </p>
-          <h2 className="font-display mt-1 text-balance text-3xl font-semibold md:text-4xl">
+          <h2 suppressHydrationWarning className="font-display mt-1 text-balance text-3xl font-semibold md:text-4xl">
             {greeting()}
             {name ? `, ${name}` : ''}.
           </h2>

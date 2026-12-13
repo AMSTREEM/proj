@@ -1,3 +1,4 @@
+import { GoogleGenAI } from '@google/genai'
 import { NextRequest, NextResponse } from 'next/server'
 import fallbackConfig from '@/lib/oryn/firebase-config.json'
 
@@ -113,26 +114,27 @@ function extractJsonResult(raw: string): AssistantResult {
 }
 
 async function callGemini(apiKey: string, model: string, system: string, messages: ChatMessage[]) {
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: messages.map((message) => ({
-          role: message.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: message.content }],
-        })),
-        generationConfig: { temperature: 0.35, responseMimeType: 'application/json', maxOutputTokens: 1800 },
-      }),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(45_000),
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
     },
-  )
-  if (!response.ok) throw new Error(`Gemini returned HTTP ${response.status}`)
-  const data = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> }
-  const text = data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim()
+  })
+  const response = await ai.models.generateContent({
+    model,
+    contents: messages.map((message) => ({
+      role: message.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: message.content }],
+    })),
+    config: {
+      systemInstruction: system,
+      responseMimeType: 'application/json',
+      abortSignal: AbortSignal.timeout(45_000),
+    },
+  })
+  const text = (response.text ?? '').trim()
   if (!text) throw new Error('Gemini returned an empty response.')
   return text
 }
@@ -223,7 +225,7 @@ export async function POST(request: NextRequest) {
     if (process.env.GEMINI_API_KEY) {
       providers.push({
         name: 'Gemini',
-        run: () => callGemini(process.env.GEMINI_API_KEY!, process.env.GEMINI_MODEL || 'gemini-2.5-flash', system, messages),
+        run: () => callGemini(process.env.GEMINI_API_KEY!, process.env.GEMINI_MODEL || 'gemini-4-hydrogen', system, messages),
       })
     }
     if (process.env.GROQ_API_KEY) {

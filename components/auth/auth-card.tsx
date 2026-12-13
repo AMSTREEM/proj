@@ -40,6 +40,15 @@ export function AuthCard({ mode }: { mode: 'login' | 'signup' }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    const trimmedEmail = email.trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError('Enter a valid email address.')
+      return
+    }
+    if (!password) {
+      setError('Enter your password.')
+      return
+    }
     if (mode === 'signup' && password.length < 8) {
       setError('Use at least 8 characters for your password.')
       return
@@ -47,10 +56,10 @@ export function AuthCard({ mode }: { mode: 'login' | 'signup' }) {
     setBusy(true)
     try {
       if (mode === 'signup') {
-        await signUp(name, email, password)
+        await signUp(name, trimmedEmail, password)
         toast.success('Account created. Check your inbox to verify your email.')
       } else {
-        await signIn(email, password)
+        await signIn(trimmedEmail, password)
       }
     } catch (err) {
       setError(describeAuthError(err))
@@ -194,7 +203,7 @@ export function AuthCard({ mode }: { mode: 'login' | 'signup' }) {
                       type="button"
                       onClick={() => setShowPw((v) => !v)}
                       aria-label={showPw ? 'Hide password' : 'Show password'}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      className="absolute right-1 top-1/2 flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground"
                     >
                       {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                     </button>
@@ -202,12 +211,12 @@ export function AuthCard({ mode }: { mode: 'login' | 'signup' }) {
                 </div>
 
                 {error && (
-                  <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/15 px-3 py-2 text-sm text-red-300">
                     {error}
                   </p>
                 )}
 
-                <Button type="submit" disabled={busy || !email || !password} className="mt-2 h-11 rounded-xl text-base">
+                <Button type="submit" disabled={busy} className="mt-2 h-11 rounded-xl text-base">
                   {busy && <Loader2 className="size-4 animate-spin" />}
                   {isLogin ? 'Sign in' : 'Create account'}
                 </Button>

@@ -192,23 +192,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
     [inboxCount, todayPendingCount],
   );
 
-  const isViewEnabled = (id: WorkspaceView): boolean => {
-    if (id === 'student') return academicsEnabled;
-    if (id === 'agency') return agencyEnabled;
-    if (id === 'finance') return financeEnabled;
-    return true;
-  };
-
   const favoriteIds: WorkspaceView[] = useMemo(() => {
+    const enabledCheck = (id: WorkspaceView): boolean => {
+      if (id === 'student') return academicsEnabled;
+      if (id === 'agency') return agencyEnabled;
+      if (id === 'finance') return financeEnabled;
+      return true;
+    };
     const base: WorkspaceView[] = ['command', 'inbox'];
     for (const id of favoriteViews) {
-      if (!base.includes(id) && id !== 'settings' && isViewEnabled(id) && navRegistry[id]) {
+      if (!base.includes(id) && id !== 'settings' && enabledCheck(id) && navRegistry[id]) {
         base.push(id);
       }
     }
     return base;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [favoriteViews, academicsEnabled, agencyEnabled, financeEnabled]);
+  }, [favoriteViews, academicsEnabled, agencyEnabled, financeEnabled, navRegistry]);
 
   const workspaceItems: NavItem[] = [
     navRegistry.projects,
@@ -264,9 +262,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             layoutId="oryn-nav-active"
             aria-hidden="true"
             transition={{ type: 'spring', stiffness: 520, damping: 38 }}
-            className="absolute inset-0 rounded-md border border-[var(--border-default)] bg-[var(--bg-active)] shadow-[var(--shadow-sm)]"
+            className="absolute inset-0 rounded-md squircle-control border border-[var(--border-default)] bg-[var(--bg-active)]"
           >
-            <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-x-[5px] -translate-y-1/2 rounded-full bg-[var(--accent-primary)] shadow-[0_0_10px_var(--accent-primary)]" />
+            <span className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full bg-[var(--accent-primary)]" />
           </motion.span>
         )}
         <span className="relative flex items-center gap-2 min-w-0">
@@ -282,7 +280,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {item.count !== undefined && item.count > 0 && (
           <span
             data-num=""
-            className={`relative inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--accent-primary-soft)] px-1.5 font-mono text-[11px] font-semibold tabular-nums text-[var(--accent-primary)] shrink-0 ${
+            className={`relative inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 font-mono text-[11px] font-medium tabular-nums text-[var(--text-secondary)] shrink-0 ${
               visuallyCollapsed ? 'lg:hidden' : ''
             }`}
           >
@@ -343,11 +341,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title="ORYN — Overview"
             className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
           >
-            <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)] shadow-[var(--accent-glow)]">
+            <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-md squircle-control bg-[var(--accent-primary)] text-[var(--text-on-accent)]">
               <span className="h-3 w-3 rounded-full border-2 border-current" aria-hidden="true" />
             </span>
             <span className={`flex min-w-0 flex-col leading-tight ${visuallyCollapsed ? 'lg:hidden' : ''}`}>
-              <span className="truncate text-[14px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">ORYN</span>
+              <span className="truncate font-display text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">ORYN</span>
               <span className="truncate text-[11px] text-[var(--text-muted)]">Personal OS</span>
             </span>
           </button>

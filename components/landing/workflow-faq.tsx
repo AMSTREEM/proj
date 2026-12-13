@@ -82,7 +82,7 @@ export function Faq() {
 export function FinalCta() {
   return (
     <section className="px-4 pb-24">
-      <div className="border-beam surface relative mx-auto flex max-w-5xl flex-col items-center overflow-hidden rounded-3xl px-6 py-20 text-center">
+      <div className="surface relative mx-auto flex max-w-5xl flex-col items-center overflow-hidden rounded-3xl px-6 py-20 text-center">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_bottom,hsl(var(--primary)/0.16),transparent_60%)]" />
         <OrynMark className="relative size-12" />
         <h2 className="font-display relative mt-6 max-w-2xl text-balance text-4xl font-semibold md:text-5xl">
@@ -107,7 +107,7 @@ export function Footer() {
           <OrynMark className="size-5" />
           <span>ORYN Personal OS</span>
         </div>
-        <p>{`\u00A9 ${new Date().getFullYear()} ORYN. All rights reserved.`}</p>
+        <p suppressHydrationWarning>{`\u00A9 ${new Date().getFullYear()} ORYN. All rights reserved.`}</p>
       </div>
     </footer>
   )

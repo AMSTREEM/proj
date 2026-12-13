@@ -13,7 +13,6 @@ const bars = [38, 52, 44, 70, 58, 82, 66, 90, 74, 96, 84, 100]
 export function ProductPreview() {
   return (
     <div className="relative mx-auto max-w-5xl">
-      <div className="absolute -inset-x-10 -bottom-10 top-1/3 bg-[radial-gradient(ellipse_at_center,hsl(var(--primary)/0.18),transparent_70%)] blur-2xl" />
       <div className="surface relative overflow-hidden rounded-2xl p-2 text-left">
         <div className="flex items-center gap-1.5 px-3 py-2">
           <span className="size-2.5 rounded-full bg-muted" />
@@ -39,7 +38,7 @@ export function ProductPreview() {
                 <p className="text-xs text-muted-foreground">Friday, Dec 12</p>
                 <p className="font-display text-base font-semibold">Good evening, Alex</p>
               </div>
-              <div className="flex items-center gap-2 rounded-full border bg-card px-3 py-1.5 text-xs text-muted-foreground">
+              <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-1.5 text-xs text-muted-foreground">
                 <Mic className="size-3 text-primary" />
                 {'"What\u2019s left today?"'}
               </div>
@@ -53,7 +52,7 @@ export function ProductPreview() {
               ].map(([k, v]) => (
                 <div key={k} className="rounded-xl border bg-card p-3">
                   <p className="text-[11px] text-muted-foreground">{k}</p>
-                  <p className="font-display mt-1 text-lg font-semibold">{v}</p>
+                  <p className="font-display mt-1 text-lg font-semibold tabular-nums">{v}</p>
                 </div>
               ))}
             </div>
@@ -64,7 +63,7 @@ export function ProductPreview() {
                   {bars.map((h, i) => (
                     <div
                       key={i}
-                      className="flex-1 rounded-t-sm bg-gradient-to-t from-primary/20 to-primary"
+                      className="flex-1 rounded-t-sm bg-primary/85"
                       style={{ height: `${h}%` }}
                     />
                   ))}

@@ -1,4 +1,4 @@
-import { getApp, getApps, initializeApp } from 'firebase/app'
+import { getApps, initializeApp } from 'firebase/app'
 import { getAuth, GoogleAuthProvider } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
 import fallbackConfig from './firebase-config.json'
@@ -25,7 +25,8 @@ if (app.options.projectId !== firebaseConfig.projectId) {
   )
 }
 
-export const db = getFirestore(app, firestoreDatabaseId)
+export const db =
+  firestoreDatabaseId === '(default)' ? getFirestore(app) : getFirestore(app, firestoreDatabaseId)
 export const auth = getAuth(app)
 export const googleProvider = new GoogleAuthProvider()
 export const firebaseApiKey = firebaseConfig.apiKey

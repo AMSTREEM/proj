@@ -116,7 +116,7 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
         <SidebarGroup className="mt-auto group-data-[collapsible=icon]:hidden">
           <Link
             href="/dashboard/assistant"
-            className="border-beam surface relative flex flex-col gap-2 rounded-xl p-3 transition-transform hover:-translate-y-0.5"
+            className="surface relative flex flex-col gap-2 rounded-xl p-3 transition-transform hover:-translate-y-0.5"
           >
             <Sparkles className="size-4 text-primary" />
             <p className="text-sm font-medium">Ask your copilot</p>
@@ -225,7 +225,10 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
               <Button type="button" variant="ghost" onClick={() => setSettingsOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={savingSettings || !draftName.trim()}>
+              <Button
+                type="submit"
+                disabled={savingSettings || (!draftName.trim() && draftCurrency === (data.currencyCode ?? 'USD'))}
+              >
                 {savingSettings ? 'Saving...' : 'Save changes'}
               </Button>
             </DialogFooter>

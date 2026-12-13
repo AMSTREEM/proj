@@ -23,7 +23,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
       return (
         <div className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] px-6">
           <div className="max-w-md w-full border border-[var(--border-default)] bg-[var(--bg-surface)] rounded-none p-6 space-y-4">
-            <h1 className="font-semibold text-2xl font-normal tracking-tight text-[var(--text-primary)]">
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
               Workspace Recovery
             </h1>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">

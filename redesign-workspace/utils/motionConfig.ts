@@ -111,3 +111,23 @@ export function isReducedMotionActive(): boolean {
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return prefersReduced || document.documentElement.dataset.motion === 'reduced';
 }
+
+export function shouldAnimateCharts(): boolean {
+  return !isReducedMotionActive();
+}
+
+export function chartMotion(delayMs = 0): {
+  isAnimationActive: boolean;
+  animationBegin: number;
+  animationDuration: number;
+  animationEasing: 'ease-out';
+} {
+  const active = shouldAnimateCharts();
+  return {
+    isAnimationActive: active,
+    animationBegin: active ? delayMs : 0,
+    animationDuration: active ? 480 : 0,
+    animationEasing: 'ease-out',
+  };
+}
+

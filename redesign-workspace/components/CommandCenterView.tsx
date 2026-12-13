@@ -152,12 +152,7 @@ const OverviewStatTile: React.FC<{
     <Tag
       {...(onClick ? { type: 'button' as const, onClick } : {})}
       title={title}
-      onMouseMove={(event: React.MouseEvent<HTMLElement>) => {
-        const rect = event.currentTarget.getBoundingClientRect();
-        event.currentTarget.style.setProperty('--mx', `${event.clientX - rect.left}px`);
-        event.currentTarget.style.setProperty('--my', `${event.clientY - rect.top}px`);
-      }}
-      className={`oryn-surface oryn-lift oryn-spotlight group flex min-w-0 flex-col gap-2 rounded-[var(--radius-surface)] border bg-[var(--bg-surface)] px-4 py-3.5 text-left ${
+      className={`oryn-surface oryn-lift group flex min-w-0 flex-col gap-2 rounded-[var(--radius-surface)] border bg-[var(--bg-surface)] px-4 py-3.5 text-left ${
         tone === 'danger'
           ? 'border-[var(--chart-expense)]/40'
           : 'border-[var(--border-default)]'

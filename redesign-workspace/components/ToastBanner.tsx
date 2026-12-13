@@ -45,8 +45,9 @@ export const ToastBanner: React.FC<ToastBannerProps> = ({
     onPauseChange?.(paused);
   }, [paused, onPauseChange]);
 
+  const hasToast = Boolean(toast);
   useEffect(() => {
-    if (!toast || paused || durationMs <= 0) return;
+    if (!hasToast || paused || durationMs <= 0) return;
     lastTickRef.current = Date.now();
     const interval = window.setInterval(() => {
       const now = Date.now();
@@ -61,7 +62,7 @@ export const ToastBanner: React.FC<ToastBannerProps> = ({
       }
     }, 50);
     return () => window.clearInterval(interval);
-  }, [toast?.id, paused, durationMs]);
+  }, [hasToast, paused, durationMs]);
 
   const progressRatio = durationMs > 0 ? Math.max(0, Math.min(1, remainingMs / durationMs)) : 0;
   const remainingSeconds = Math.max(1, Math.ceil(remainingMs / 1000));

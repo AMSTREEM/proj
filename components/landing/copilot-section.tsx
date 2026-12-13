@@ -54,7 +54,6 @@ export function CopilotSection() {
 
         <div className="relative flex flex-col items-center">
           <div className="relative aspect-square w-full max-w-sm">
-            <div className="absolute inset-8 rounded-full bg-primary/10 blur-3xl" />
             <VoiceOrb state={current.state} className="absolute inset-0" />
           </div>
           <div className="mt-2 flex min-h-36 w-full max-w-md flex-col gap-3">

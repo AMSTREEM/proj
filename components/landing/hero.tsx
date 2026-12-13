@@ -29,7 +29,7 @@ export function Hero() {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease }}
-          className="border-beam group flex items-center gap-2 rounded-full bg-card/80 px-4 py-1.5 text-sm text-muted-foreground backdrop-blur"
+          className="group flex items-center gap-2 rounded-md border border-border/80 bg-card/80 px-3.5 py-1.5 text-sm text-muted-foreground backdrop-blur transition-colors hover:border-border"
         >
           <Sparkles className="size-3.5 text-primary" />
           <span>Meet the new voice copilot</span>
@@ -40,10 +40,10 @@ export function Hero() {
           {words.map((word, i) => (
             <motion.span
               key={word + i}
-              initial={{ opacity: 0, y: 24, filter: 'blur(8px)' }}
-              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-              transition={{ duration: 0.7, delay: 0.15 + i * 0.07, ease }}
-              className={i >= 5 ? 'text-shimmer mr-[0.22em] inline-block' : 'mr-[0.22em] inline-block'}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.12 + i * 0.06, ease }}
+              className={i >= 5 ? 'mr-[0.22em] inline-block text-primary' : 'mr-[0.22em] inline-block'}
             >
               {word}
             </motion.span>
@@ -66,7 +66,7 @@ export function Hero() {
           transition={{ duration: 0.7, delay: 0.85, ease }}
           className="mt-10 flex flex-col gap-3 sm:flex-row"
         >
-          <Button asChild size="lg" className="h-12 rounded-xl px-6 text-base shadow-[0_0_40px_-8px_hsl(var(--primary)/0.7)]">
+          <Button asChild size="lg" className="h-12 rounded-xl px-6 text-base">
             <Link href="/signup">
               Start your workspace
               <ArrowRight className="size-4" />

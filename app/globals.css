@@ -4,39 +4,39 @@
 
 @layer base {
   :root {
-    --background: 228 28% 5%;
-    --foreground: 220 25% 93%;
-    --card: 228 22% 8%;
-    --card-foreground: 220 25% 93%;
-    --popover: 228 22% 9%;
-    --popover-foreground: 220 25% 93%;
-    --primary: 38 92% 62%;
-    --primary-foreground: 228 28% 6%;
-    --secondary: 228 18% 13%;
-    --secondary-foreground: 220 25% 93%;
-    --muted: 228 18% 12%;
-    --muted-foreground: 224 12% 62%;
-    --accent: 199 89% 72%;
-    --accent-foreground: 228 28% 6%;
-    --destructive: 0 72% 60%;
-    --destructive-foreground: 220 25% 96%;
-    --border: 226 18% 15%;
-    --input: 226 18% 17%;
-    --ring: 38 92% 62%;
-    --chart-1: 38 92% 62%;
-    --chart-2: 199 89% 72%;
-    --chart-3: 224 12% 62%;
-    --chart-4: 38 60% 42%;
-    --chart-5: 199 50% 45%;
-    --radius: 0.875rem;
-    --sidebar-background: 228 28% 4%;
-    --sidebar-foreground: 220 20% 85%;
-    --sidebar-primary: 38 92% 62%;
-    --sidebar-primary-foreground: 228 28% 6%;
-    --sidebar-accent: 228 18% 11%;
-    --sidebar-accent-foreground: 220 25% 95%;
-    --sidebar-border: 226 18% 12%;
-    --sidebar-ring: 38 92% 62%;
+    --background: 222 14% 5%;
+    --foreground: 220 20% 95%;
+    --card: 220 14% 7%;
+    --card-foreground: 220 20% 95%;
+    --popover: 220 13% 10%;
+    --popover-foreground: 220 20% 95%;
+    --primary: 218 85% 51%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 13% 13%;
+    --secondary-foreground: 220 20% 95%;
+    --muted: 220 13% 12%;
+    --muted-foreground: 220 10% 62%;
+    --accent: 218 88% 65%;
+    --accent-foreground: 222 14% 5%;
+    --destructive: 0 72% 58%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 13% 15%;
+    --input: 220 13% 17%;
+    --ring: 218 88% 62%;
+    --chart-1: 218 88% 62%;
+    --chart-2: 152 46% 47%;
+    --chart-3: 220 10% 62%;
+    --chart-4: 38 70% 59%;
+    --chart-5: 4 70% 66%;
+    --radius: 0.75rem;
+    --sidebar-background: 220 14% 4%;
+    --sidebar-foreground: 220 18% 85%;
+    --sidebar-primary: 218 85% 51%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 13% 11%;
+    --sidebar-accent-foreground: 220 20% 95%;
+    --sidebar-border: 220 13% 12%;
+    --sidebar-ring: 218 88% 62%;
   }
 }
 
@@ -78,66 +78,8 @@
       linear-gradient(90deg, hsl(var(--foreground) / 0.04) 1px, transparent 1px);
     background-size: 56px 56px;
   }
-  .text-shimmer {
-    background: linear-gradient(
-      100deg,
-      hsl(var(--foreground)) 30%,
-      hsl(var(--primary)) 50%,
-      hsl(var(--foreground)) 70%
-    );
-    background-size: 220% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: shimmer 6s linear infinite;
-  }
-  .border-beam {
-    position: relative;
-  }
-  .border-beam::before {
-    content: '';
-    position: absolute;
-    inset: -1px;
-    border-radius: inherit;
-    padding: 1px;
-    background: conic-gradient(
-      from var(--beam-angle, 0deg),
-      transparent 0deg,
-      hsl(var(--primary)) 40deg,
-      hsl(var(--accent)) 80deg,
-      transparent 120deg
-    );
-    -webkit-mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    animation: beam 5s linear infinite;
-    pointer-events: none;
-  }
   .marquee {
     animation: marquee 32s linear infinite;
-  }
-}
-
-@property --beam-angle {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: false;
-}
-
-@keyframes beam {
-  to {
-    --beam-angle: 360deg;
-  }
-}
-
-@keyframes shimmer {
-  from {
-    background-position: 120% 0;
-  }
-  to {
-    background-position: -120% 0;
   }
 }
 
@@ -158,20 +100,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .text-shimmer,
-  .border-beam::before,
   .marquee {
     animation: none;
   }
 }
 
-
 /* Redesign workspace visual system */
-
-@theme inline {
-  --font-sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-}
 
 /* ==========================================================================
    Flat Design Tokens — Dark Default (universal)
@@ -183,9 +117,9 @@
 [data-theme="knightfall"] {
   color-scheme: dark;
 
-  --font-sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-display: var(--font-sans);
+  --font-sans: var(--font-body), "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: var(--font-display), var(--font-sans);
 
   --bg-shell: #08090B;
   --bg-canvas: #0D0E11;
@@ -1114,29 +1048,7 @@ html[data-shortcuts="hidden"] [data-shortcut] {
   border-color: var(--border-strong);
 }
 
-/* Cursor-tracked spotlight, driven by --mx/--my set from JS */
-.oryn-spotlight {
-  position: relative;
-  overflow: hidden;
-}
-.oryn-spotlight::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 240ms ease;
-  background: radial-gradient(
-    260px circle at var(--mx, 50%) var(--my, 50%),
-    color-mix(in oklab, var(--spot, var(--accent-primary)) 14%, transparent),
-    transparent 70%
-  );
-}
-.oryn-spotlight:hover::after {
-  opacity: 1;
-}
-
-/* Primary button: accent fill with a light sweep on hover */
+/* Primary button: crisp solid accent */
 .oryn-btn-primary {
   position: relative;
   overflow: hidden;
@@ -1148,24 +1060,6 @@ html[data-shortcuts="hidden"] [data-shortcut] {
 .oryn-btn-primary:hover {
   background-color: var(--accent-primary-hover);
 }
-.oryn-btn-primary::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  transform: translateX(-120%) skewX(-20deg);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
-  pointer-events: none;
-}
-.oryn-btn-primary:hover::before {
-  transform: translateX(120%) skewX(-20deg);
-  transition: transform 700ms var(--ease-out-expo);
-}
-
-/* Icon tile glow for the active / hero state */
-.oryn-tile-glow {
-  box-shadow: 0 0 0 4px color-mix(in oklab, currentColor 10%, transparent),
-    0 10px 28px -10px currentColor;
-}
 
 /* Metric card accent rule that draws in on mount */
 .oryn-metric-rule {
@@ -1176,23 +1070,6 @@ html[data-shortcuts="hidden"] [data-shortcut] {
 @keyframes oryn-draw {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
-}
-
-/* Live pulse dot */
-.oryn-pulse {
-  position: relative;
-}
-.oryn-pulse::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: currentColor;
-  animation: oryn-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
-}
-@keyframes oryn-ping {
-  0% { transform: scale(1); opacity: 0.6; }
-  80%, 100% { transform: scale(2.6); opacity: 0; }
 }
 
 /* Thin, themed scrollbars */
@@ -1301,49 +1178,6 @@ html[data-motion="reduced"] *::after {
   background: radial-gradient(50% 50% at 50% 0%, color-mix(in oklab, var(--accent-primary) 35%, transparent), transparent 70%);
 }
 
-.oryn-text-shine {
-  background: linear-gradient(110deg, var(--text-primary) 35%, var(--accent-primary-hover) 50%, var(--text-primary) 65%);
-  background-size: 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: oryn-shine 6s linear infinite;
-}
-
-@keyframes oryn-shine {
-  from { background-position: 100% 0; }
-  to { background-position: -150% 0; }
-}
-
-.oryn-border-glow {
-  position: relative;
-  isolation: isolate;
-}
-.oryn-border-glow::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  padding: 1px;
-  background: conic-gradient(from var(--glow-angle, 0deg), transparent 0 70%, var(--accent-primary) 85%, transparent 100%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: oryn-spin-glow 6s linear infinite;
-  pointer-events: none;
-  z-index: 1;
-}
-
-@property --glow-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@keyframes oryn-spin-glow {
-  to { --glow-angle: 360deg; }
-}
-
 .oryn-marquee {
   display: flex;
   width: max-content;
@@ -1362,8 +1196,6 @@ html[data-motion="reduced"] *::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .oryn-text-shine,
-  .oryn-border-glow::before,
   .oryn-marquee {
     animation: none;
   }

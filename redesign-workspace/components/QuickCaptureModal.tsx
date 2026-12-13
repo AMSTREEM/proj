@@ -417,12 +417,11 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                     ]}
                   />
                   {isOverflowTab && activeOverflowLabel && (
-                    <Chip active shape="pill" label={activeOverflowLabel} />
+                    <Chip active label={activeOverflowLabel} />
                   )}
                   <div ref={menuRef} className="relative">
                     <IconButton
                       size="sm"
-                      pill
                       active={menuOpen}
                       aria-label="More capture types"
                       aria-haspopup="menu"

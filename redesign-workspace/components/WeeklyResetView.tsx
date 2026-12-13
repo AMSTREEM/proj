@@ -66,11 +66,10 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
   const weekStartIso = weekDays[0];
   const weekEndIso = weekDays[6];
   const reflectionStorageKey = `${REFLECTION_STORAGE_KEY}:${weekStartIso}`;
-  const now = new Date();
-  const monthDays = useMemo(
-    () => getMonthDaysIso(now.getFullYear(), now.getMonth()),
-    [now.getFullYear(), now.getMonth()],
-  );
+  const monthDays = useMemo(() => {
+    const [year, month] = monthPrefix.split('-').map(Number);
+    return getMonthDaysIso(year, month - 1);
+  }, [monthPrefix]);
 
   const financeEnabled = isModuleEnabled(enabledModules, 'finance');
 

@@ -2,11 +2,10 @@
 
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Check, Loader2, Mic, MicOff, Send, Sparkles, Volume2, VolumeX } from 'lucide-react'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
@@ -96,7 +95,14 @@ export function AssistantView() {
   const [speakReplies, setSpeakReplies] = useState(true)
   const [listening, setListening] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [speechSupported, setSpeechSupported] = useState(false)
+  const speechSupported = useSyncExternalStore(
+    () => () => {},
+    () => {
+      const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }
+      return Boolean(w.SpeechRecognition || w.webkitSpeechRecognition)
+    },
+    () => false,
+  )
 
   const levelRef = useRef(0)
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
@@ -104,12 +110,6 @@ export function AssistantView() {
   const audioCtxRef = useRef<AudioContext | null>(null)
   const meterRafRef = useRef<number>(0)
   const endRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }
-    setSpeechSupported(Boolean(w.SpeechRecognition || w.webkitSpeechRecognition))
-  }, [])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -474,19 +474,30 @@ export function AssistantView() {
           body: JSON.stringify({
             message: prompt,
             history: historyPayload,
-            today,
+            includeWorkspaceContext: shareContext,
+            runtimeContext: {
+              todayIso: today,
+              currentTimeIso: new Date().toISOString(),
+              activeView: 'assistant',
+              enabledModules: data.enabledModules ?? [],
+              currencyCode: data.currencyCode ?? 'USD',
+              lifeAreas: [],
+            },
             workspaceContext,
           }),
         })
 
-        const payload = (await res.json()) as {
+        const payload = (await res.json().catch(() => ({}))) as {
+          response?: string
           reply?: string
           actions?: AssistantAction[]
           error?: string
         }
 
-        if (!res.ok || !payload.reply) {
-          const msg = payload.error || 'Copilot could not respond right now.'
+        const assistantReply = payload.response ?? payload.reply
+
+        if (!res.ok || !assistantReply) {
+          const msg = payload.error || `Copilot could not respond right now (HTTP ${res.status}).`
           setMessages((prev) => [
             ...prev,
             { id: crypto.randomUUID(), role: 'assistant', content: msg, error: true },
@@ -501,12 +512,12 @@ export function AssistantView() {
           {
             id: crypto.randomUUID(),
             role: 'assistant',
-            content: payload.reply!,
+            content: assistantReply,
             appliedActions,
           },
         ])
         setOrbState('idle')
-        speakText(payload.reply)
+        speakText(assistantReply)
       } catch {
         setMessages((prev) => [
           ...prev,
@@ -605,7 +616,12 @@ export function AssistantView() {
     recognitionRef.current = recognition
     setListening(true)
     setOrbState('listening')
-    recognition.start()
+    try {
+      recognition.start()
+    } catch {
+      stopListening()
+      toast.error('Could not start voice recognition.')
+    }
   }
 
   return (
@@ -641,12 +657,11 @@ export function AssistantView() {
       <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
         <div className="surface flex flex-col items-center justify-center rounded-2xl p-6 text-center">
           <div className="relative aspect-square w-full max-w-[260px]">
-            <div className="absolute inset-6 rounded-full bg-primary/10 blur-3xl" />
             <VoiceOrb state={orbState} levelRef={levelRef} className="absolute inset-0" />
           </div>
-          <Badge variant="outline" className="mt-2 uppercase tracking-widest text-[10px]">
+          <span className="mt-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
             {orbState}
-          </Badge>
+          </span>
           <p className="mt-3 text-sm text-muted-foreground">
             {listening
               ? 'Listening... speak naturally.'
@@ -685,7 +700,7 @@ export function AssistantView() {
                       key={s}
                       type="button"
                       onClick={() => void sendMessage(s)}
-                      className="rounded-full border bg-secondary/40 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                      className="rounded-md border bg-secondary/40 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
                     >
                       {s}
                     </button>
@@ -704,7 +719,7 @@ export function AssistantView() {
                       m.role === 'user'
                         ? 'ml-auto rounded-br-sm bg-secondary text-foreground'
                         : m.error
-                          ? 'mr-auto rounded-bl-sm border border-destructive/40 bg-destructive/10 text-destructive'
+                          ? 'mr-auto rounded-bl-sm border border-red-400/40 bg-red-500/10 text-red-300'
                           : 'mr-auto rounded-bl-sm border border-primary/30 bg-primary/10 text-foreground',
                     )}
                   >
@@ -714,7 +729,7 @@ export function AssistantView() {
                         {m.appliedActions.map((a, idx) => (
                           <span
                             key={idx}
-                            className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-background/60 px-2.5 py-0.5 text-[11px] text-primary"
+                            className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-background/60 px-2.5 py-0.5 text-[11px] text-primary"
                           >
                             <Check className="size-3" />
                             {a}
@@ -740,7 +755,7 @@ export function AssistantView() {
               e.preventDefault()
               void sendMessage()
             }}
-            className="border-beam mt-4 flex items-end gap-2 rounded-2xl border bg-background/60 p-2"
+            className="mt-4 flex items-end gap-2 rounded-2xl border bg-background/60 p-2"
           >
             <Textarea
               value={input}

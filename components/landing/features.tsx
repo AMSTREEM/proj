@@ -42,7 +42,7 @@ function SpotlightCard({ children, className }: { children: React.ReactNode; cla
 
 function HabitGrid() {
   return (
-    <div className="mt-auto grid grid-cols-14 gap-1 pt-6" style={{ gridTemplateColumns: 'repeat(14, minmax(0, 1fr))' }}>
+    <div className="mt-auto grid gap-1 pt-6" style={{ gridTemplateColumns: 'repeat(14, minmax(0, 1fr))' }}>
       {Array.from({ length: 56 }, (_, i) => {
         const v = (Math.sin(i * 1.7) + Math.cos(i * 0.6)) * 0.5
         return (

@@ -219,7 +219,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </div>
 
         <div className="relative hidden md:block">
-          <img src="/images/auth-panel.png" alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <img src="/images/auth-constellation.png" alt="" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-[var(--bg-shell)] via-[var(--bg-shell)]/30 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 p-8">
             <p className="text-pretty text-lg font-medium leading-snug">

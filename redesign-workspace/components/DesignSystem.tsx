@@ -482,7 +482,13 @@ export const Tooltip: React.FC<TooltipProps> = ({
   useEffect(() => {
     if (!visible) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') hideNow();
+      if (event.key === 'Escape') {
+        if (timerRef.current !== null) {
+          window.clearTimeout(timerRef.current);
+          timerRef.current = null;
+        }
+        setVisible(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -936,7 +942,7 @@ export const CommandCenterSkeleton: React.FC = () => (
   >
     <div className="flex items-center gap-1.5">
       {[0, 1, 2, 3].map((tab) => (
-        <Skeleton key={tab} className="h-7 w-18 rounded-full" />
+        <Skeleton key={tab} className="h-7 w-20 rounded-md" />
       ))}
     </div>
     <div className="space-y-2">
@@ -997,8 +1003,8 @@ export const CalendarWorkspaceSkeleton: React.FC = () => (
     <div className="flex items-center justify-between gap-2">
       <Skeleton className="h-6 w-44" />
       <div className="flex items-center gap-1.5">
-        <Skeleton className="h-7 w-16 rounded-full" />
-        <Skeleton className="h-7 w-16 rounded-full" />
+        <Skeleton className="h-7 w-16 rounded-md" />
+        <Skeleton className="h-7 w-16 rounded-md" />
       </div>
     </div>
     <div className="grid grid-cols-7 gap-1.5 border-t border-[var(--border-subtle)] pt-3">
@@ -1122,7 +1128,7 @@ export const ViewHeader: React.FC<ViewHeaderProps> = ({
         animate={{ scale: 1, rotate: 0, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 380, damping: 22 }}
         style={{ color: ENTITY_STYLE_MAP[entity].color as string }}
-        className="oryn-tile-glow inline-flex rounded-xl"
+        className="inline-flex rounded-xl"
       >
         <IconTile
           entity={entity}
@@ -1153,12 +1159,6 @@ export const ViewHeader: React.FC<ViewHeaderProps> = ({
   </div>
 );
 
-const trackSpotlight = (event: React.MouseEvent<HTMLElement>) => {
-  const rect = event.currentTarget.getBoundingClientRect();
-  event.currentTarget.style.setProperty('--mx', `${event.clientX - rect.left}px`);
-  event.currentTarget.style.setProperty('--my', `${event.clientY - rect.top}px`);
-};
-
 export interface HeroMetricItem {
   label: string;
   value: React.ReactNode;
@@ -1176,24 +1176,11 @@ export const HeroMetricsRow: React.FC<{
     {items.map((item) => (
       <div
         key={item.label}
-        onMouseMove={trackSpotlight}
-        className="oryn-surface oryn-lift oryn-spotlight group flex min-w-0 flex-col rounded-[var(--radius-surface)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-4"
+        className="oryn-surface oryn-lift group flex min-w-0 flex-col rounded-[var(--radius-surface)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-4"
       >
-        <div className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className={`h-1.5 w-1.5 rounded-full ${
-              item.deltaTone === 'positive'
-                ? 'bg-[var(--chart-income)]'
-                : item.deltaTone === 'negative'
-                  ? 'bg-[var(--chart-expense)]'
-                  : 'bg-[var(--accent-primary)]'
-            }`}
-          />
-          <p className="truncate text-[12px] font-medium text-[var(--text-muted)] leading-snug">
-            {item.label}
-          </p>
-        </div>
+        <p className="truncate text-[12px] font-medium text-[var(--text-muted)] leading-snug">
+          {item.label}
+        </p>
         <div className="mt-3 flex flex-wrap items-baseline gap-2">
           <span
             data-num=""

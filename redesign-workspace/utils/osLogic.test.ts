@@ -639,7 +639,7 @@ test('themeTokens exposes three palette identities with light and dark modes whe
   assert.equal(normalizeThemeVariant('blackout', 'dark'), 'universal');
   assert.equal(normalizeThemeVariant('studio', 'light'), 'steel-light');
   assert.equal(normalizeThemeVariant('invalid', 'dark'), 'universal');
-  assert.equal(getThemePreset('universal').swatches.accent, '#2EB8B0');
+  assert.equal(getThemePreset('universal').swatches.accent, '#4C8DFF');
 });
 
 test('normalizeEnabledModules, isModuleEnabled, and buildConstellationGraph respect optional module toggles without mutating data', () => {

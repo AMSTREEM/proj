@@ -177,8 +177,8 @@ export default function InkOrbitFeatures({
     <section className={cn("ink-orbit relative overflow-hidden py-24 sm:py-28", className)} data-theme={theme}>
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <Reveal className="mx-auto mb-14 max-w-2xl text-center sm:mb-16">
-          <div className="mb-5 inline-flex items-center gap-2 border border-[var(--io-border)] bg-[var(--io-panel)] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[.2em] text-[var(--io-muted)]">
-            <span className="size-1.5 rounded-full bg-[var(--io-accent)] shadow-[0_0_12px_var(--io-accent)]" />{tag}
+          <div className="mb-5 inline-flex items-center gap-2 rounded-md border border-[var(--io-border)] bg-[var(--io-panel)] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[.2em] text-[var(--io-muted)]">
+            <span className="size-1.5 rounded-full bg-[var(--io-accent)]" />{tag}
           </div>
           <h2 className="font-display text-balance text-4xl font-medium tracking-tight text-[var(--io-ink)] sm:text-5xl md:text-6xl">
             {titleParts.map((parts, i) => <span key={i} className="block">{parts.map((part, j) => <span key={j} className={j % 2 ? "text-[var(--io-muted)]" : ""}>{part}</span>)}</span>)}
@@ -226,7 +226,7 @@ export default function InkOrbitFeatures({
         </div>
       </div>
       <style jsx global>{`
-        .ink-orbit { --io-page:#08090b;--io-panel:#111317;--io-border:rgba(255,255,255,.09);--io-line:rgba(255,255,255,.07);--io-line-strong:rgba(255,255,255,.2);--io-ink:#f0f1f3;--io-muted:#969ba5;--io-faint:#656b76;--io-accent:#e0a94f;--io-accent-soft:rgba(224,169,79,.12);--io-glow:rgba(224,169,79,.11); color:var(--io-ink); background:radial-gradient(ellipse at 50% 0%,rgba(224,169,79,.055),transparent 48%),var(--io-page); }
+        .ink-orbit { --io-page:#08090b;--io-panel:#111317;--io-border:rgba(255,255,255,.09);--io-line:rgba(255,255,255,.07);--io-line-strong:rgba(255,255,255,.2);--io-ink:#f0f1f3;--io-muted:#969ba5;--io-faint:#656b76;--io-accent:#4C8DFF;--io-accent-soft:rgba(76,141,255,.12);--io-glow:rgba(76,141,255,.10); color:var(--io-ink); background:radial-gradient(ellipse at 50% 0%,rgba(76,141,255,.05),transparent 48%),var(--io-page); }
         .ink-orbit[data-theme="light"] { --io-page:#f3f3f2;--io-panel:#fff;--io-border:rgba(0,0,0,.1);--io-line:rgba(0,0,0,.06);--io-line-strong:rgba(0,0,0,.2);--io-ink:#171717;--io-muted:#686868;--io-faint:#999;--io-accent:#9a681d;--io-accent-soft:rgba(154,104,29,.1);--io-glow:rgba(154,104,29,.08); }
         .ink-orbit[data-theme="auto"] { color-scheme: light dark; }
         @media(prefers-color-scheme:light){.ink-orbit[data-theme="auto"]{--io-page:#f3f3f2;--io-panel:#fff;--io-border:rgba(0,0,0,.1);--io-line:rgba(0,0,0,.06);--io-line-strong:rgba(0,0,0,.2);--io-ink:#171717;--io-muted:#686868;--io-faint:#999;--io-accent:#9a681d;--io-accent-soft:rgba(154,104,29,.1);--io-glow:rgba(154,104,29,.08)}}

@@ -245,7 +245,7 @@ export const HealthFitnessView: React.FC<Props> = ({
                         {day.rest ? 'Rest & recovery' : day.title}
                       </h3>
                     </div>
-                    <p className="mt-0.5 sm:pl-26 text-[12px] text-[var(--text-secondary)]">
+                    <p className="mt-0.5 sm:pl-[104px] text-[12px] text-[var(--text-secondary)]">
                       {day.focus}
                     </p>
                   </div>
@@ -261,7 +261,7 @@ export const HealthFitnessView: React.FC<Props> = ({
                   )}
                 </div>
                 {day.exercises.length > 0 ? (
-                  <ul className="sm:pl-26 space-y-1 pt-1">
+                  <ul className="sm:pl-[104px] space-y-1 pt-1">
                     {day.exercises.map((ex, j) => (
                       <li
                         key={j}
@@ -275,7 +275,7 @@ export const HealthFitnessView: React.FC<Props> = ({
                     ))}
                   </ul>
                 ) : (
-                  <p className="sm:pl-26 text-[12px] text-[var(--text-faint)]">
+                  <p className="sm:pl-[104px] text-[12px] text-[var(--text-faint)]">
                     {day.rest ? 'Mobility, easy movement and recovery.' : 'No exercise list recorded.'}
                   </p>
                 )}

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, List, Network, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -12,8 +12,6 @@ import {
   ReactFlow,
 } from '@xyflow/react';
 import {
-  Area,
-  AreaChart,
   Bar,
   Cell,
   CartesianGrid,
@@ -52,8 +50,51 @@ import {
   solarTimeToAngle,
   toLocalIsoDate,
 } from '../utils/osLogic';
-import { EASE_SETTLE, SPRING_SNAPPY } from '../utils/motionConfig';
+import {
+  chartMotion,
+  EASE_SETTLE,
+  shouldAnimateCharts,
+  SPRING_SNAPPY,
+  SPRINGS,
+} from '../utils/motionConfig';
 import { MotionProgressBar } from './MotionPrimitives';
+
+function useCountUpNumber(target: number, durationMs = 420): number {
+  const [display, setDisplay] = useState(target);
+  const currentRef = useRef(target);
+
+  useEffect(() => {
+    if (!shouldAnimateCharts()) {
+      currentRef.current = target;
+      setDisplay(target);
+      return;
+    }
+    const startVal = currentRef.current;
+    if (startVal === target) return;
+    const startTime = performance.now();
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const next = startVal + (target - startVal) * eased;
+      currentRef.current = next;
+      setDisplay(Math.round(next * 100) / 100);
+      if (progress < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        currentRef.current = target;
+        setDisplay(target);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [target, durationMs]);
+
+  return display;
+}
 
 export interface RadarPoint {
   label: string;
@@ -95,14 +136,17 @@ interface ItemNodeData extends Record<string, unknown> {
 
 const ConstellationAnchorNode: React.FC<NodeProps<Node<AnchorNodeData>>> = ({ data }) => {
   const color = domainColorVar(data.domain);
+  const animate = shouldAnimateCharts();
   return (
-    <div
-      className={`px-2 py-1 rounded border text-[11px] font-medium transition-opacity cursor-pointer select-none flex items-center gap-1.5 bg-[var(--bg-surface)] ${
+    <motion.div
+      initial={animate ? { opacity: 0, scale: 0.85 } : false}
+      animate={{ opacity: data.dimmed ? 0.35 : 1, scale: 1 }}
+      transition={SPRINGS.press}
+      className={`px-2 py-1 rounded border text-[11px] font-medium cursor-pointer select-none flex items-center gap-1.5 bg-[var(--bg-surface)] ${
         data.isActive
           ? 'border-[var(--text-primary)] text-[var(--text-primary)]'
           : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
       }`}
-      style={{ opacity: data.dimmed ? 0.35 : 1 }}
     >
       <Handle type="target" position={Position.Top} className="opacity-0 w-1 h-1" />
       <span className="h-2 w-2 rounded-none shrink-0" style={{ backgroundColor: color }} />
@@ -111,7 +155,7 @@ const ConstellationAnchorNode: React.FC<NodeProps<Node<AnchorNodeData>>> = ({ da
         {data.openTasks}
       </span>
       <Handle type="source" position={Position.Bottom} className="opacity-0 w-1 h-1" />
-    </div>
+    </motion.div>
   );
 };
 
@@ -119,14 +163,17 @@ const ConstellationItemNode: React.FC<NodeProps<Node<ItemNodeData>>> = ({ data }
   const color = domainColorVar(data.domain);
   const isGoal = data.kind === 'goal';
   const isProject = data.kind === 'project';
+  const animate = shouldAnimateCharts();
 
   return (
-    <div
+    <motion.div
+      initial={animate ? { opacity: 0, scale: 0.8 } : false}
+      animate={{ opacity: data.dimmed ? 0.25 : data.done ? 0.45 : 1, scale: 1 }}
+      transition={SPRINGS.press}
       className="relative flex items-center justify-center cursor-pointer group"
       style={{
         width: isGoal ? 14 : isProject ? 11 : 8,
         height: isGoal ? 14 : isProject ? 11 : 8,
-        opacity: data.dimmed ? 0.25 : data.done ? 0.45 : 1,
       }}
     >
       <Handle type="target" position={Position.Top} className="opacity-0 w-1 h-1" />
@@ -146,7 +193,7 @@ const ConstellationItemNode: React.FC<NodeProps<Node<ItemNodeData>>> = ({ data }
         }}
       />
       <Handle type="source" position={Position.Bottom} className="opacity-0 w-1 h-1" />
-    </div>
+    </motion.div>
   );
 };
 
@@ -647,12 +694,15 @@ export const SemicircleSolarArc: React.FC<{
           strokeWidth="1"
         />
 
-        <path
+        <motion.path
           d={`M ${cx - radius} ${cy} A ${radius} ${radius} 0 0 1 ${sunX.toFixed(1)} ${sunY.toFixed(1)}`}
           fill="none"
           stroke="var(--text-primary)"
           strokeWidth="1.5"
           strokeLinecap="round"
+          initial={shouldAnimateCharts() ? { pathLength: 0, opacity: 0.4 } : false}
+          animate={{ pathLength: 1, opacity: 1 }}
+          transition={dragging || !shouldAnimateCharts() ? { duration: 0 } : { duration: 0.42, ease: EASE_SETTLE }}
         />
 
         {majorTicks.map((hr) => {
@@ -689,20 +739,24 @@ export const SemicircleSolarArc: React.FC<{
           );
         })}
 
-        <line
+        <motion.line
           x1={sunX}
           y1={sunY}
           x2={sunX}
           y2={cy}
+          animate={{ x1: sunX, y1: sunY, x2: sunX }}
+          transition={dragging || !shouldAnimateCharts() ? { duration: 0 } : SPRINGS.toggle}
           stroke="var(--text-primary)"
           strokeWidth="0.75"
           strokeDasharray="2 2"
           strokeOpacity="0.45"
         />
 
-        <circle
+        <motion.circle
           cx={sunX}
           cy={sunY}
+          animate={{ cx: sunX, cy: sunY }}
+          transition={dragging || !shouldAnimateCharts() ? { duration: 0 } : SPRINGS.toggle}
           r={dragging ? 4 : 3}
           fill="var(--bg-surface)"
           stroke="var(--text-primary)"
@@ -762,7 +816,7 @@ export const WheelOfLifeRadar: React.FC<{ points: RadarPoint[]; compact?: boolea
             <Radar
               name="Domain Score"
               dataKey="score"
-              isAnimationActive={false}
+              {...chartMotion(40)}
               stroke="var(--accent-primary)"
               strokeWidth={1.5}
               fill="var(--accent-primary)"
@@ -791,9 +845,11 @@ export const FinanceAreaChart: React.FC<{
 }> = ({ currentBalance, monthlyIncome, monthlyExpense, currencyCode }) => {
   const currencyMeta = getCurrencyMeta(currencyCode);
   const monthlyNet = monthlyIncome - monthlyExpense;
+  const animatedBalance = useCountUpNumber(currentBalance);
+  const animatedNet = useCountUpNumber(monthlyNet);
   const bars = [
-    { label: 'Income', amount: Math.max(0, monthlyIncome), fill: 'var(--chart-income)', opacity: 1 },
-    { label: 'Expenses', amount: Math.max(0, monthlyExpense), fill: 'var(--chart-expense)', opacity: 0.85 },
+    { label: 'Income', amount: Math.max(0, monthlyIncome), fill: 'var(--chart-income)' },
+    { label: 'Expenses', amount: Math.max(0, monthlyExpense), fill: 'var(--chart-expense)' },
   ];
 
   return (
@@ -809,7 +865,7 @@ export const FinanceAreaChart: React.FC<{
         </div>
         <div className="text-right shrink-0">
           <span className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
-            {formatCurrency(currentBalance, currencyCode)}
+            {formatCurrency(animatedBalance, currencyCode)}
           </span>
           <p className="text-[11px] text-[var(--text-muted)]">Current balance</p>
         </div>
@@ -834,26 +890,16 @@ export const FinanceAreaChart: React.FC<{
               axisLine={false}
               tickLine={false}
             />
-            <defs>
-              <linearGradient id="oryn-income-grad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="var(--chart-income)" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="var(--chart-income)" stopOpacity={1} />
-              </linearGradient>
-              <linearGradient id="oryn-expense-grad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="var(--chart-expense)" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="var(--chart-expense)" stopOpacity={0.95} />
-              </linearGradient>
-            </defs>
             <RechartsTooltip
-              cursor={{ fill: 'var(--bg-hover)', radius: 8 }}
+              cursor={{ fill: 'var(--bg-hover)', radius: 6 }}
               formatter={(value) => formatCurrency(Number(value), currencyCode)}
-              contentStyle={{ background: 'var(--bg-floating)', border: '1px solid var(--border-default)', borderRadius: 10, fontSize: 12, boxShadow: 'var(--shadow-md)', padding: '8px 12px' }}
+              contentStyle={{ background: 'var(--bg-floating)', border: '1px solid var(--border-default)', borderRadius: 8, fontSize: 12, padding: '8px 12px' }}
               labelStyle={{ color: 'var(--text-muted)', marginBottom: 2 }}
               itemStyle={{ color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}
             />
-            <Bar dataKey="amount" barSize={22} radius={[0, 8, 8, 0]} background={{ fill: 'var(--bg-sunken)', radius: 8 }} animationDuration={700} animationEasing="ease-out">
+            <Bar dataKey="amount" barSize={22} radius={[0, 6, 6, 0]} background={{ fill: 'var(--bg-sunken)', radius: 6 }} {...chartMotion(40)}>
               {bars.map((bar) => (
-                <Cell key={bar.label} fill={bar.label === 'Income' ? 'url(#oryn-income-grad)' : 'url(#oryn-expense-grad)'} />
+                <Cell key={bar.label} fill={bar.fill} />
               ))}
             </Bar>
           </ComposedChart>
@@ -862,7 +908,7 @@ export const FinanceAreaChart: React.FC<{
       <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2">
         <span className="text-[12px] text-[var(--text-muted)]">Recorded monthly net</span>
         <span className={`font-mono text-xs font-semibold tabular-nums ${monthlyNet >= 0 ? 'text-[var(--chart-income)]' : 'text-[var(--chart-expense)]'}`}>
-          {formatCurrency(monthlyNet, currencyCode, { signed: true })}
+          {formatCurrency(animatedNet, currencyCode, { signed: true })}
         </span>
       </div>
     </div>
@@ -950,7 +996,7 @@ export const ExecutionMomentumChart: React.FC<{
                 if (!active || !payload?.length) return null;
                 const point = payload[0].payload as (typeof series)[number];
                 return (
-                  <div className="flex flex-col gap-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-floating)] px-3 py-2.5 text-[11.5px] tabular-nums shadow-[var(--shadow-md)]">
+                  <div className="flex flex-col gap-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-floating)] px-3 py-2 text-[11.5px] tabular-nums">
                     <p className="font-mono text-[var(--text-muted)]">{point.iso}</p>
                     <p className="flex items-center gap-2 text-[var(--text-primary)]"><span className="h-2 w-2 rounded-sm bg-[var(--entity-student)]" />{point.tasksDone}/{point.tasksDue} tasks completed</p>
                     <p className="flex items-center gap-2 text-[var(--text-primary)]"><span className="h-2 w-2 rounded-full bg-[var(--accent-primary)]" />{point.habitLogs} habit check-offs</p>
@@ -959,16 +1005,24 @@ export const ExecutionMomentumChart: React.FC<{
                 );
               }}
             />
-            <defs>
-              <linearGradient id="oryn-habit-area" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity={0.28} />
-                <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <Area type="monotone" dataKey="habitLogs" name="Habit area" stroke="none" fill="url(#oryn-habit-area)" isAnimationActive={false} tooltipType="none" legendType="none" />
-            <Bar dataKey="tasksDone" name="Tasks completed" isAnimationActive={false} barSize={8} radius={[4, 4, 0, 0]} fill="var(--entity-student)" fillOpacity={0.75} />
-            <Line type="monotone" dataKey="habitLogs" name="Habit check-offs" isAnimationActive={false} stroke="var(--accent-primary)" strokeWidth={2} dot={false} activeDot={{ r: 4.5, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 2 }} />
-            <Line type="monotone" dataKey="slipLogs" name="Slip records" isAnimationActive={false} stroke="var(--chart-expense)" strokeOpacity={0.85} strokeDasharray="4 3" strokeWidth={1.5} dot={false} />
+            <Bar dataKey="tasksDone" name="Tasks completed" {...chartMotion(0)} barSize={8} radius={[3, 3, 0, 0]} fill="var(--entity-student)" fillOpacity={0.75} />
+            <Line
+              type="monotone"
+              dataKey="habitLogs"
+              name="Habit check-offs"
+              {...chartMotion(80)}
+              stroke="var(--accent-primary)"
+              strokeWidth={1.5}
+              dot={({ cx, cy, index }) =>
+                index === series.length - 1 && typeof cx === 'number' && typeof cy === 'number' ? (
+                  <circle key={index} cx={cx} cy={cy} r={3.5} fill="var(--accent-primary)" stroke="var(--bg-surface)" strokeWidth={1.5} />
+                ) : (
+                  <g key={index} />
+                )
+              }
+              activeDot={{ r: 4.5, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 2 }}
+            />
+            <Line type="monotone" dataKey="slipLogs" name="Slip records" {...chartMotion(120)} stroke="var(--chart-expense)" strokeOpacity={0.85} strokeDasharray="4 3" strokeWidth={1.5} dot={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
@@ -1037,7 +1091,7 @@ export const ConsistencyHeatmap: React.FC<{
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-semibold text-base font-normal tracking-tight text-[var(--text-primary)]">
+          <h3 className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
             28-Day Discipline Matrix
           </h3>
           <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
@@ -1050,23 +1104,27 @@ export const ConsistencyHeatmap: React.FC<{
       </div>
 
       <div className="grid grid-cols-7 gap-1 pt-1">
-        {cells.map((cell) => {
+        {cells.map((cell, idx) => {
           const isActive = cell.iso === hoveredIso;
+          const animate = shouldAnimateCharts();
+          const diagDelay = Math.min(0.26, (Math.floor(idx / 7) + (idx % 7)) * 0.016);
           return (
             <motion.button
               key={cell.iso}
               type="button"
+              initial={animate ? { opacity: 0, scale: 0.92 } : false}
+              animate={{ opacity: 1, scale: 1 }}
               whileHover={{ scale: 1.04 }}
               whileTap={{ scale: 0.95 }}
-              transition={SPRING_SNAPPY}
+              transition={{ ...SPRING_SNAPPY, delay: animate ? diagDelay : 0 }}
               onMouseEnter={() => setHoveredIso(cell.iso)}
               onMouseLeave={() => setHoveredIso(null)}
               onFocus={() => setHoveredIso(cell.iso)}
               aria-label={`${cell.iso}: ${cell.total} completed items`}
               style={levelStyle(cell.level)}
-              className={`h-7 rounded-none border transition-colors flex items-center justify-center font-mono text-[11px] tabular-nums ${
+              className={`h-7 rounded-[3px] border transition-colors flex items-center justify-center font-mono text-[11px] tabular-nums ${
                 isActive ? 'outline-1 outline-[var(--border-strong)]' : ''
-              } ${cell.level >= 3 ? 'text-[var(--bg-surface)] font-semibold' : 'text-[var(--text-muted)]'}`}
+              } ${cell.level >= 3 ? 'text-[var(--text-on-accent)] font-semibold' : 'text-[var(--text-muted)]'}`}
             >
               {Number(cell.iso.slice(8))}
             </motion.button>
@@ -1132,12 +1190,16 @@ export const AgencyPipelineChart: React.FC<{
       </div>
 
       <div className="space-y-2.5">
-        {rows.map((row) => {
+        {rows.map((row, idx) => {
           const widthPct = row.total === 0 ? 0 : Math.max(4, Math.round((row.total / maxTotal) * 100));
           const isHovered = hoveredStage === row.id;
+          const animate = shouldAnimateCharts();
           return (
-            <div
+            <motion.div
               key={row.id}
+              initial={animate ? { opacity: 0, y: 4 } : false}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24, delay: animate ? idx * 0.04 : 0, ease: EASE_SETTLE }}
               onMouseEnter={() => setHoveredStage(row.id)}
               onMouseLeave={() => setHoveredStage(null)}
               className={`space-y-1 px-2 py-1 -mx-2 rounded-none transition-colors ${
@@ -1159,7 +1221,7 @@ export const AgencyPipelineChart: React.FC<{
                 </span>
               </div>
               <MotionProgressBar percent={widthPct} accent={row.accent} heightClass="h-1" />
-            </div>
+            </motion.div>
           );
         })}
       </div>
@@ -1284,16 +1346,21 @@ export const MiniMonthCalendar: React.FC<{
             {Array.from({ length: leadingBlanks }).map((_, i) => (
               <span key={`b_${i}`} />
             ))}
-            {days.map((iso) => {
+            {days.map((iso, idx) => {
               const dayNum = Number(iso.slice(8));
               const isToday = iso === todayIso;
               const isSelected = iso === selectedDate;
               const info = taskDomainsByDate.get(iso);
               const domainList = info ? Array.from(info.domains).slice(0, 3) : [];
+              const animate = shouldAnimateCharts();
+              const rowDelay = Math.floor((idx + leadingBlanks) / 7) * 0.025;
               return (
                 <motion.button
                   key={iso}
                   type="button"
+                  initial={animate ? { opacity: 0 } : false}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.18, delay: animate ? rowDelay : 0, ease: EASE_SETTLE }}
                   whileTap={{ scale: 0.93 }}
                   onClick={() => onSelectDate(iso)}
                   aria-label={`Select ${iso}`}

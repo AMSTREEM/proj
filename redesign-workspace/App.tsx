@@ -65,7 +65,6 @@ import {
   convertCurrencyAmount,
   createBlankWorkspaceData,
   DEFAULT_ENABLED_MODULES,
-  getCurrencyMeta,
   isModuleEnabled,
   makeSafeId,
   normalizeEnabledModules,
@@ -1890,7 +1889,7 @@ function WorkspaceShell() {
                   onClick={() => setCommandOpen(true)}
                   aria-label="Open command palette"
                   title="Search or run a command"
-                  className="inline-flex h-7 items-center gap-2 rounded-full border border-[var(--border-default)] bg-transparent px-2.5 text-[12px] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex h-7 items-center gap-2 rounded-md squircle-control border border-[var(--border-default)] bg-transparent px-2.5 text-[12px] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Search className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
                   <span className="hidden md:inline">Search or run a command</span>
@@ -1898,7 +1897,6 @@ function WorkspaceShell() {
                 </button>
                 <IconButton
                   size="sm"
-                  pill
                   onClick={() => setAssistantOpen(true)}
                   aria-label="Open ORYN Assistant"
                   title="Assistant (A)"
@@ -1908,7 +1906,6 @@ function WorkspaceShell() {
                 <ActionButton
                   variant="primary"
                   size="sm"
-                  pill
                   onClick={() => handleOpenQuickCapture()}
                   aria-label="New entry"
                   title="New entry (C)"
@@ -2138,7 +2135,7 @@ function WorkspaceShell() {
           style={{
             gridTemplateColumns: `repeat(${mobileNavTabs.length + 1}, minmax(0, 1fr))`,
           }}
-          className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-13 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] grid overflow-hidden"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] grid overflow-hidden"
         >
           {mobileNavTabs.map((item) => {
             const Icon = item.icon;

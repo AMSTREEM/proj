@@ -3,6 +3,7 @@ import { ArrowUpRight, CalendarDays, Crosshair } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { OptionalModuleId, WorkspaceData, WorkspaceView } from '../types/os';
 import { addDaysIso, toLocalIsoDate } from '../utils/osLogic';
+import { EASE_SETTLE, shouldAnimateCharts } from '../utils/motionConfig';
 import { SectionHeader } from './DesignSystem';
 import { LIFE_AREAS } from '../data/seedData';
 
@@ -77,8 +78,12 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
   const bottom = chartHeight - 22;
   const xAt = (index: number) => left + (index / Math.max(1, series.length - 1)) * (right - left);
   const yAt = (value: number) => bottom - (value / maxActivity) * (bottom - top);
-  const taskPoints = series.map((point, index) => `${xAt(index)},${yAt(point.tasksDone)}`).join(' ');
-  const habitPoints = series.map((point, index) => `${xAt(index)},${yAt(point.habitsLogged)}`).join(' ');
+  const taskPath = series
+    .map((point, index) => `${index === 0 ? 'M' : 'L'} ${xAt(index)} ${yAt(point.tasksDone)}`)
+    .join(' ');
+  const habitPath = series
+    .map((point, index) => `${index === 0 ? 'M' : 'L'} ${xAt(index)} ${yAt(point.habitsLogged)}`)
+    .join(' ');
   const selected = series.find((point) => point.iso === selectedIso) ?? series[series.length - 1];
   const statusRows = [
     { label: 'Completed', count: scopedTasks.filter((task) => task.status === 'done').length, color: 'var(--semantic-success)' },
@@ -117,7 +122,7 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
           <span className="flex h-8 w-8 items-center justify-center border border-[var(--border-default)] bg-[var(--bg-sunken)] text-[var(--text-primary)]"><Crosshair className="h-4 w-4" /></span>
           <div>
             <p className="ui-section-label">Performance telemetry</p>
-            <h2 className="font-semibold text-lg font-normal text-[var(--text-primary)]">Execution telemetry</h2>
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">Execution telemetry</h2>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -180,8 +185,28 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
                 const y = top + (bottom - top) * fraction;
                 return <g key={fraction}><line x1={left} x2={right} y1={y} y2={y} stroke="var(--border-subtle)" strokeDasharray="3 5" /><text x="0" y={y - 3} fill="var(--text-muted)" fontSize="11" className="font-mono">{Math.round(maxActivity * (1 - fraction))}</text></g>;
               })}
-              <polyline points={taskPoints} fill="none" stroke="var(--entity-student)" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
-              <polyline points={habitPoints} fill="none" stroke="var(--accent-primary)" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+              <motion.path
+                d={taskPath}
+                fill="none"
+                stroke="var(--entity-student)"
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                initial={shouldAnimateCharts() ? { pathLength: 0, opacity: 0.4 } : false}
+                animate={{ pathLength: 1, opacity: 1 }}
+                transition={{ duration: 0.55, ease: EASE_SETTLE }}
+              />
+              <motion.path
+                d={habitPath}
+                fill="none"
+                stroke="var(--accent-primary)"
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                initial={shouldAnimateCharts() ? { pathLength: 0, opacity: 0.4 } : false}
+                animate={{ pathLength: 1, opacity: 1 }}
+                transition={{ duration: 0.55, delay: 0.08, ease: EASE_SETTLE }}
+              />
               {series.map((point, index) => <g key={point.iso} opacity={point.iso === selected.iso ? 1 : 0.65}>
                 <circle cx={xAt(index)} cy={yAt(point.tasksDone)} r={point.iso === selected.iso ? 4 : 2.5} fill="var(--entity-student)" stroke="var(--bg-surface)" strokeWidth="1.5" />
                 <circle cx={xAt(index)} cy={yAt(point.habitsLogged)} r={point.iso === selected.iso ? 4 : 2.5} fill="var(--accent-primary)" stroke="var(--bg-surface)" strokeWidth="1.5" />

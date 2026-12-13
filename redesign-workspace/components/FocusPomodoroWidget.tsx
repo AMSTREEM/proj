@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
-import { motion } from 'motion/react';
-import { EASE_SETTLE, SPRING_SNAPPY } from '../utils/motionConfig';
+import { AnimatePresence, motion } from 'motion/react';
+import { EASE_SETTLE, isReducedMotionActive, SPRING_SNAPPY, SPRINGS } from '../utils/motionConfig';
 import {
   AmbientSoundPreset,
   playFocusChime,
@@ -63,6 +63,8 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
   const gainRef = useRef<GainNode | null>(null);
   const sourceRef = useRef<AudioBufferSourceNode | null>(null);
   const completionHandledRef = useRef(false);
+  const progressCircleRef = useRef<SVGCircleElement | null>(null);
+  const percentLabelRef = useRef<HTMLSpanElement | null>(null);
 
   // Sync duration updates from Settings when idle
   useEffect(() => {
@@ -79,17 +81,45 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
   useEffect(() => {
     if (!running) return;
     completionHandledRef.current = false;
-    const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
+    const totalMs = modeSeconds[mode] * 1000;
+    const startMsRemaining = secondsLeft * 1000;
+    const endTime = performance.now() + startMsRemaining;
+    const ringCircumference = 2 * Math.PI * 24;
+    let lastWholeSec = secondsLeft;
+    let rafId = 0;
+
+    const frame = (now: number) => {
+      const remainingMs = Math.max(0, endTime - now);
+      const ratio = totalMs > 0 ? Math.max(0, Math.min(1, (totalMs - remainingMs) / totalMs)) : 0;
+
+      if (!isReducedMotionActive() && progressCircleRef.current) {
+        progressCircleRef.current.style.strokeDashoffset = String(ringCircumference * (1 - ratio));
+      }
+      if (percentLabelRef.current) {
+        percentLabelRef.current.textContent = `${Math.round(ratio * 100)}%`;
+      }
+
+      const nextWholeSec = Math.ceil(remainingMs / 1000);
+      if (nextWholeSec !== lastWholeSec) {
+        lastWholeSec = nextWholeSec;
+        if (nextWholeSec <= 0) {
+          setSecondsLeft(0);
           setRunning(false);
-          return 0;
+          return;
         }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [running]);
+        setSecondsLeft(nextWholeSec);
+      }
+
+      if (remainingMs > 0) {
+        rafId = window.requestAnimationFrame(frame);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(frame);
+    return () => window.cancelAnimationFrame(rafId);
+    // Intentionally start/stop rAF only when running/mode changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, mode, modeSeconds]);
 
   useEffect(() => {
     if (secondsLeft !== 0 || running || completionHandledRef.current) return;
@@ -241,28 +271,34 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
                 strokeWidth="3"
               />
               <circle
+                ref={progressCircleRef}
                 cx="30"
                 cy="30"
                 r={ringRadius}
                 fill="none"
-                stroke="var(--text-primary)"
+                stroke="var(--accent-primary)"
                 strokeWidth="3"
-                strokeLinecap="square"
+                strokeLinecap="round"
                 strokeDasharray={ringCircumference}
                 strokeDashoffset={ringOffset}
                 style={{
-                  transition: `stroke-dashoffset 400ms cubic-bezier(${EASE_SETTLE.join(',')})`,
+                  transition: running
+                    ? 'none'
+                    : `stroke-dashoffset 320ms cubic-bezier(${EASE_SETTLE.join(',')})`,
                 }}
               />
             </svg>
-            <span className="relative z-10 font-mono text-[11px] font-medium tabular-nums text-[var(--text-muted)]">
+            <span
+              ref={percentLabelRef}
+              className="relative z-10 font-mono text-[11px] font-medium tabular-nums text-[var(--text-muted)]"
+            >
               {Math.round(progressRatio * 100)}%
             </span>
           </div>
 
           <span
             data-testid="pomodoro-clock"
-            className="font-mono text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]"
+            className="min-w-[5.2ch] font-mono text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]"
           >
             {minutes}:{seconds}
           </span>
@@ -280,14 +316,25 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
               setRunning((r) => !r);
             }}
             aria-label={running ? 'Pause focus timer' : 'Start focus timer'}
-            className={`flex h-8 px-2.5 items-center gap-1.5 rounded text-xs font-medium border transition-colors ${
+            className={`flex h-8 min-w-[76px] px-2.5 items-center justify-center gap-1.5 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
               running
                 ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                 : 'border-transparent bg-[var(--accent-primary)] text-[var(--text-on-accent)] hover:bg-[var(--accent-primary-hover)]'
             }`}
           >
-            {running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            <span>{running ? 'Pause' : 'Start'}</span>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={running ? 'pause' : 'start'}
+                initial={{ opacity: 0, y: 3 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -3 }}
+                transition={SPRINGS.press}
+                className="inline-flex items-center gap-1.5"
+              >
+                {running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                <span>{running ? 'Pause' : 'Start'}</span>
+              </motion.span>
+            </AnimatePresence>
           </motion.button>
           <motion.button
             type="button"

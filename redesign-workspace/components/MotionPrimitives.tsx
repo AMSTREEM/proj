@@ -30,9 +30,9 @@ export interface SegmentedOption<T extends string> {
 }
 
 interface SegmentedControlProps<T extends string> {
-  options: SegmentedOption<T>[];
+  options: SegmentedOption<NoInfer<T>>[];
   value: T;
-  onChange: (next: T) => void;
+  onChange: (next: NoInfer<T>) => void;
   layoutId: string;
   ariaLabel?: string;
   className?: string;
@@ -99,7 +99,7 @@ export function SegmentedControl<T extends string>({
             whileTap={{ scale: 0.985 }}
             transition={SPRINGS.press}
             onClick={() => onChange(opt.id)}
-            className={`relative inline-flex h-7 shrink-0 items-center justify-center rounded-full px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            className={`relative inline-flex h-7 shrink-0 items-center justify-center rounded-md px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
               fullWidth ? 'flex-1' : ''
             } ${
               active
@@ -112,7 +112,7 @@ export function SegmentedControl<T extends string>({
                 layoutId={layoutId}
                 transition={SPRINGS.toggle}
                 aria-hidden="true"
-                className="absolute inset-0 rounded-full bg-[var(--bg-active)] border border-[var(--border-default)]"
+                className="absolute inset-0 rounded-md bg-[var(--bg-active)] border border-[var(--border-default)]"
               />
             )}
             <span className="relative z-10 inline-flex items-center gap-1.5">
