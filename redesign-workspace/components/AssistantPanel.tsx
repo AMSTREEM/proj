@@ -25,6 +25,7 @@ import {
   updatePreferences,
 } from '../utils/preferences';
 import { SwipeToDismissSheet } from './MotionPrimitives';
+import { AnimatedAIChat } from './ui/animated-ai-chat';
 import { Skeleton } from './DesignSystem';
 
 type AssistantMessage = { role: 'user' | 'assistant'; content: string };
@@ -647,29 +648,15 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                   </button>
                 </div>
               )}
-              <form onSubmit={(event) => { event.preventDefault(); void sendMessage(); }} className="p-3">
-                <div className="flex items-end gap-1.5 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-elevated)] p-2 shadow-[var(--shadow-sm)] transition-colors focus-within:border-[var(--accent-primary-border)]">
-                  <textarea
-                    aria-label="Ask about workspace records or enter a command"
-                    value={draft}
-                    onChange={(event) => setDraft(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                        event.preventDefault();
-                        void sendMessage();
-                      }
-                    }}
-                    rows={2}
-                    maxLength={4000}
-                    placeholder="Ask about workspace records or enter a command"
-                    className="max-h-36 min-h-[44px] flex-1 resize-none bg-transparent px-1.5 py-1 text-[13.5px] leading-relaxed text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
-                  />
-                  <button type="button" onClick={startDictation} title={listening ? 'Stop dictation' : 'Dictate a message'} aria-label={listening ? 'Stop voice dictation' : 'Start voice dictation'}
-                    className={`rounded-xl p-2 transition-colors ${listening ? 'bg-[var(--semantic-danger-soft)] text-[var(--semantic-danger)]' : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'}`}>{listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}</button>
-                  <button type="submit" disabled={!draft.trim() || loading} aria-label="Send message" className="rounded-xl bg-[var(--accent-primary)] p-2 text-[var(--text-on-accent)] transition-all hover:bg-[var(--accent-primary-hover)] active:scale-95 disabled:opacity-35"><ArrowUp className="h-4 w-4" /></button>
-                </div>
-                <p className="mt-2 px-1 text-[11px] text-[var(--text-faint)]"><kbd className="font-mono">Enter</kbd> to send · <kbd className="font-mono">Shift+Enter</kbd> for a new line</p>
-              </form>
+              <AnimatedAIChat
+                value={draft}
+                onChange={setDraft}
+                onSubmit={() => void sendMessage()}
+                onDictate={startDictation}
+                loading={loading}
+                listening={listening}
+                placeholder="Ask about your workspace, or tell ORYN what to do…"
+              />
             </div>
             </>
           )}
