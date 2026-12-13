@@ -540,6 +540,8 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
           variant="drawer"
           onDismiss={onClose}
           ariaLabel="ORYN assistant"
+          wrapperClassName="relative z-10 h-full w-full max-w-none flex justify-end pointer-events-none"
+          className="!rounded-none !border-0 bg-[var(--bg-shell)]"
         >
           {({ startDrag }) => (
             <>
