@@ -203,6 +203,30 @@ function WorkspaceShell() {
     loadInitialThemeVariant(loadInitialLocalWorkspace().theme),
   );
   const [activeView, setActiveView] = useState<WorkspaceView>('command');
+
+  // Navigation should always open a page at its own beginning. The workspace can
+  // be hosted in either the document scroller or an inset scroll container,
+  // so reset both the document and any scrollable ancestors of the page content.
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+
+      let element = document.querySelector<HTMLElement>('.oryn-main');
+      while (element && element !== document.body) {
+        const overflowY = window.getComputedStyle(element).overflowY;
+        if (
+          element.scrollHeight > element.clientHeight &&
+          (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay')
+        ) {
+          element.scrollTop = 0;
+        }
+        element = element.parentElement;
+      }
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeView]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
