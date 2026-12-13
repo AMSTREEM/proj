@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, AudioLines, Check, ChevronDown, Command, Mic, MicOff, Sparkles } from "lucide-react";
 
@@ -83,7 +84,7 @@ export function AnimatedAIChat({
     textareaRef.current?.focus();
   };
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (paletteOpen) {
       if (event.key === "ArrowDown") {
         event.preventDefault();
@@ -192,7 +193,8 @@ export function AnimatedAIChat({
             <button
               type="button"
               onClick={() => {
-                onChange(value ? `${value} /` : "/");
+                setActiveCommand(0);
+                setPaletteOpen(true);
                 textareaRef.current?.focus();
               }}
               title="Browse workspace commands"
