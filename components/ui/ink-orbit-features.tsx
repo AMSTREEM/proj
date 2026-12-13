@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { motion, useReducedMotion } from "motion/react"
-import { Activity, ArrowDownRight, ArrowUpRight, BookOpen, Check, Command, Layers3, Sparkles, Target } from "lucide-react"
+import { Activity, ArrowUpRight, Check, Command, Layers3, Sparkles, Target } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 type FeatureCopy = { title: string; description: string }
@@ -165,9 +165,9 @@ export default function InkOrbitFeatures({
     insights: {
       title: "See the direction, not just the day",
       description: "Patterns in your activity make consistency, momentum and areas needing attention easier to recognise.",
+      ...insights,
       values: insights.values?.length && insights.values.length > 1 ? insights.values : defaultValues,
       forecastFrom: insights.forecastFrom ?? 8,
-      ...insights,
     },
   }
   const tools = integrations.tools ?? defaultTools
