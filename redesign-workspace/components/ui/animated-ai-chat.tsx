@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, AudioLines, Check, ChevronDown, Command, Mic, MicOff, Sparkles } from "lucide-react";
+import { ArrowUp, AudioLines, Check, Command, Mic, MicOff, Sparkles } from "lucide-react";
 
 type CommandSuggestion = {
   label: string;
@@ -58,7 +58,7 @@ export function AnimatedAIChat({
   }, [value, resizeTextarea]);
 
   useEffect(() => {
-    const isCommand = value.startsWith("/") && !value.includes("\n");
+    const isCommand = value === "/" || (value.startsWith("/") && !value.slice(1).includes(" ") && !value.includes("\n"));
     setPaletteOpen(isCommand);
     if (isCommand) {
       const query = value.slice(1).toLowerCase();
