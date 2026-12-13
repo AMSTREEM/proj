@@ -108,7 +108,7 @@ export function AnimatedAIChat({
   };
 
   return (
-    <div className="relative border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+    <div className="oryn-ink-composer relative p-3">
       <AnimatePresence>
         {paletteOpen && (
           <motion.div
@@ -158,18 +158,18 @@ export function AnimatedAIChat({
           event.preventDefault();
           if (value.trim() && !loading) onSubmit();
         }}
-        className={`relative overflow-hidden rounded-2xl border bg-[var(--bg-elevated)] shadow-[var(--shadow-sm)] transition-all duration-200 ${focused ? "border-[var(--accent-primary-border)] shadow-[0_0_0_3px_var(--accent-primary-soft)]" : "border-[var(--border-default)] hover:border-[var(--border-strong)]"}`}
+        className={`oryn-ink-composer-form relative overflow-hidden border transition-all duration-200 ${focused ? "is-focused" : ""}`}
       >
         <div className="flex items-center gap-2 px-3 pt-3">
           <motion.span
             animate={{ rotate: focused ? [0, -8, 0] : 0, scale: focused ? 1.06 : 1 }}
             transition={{ duration: 0.35 }}
-            className="flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+            className="oryn-composer-glyph flex h-6 w-6 items-center justify-center rounded-lg"
           >
             <Sparkles className="h-3.5 w-3.5" />
           </motion.span>
-          <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--text-faint)]">Message ORYN</span>
-          <span className="ml-auto flex items-center gap-1 text-[10px] text-[var(--text-faint)]">
+          <span className="text-[9px] font-medium uppercase tracking-[0.18em] text-[#858585]">Message ORYN</span>
+          <span className="ml-auto flex items-center gap-1 font-mono text-[9px] uppercase tracking-[.12em] text-[#666]">
             <AudioLines className="h-3 w-3" /> AI workspace
           </span>
         </div>
@@ -185,10 +185,10 @@ export function AnimatedAIChat({
           rows={2}
           maxLength={4000}
           placeholder={placeholder}
-          className="block max-h-40 min-h-[52px] w-full resize-none bg-transparent px-3 pb-2 pt-2.5 text-[13px] leading-relaxed text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
+          className="oryn-composer-textarea block max-h-40 min-h-[58px] w-full resize-none bg-transparent px-3 pb-2 pt-2.5 text-[13px] leading-relaxed text-[#ededed] outline-none placeholder:text-[#686868]"
         />
 
-        <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-2.5 py-2">
+        <div className="flex items-center justify-between gap-2 border-t border-white/[.07] px-2.5 py-2">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -199,7 +199,7 @@ export function AnimatedAIChat({
               }}
               title="Browse workspace commands"
               aria-label="Browse workspace commands"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[11px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              className="oryn-composer-utility inline-flex h-8 items-center gap-1.5 px-2 text-[10px] transition-colors"
             >
               <Command className="h-3.5 w-3.5" /> Commands
             </button>
@@ -208,20 +208,20 @@ export function AnimatedAIChat({
               onClick={onDictate}
               title={listening ? "Stop voice dictation" : "Dictate a message"}
               aria-label={listening ? "Stop voice dictation" : "Start voice dictation"}
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${listening ? "bg-[var(--semantic-danger-soft)] text-[var(--semantic-danger)]" : "text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"}`}
+              className={`oryn-composer-mic inline-flex h-8 w-8 items-center justify-center transition-colors ${listening ? "is-listening" : ""}`}
             >
               {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </button>
           </div>
           <div className="flex items-center gap-2">
-            <span className="hidden text-[10px] text-[var(--text-faint)] sm:inline">Shift + Enter for newline</span>
+            <span className="hidden font-mono text-[9px] text-[#666] sm:inline">Shift + Enter for newline</span>
             <motion.button
               type="submit"
               whileHover={value.trim() && !loading ? { scale: 1.04, y: -1 } : undefined}
               whileTap={{ scale: 0.94 }}
               disabled={!value.trim() || loading}
               aria-label="Send message"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3 text-[11px] font-semibold text-[var(--text-on-accent)] transition-opacity disabled:cursor-not-allowed disabled:opacity-35"
+              className="oryn-composer-send inline-flex h-8 items-center gap-1.5 px-3 text-[10px] font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-30"
             >
               {loading ? <motion.span animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }}><Sparkles className="h-3.5 w-3.5" /></motion.span> : <ArrowUp className="h-3.5 w-3.5" />}
               <span>{loading ? "Thinking" : "Send"}</span>
@@ -229,7 +229,24 @@ export function AnimatedAIChat({
           </div>
         </div>
       </form>
-      <p className="mt-2 px-1 text-[10px] text-[var(--text-faint)]">Enter to send · Start with <span className="font-mono text-[var(--text-muted)]">/</span> for actions ORYN can perform.</p>
+      <p className="mt-2 px-1 font-mono text-[8px] uppercase tracking-[.1em] text-[#626262]">Enter to send · Start with <span className="font-mono text-[var(--text-muted)]">/</span> for actions ORYN can perform.</p>
+
+      <style jsx global>{`
+        .oryn-ink-composer{border-top:1px solid rgba(255,255,255,.1);background:rgba(9,9,9,.98);padding:13px 15px 12px}
+        .oryn-ink-composer-form{border:1px solid rgba(255,255,255,.14);background:linear-gradient(145deg,#151515,#0d0d0d);box-shadow:0 10px 35px rgba(0,0,0,.28)}
+        .oryn-ink-composer-form:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 1px,transparent 1px 10px)}
+        .oryn-ink-composer-form.is-focused{border-color:rgba(177,55,55,.65);box-shadow:0 0 0 2px rgba(150,35,35,.12),0 14px 38px rgba(0,0,0,.3)}
+        .oryn-composer-glyph{color:#d2d2d2;border:1px solid rgba(255,255,255,.13);background:#202020}
+        .oryn-composer-textarea{position:relative;z-index:1}
+        .oryn-composer-utility,.oryn-composer-mic{position:relative;z-index:1;color:#858585}
+        .oryn-composer-utility:hover,.oryn-composer-mic:hover{background:rgba(255,255,255,.06);color:#eee}
+        .oryn-composer-mic.is-listening{color:#e58b8b;background:rgba(150,35,35,.16)}
+        .oryn-composer-send{position:relative;z-index:1;background:#e7e7e7;color:#111}
+        .oryn-composer-send:hover:not(:disabled){background:#fff;transform:translateY(-1px)}
+        .oryn-ink-composer [role="listbox"]{border-color:rgba(255,255,255,.16);background:#111;box-shadow:0 18px 55px rgba(0,0,0,.55)}
+        .oryn-ink-composer [role="option"][aria-selected="true"]{background:rgba(155,35,35,.16);color:#fff}
+        @media(prefers-reduced-motion:reduce){.oryn-ink-composer *{transition:none!important}}
+      `}</style>
     </div>
   );
 }
