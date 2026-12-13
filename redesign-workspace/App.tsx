@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { motion, MotionConfig } from 'motion/react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
-import { auth, googleProvider, testFirestoreConnection } from './firebase';
+import { auth, googleProvider } from './firebase';
 import { createSeedWorkspaceData } from './data/seedData';
 import { LandingPage } from './components/LandingPage';
 import { AuthScreen } from './components/AuthScreen';
@@ -386,7 +386,6 @@ function WorkspaceShell() {
   }, [data, user?.uid]);
 
   useEffect(() => {
-    testFirestoreConnection();
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       const generation = ++authLoadGeneration.current;
       clearSyncIdempotencyCache();
