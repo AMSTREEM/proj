@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { motion, MotionConfig } from 'motion/react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
-import { auth, googleProvider } from './firebase';
+import { auth, googleProvider, testFirestoreConnection } from './firebase';
 import { createSeedWorkspaceData } from './data/seedData';
 import { LandingPage } from './components/LandingPage';
 import { AuthScreen } from './components/AuthScreen';
@@ -203,52 +203,6 @@ function WorkspaceShell() {
     loadInitialThemeVariant(loadInitialLocalWorkspace().theme),
   );
   const [activeView, setActiveView] = useState<WorkspaceView>('command');
-
-  // Reset every possible workspace scroll surface after navigation. Two animation
-  // frames are intentional: the first commits the new view (including lazy modules),
-  // and the second runs after its layout has settled. This covers document scrolling,
-  // the inset shell, the main page scroller, and nested module panes consistently.
-  useEffect(() => {
-    let firstFrame = 0;
-    let secondFrame = 0;
-    const resetScroll = () => {
-      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
-      const scrollingElement = document.scrollingElement;
-      if (scrollingElement) scrollingElement.scrollTop = 0;
-
-      const main = document.querySelector<HTMLElement>('.oryn-main');
-      const inset = document.querySelector<HTMLElement>('.oryn-inset');
-      for (const root of [main, inset]) {
-        if (!root) continue;
-        root.scrollTop = 0;
-        root.scrollLeft = 0;
-        root.querySelectorAll<HTMLElement>('*').forEach((child) => {
-          const style = window.getComputedStyle(child);
-          if (
-            child.scrollHeight > child.clientHeight + 1 &&
-            /(auto|scroll|overlay)/.test(style.overflowY)
-          ) {
-            child.scrollTop = 0;
-          }
-          if (
-            child.scrollWidth > child.clientWidth + 1 &&
-            /(auto|scroll|overlay)/.test(style.overflowX)
-          ) {
-            child.scrollLeft = 0;
-          }
-        });
-      }
-    };
-
-    firstFrame = window.requestAnimationFrame(() => {
-      resetScroll();
-      secondFrame = window.requestAnimationFrame(resetScroll);
-    });
-    return () => {
-      window.cancelAnimationFrame(firstFrame);
-      window.cancelAnimationFrame(secondFrame);
-    };
-  }, [activeView]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
@@ -432,6 +386,7 @@ function WorkspaceShell() {
   }, [data, user?.uid]);
 
   useEffect(() => {
+    testFirestoreConnection();
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       const generation = ++authLoadGeneration.current;
       clearSyncIdempotencyCache();

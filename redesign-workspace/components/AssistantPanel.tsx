@@ -25,7 +25,6 @@ import {
   updatePreferences,
 } from '../utils/preferences';
 import { SwipeToDismissSheet } from './MotionPrimitives';
-import { AnimatedAIChat } from './ui/animated-ai-chat';
 import { Skeleton } from './DesignSystem';
 
 type AssistantMessage = { role: 'user' | 'assistant'; content: string };
@@ -540,149 +539,139 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
           variant="drawer"
           onDismiss={onClose}
           ariaLabel="ORYN assistant"
-          wrapperClassName="relative z-10 h-full w-full max-w-none flex justify-end pointer-events-none"
-          className="oryn-intelligence-shell !rounded-none !border-0"
         >
           {({ startDrag }) => (
-            <section className="oryn-intelligence flex h-full min-h-0 w-full flex-col">
-              <header onPointerDown={startDrag} className="oryn-intel-header shrink-0 touch-none select-none sm:touch-auto sm:select-auto">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="oryn-intel-mark"><span className="oryn-mark-core"><Sparkles className="h-4 w-4" /></span><span className="oryn-mark-orbit" /></div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-sm font-semibold tracking-[.02em] text-[var(--text-primary)]">ORYN <span className="font-normal text-[var(--text-muted)]">/ intelligence</span></h2>
-                      <span className="oryn-live-indicator"><i /> LIVE</span>
-                    </div>
-                    <p className="mt-1 truncate font-mono text-[9px] uppercase tracking-[.16em] text-[var(--text-faint)]">
-                      {provider ? `Provider · ${provider}` : isSignedIn ? 'Cloud intelligence connected' : 'Local command layer'}
-                    </p>
-                  </div>
+            <>
+              <header
+                onPointerDown={startDrag}
+                className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 touch-none sm:touch-auto select-none sm:select-auto shrink-0"
+              >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="oryn-assistant-orb flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--text-on-accent)]"><Sparkles className="h-4 w-4" /></span>
+                <div className="min-w-0">
+                  <h2 className="text-[15px] font-semibold leading-tight text-[var(--text-primary)]">ORYN Assistant</h2>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                    <span className={`h-1.5 w-1.5 rounded-full ${provider || isSignedIn ? 'bg-[var(--semantic-success)]' : 'bg-[var(--accent-primary)]'}`} aria-hidden="true" />
+                    {provider ? `Connected · ${provider}` : isSignedIn ? 'Cloud session active' : 'Local mode · commands run offline'}
+                  </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <button type="button" onClick={clearHistory} aria-label="Clear assistant history" title="Clear history" className="oryn-icon-action"><Trash2 className="h-4 w-4" /></button>
-                  <button type="button" onClick={onClose} aria-label="Close assistant panel" className="oryn-icon-action"><X className="h-4 w-4" /></button>
-                </div>
-              </header>
-
-              <div className="oryn-access-strip shrink-0">
-                <div className="flex min-w-0 items-center gap-2">
-                  <ShieldCheck className={`h-3.5 w-3.5 shrink-0 ${contextShared ? 'text-[var(--semantic-success)]' : 'text-[var(--text-faint)]'}`} />
-                  <span className="truncate">{contextShared ? 'Workspace intelligence · access across connected modules' : 'Workspace context is currently isolated'}</span>
-                </div>
-                {!contextShared && <button type="button" onClick={() => { const next = updatePreferences(userId, { shareWorkspaceContext: true }); setContextShared(next.shareWorkspaceContext); }} className="oryn-access-enable">Grant access <ArrowUpRight className="h-3 w-3" /></button>}
               </div>
+              <div className="flex items-center gap-0.5">
+                <button type="button" onClick={clearHistory} aria-label="Clear assistant history" title="Clear assistant history" className="rounded-lg p-2 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--semantic-danger)]"><Trash2 className="h-4 w-4" /></button>
+                <button type="button" onClick={onClose} aria-label="Close assistant panel" className="rounded-lg p-2 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"><X className="h-4 w-4" /></button>
+              </div>
+            </header>
 
-              <div className="oryn-intel-scroll oryn-chat-scroll min-h-0 flex-1 overflow-y-auto" aria-live="polite">
-                {visibleMessages.length === 0 && (
-                  <div className="oryn-intel-welcome">
-                    <div className="oryn-welcome-kicker"><span /> PERSONAL INTELLIGENCE SYSTEM <span /></div>
-                    <div className="oryn-orbit-stage" aria-hidden="true">
-                      <div className="oryn-orbit-ring oryn-ring-one" /><div className="oryn-orbit-ring oryn-ring-two" />
-                      <div className="oryn-orbit-cross oryn-cross-x" /><div className="oryn-orbit-cross oryn-cross-y" />
-                      <div className="oryn-orbit-core"><Sparkles className="h-6 w-6" /></div>
-                      <span className="oryn-orbit-node node-a">TASKS</span><span className="oryn-orbit-node node-b">STUDY</span><span className="oryn-orbit-node node-c">HEALTH</span><span className="oryn-orbit-node node-d">GOALS</span>
-                      <span className="oryn-orbit-pulse" />
-                    </div>
-                    <div className="max-w-md text-center">
-                      <p className="oryn-section-index">01 / THE INTELLIGENCE LAYER</p>
-                      <h3 className="mt-3 font-display text-3xl font-medium tracking-[-.045em] text-[var(--text-primary)] sm:text-4xl">Bring the whole<br /><span className="text-[var(--text-muted)]">system into focus.</span></h3>
-                      <p className="mx-auto mt-4 max-w-sm text-[13px] leading-6 text-[var(--text-muted)]">Ask for clarity, inspect patterns, plan your next move, or let ORYN carry out work across your connected workspace.</p>
-                    </div>
-                    <div className="oryn-prompt-heading"><span>START WITH AN INTENTION</span><span>SELECT / 0{Math.min(ANALYTICAL_PROMPTS.length, 4)}</span></div>
-                    <div className="oryn-prompt-grid">
-                      {ANALYTICAL_PROMPTS.slice(0, 4).map((prompt, index) => (
-                        <button key={prompt} type="button" onClick={() => setDraft(prompt)} className="oryn-prompt-card">
-                          <span className="oryn-prompt-number">0{index + 1}</span><span className="min-w-0 flex-1 text-left">{prompt}</span><ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-                        </button>
-                      ))}
-                    </div>
-                    <div className="oryn-command-hints"><span>QUICK ACTIONS</span>{['/add task', '/study session', '/mark done'].map((cmd) => <kbd key={cmd}>{cmd}</kbd>)}</div>
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-[11px] text-[var(--text-muted)]">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <ShieldCheck className={`h-3.5 w-3.5 shrink-0 ${contextShared ? 'text-[var(--accent-primary)]' : 'text-[var(--text-faint)]'}`} aria-hidden="true" />
+                {contextShared
+                  ? 'Full workspace access — reads and acts across modules'
+                  : 'Workspace context off — general chat only'}
+              </span>
+              {!contextShared && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = updatePreferences(userId, { shareWorkspaceContext: true });
+                    setContextShared(next.shareWorkspaceContext);
+                  }}
+                  className="shrink-0 rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                >
+                  Enable full access
+                </button>
+              )}
+            </div>
+
+            <div className="oryn-chat-scroll flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-5" aria-live="polite">
+              {visibleMessages.length === 0 && (
+                <div className="mx-auto flex w-full max-w-sm flex-col items-center gap-4 pt-6 text-center">
+                  <span className="oryn-assistant-orb flex h-14 w-14 items-center justify-center rounded-2xl text-[var(--text-on-accent)]"><Sparkles className="h-6 w-6" /></span>
+                  <div className="flex flex-col gap-1.5">
+                    <h3 className="text-xl font-semibold text-[var(--text-primary)] text-balance">What should we work on?</h3>
+                    <p className="text-[13px] leading-relaxed text-[var(--text-muted)] text-pretty">Ask questions or make changes across tasks, habits, courses, projects, pipeline, gym logs, cashflow and contacts.</p>
                   </div>
-                )}
-
-                {visibleMessages.length > 0 && (
-                  <div className="oryn-thread">
-                    <div className="oryn-thread-label"><span>SESSION LOG</span><span>{String(visibleMessages.length).padStart(2, '0')} ENTRIES</span></div>
-                    {visibleMessages.map((message, index) => message.role === 'user' ? (
-                      <article key={index} className="oryn-user-entry oryn-msg-in">
-                        <div className="oryn-entry-meta"><span>YOU</span><span>{String(index + 1).padStart(2, '0')}</span></div>
-                        <div className="oryn-user-content">{message.content}</div>
-                      </article>
-                    ) : (
-                      <article key={index} className="oryn-ai-entry oryn-msg-in">
-                        <div className="oryn-ai-signature"><span className="oryn-ai-glyph"><Sparkles className="h-3.5 w-3.5" /></span><span>ORYN INTELLIGENCE</span><i /></div>
-                        <div className="oryn-ai-content">{renderAssistantContent(message.content)}</div>
-                      </article>
+                  <div className="flex w-full flex-col gap-2 text-left">
+                    {ANALYTICAL_PROMPTS.map((prompt) => (
+                      <button key={prompt} type="button" onClick={() => setDraft(prompt)} className="group flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-left text-[12.5px] leading-snug text-[var(--text-secondary)] transition-all hover:-translate-y-px hover:border-[var(--accent-primary-border)] hover:text-[var(--text-primary)]">
+                        <Activity className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+                        <span className="flex-1">{prompt}</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-faint)] transition-colors group-hover:text-[var(--accent-primary)]" aria-hidden="true" />
+                      </button>
                     ))}
                   </div>
-                )}
-
-                {loading && (
-                  <div className="oryn-thinking-state" role="status" aria-label="ORYN is thinking">
-                    <div className="oryn-thinking-orb"><Sparkles className="h-4 w-4" /></div>
-                    <div><p className="font-mono text-[9px] uppercase tracking-[.18em] text-[var(--text-muted)]">Processing workspace context</p><div className="oryn-thinking-bars"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div></div>
+                  <div className="flex flex-wrap justify-center gap-1.5">
+                    {['add task: …', 'study session: …', 'done: …'].map((cmd) => (
+                      <kbd key={cmd} className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--text-muted)]">{cmd}</kbd>
+                    ))}
                   </div>
-                )}
-                {error && <p role="alert" className="oryn-intel-error">{error}</p>}
-              </div>
+                </div>
+              )}
+              {visibleMessages.map((message, index) => (
+                message.role === 'user' ? (
+                  <div key={index} className="oryn-msg-in flex justify-end">
+                    <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[var(--accent-primary)] px-3.5 py-2.5 text-[13.5px] leading-relaxed text-[var(--text-on-accent)]">{message.content}</div>
+                  </div>
+                ) : (
+                  <div key={index} className="oryn-msg-in flex items-start gap-2.5">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]" aria-hidden="true"><Bot className="h-3.5 w-3.5" /></span>
+                    <div className="min-w-0 max-w-[90%] whitespace-pre-wrap rounded-2xl rounded-tl-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-[13.5px] leading-relaxed text-[var(--text-primary)]">{renderAssistantContent(message.content)}</div>
+                  </div>
+                )
+              ))}
+              {loading && (
+                <div className="flex items-start gap-2.5" role="status" aria-label="Generating assistant response">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]" aria-hidden="true"><Bot className="h-3.5 w-3.5" /></span>
+                  <div className="flex items-center gap-1 rounded-2xl rounded-tl-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3.5">
+                    <span className="oryn-typing-dot" />
+                    <span className="oryn-typing-dot" style={{ animationDelay: '150ms' }} />
+                    <span className="oryn-typing-dot" style={{ animationDelay: '300ms' }} />
+                  </div>
+                </div>
+              )}
+              {error && <p role="alert" className="rounded-xl border border-[var(--semantic-danger-soft)] bg-[var(--semantic-danger-soft)] px-3 py-2 text-xs text-[var(--semantic-danger)]">{error}</p>}
+            </div>
 
-              <div className="oryn-composer-dock shrink-0">
-                {!isSignedIn && <div className="oryn-signin-strip"><span>Local commands are available. Sign in to unlock cloud intelligence.</span><button type="button" onClick={onSignIn}>Connect account <ArrowUpRight className="h-3 w-3" /></button></div>}
-                <AnimatedAIChat value={draft} onChange={setDraft} onSubmit={() => void sendMessage()} onDictate={startDictation} loading={loading} listening={listening} placeholder="Give ORYN a direction, ask a question, or issue a command…" />
-              </div>
-              <style jsx global>{`
-                .oryn-intelligence-shell{background:#080808!important;color:#ededed!important}
-                .oryn-intelligence{--oi-bg:#080808;--oi-panel:#101010;--oi-raised:#151515;--oi-line:rgba(255,255,255,.09);--oi-line-strong:rgba(255,255,255,.2);--oi-ink:#ededed;--oi-muted:#929292;--oi-faint:#626262;background:radial-gradient(ellipse at 50% 26%,rgba(155,25,25,.09),transparent 42%),var(--oi-bg);color:var(--oi-ink);font-family:var(--font-sans,Inter,ui-sans-serif,system-ui);position:relative;isolation:isolate}
-                .oryn-intelligence:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.055) 0 1px,transparent 1px 11px);mask-image:linear-gradient(to bottom,black,transparent 75%)}
-                .oryn-intel-header{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--oi-line);background:rgba(12,12,12,.88);backdrop-filter:blur(18px)}
-                .oryn-intel-mark{width:38px;height:38px;display:grid;place-items:center;position:relative;border:1px solid var(--oi-line-strong);border-radius:11px;background:linear-gradient(145deg,#1b1b1b,#0b0b0b);color:#f1f1f1}
-                .oryn-mark-core{display:grid;place-items:center;z-index:1}.oryn-mark-orbit{position:absolute;inset:-4px;border:1px solid rgba(174,40,40,.42);border-radius:14px;transform:rotate(24deg)}
-                .oryn-live-indicator{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(255,255,255,.1);padding:3px 6px;font:8px ui-monospace,monospace;letter-spacing:.12em;color:#a8a8a8}
-                .oryn-live-indicator i,.oryn-welcome-kicker span{width:5px;height:5px;border-radius:50%;background:#a83232;box-shadow:0 0 10px rgba(190,42,42,.7)}
-                .oryn-icon-action{display:grid;place-items:center;width:34px;height:34px;border:1px solid transparent;color:#777;transition:all .2s}.oryn-icon-action:hover{border-color:var(--oi-line);background:#171717;color:#eee}
-                .oryn-access-strip{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 20px;border-bottom:1px solid var(--oi-line);background:rgba(16,16,16,.78);font:9px ui-monospace,monospace;letter-spacing:.035em;color:#888}
-                .oryn-access-enable,.oryn-signin-strip button{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:#e0e0e0;border-bottom:1px solid rgba(190,55,55,.55);padding:3px 0;font:9px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em}
-                .oryn-intel-scroll{position:relative;z-index:1;scrollbar-width:thin;scrollbar-color:#333 transparent}
-                .oryn-intel-welcome{width:min(100%,650px);margin:0 auto;padding:34px 24px 30px;display:flex;flex-direction:column;align-items:center}
-                .oryn-welcome-kicker{display:flex;align-items:center;gap:10px;color:#777;font:8px ui-monospace,monospace;letter-spacing:.22em;text-align:center}
-                .oryn-orbit-stage{width:220px;height:190px;position:relative;display:grid;place-items:center;margin:13px auto 3px}
-                .oryn-orbit-ring{position:absolute;border:1px solid rgba(255,255,255,.11);border-radius:50%;transform:rotate(-24deg)}
-                .oryn-ring-one{width:172px;height:112px;animation:oryn-orbit-spin 18s linear infinite}
-                .oryn-ring-two{width:132px;height:176px;transform:rotate(52deg);border-color:rgba(166,43,43,.28);animation:oryn-orbit-spin 24s linear infinite reverse}
-                .oryn-orbit-cross{position:absolute;background:rgba(255,255,255,.06)}.oryn-cross-x{height:1px;width:190px}.oryn-cross-y{width:1px;height:160px}
-                .oryn-orbit-core{width:54px;height:54px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.28);border-radius:16px;background:radial-gradient(circle at 35% 25%,#292929,#101010 70%);box-shadow:0 0 45px rgba(160,30,30,.14),inset 0 0 20px rgba(255,255,255,.035);color:#eee;z-index:2}
-                .oryn-orbit-node{position:absolute;padding:4px 6px;background:#0d0d0d;border:1px solid rgba(255,255,255,.12);color:#777;font:7px ui-monospace,monospace;letter-spacing:.12em}
-                .node-a{top:15px;left:24px}.node-b{top:18px;right:20px}.node-c{bottom:14px;left:25px}.node-d{bottom:13px;right:21px}
-                .oryn-orbit-pulse{position:absolute;width:7px;height:7px;top:34px;left:50%;border-radius:50%;background:#b33a3a;box-shadow:0 0 14px #a32c2c;animation:oryn-orbit-pulse 2.3s ease-in-out infinite}
-                .oryn-section-index{font:8px ui-monospace,monospace;letter-spacing:.2em;color:#777}
-                .oryn-prompt-heading,.oryn-thread-label{width:100%;display:flex;justify-content:space-between;gap:10px;margin:30px 0 10px;padding-bottom:9px;border-bottom:1px solid var(--oi-line);font:8px ui-monospace,monospace;letter-spacing:.16em;color:#777}
-                .oryn-prompt-grid{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-                .oryn-prompt-card{min-height:62px;display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--oi-line);background:linear-gradient(145deg,rgba(255,255,255,.035),rgba(255,255,255,.012));color:#bcbcbc;font-size:11px;line-height:1.45;text-align:left;transition:all .25s}
-                .oryn-prompt-card:hover{border-color:rgba(178,55,55,.55);background:rgba(130,30,30,.08);transform:translateY(-2px);color:#fff}
-                .oryn-prompt-number{font:9px ui-monospace,monospace;color:#8e3a3a}
-                .oryn-command-hints{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;margin-top:18px;color:#686868;font:8px ui-monospace,monospace;letter-spacing:.1em}
-                .oryn-command-hints kbd{padding:4px 6px;border:1px solid var(--oi-line);background:#101010;color:#aaa;letter-spacing:0}
-                .oryn-thread{width:min(100%,760px);margin:0 auto;padding:24px 22px 30px}
-                .oryn-thread-label{margin:0 0 22px}
-                .oryn-user-entry{width:100%;margin:0 0 24px 34px;max-width:calc(100% - 34px);padding-left:14px;border-left:1px solid rgba(170,50,50,.55)}
-                .oryn-entry-meta{display:flex;gap:10px;margin-bottom:7px;color:#8f4545;font:8px ui-monospace,monospace;letter-spacing:.18em}
-                .oryn-user-content{color:#e2e2e2;font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
-                .oryn-ai-entry{margin:0 0 28px;padding:14px 15px 16px;border:1px solid var(--oi-line);background:linear-gradient(145deg,rgba(255,255,255,.035),rgba(255,255,255,.012));box-shadow:0 12px 34px rgba(0,0,0,.12)}
-                .oryn-ai-signature{display:flex;align-items:center;gap:8px;margin-bottom:12px;color:#9d9d9d;font:8px ui-monospace,monospace;letter-spacing:.17em}
-                .oryn-ai-signature i{height:1px;flex:1;background:linear-gradient(90deg,rgba(255,255,255,.14),transparent)}
-                .oryn-ai-glyph{display:grid;place-items:center;width:23px;height:23px;border:1px solid rgba(177,53,53,.35);color:#c16b6b}
-                .oryn-ai-content{color:#dedede;font-size:13px;line-height:1.75;overflow-wrap:anywhere}.oryn-ai-content p{margin:0 0 9px}.oryn-ai-content p:last-child{margin-bottom:0}
-                .oryn-thinking-state{display:flex;align-items:center;gap:12px;width:min(100%,700px);margin:0 auto 22px;padding:14px 18px;border:1px solid var(--oi-line);background:#101010}
-                .oryn-thinking-orb{width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(178,55,55,.4);color:#c16b6b;animation:oryn-orbit-pulse 1.8s ease-in-out infinite}
-                .oryn-thinking-bars{display:flex;gap:3px;height:13px;align-items:center;margin-top:7px}.oryn-thinking-bars i{width:2px;height:5px;background:#9c3939;animation:oryn-thinking 1s ease-in-out infinite}.oryn-thinking-bars i:nth-child(3n){animation-delay:.18s}.oryn-thinking-bars i:nth-child(2n){animation-delay:.32s}
-                .oryn-intel-error{width:min(100%,700px);margin:0 auto 18px;padding:10px 12px;border:1px solid rgba(180,50,50,.35);background:rgba(130,25,25,.1);color:#d98a8a;font-size:11px}
-                .oryn-composer-dock{position:relative;z-index:2;border-top:1px solid var(--oi-line);background:rgba(10,10,10,.96);box-shadow:0 -16px 44px rgba(0,0,0,.25)}
-                .oryn-signin-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px;border-bottom:1px solid var(--oi-line);color:#888;font-size:10px}
-                @keyframes oryn-orbit-spin{to{rotate:360deg}}@keyframes oryn-orbit-pulse{0%,100%{opacity:.55;scale:.88}50%{opacity:1;scale:1.16}}@keyframes oryn-thinking{0%,100%{height:4px;opacity:.35}50%{height:13px;opacity:1}}
-                @media(max-width:520px){.oryn-intel-header{padding:12px 14px}.oryn-access-strip{padding:8px 13px;font-size:8px}.oryn-intel-welcome{padding:24px 16px}.oryn-prompt-grid{grid-template-columns:1fr}.oryn-thread{padding:18px 14px}.oryn-user-entry{margin-left:12px;max-width:calc(100% - 12px)}.oryn-signin-strip{align-items:flex-start;flex-direction:column}}
-                @media(prefers-reduced-motion:reduce){.oryn-ring-one,.oryn-ring-two,.oryn-orbit-pulse,.oryn-thinking-orb,.oryn-thinking-bars i{animation:none!important}}
-              `}</style>
-            </section>
+            <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+              {!isSignedIn && (
+                <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-3 py-2">
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Local commands work offline. Sign in for cloud AI chat.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onSignIn}
+                    className="shrink-0 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                  >
+                    Sign in with Google
+                  </button>
+                </div>
+              )}
+              <form onSubmit={(event) => { event.preventDefault(); void sendMessage(); }} className="p-3">
+                <div className="flex items-end gap-1.5 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-elevated)] p-2 shadow-[var(--shadow-sm)] transition-colors focus-within:border-[var(--accent-primary-border)]">
+                  <textarea
+                    aria-label="Ask about workspace records or enter a command"
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                        event.preventDefault();
+                        void sendMessage();
+                      }
+                    }}
+                    rows={2}
+                    maxLength={4000}
+                    placeholder="Ask about workspace records or enter a command"
+                    className="max-h-36 min-h-[44px] flex-1 resize-none bg-transparent px-1.5 py-1 text-[13.5px] leading-relaxed text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
+                  />
+                  <button type="button" onClick={startDictation} title={listening ? 'Stop dictation' : 'Dictate a message'} aria-label={listening ? 'Stop voice dictation' : 'Start voice dictation'}
+                    className={`rounded-xl p-2 transition-colors ${listening ? 'bg-[var(--semantic-danger-soft)] text-[var(--semantic-danger)]' : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'}`}>{listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}</button>
+                  <button type="submit" disabled={!draft.trim() || loading} aria-label="Send message" className="rounded-xl bg-[var(--accent-primary)] p-2 text-[var(--text-on-accent)] transition-all hover:bg-[var(--accent-primary-hover)] active:scale-95 disabled:opacity-35"><ArrowUp className="h-4 w-4" /></button>
+                </div>
+                <p className="mt-2 px-1 text-[11px] text-[var(--text-faint)]"><kbd className="font-mono">Enter</kbd> to send · <kbd className="font-mono">Shift+Enter</kbd> for a new line</p>
+              </form>
+            </div>
+            </>
           )}
         </SwipeToDismissSheet>
       )}

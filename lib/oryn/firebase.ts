@@ -16,14 +16,7 @@ const firebaseConfig = {
 const firestoreDatabaseId =
   process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID || fallbackConfig.firestoreDatabaseId || '(default)'
 
-const existingApp = getApps().find((candidate) => candidate.name === '[DEFAULT]')
-const app = existingApp ?? initializeApp(firebaseConfig)
-
-if (app.options.projectId !== firebaseConfig.projectId) {
-  throw new Error(
-    `Firebase app project mismatch: initialized for "${app.options.projectId}", expected "${firebaseConfig.projectId}". Check duplicate Firebase initialization and NEXT_PUBLIC_FIREBASE_PROJECT_ID.`,
-  )
-}
+const app = getApps().length ? getApp() : initializeApp(firebaseConfig)
 
 export const db = getFirestore(app, firestoreDatabaseId)
 export const auth = getAuth(app)

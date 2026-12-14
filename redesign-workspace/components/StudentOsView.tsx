@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { BookOpen, Check, GraduationCap, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { GpaScale, StudentCourse, TaskItem } from '../types/os';
@@ -96,16 +96,6 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
   onToggleTask,
   onIncrementStudyStreak,
 }) => {
-  // These views are lazy-loaded inside Suspense. The shell's navigation reset can
-  // run while the fallback is mounted, before this page exists. Reset again at
-  // the actual page mount so browser scroll anchoring cannot restore the old offset.
-  useLayoutEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
-    if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
-    const main = document.querySelector<HTMLElement>('.oryn-main');
-    if (main) main.scrollTop = 0;
-  }, []);
-
   const todayIso = toLocalIsoDate();
   const gpa = useMemo(() => calculateGPA(courses, gpaScale), [courses, gpaScale]);
   const ringSegments = useMemo(
