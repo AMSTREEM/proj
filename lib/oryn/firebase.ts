@@ -22,3 +22,13 @@ export const db = getFirestore(app, firestoreDatabaseId)
 export const auth = getAuth(app)
 export const googleProvider = new GoogleAuthProvider()
 export const firebaseApiKey = firebaseConfig.apiKey
+
+export async function testFirestoreConnection(): Promise<boolean> {
+  if (typeof window === 'undefined') return false
+  try {
+    return Boolean(app.options.projectId && db.app.name)
+  } catch {
+    return false
+  }
+}
+

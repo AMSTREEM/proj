@@ -6,7 +6,6 @@ import {
   FinanceEntry,
   GpaScale,
   HabitItem,
-  OptionalModuleId,
   ProjectOrGoal,
   ProjectStatus,
   StudentCourse,
@@ -333,7 +332,7 @@ export function executeAssistantActionBatch(
   actions: AssistantActionInput[],
   handlers: AssistantBatchHandlers,
 ): AssistantBatchOutcome {
-  let working: WorkspaceData = {
+  const working: WorkspaceData = {
     ...initialData,
     enabledModules: normalizeEnabledModules(initialData.enabledModules),
     weeklyResetDoneIds: [...initialData.weeklyResetDoneIds],

@@ -39,8 +39,8 @@ export function LandingNav() {
           scrolled ? 'border-border bg-background/70 shadow-2xl shadow-background backdrop-blur-xl' : 'border-transparent',
         )}
       >
-        <Link href="/" className="flex items-center gap-2" aria-label="ORYN home">
-          <OrynMark className="size-7" />
+        <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap" aria-label="ORYN home">
+          <OrynMark className="size-7 shrink-0" />
           <span className="font-display text-lg font-semibold tracking-tight">ORYN</span>
         </Link>
         <ul className="hidden items-center gap-1 md:flex">
@@ -48,24 +48,24 @@ export function LandingNav() {
             <li key={l.href}>
               <a
                 href={l.href}
-                className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                className="whitespace-nowrap rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
               >
                 {l.label}
               </a>
             </li>
           ))}
         </ul>
-        <div className="hidden items-center gap-2 md:flex">
-          <Button asChild variant="ghost" size="sm">
+        <div className="hidden shrink-0 items-center gap-2 md:flex">
+          <Button asChild variant="ghost" size="sm" className="whitespace-nowrap">
             <Link href="/login">Sign in</Link>
           </Button>
-          <Button asChild size="sm" className="rounded-lg">
+          <Button asChild size="sm" className="whitespace-nowrap rounded-lg">
             <Link href="/signup">Get started</Link>
           </Button>
         </div>
         <button
           type="button"
-          className="rounded-lg p-2 md:hidden"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg md:hidden"
           aria-label={open ? 'Close menu' : 'Open menu'}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
@@ -80,15 +80,15 @@ export function LandingNav() {
           className="absolute inset-x-4 top-20 flex flex-col gap-1 rounded-2xl border bg-popover p-3 md:hidden"
         >
           {links.map((l) => (
-            <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="rounded-lg px-3 py-2 text-sm hover:bg-secondary">
+            <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm hover:bg-secondary">
               {l.label}
             </a>
           ))}
           <div className="mt-2 flex gap-2">
-            <Button asChild variant="secondary" className="flex-1">
+            <Button asChild variant="secondary" className="min-h-[44px] flex-1">
               <Link href="/login">Sign in</Link>
             </Button>
-            <Button asChild className="flex-1">
+            <Button asChild className="min-h-[44px] flex-1">
               <Link href="/signup">Get started</Link>
             </Button>
           </div>

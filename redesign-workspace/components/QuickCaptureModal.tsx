@@ -87,8 +87,13 @@ interface QuickCaptureModalProps {
   onAddClient: (client: AgencyClient) => void;
 }
 
-export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
-  open,
+export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = (props) => (
+  <AnimatePresence>
+    {props.open && <QuickCaptureModalBody {...props} />}
+  </AnimatePresence>
+);
+
+const QuickCaptureModalBody: React.FC<QuickCaptureModalProps> = ({
   initialTab,
   useViewTab = false,
   activeView = 'command',
@@ -108,63 +113,19 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
   onAddHabit,
   onAddClient,
 }) => {
-  const today = toLocalIsoDate();
   const currencyMeta = getCurrencyMeta(currencyCode);
   const academicsEnabled = isModuleEnabled(enabledModules, 'academics');
   const agencyEnabled = isModuleEnabled(enabledModules, 'agency');
   const financeEnabled = isModuleEnabled(enabledModules, 'finance');
 
-  const [tab, setTab] = useState<ComposerTab>(initialTab);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-
-  const [title, setTitle] = useState('');
-  const [domain, setDomain] = useState<DomainType>('life');
-  const [priority, setPriority] = useState<TaskPriority>(defaultPriority);
-  const [dueDate, setDueDate] = useState(today);
-  const [areaId, setAreaId] = useState('');
-  const [isExam, setIsExam] = useState(false);
-
-  const [vaultKind, setVaultKind] = useState<VaultKind>('inbox');
-  const [body, setBody] = useState('');
-  const [topic, setTopic] = useState('');
-
-  const [amount, setAmount] = useState('');
-  const [txType, setTxType] = useState<FinanceTxType>('expense');
-  const [category, setCategory] = useState('');
-
-  const [habitCategory, setHabitCategory] = useState('Productivity');
-  const [polarity, setPolarity] = useState<HabitPolarity>('good');
-
-  const [company, setCompany] = useState('');
-  const [serviceType, setServiceType] = useState('');
-  const [stage, setStage] = useState<ClientStage>('lead');
-  const [monthlyValue, setMonthlyValue] = useState('');
-
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const draftSessionRef = useRef<string>(makeSafeId('draft'));
-  const submittingRef = useRef(false);
-  const tasksRef = useRef(tasks);
-  tasksRef.current = tasks;
-
-  useEffect(() => {
-    if (!open) return;
-    submittingRef.current = false;
-    draftSessionRef.current = makeSafeId('draft');
-    setMenuOpen(false);
-    setMoreOpen(false);
-    setErrorMsg('');
-
+  const [initialDefaults] = useState(() => {
     const freshToday = toLocalIsoDate();
     const lastUsed = readLastUsedCaptureDefaults(storageScope);
     const smart = getSmartQuickCaptureDefaults({
       activeView,
       requestedTab: initialTab,
       useViewTab,
-      tasks: tasksRef.current,
+      tasks,
       enabledModules,
       fallbackPriority: defaultPriority,
       todayIso: freshToday,
@@ -176,38 +137,60 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
         (defaultDomain === 'agency' && agencyEnabled))
         ? defaultDomain
         : smart.domain;
-
-    setTab(smart.tab);
-    setDomain(resolvedDomain);
-    setAreaId(
-      defaultAreaId ??
+    return {
+      smart,
+      lastUsed,
+      resolvedDomain,
+      areaId:
+        defaultAreaId ??
         (defaultDomain ? getDefaultAreaForDomain(resolvedDomain) : lastUsed.taskAreaId),
-    );
-    setPriority(smart.priority);
-    setDueDate(smart.dueDate);
-    setVaultKind(defaultVaultKind ?? smart.vaultKind);
-    setHabitCategory(smart.habitCategory);
-    setCategory(lastUsed.financeCategory);
-    setServiceType(lastUsed.clientServiceType);
-    setMonthlyValue(lastUsed.clientMonthlyValue);
-    setIsExam(false);
+    };
+  });
 
+  const [tab, setTab] = useState<ComposerTab>(initialDefaults.smart.tab);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const [title, setTitle] = useState('');
+  const [domain, setDomain] = useState<DomainType>(initialDefaults.resolvedDomain);
+  const [priority, setPriority] = useState<TaskPriority>(initialDefaults.smart.priority);
+  const [dueDate, setDueDate] = useState(initialDefaults.smart.dueDate);
+  const [areaId, setAreaId] = useState(initialDefaults.areaId);
+  const [isExam, setIsExam] = useState(false);
+
+  const [vaultKind, setVaultKind] = useState<VaultKind>(
+    defaultVaultKind ?? initialDefaults.smart.vaultKind,
+  );
+  const [body, setBody] = useState('');
+  const [topic, setTopic] = useState('');
+
+  const [amount, setAmount] = useState('');
+  const [txType, setTxType] = useState<FinanceTxType>('expense');
+  const [category, setCategory] = useState(initialDefaults.lastUsed.financeCategory);
+
+  const [habitCategory, setHabitCategory] = useState(initialDefaults.smart.habitCategory);
+  const [polarity, setPolarity] = useState<HabitPolarity>('good');
+
+  const [company, setCompany] = useState('');
+  const [serviceType, setServiceType] = useState(initialDefaults.lastUsed.clientServiceType);
+  const [stage, setStage] = useState<ClientStage>('lead');
+  const [monthlyValue, setMonthlyValue] = useState(initialDefaults.lastUsed.clientMonthlyValue);
+
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const draftSessionRef = useRef<string>(makeSafeId('draft'));
+  const submittingRef = useRef(false);
+  const tasksRef = useRef(tasks);
+  useEffect(() => {
+    tasksRef.current = tasks;
+  });
+
+  useEffect(() => {
     const timer = window.setTimeout(() => textareaRef.current?.focus(), 20);
     return () => window.clearTimeout(timer);
-  }, [
-    open,
-    initialTab,
-    useViewTab,
-    activeView,
-    defaultPriority,
-    defaultDomain,
-    defaultAreaId,
-    defaultVaultKind,
-    enabledModules,
-    academicsEnabled,
-    agencyEnabled,
-    storageScope,
-  ]);
+  }, []);
 
   // Auto-grow composer textarea
   useEffect(() => {
@@ -217,7 +200,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
     const minPx = expanded ? 140 : 48;
     const maxPx = expanded ? 320 : 180;
     el.style.height = `${Math.max(minPx, Math.min(maxPx, el.scrollHeight))}px`;
-  }, [title, expanded, open]);
+  }, [title, expanded]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -372,12 +355,10 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
   };
 
   return (
-    <AnimatePresence>
-      {open && (
-        <SwipeToDismissSheet
-          variant="sheet"
-          alignTop
-          backdropClassName="bg-black/50"
+    <SwipeToDismissSheet
+      variant="sheet"
+      alignTop
+      backdropClassName="bg-black/50"
           wrapperClassName={
             expanded
               ? 'relative z-10 w-full max-w-[800px] flex justify-center pointer-events-none'
@@ -417,7 +398,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                     ]}
                   />
                   {isOverflowTab && activeOverflowLabel && (
-                    <Chip active shape="pill" label={activeOverflowLabel} />
+                    <Chip active label={activeOverflowLabel} />
                   )}
                   <div ref={menuRef} className="relative">
                     <IconButton
@@ -812,15 +793,13 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                   type="submit"
                   aria-label={tab === 'ai' ? 'Ask ORYN Assistant' : 'Save to Workspace'}
                   disabled={!title.trim()}
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--text-primary)] text-[var(--bg-canvas)] transition-opacity hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)] transition-opacity hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <ArrowUp className="h-4 w-4" strokeWidth={2} />
                 </button>
               </div>
             </form>
           )}
-        </SwipeToDismissSheet>
-      )}
-    </AnimatePresence>
+    </SwipeToDismissSheet>
   );
 };

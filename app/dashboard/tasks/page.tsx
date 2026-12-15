@@ -1,5 +1,5 @@
-import { TasksView } from '@/components/views/tasks-view'
+import { RedesignWorkspace } from '@/redesign-workspace/WorkspaceEntry'
 
 export default function TasksPage() {
-  return <TasksView />
+  return <RedesignWorkspace initialView="command" />
 }

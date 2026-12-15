@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Check, Loader2, Mic, MicOff, Send, Sparkles, Volume2, VolumeX } from 'lucide-react'
 import { toast } from 'sonner'
@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+
+const emptySubscribe = () => () => {}
 import { useAuth } from '@/components/oryn/auth-provider'
 import type { OrbState } from '@/components/oryn/voice-orb'
 import { useWorkspace } from '@/components/oryn/workspace-provider'
@@ -96,7 +98,15 @@ export function AssistantView() {
   const [speakReplies, setSpeakReplies] = useState(true)
   const [listening, setListening] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [speechSupported, setSpeechSupported] = useState(false)
+  const speechSupported = useSyncExternalStore(
+    emptySubscribe,
+    () => {
+      if (typeof window === 'undefined') return false
+      const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }
+      return Boolean(w.SpeechRecognition || w.webkitSpeechRecognition)
+    },
+    () => false,
+  )
 
   const levelRef = useRef(0)
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
@@ -104,12 +114,6 @@ export function AssistantView() {
   const audioCtxRef = useRef<AudioContext | null>(null)
   const meterRafRef = useRef<number>(0)
   const endRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }
-    setSpeechSupported(Boolean(w.SpeechRecognition || w.webkitSpeechRecognition))
-  }, [])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })

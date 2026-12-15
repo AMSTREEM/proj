@@ -49,8 +49,13 @@ const MODULE_DESCRIPTIONS: {
   },
 ];
 
-export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
-  open,
+export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = (props) => (
+  <AnimatePresence>
+    {props.open && <WorkspaceDataModalBody {...props} />}
+  </AnimatePresence>
+);
+
+const WorkspaceDataModalBody: React.FC<WorkspaceDataModalProps> = ({
   data,
   enabledModules,
   onToggleModule,
@@ -67,14 +72,11 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
   const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
-    if (!open) {
-      setConfirmMode('none');
-      setImportError('');
-      return;
-    }
     previouslyFocusedRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const handleKey = (event: KeyboardEvent) => {
@@ -112,7 +114,7 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
       window.removeEventListener('keydown', handleKey);
       if (previouslyFocusedRef.current?.isConnected) previouslyFocusedRef.current.focus();
     };
-  }, [open]);
+  }, []);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -135,9 +137,7 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
   };
 
   return (
-    <AnimatePresence>
-      {open && (
-        <SwipeToDismissSheet
+    <SwipeToDismissSheet
           variant="sheet"
           onDismiss={onClose}
           ariaLabel="ORYN Settings, Modules & Backups"
@@ -326,7 +326,7 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
                   <CollapsiblePanel open={confirmMode === 'sample'}>
                     <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-sunken)] p-3 space-y-2.5">
                       <p className="text-[12px] text-[var(--text-primary)] leading-relaxed">
-                        Replace current entries with the 2027 sample workspace template? You can
+                        Replace current entries with the sample workspace template? You can
                         undo right after if needed.
                       </p>
                       <div className="flex items-center gap-2">
@@ -349,8 +349,6 @@ export const WorkspaceDataModal: React.FC<WorkspaceDataModalProps> = ({
               </div>
             </>
           )}
-        </SwipeToDismissSheet>
-      )}
-    </AnimatePresence>
+    </SwipeToDismissSheet>
   );
 };

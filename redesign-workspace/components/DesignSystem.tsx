@@ -349,7 +349,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   className = '',
 }) => (
   <header
-    className={`sticky top-0 z-30 flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 sm:px-5 safe-area-top ${className}`}
+    className={`sticky top-0 z-30 flex min-h-12 shrink-0 items-center justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 px-5 sm:px-6 lg:px-8 safe-area-top ${className}`}
   >
     <div className="flex min-w-0 items-center gap-1">
       {leadingSlot}
@@ -482,13 +482,24 @@ export const Tooltip: React.FC<TooltipProps> = ({
   useEffect(() => {
     if (!visible) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') hideNow();
+      if (event.key === 'Escape') {
+        if (timerRef.current !== null) {
+          window.clearTimeout(timerRef.current);
+          timerRef.current = null;
+        }
+        setVisible(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [visible]);
 
-  useEffect(() => () => clearTimer(), []);
+  useEffect(() => () => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
 
   if (disabled) return <>{children}</>;
 
@@ -563,7 +574,6 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
   useEffect(() => {
     if (!open) return;
     const selectedIdx = Math.max(0, THEME_PRESETS.findIndex((p) => p.id === value));
-    setActiveIndex(selectedIdx);
     const frame = window.requestAnimationFrame(() => {
       optionRefs.current[selectedIdx]?.focus();
     });
@@ -623,10 +633,16 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
       <button
         ref={triggerRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (!open) {
+            setActiveIndex(Math.max(0, THEME_PRESETS.findIndex((p) => p.id === value)));
+          }
+          setOpen((v) => !v);
+        }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
+            setActiveIndex(Math.max(0, THEME_PRESETS.findIndex((p) => p.id === value)));
             setOpen(true);
           }
         }}
@@ -932,7 +948,7 @@ export const CommandCenterSkeleton: React.FC = () => (
   <div
     role="status"
     aria-label="Loading workspace overview"
-    className="mx-auto w-full max-w-4xl space-y-5 py-2"
+    className="w-full space-y-5 py-2"
   >
     <div className="flex items-center gap-1.5">
       {[0, 1, 2, 3].map((tab) => (
@@ -1118,17 +1134,16 @@ export const ViewHeader: React.FC<ViewHeaderProps> = ({
   >
     <div className="flex min-w-0 items-center gap-4">
       <motion.span
-        initial={{ scale: 0.6, rotate: -12, opacity: 0 }}
-        animate={{ scale: 1, rotate: 0, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 380, damping: 22 }}
-        style={{ color: ENTITY_STYLE_MAP[entity].color as string }}
-        className="oryn-tile-glow inline-flex rounded-xl"
+        initial={{ scale: 0.85, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 24 }}
+        className="inline-flex rounded-xl"
       >
         <IconTile
           entity={entity}
           icon={icon}
           size="lg"
-          className="!h-12 !w-12 !rounded-xl [&_svg]:!h-5 [&_svg]:!w-5"
+          className="!h-11 !w-11 !rounded-xl [&_svg]:!h-5 [&_svg]:!w-5"
         />
       </motion.span>
       <div className="min-w-0">
@@ -1179,21 +1194,9 @@ export const HeroMetricsRow: React.FC<{
         onMouseMove={trackSpotlight}
         className="oryn-surface oryn-lift oryn-spotlight group flex min-w-0 flex-col rounded-[var(--radius-surface)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-4"
       >
-        <div className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className={`h-1.5 w-1.5 rounded-full ${
-              item.deltaTone === 'positive'
-                ? 'bg-[var(--chart-income)]'
-                : item.deltaTone === 'negative'
-                  ? 'bg-[var(--chart-expense)]'
-                  : 'bg-[var(--accent-primary)]'
-            }`}
-          />
-          <p className="truncate text-[12px] font-medium text-[var(--text-muted)] leading-snug">
-            {item.label}
-          </p>
-        </div>
+        <p className="truncate text-[12px] font-medium text-[var(--text-muted)] leading-snug">
+          {item.label}
+        </p>
         <div className="mt-3 flex flex-wrap items-baseline gap-2">
           <span
             data-num=""
@@ -1500,20 +1503,7 @@ export const DatePill: React.FC<DatePillProps> = ({
   align = 'left',
 }) => {
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(value);
-  const initialDate = parseIsoDate(value) ?? new Date();
-  const [viewYear, setViewYear] = useState(initialDate.getFullYear());
-  const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
   const rootRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setDraft(value);
-    const parsed = parseIsoDate(value);
-    if (parsed) {
-      setViewYear(parsed.getFullYear());
-      setViewMonth(parsed.getMonth());
-    }
-  }, [value]);
 
   useEffect(() => {
     if (!open) return;
@@ -1537,33 +1527,6 @@ export const DatePill: React.FC<DatePillProps> = ({
   const today = new Date();
   const todayIso = toIsoLocal(today);
   const tomorrowIso = addDaysIso(today, 1);
-  const nextWeekIso = addDaysIso(today, 7);
-
-  const firstOfMonth = new Date(viewYear, viewMonth, 1);
-  const startOffset = firstOfMonth.getDay();
-  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-  const cells: Array<{ iso: string; day: number; inMonth: boolean }> = [];
-  for (let i = 0; i < 42; i += 1) {
-    const dayNum = i - startOffset + 1;
-    const cellDate = new Date(viewYear, viewMonth, dayNum);
-    cells.push({
-      iso: toIsoLocal(cellDate),
-      day: cellDate.getDate(),
-      inMonth: dayNum >= 1 && dayNum <= daysInMonth,
-    });
-  }
-
-  const pick = (iso: string) => {
-    onChange(iso);
-    setDraft(iso);
-    setOpen(false);
-  };
-
-  const stepMonth = (delta: number) => {
-    const next = new Date(viewYear, viewMonth + delta, 1);
-    setViewYear(next.getFullYear());
-    setViewMonth(next.getMonth());
-  };
 
   const displayLabel = (() => {
     if (!value) return placeholder;
@@ -1596,119 +1559,176 @@ export const DatePill: React.FC<DatePillProps> = ({
       </button>
 
       {open && (
-        <div
-          role="dialog"
-          aria-label={ariaLabel}
-          className={`absolute top-full mt-1.5 z-50 w-60 rounded-xl border border-[var(--border-default)] bg-[var(--bg-floating)] p-2.5 space-y-2 ${
-            align === 'right' ? 'right-0' : 'left-0'
-          }`}
-        >
-          <div className="flex items-center gap-1">
-            {[
-              { label: 'Today', iso: todayIso },
-              { label: 'Tomorrow', iso: tomorrowIso },
-              { label: '+7d', iso: nextWeekIso },
-            ].map((quick) => (
-              <button
-                key={quick.label}
-                type="button"
-                onClick={() => pick(quick.iso)}
-                className={`flex-1 h-6 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
-                  value === quick.iso
-                    ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
-                    : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {quick.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => stepMonth(-1)}
-              aria-label="Previous month"
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </button>
-            <span data-num="" className="text-[12px] font-medium text-[var(--text-primary)] tabular-nums">
-              {MONTH_NAMES[viewMonth]} {viewYear}
-            </span>
-            <button
-              type="button"
-              onClick={() => stepMonth(1)}
-              aria-label="Next month"
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-7 gap-0.5 text-center">
-            {WEEKDAY_SHORT.map((wd) => (
-              <span key={wd} className="text-[11px] text-[var(--text-faint)] py-0.5">
-                {wd}
-              </span>
-            ))}
-            {cells.map((cell) => {
-              const selected = cell.iso === value;
-              const isToday = cell.iso === todayIso;
-              return (
-                <button
-                  key={cell.iso}
-                  type="button"
-                  onClick={() => pick(cell.iso)}
-                  data-num=""
-                  className={`h-7 w-full rounded-md font-mono text-[11px] tabular-nums transition-colors cursor-pointer ${
-                    selected
-                      ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)] font-semibold'
-                      : isToday
-                        ? 'border border-[var(--accent-primary)] text-[var(--accent-primary)]'
-                        : cell.inMonth
-                          ? 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
-                          : 'text-[var(--text-faint)] hover:bg-[var(--bg-hover)]'
-                  }`}
-                >
-                  {cell.day}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-1.5 pt-1 border-t border-[var(--border-subtle)]">
-            <input
-              type="text"
-              inputMode="numeric"
-              aria-label={`${ariaLabel} (YYYY-MM-DD)`}
-              placeholder="YYYY-MM-DD"
-              value={draft}
-              onChange={(e) => {
-                const next = e.target.value;
-                setDraft(next);
-                if (parseIsoDate(next)) onChange(next);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && parseIsoDate(draft)) {
-                  e.preventDefault();
-                  pick(draft);
-                }
-              }}
-              className="ui-input h-7 min-w-0 flex-1 px-2 font-mono text-[12px] tabular-nums"
-            />
-            {allowClear && value && (
-              <button
-                type="button"
-                onClick={() => pick('')}
-                className="h-7 px-2 rounded-md border border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-        </div>
+        <DatePillPopover
+          key={value || '__empty__'}
+          value={value}
+          onChange={onChange}
+          onClose={() => setOpen(false)}
+          ariaLabel={ariaLabel}
+          allowClear={allowClear}
+          align={align}
+        />
       )}
+    </div>
+  );
+};
+
+const DatePillPopover: React.FC<{
+  value: string;
+  onChange: (iso: string) => void;
+  onClose: () => void;
+  ariaLabel: string;
+  allowClear: boolean;
+  align: 'left' | 'right';
+}> = ({ value, onChange, onClose, ariaLabel, allowClear, align }) => {
+  const [draft, setDraft] = useState(value);
+  const initialDate = parseIsoDate(value) ?? new Date();
+  const [viewYear, setViewYear] = useState(initialDate.getFullYear());
+  const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
+
+  const today = new Date();
+  const todayIso = toIsoLocal(today);
+  const tomorrowIso = addDaysIso(today, 1);
+  const nextWeekIso = addDaysIso(today, 7);
+
+  const firstOfMonth = new Date(viewYear, viewMonth, 1);
+  const startOffset = firstOfMonth.getDay();
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const cells: Array<{ iso: string; day: number; inMonth: boolean }> = [];
+  for (let i = 0; i < 42; i += 1) {
+    const dayNum = i - startOffset + 1;
+    const cellDate = new Date(viewYear, viewMonth, dayNum);
+    cells.push({
+      iso: toIsoLocal(cellDate),
+      day: cellDate.getDate(),
+      inMonth: dayNum >= 1 && dayNum <= daysInMonth,
+    });
+  }
+
+  const pick = (iso: string) => {
+    onChange(iso);
+    setDraft(iso);
+    onClose();
+  };
+
+  const stepMonth = (delta: number) => {
+    const next = new Date(viewYear, viewMonth + delta, 1);
+    setViewYear(next.getFullYear());
+    setViewMonth(next.getMonth());
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-label={ariaLabel}
+      className={`absolute top-full mt-1.5 z-50 w-60 rounded-xl border border-[var(--border-default)] bg-[var(--bg-floating)] p-2.5 space-y-2 ${
+        align === 'right' ? 'right-0' : 'left-0'
+      }`}
+    >
+      <div className="flex items-center gap-1">
+        {[
+          { label: 'Today', iso: todayIso },
+          { label: 'Tomorrow', iso: tomorrowIso },
+          { label: '+7d', iso: nextWeekIso },
+        ].map((quick) => (
+          <button
+            key={quick.label}
+            type="button"
+            onClick={() => pick(quick.iso)}
+            className={`flex-1 h-6 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
+              value === quick.iso
+                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            {quick.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => stepMonth(-1)}
+          aria-label="Previous month"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+        >
+          <ChevronLeft className="h-3.5 w-3.5" />
+        </button>
+        <span data-num="" className="text-[12px] font-medium text-[var(--text-primary)] tabular-nums">
+          {MONTH_NAMES[viewMonth]} {viewYear}
+        </span>
+        <button
+          type="button"
+          onClick={() => stepMonth(1)}
+          aria-label="Next month"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+        >
+          <ChevronRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-7 gap-0.5 text-center">
+        {WEEKDAY_SHORT.map((wd) => (
+          <span key={wd} className="text-[11px] text-[var(--text-faint)] py-0.5">
+            {wd}
+          </span>
+        ))}
+        {cells.map((cell) => {
+          const selected = cell.iso === value;
+          const isToday = cell.iso === todayIso;
+          return (
+            <button
+              key={cell.iso}
+              type="button"
+              onClick={() => pick(cell.iso)}
+              data-num=""
+              className={`h-7 w-full rounded-md font-mono text-[11px] tabular-nums transition-colors cursor-pointer ${
+                selected
+                  ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)] font-semibold'
+                  : isToday
+                    ? 'border border-[var(--accent-primary)] text-[var(--accent-primary)]'
+                    : cell.inMonth
+                      ? 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+                      : 'text-[var(--text-faint)] hover:bg-[var(--bg-hover)]'
+              }`}
+            >
+              {cell.day}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex items-center gap-1.5 pt-1 border-t border-[var(--border-subtle)]">
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-label={`${ariaLabel} (YYYY-MM-DD)`}
+          placeholder="YYYY-MM-DD"
+          value={draft}
+          onChange={(e) => {
+            const next = e.target.value;
+            setDraft(next);
+            if (parseIsoDate(next)) onChange(next);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && parseIsoDate(draft)) {
+              e.preventDefault();
+              pick(draft);
+            }
+          }}
+          className="ui-input h-7 min-w-0 flex-1 px-2 font-mono text-[12px] tabular-nums"
+        />
+        {allowClear && value && (
+          <button
+            type="button"
+            onClick={() => pick('')}
+            className="h-7 px-2 rounded-md border border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            Clear
+          </button>
+        )}
+      </div>
     </div>
   );
 };

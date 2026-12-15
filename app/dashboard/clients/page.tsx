@@ -1,5 +1,5 @@
-import { ClientsView } from '@/components/views/clients-view'
+import { RedesignWorkspace } from '@/redesign-workspace/WorkspaceEntry'
 
 export default function ClientsPage() {
-  return <ClientsView />
+  return <RedesignWorkspace initialView="agency" />
 }

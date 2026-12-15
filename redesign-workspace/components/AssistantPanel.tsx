@@ -25,7 +25,27 @@ import {
   updatePreferences,
 } from '../utils/preferences';
 import { SwipeToDismissSheet } from './MotionPrimitives';
-import { Skeleton } from './DesignSystem';
+
+function readStoredAssistantHistory(userId: string | null): AssistantMessage[] {
+  if (typeof window === 'undefined') return [];
+  const key = userId ? `oryn_assistant_history:${userId}` : 'oryn_assistant_history:local';
+  try {
+    const raw = window.localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed)
+      ? parsed
+          .filter(
+            (item) =>
+              item &&
+              (item.role === 'user' || item.role === 'assistant') &&
+              typeof item.content === 'string',
+          )
+          .slice(-50)
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 type AssistantMessage = { role: 'user' | 'assistant'; content: string };
 type SpeechResult = { transcript: string };
@@ -74,7 +94,7 @@ type AssistantChartSpec = {
   data: Record<string, string | number>[];
 };
 const CHART_TONES = {
-  accent: 'var(--text-primary)',
+  accent: 'var(--accent-primary)',
   student: 'var(--domain-student)',
   agency: 'var(--domain-agency)',
   success: 'var(--semantic-success)',
@@ -202,22 +222,20 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   initialPrompt = null,
   initialPromptNonce = 0,
 }) => {
-  const [messages, setMessages] = useState<AssistantMessage[]>([]);
-  const [historyUserId, setHistoryUserId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<AssistantMessage[]>(() =>
+    readStoredAssistantHistory(userId),
+  );
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [provider, setProvider] = useState('');
   const [listening, setListening] = useState(false);
+  const [pendingDeleteTask, setPendingDeleteTask] = useState<{ id: string; title: string } | null>(null);
   const [contextShared, setContextShared] = useState<boolean>(
     () => readPreferences(userId).shareWorkspaceContext,
   );
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const handledPromptNonceRef = useRef<number>(0);
-
-  React.useEffect(() => {
-    setContextShared(readPreferences(userId).shareWorkspaceContext);
-  }, [userId, open]);
 
   React.useEffect(() => {
     const syncPref = () => setContextShared(readPreferences(userId).shareWorkspaceContext);
@@ -252,39 +270,13 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   React.useEffect(() => {
     const key = userId ? `oryn_assistant_history:${userId}` : 'oryn_assistant_history:local';
     try {
-      const raw = localStorage.getItem(key);
-      const parsed = raw ? JSON.parse(raw) : [];
-      setMessages(
-        Array.isArray(parsed)
-          ? parsed
-              .filter(
-                (item) =>
-                  item &&
-                  (item.role === 'user' || item.role === 'assistant') &&
-                  typeof item.content === 'string',
-              )
-              .slice(-50)
-          : [],
-      );
-    } catch {
-      setMessages([]);
-    }
-    setHistoryUserId(userId);
-    setProvider('');
-    setError('');
-  }, [userId]);
-
-  React.useEffect(() => {
-    if (historyUserId !== userId) return;
-    const key = userId ? `oryn_assistant_history:${userId}` : 'oryn_assistant_history:local';
-    try {
       localStorage.setItem(key, JSON.stringify(messages.slice(-50)));
     } catch {
       /* storage may be unavailable */
     }
-  }, [messages, userId, historyUserId]);
+  }, [messages, userId]);
 
-  const visibleMessages = historyUserId === userId ? messages : [];
+  const visibleMessages = messages;
 
   const clearHistory = () => {
     setMessages([]);
@@ -299,7 +291,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
 
   const sendMessage = async (overrideContent?: string) => {
     const content = (overrideContent ?? draft).trim();
-    if (!content || loading || historyUserId !== userId) return;
+    if (!content || loading) return;
 
     const localDate = (offset: number) => {
       const date = new Date();
@@ -377,11 +369,13 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
           const priority = raw === 'urgent' ? 'now' : raw === 'standard' ? 'normal' : raw as TaskItem['priority'];
           onUpdateTask(task.id, { priority });
           setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Set “${task.title}” priority to ${priority}.` }]);
-        } else if (deleteMatch && window.confirm(`Delete the task “${task.title}”? This cannot be undone from ORYN.`)) {
-          onDeleteTask(task.id);
-          setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: `Deleted “${task.title}”.` }]);
         } else if (deleteMatch) {
-          setMessages((current) => [...current, { role: 'user', content }, { role: 'assistant', content: 'Deletion cancelled. The task is unchanged.' }]);
+          setPendingDeleteTask({ id: task.id, title: task.title });
+          setMessages((current) => [
+            ...current,
+            { role: 'user', content },
+            { role: 'assistant', content: `Confirm deletion of “${task.title}” below before I remove it.` },
+          ]);
         }
       }
       setDraft('');
@@ -411,7 +405,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       setError('Sign in with Google to use the cloud assistant. Task commands still work locally.');
       return;
     }
-    const previous = messages.filter((item) => historyUserId === userId);
+    const previous = messages;
     setMessages((current) => [...current, { role: 'user', content }]);
     setDraft('');
     setError('');
@@ -520,17 +514,17 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   };
 
   const sendMessageRef = useRef(sendMessage);
-  sendMessageRef.current = sendMessage;
+  React.useEffect(() => {
+    sendMessageRef.current = sendMessage;
+  });
 
   React.useEffect(() => {
     const clean = initialPrompt?.trim() ?? '';
     if (!open || !clean || initialPromptNonce <= 0) return;
     if (handledPromptNonceRef.current === initialPromptNonce) return;
-    if (historyUserId !== userId) return;
     handledPromptNonceRef.current = initialPromptNonce;
-    setDraft(clean);
     void sendMessageRef.current(clean);
-  }, [historyUserId, initialPrompt, initialPromptNonce, open, userId]);
+  }, [initialPrompt, initialPromptNonce, open]);
 
   return (
     <AnimatePresence>
@@ -626,6 +620,37 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                     <span className="oryn-typing-dot" />
                     <span className="oryn-typing-dot" style={{ animationDelay: '150ms' }} />
                     <span className="oryn-typing-dot" style={{ animationDelay: '300ms' }} />
+                  </div>
+                </div>
+              )}
+              {pendingDeleteTask && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--semantic-danger-soft)] bg-[var(--semantic-danger-soft)] px-3 py-2.5 text-xs">
+                  <span className="text-[var(--text-primary)]">
+                    Delete “{pendingDeleteTask.title}”?
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPendingDeleteTask(null);
+                        setMessages((current) => [...current, { role: 'assistant', content: 'Deletion cancelled. The task is unchanged.' }]);
+                      }}
+                      className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onDeleteTask(pendingDeleteTask.id);
+                        const deletedTitle = pendingDeleteTask.title;
+                        setPendingDeleteTask(null);
+                        setMessages((current) => [...current, { role: 'assistant', content: `Deleted “${deletedTitle}”.` }]);
+                      }}
+                      className="rounded-md bg-[var(--semantic-danger)] px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90"
+                    >
+                      Confirm delete
+                    </button>
                   </div>
                 </div>
               )}

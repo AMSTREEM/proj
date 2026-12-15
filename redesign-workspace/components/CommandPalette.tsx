@@ -100,8 +100,13 @@ interface CommandPaletteProps {
   onExportBackup: () => void;
 }
 
-export const CommandPalette: React.FC<CommandPaletteProps> = ({
-  open,
+export const CommandPalette: React.FC<CommandPaletteProps> = (props) => (
+  <AnimatePresence>
+    {props.open && <CommandPaletteBody {...props} />}
+  </AnimatePresence>
+);
+
+const CommandPaletteBody: React.FC<CommandPaletteProps> = ({
   data,
   themeVariant,
   currencyCode,
@@ -128,13 +133,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const financeEnabled = isModuleEnabled(enabledModules, 'finance');
 
   useEffect(() => {
-    if (!open) return;
-    setQuery('');
-    setSelectedIndex(0);
-    setRecentIds(readRecentIds());
     const timer = window.setTimeout(() => inputRef.current?.focus(), 20);
     return () => window.clearTimeout(timer);
-  }, [open]);
+  }, []);
 
   const allItems = useMemo<CommandItem[]>(() => {
     const shortcutOrder = getSidebarViewOrder(enabledModules, favoriteViews);
@@ -348,10 +349,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const flatItems = useMemo(() => grouped.flatMap((section) => section.items), [grouped]);
 
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [query]);
-
   const runItem = (item: CommandItem | undefined) => {
     if (!item) return;
     setRecentIds(pushRecentId(item.id));
@@ -377,31 +374,32 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   let runningIdx = -1;
 
   return (
-    <AnimatePresence>
-      {open && (
-        <SwipeToDismissSheet
-          variant="sheet"
-          alignTop
-          backdropClassName="bg-black/50"
-          wrapperClassName="relative z-10 w-full max-w-[680px] flex justify-center pointer-events-none"
-          className="p-1.5"
-          onDismiss={onClose}
-          ariaLabel="ORYN Command Palette"
-        >
-          <div onKeyDown={handleKeyDown} className="flex flex-col min-h-0">
-            <div className="flex h-10 shrink-0 items-center gap-2.5 border-b border-[var(--border-subtle)] px-2.5">
-              <Search className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
-              <input
-                ref={inputRef}
-                type="text"
-                aria-label="Search commands, modules, currencies, themes, or records"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Type a command or search..."
-                className="min-w-0 flex-1 bg-transparent text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-              />
-              <Keycap className="hidden sm:inline-flex">Esc</Keycap>
-            </div>
+    <SwipeToDismissSheet
+      variant="sheet"
+      alignTop
+      backdropClassName="bg-black/50"
+      wrapperClassName="relative z-10 w-full max-w-[680px] flex justify-center pointer-events-none"
+      className="p-1.5"
+      onDismiss={onClose}
+      ariaLabel="ORYN Command Palette"
+    >
+      <div onKeyDown={handleKeyDown} className="flex flex-col min-h-0">
+        <div className="flex h-10 shrink-0 items-center gap-2.5 border-b border-[var(--border-subtle)] px-2.5">
+          <Search className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
+          <input
+            ref={inputRef}
+            type="text"
+            aria-label="Search commands, modules, currencies, themes, or records"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSelectedIndex(0);
+            }}
+            placeholder="Type a command or search..."
+            className="min-w-0 flex-1 bg-transparent text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+          />
+          <Keycap className="hidden sm:inline-flex">Esc</Keycap>
+        </div>
 
             <div role="listbox" aria-label="Commands" className="max-h-96 overflow-y-auto py-1">
               {flatItems.length === 0 ? (
@@ -457,10 +455,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   </div>
                 ))
               )}
-            </div>
-          </div>
-        </SwipeToDismissSheet>
-      )}
-    </AnimatePresence>
+        </div>
+      </div>
+    </SwipeToDismissSheet>
   );
 };

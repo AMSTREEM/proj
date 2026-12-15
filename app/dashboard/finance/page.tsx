@@ -1,5 +1,5 @@
-import { FinanceView } from '@/components/views/finance-view'
+import { RedesignWorkspace } from '@/redesign-workspace/WorkspaceEntry'
 
 export default function FinancePage() {
-  return <FinanceView />
+  return <RedesignWorkspace initialView="finance" />
 }

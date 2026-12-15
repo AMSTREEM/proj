@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
 import {
@@ -85,7 +86,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       <button
         type="button"
         onClick={onBack}
-        className="absolute left-4 top-4 flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] md:left-8 md:top-8"
+        className="absolute left-4 top-4 flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] md:left-8 md:top-8"
       >
         <ArrowLeft className="h-4 w-4" />
         Back
@@ -219,7 +220,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </div>
 
         <div className="relative hidden md:block">
-          <img src="/images/auth-panel.png" alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <Image
+            src="/images/auth-constellation.png"
+            alt="ORYN orbital productivity constellation"
+            fill
+            sizes="(min-width: 768px) 50vw, 100vw"
+            className="object-cover"
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-[var(--bg-shell)] via-[var(--bg-shell)]/30 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 p-8">
             <p className="text-pretty text-lg font-medium leading-snug">

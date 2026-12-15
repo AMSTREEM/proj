@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Pencil, Plus, Search, Trash2, Wallet, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { CurrencyCode, FinanceEntry, FinanceEntryType, FinanceTxType } from '../types/os';
@@ -57,7 +57,14 @@ const DonutChart: React.FC<{
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const radius = 38;
   const circumference = 2 * Math.PI * radius;
-  let accumulated = 0;
+  const segments = items.reduce<
+    Array<{ item: (typeof items)[number]; dash: number; offset: number; nextAcc: number }>
+  >((acc, item) => {
+    const prevAcc = acc.length > 0 ? acc[acc.length - 1].nextAcc : 0;
+    const dash = (item.percent / 100) * circumference;
+    acc.push({ item, dash, offset: -prevAcc, nextAcc: prevAcc + dash });
+    return acc;
+  }, []);
 
   const hoveredItem = hoveredIdx !== null ? items[hoveredIdx] ?? null : null;
 
@@ -88,10 +95,7 @@ const DonutChart: React.FC<{
               stroke="var(--border-subtle)"
               strokeWidth="7"
             />
-            {items.map((item, idx) => {
-              const dash = (item.percent / 100) * circumference;
-              const offset = -accumulated;
-              accumulated += dash;
+            {segments.map(({ item, dash, offset }, idx) => {
               const isHovered = hoveredIdx === idx;
               const dimmed = hoveredIdx !== null && !isHovered;
               const color = palette[idx % palette.length];
@@ -149,7 +153,7 @@ const DonutChart: React.FC<{
                     }`}
                   >
                     <span
-                      className="h-2 w-2 rounded-full shrink-0"
+                      className="h-2 w-2 rounded-[2px] shrink-0"
                       style={{ backgroundColor: color }}
                     />
                     <span className="truncate">{item.category}</span>
@@ -191,6 +195,12 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
   const accounts = entries.filter((e) => e.entryType === 'account');
   const [showRecordForm, setShowRecordForm] = useState(false);
+  const financeTitleInputRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (showRecordForm) {
+      financeTitleInputRef.current?.focus({ preventScroll: true });
+    }
+  }, [showRecordForm]);
   const [entryType, setEntryType] = useState<FinanceEntryType>('transaction');
   const [txType, setTxType] = useState<FinanceTxType>('expense');
   const [title, setTitle] = useState('');
@@ -203,6 +213,12 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [transactionFilter, setTransactionFilter] = useState<'all' | 'income' | 'expense'>('all');
 
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+  const editTitleInputRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (editingEntryId) {
+      editTitleInputRef.current?.focus({ preventScroll: true });
+    }
+  }, [editingEntryId]);
   const [editTitle, setEditTitle] = useState('');
   const [editCategory, setEditCategory] = useState('');
   const [editAmount, setEditAmount] = useState('');
@@ -337,8 +353,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               />
             )}
             <input
+              ref={financeTitleInputRef}
               type="text"
-              autoFocus
               aria-label="Finance title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -421,14 +437,16 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       </section>
 
       {/* Net Worth Trajectory + Category Donuts */}
-      <section className="space-y-6">
-        <FinanceAreaChart
-          currentBalance={summary.totalBalance}
-          monthlyIncome={summary.monthlyIncome}
-          monthlyExpense={summary.monthlyExpense}
-          currencyCode={currencyCode}
-        />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 border-t border-[var(--border-subtle)] pt-6">
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
+        <div className="xl:col-span-7 min-w-0">
+          <FinanceAreaChart
+            currentBalance={summary.totalBalance}
+            monthlyIncome={summary.monthlyIncome}
+            monthlyExpense={summary.monthlyExpense}
+            currencyCode={currencyCode}
+          />
+        </div>
+        <div className="xl:col-span-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-6 xl:border-l xl:border-[var(--border-subtle)] xl:pl-8">
           <DonutChart
             title="Current expenses"
             totalLabel={formatCurrency(summary.monthlyExpense, currencyCode, { compact: true })}
@@ -436,7 +454,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             palette={EXPENSE_PALETTE}
             currencyCode={currencyCode}
           />
-          <div className="lg:border-l lg:border-[var(--border-subtle)] lg:pl-8">
+          <div className="md:border-l md:border-[var(--border-subtle)] md:pl-6 xl:border-l-0 xl:border-t xl:pl-0 xl:pt-6">
             <DonutChart
               title="Current income"
               totalLabel={formatCurrency(summary.monthlyIncome, currencyCode, { compact: true })}
@@ -566,8 +584,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                         <td className="font-medium text-[var(--text-primary)]">
                           {isEditing ? (
                             <input
+                              ref={editTitleInputRef}
                               type="text"
-                              autoFocus
                               aria-label={`Edit description for ${tx.title}`}
                               value={editTitle}
                               onChange={(e) => setEditTitle(e.target.value)}
@@ -701,8 +719,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                     {isEditing ? (
                       <div className="space-y-2">
                         <input
+                          ref={editTitleInputRef}
                           type="text"
-                          autoFocus
                           aria-label={`Edit subscription title for ${sub.title}`}
                           value={editTitle}
                           onChange={(e) => setEditTitle(e.target.value)}

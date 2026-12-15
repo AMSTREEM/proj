@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Briefcase, CalendarClock, Check, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { AgencyClient, ClientStage, CurrencyCode, TaskItem } from '../types/os';
@@ -75,6 +75,9 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
   const [stageFilter, setStageFilter] = useState<'all' | ClientStage>('all');
   const [clientSearch, setClientSearch] = useState('');
   const [showClientForm, setShowClientForm] = useState(false);
+  const newClientInputRef = useRef<HTMLInputElement | null>(null);
+  const editClientInputRef = useRef<HTMLInputElement | null>(null);
+  const editTaskInputRef = useRef<HTMLInputElement | null>(null);
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
   const [serviceType, setServiceType] = useState('Web Design & Funnel Ops');
@@ -100,6 +103,16 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editTaskTitle, setEditTaskTitle] = useState('');
   const [editTaskDue, setEditTaskDue] = useState(todayIso);
+
+  useEffect(() => {
+    if (showClientForm) newClientInputRef.current?.focus({ preventScroll: true });
+  }, [showClientForm]);
+  useEffect(() => {
+    if (editingClientId) editClientInputRef.current?.focus({ preventScroll: true });
+  }, [editingClientId]);
+  useEffect(() => {
+    if (editingTaskId) editTaskInputRef.current?.focus({ preventScroll: true });
+  }, [editingTaskId]);
 
   const beginEditClient = (client: AgencyClient) => {
     setEditingClientId(client.id);
@@ -651,8 +664,8 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
             className="grid grid-cols-1 gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:grid-cols-6"
           >
             <input
+              ref={newClientInputRef}
               type="text"
-              autoFocus
               aria-label="Client contact name"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -729,7 +742,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                   <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span
-                        className="h-2 w-2 shrink-0 rounded-full"
+                        className="h-2 w-2 shrink-0 rounded-[2px]"
                         style={{
                           backgroundColor:
                             col.id === 'active' ? 'var(--entity-agency)' : 'var(--border-strong)',
@@ -842,8 +855,8 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                         {isEditing ? (
                           <div className="space-y-1">
                             <input
+                              ref={editClientInputRef}
                               type="text"
-                              autoFocus
                               aria-label={`Edit company for ${client.company}`}
                               value={editCompany}
                               onChange={(e) => setEditCompany(e.target.value)}
@@ -1052,8 +1065,8 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                   {isEditingTask ? (
                     <div className="flex flex-1 flex-wrap items-center gap-2">
                       <input
+                        ref={editTaskInputRef}
                         type="text"
-                        autoFocus
                         aria-label={`Edit deliverable ${t.title}`}
                         value={editTaskTitle}
                         onChange={(e) => setEditTaskTitle(e.target.value)}

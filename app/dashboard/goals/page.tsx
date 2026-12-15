@@ -1,5 +1,5 @@
-import { GoalsView } from '@/components/views/goals-view'
+import { RedesignWorkspace } from '@/redesign-workspace/WorkspaceEntry'
 
 export default function GoalsPage() {
-  return <GoalsView />
+  return <RedesignWorkspace initialView="projects" />
 }

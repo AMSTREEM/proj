@@ -30,9 +30,9 @@ export interface SegmentedOption<T extends string> {
 }
 
 interface SegmentedControlProps<T extends string> {
-  options: SegmentedOption<T>[];
+  options: ReadonlyArray<SegmentedOption<NoInfer<T>>>;
   value: T;
-  onChange: (next: T) => void;
+  onChange: (next: NoInfer<T>) => void;
   layoutId: string;
   ariaLabel?: string;
   className?: string;
@@ -77,7 +77,7 @@ export function SegmentedControl<T extends string>({
       role={isTablist ? 'tablist' : 'radiogroup'}
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
-      className={`inline-flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto p-1 -m-1 ${
+      className={`inline-flex max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5 ${
         fullWidth ? 'w-full' : ''
       } ${className}`}
     >
@@ -99,12 +99,12 @@ export function SegmentedControl<T extends string>({
             whileTap={{ scale: 0.985 }}
             transition={SPRINGS.press}
             onClick={() => onChange(opt.id)}
-            className={`relative inline-flex h-7 shrink-0 items-center justify-center rounded-full px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            className={`relative inline-flex h-7 shrink-0 items-center justify-center rounded-[calc(var(--radius-control)-2px)] px-2.5 text-[12.5px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
               fullWidth ? 'flex-1' : ''
             } ${
               active
                 ? 'text-[var(--text-primary)]'
-                : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
             {active && (
@@ -112,7 +112,7 @@ export function SegmentedControl<T extends string>({
                 layoutId={layoutId}
                 transition={SPRINGS.toggle}
                 aria-hidden="true"
-                className="absolute inset-0 rounded-full bg-[var(--bg-active)] border border-[var(--border-default)]"
+                className="absolute inset-0 rounded-[calc(var(--radius-control)-2px)] bg-[var(--bg-elevated)] border border-[var(--border-default)] shadow-[var(--shadow-sm)]"
               />
             )}
             <span className="relative z-10 inline-flex items-center gap-1.5">
@@ -293,11 +293,11 @@ export const RollingNumber: React.FC<RollingNumberProps> = ({
   const prefersReducedMotion = useReducedMotion();
   const [display, setDisplay] = useState(value);
   const currentRef = useRef(value);
+  const reduced = Boolean(prefersReducedMotion) || isReducedMotionActive();
 
   useEffect(() => {
-    if (prefersReducedMotion || isReducedMotionActive()) {
+    if (reduced) {
       currentRef.current = value;
-      setDisplay(value);
       return;
     }
     const controls = animate(currentRef.current, value, {
@@ -316,11 +316,11 @@ export const RollingNumber: React.FC<RollingNumberProps> = ({
       },
     });
     return () => controls.stop();
-  }, [prefersReducedMotion, value]);
+  }, [reduced, value]);
 
   return (
     <span data-num="" className={`font-mono tabular-nums ${className}`}>
-      {display}
+      {reduced ? value : display}
       {suffix}
     </span>
   );
@@ -370,19 +370,19 @@ export const ClipPathStageReveal: React.FC<ClipPathStageRevealProps> = ({
       isReducedMotionActive() ||
       (playOnce && hasRevealedStage(stageKey)),
   );
-  const [settled, setSettled] = useState<boolean>(skipReveal);
+  const [settledState, setSettledState] = useState<boolean>(skipReveal);
+  const settled = settledState || skipReveal || Boolean(prefersReducedMotion) || isReducedMotionActive();
 
   useEffect(() => {
     if (playOnce) {
       markStageRevealed(stageKey);
     }
-    if (skipReveal || prefersReducedMotion || isReducedMotionActive()) {
-      setSettled(true);
+    if (settled) {
       return;
     }
-    const fallbackTimer = window.setTimeout(() => setSettled(true), 560);
+    const fallbackTimer = window.setTimeout(() => setSettledState(true), 560);
     return () => window.clearTimeout(fallbackTimer);
-  }, [playOnce, prefersReducedMotion, skipReveal, stageKey]);
+  }, [playOnce, settled, stageKey]);
 
   return (
     <motion.div
@@ -390,7 +390,7 @@ export const ClipPathStageReveal: React.FC<ClipPathStageRevealProps> = ({
       initial={skipReveal ? false : { clipPath: CLIP_REVEAL_INITIAL }}
       animate={{ clipPath: settled ? 'none' : CLIP_REVEAL_OPEN }}
       transition={skipReveal ? { duration: 0 } : CLIP_REVEAL_TRANSITION}
-      onAnimationComplete={() => setSettled(true)}
+      onAnimationComplete={() => setSettledState(true)}
       style={{ willChange: settled ? 'auto' : 'clip-path' }}
       className={`relative ${className}`}
     >
@@ -483,7 +483,9 @@ export const SwipeToDismissSheet: React.FC<SwipeToDismissSheetProps> = ({
   );
 
   const onDismissRef = useRef(onDismiss);
-  onDismissRef.current = onDismiss;
+  useEffect(() => {
+    onDismissRef.current = onDismiss;
+  });
 
   const dragY = useMotionValue(0);
   const dragX = useMotionValue(0);

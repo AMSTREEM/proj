@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, List, Network, X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   Background,
   Controls,
@@ -13,7 +13,6 @@ import {
 } from '@xyflow/react';
 import {
   Area,
-  AreaChart,
   Bar,
   Cell,
   CartesianGrid,
@@ -732,6 +731,7 @@ export const WheelOfLifeRadar: React.FC<{ points: RadarPoint[]; compact?: boolea
   compact = false,
 }) => {
   const height = compact ? 210 : 244;
+  const reduced = Boolean(useReducedMotion());
 
   return (
     <div className="space-y-1.5">
@@ -762,11 +762,13 @@ export const WheelOfLifeRadar: React.FC<{ points: RadarPoint[]; compact?: boolea
             <Radar
               name="Domain Score"
               dataKey="score"
-              isAnimationActive={false}
+              isAnimationActive={!reduced}
+              animationDuration={650}
+              animationEasing="ease-out"
               stroke="var(--accent-primary)"
               strokeWidth={1.5}
               fill="var(--accent-primary)"
-              fillOpacity={0.12}
+              fillOpacity={0.14}
               dot={{ r: 2.5, fill: 'var(--accent-primary)', strokeWidth: 0 }}
               activeDot={{ r: 4, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 1.5 }}
             />
@@ -878,6 +880,7 @@ export const ExecutionMomentumChart: React.FC<{
   daysCount?: number;
 }> = ({ habits, tasks, daysCount = 14 }) => {
   const todayIso = toLocalIsoDate();
+  const reduced = Boolean(useReducedMotion());
 
   const series = useMemo(() => {
     const goodHabits = habits.filter((habit) => habit.polarity === 'good');
@@ -965,10 +968,10 @@ export const ExecutionMomentumChart: React.FC<{
                 <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <Area type="monotone" dataKey="habitLogs" name="Habit area" stroke="none" fill="url(#oryn-habit-area)" isAnimationActive={false} tooltipType="none" legendType="none" />
-            <Bar dataKey="tasksDone" name="Tasks completed" isAnimationActive={false} barSize={8} radius={[4, 4, 0, 0]} fill="var(--entity-student)" fillOpacity={0.75} />
-            <Line type="monotone" dataKey="habitLogs" name="Habit check-offs" isAnimationActive={false} stroke="var(--accent-primary)" strokeWidth={2} dot={false} activeDot={{ r: 4.5, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 2 }} />
-            <Line type="monotone" dataKey="slipLogs" name="Slip records" isAnimationActive={false} stroke="var(--chart-expense)" strokeOpacity={0.85} strokeDasharray="4 3" strokeWidth={1.5} dot={false} />
+            <Area type="monotone" dataKey="habitLogs" name="Habit area" stroke="none" fill="url(#oryn-habit-area)" isAnimationActive={!reduced} animationDuration={650} animationEasing="ease-out" tooltipType="none" legendType="none" />
+            <Bar dataKey="tasksDone" name="Tasks completed" isAnimationActive={!reduced} animationDuration={650} animationEasing="ease-out" barSize={8} radius={[4, 4, 0, 0]} fill="var(--entity-student)" fillOpacity={0.75} />
+            <Line type="monotone" dataKey="habitLogs" name="Habit check-offs" isAnimationActive={!reduced} animationDuration={650} animationEasing="ease-out" stroke="var(--accent-primary)" strokeWidth={2} dot={false} activeDot={{ r: 4.5, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 2 }} />
+            <Line type="monotone" dataKey="slipLogs" name="Slip records" isAnimationActive={!reduced} animationDuration={650} animationEasing="ease-out" stroke="var(--chart-expense)" strokeOpacity={0.85} strokeDasharray="4 3" strokeWidth={1.5} dot={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>

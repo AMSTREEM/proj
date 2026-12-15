@@ -90,9 +90,9 @@ const PreviewMock: React.FC = () => (
                 {...rise(0.6 + i * 0.08)}
                 className="rounded-lg border border-[var(--border-default)] bg-gradient-to-t from-[var(--accent-primary-soft)] to-transparent p-3"
               >
-                <div className="text-[10px] text-[var(--text-muted)]">{label}</div>
+                <div className="text-[11px] text-[var(--text-muted)]">{label}</div>
                 <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">{value}</div>
-                <div className="mt-1 text-[10px] text-[var(--accent-primary-hover)]">{delta}</div>
+                <div className="mt-1 text-[11px] text-[var(--accent-primary-hover)]">{delta}</div>
               </motion.div>
             ))}
           </div>
@@ -149,14 +149,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onSignIn
         <button
           type="button"
           onClick={onSignIn}
-          className="h-9 cursor-pointer rounded-lg px-3 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+          className="inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap rounded-lg px-3 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] sm:h-9 sm:min-h-0"
         >
           Sign in
         </button>
         <button
           type="button"
           onClick={onGetStarted}
-          className="oryn-btn-primary h-9 cursor-pointer rounded-lg px-4 text-sm font-medium"
+          className="oryn-btn-primary inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap rounded-lg px-4 text-sm font-medium sm:h-9 sm:min-h-0"
         >
           Get started
         </button>
@@ -168,7 +168,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onSignIn
         <motion.a
           {...rise(0)}
           href="#assistant"
-          className="inline-flex items-center gap-2 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)]/70 px-3 py-1 text-xs text-[var(--text-secondary)] backdrop-blur transition-colors hover:border-[var(--border-strong)]"
+          className="inline-flex items-center gap-2 whitespace-nowrap border-b border-[var(--accent-primary-border)] pb-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
         >
           <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary-hover)]" />
           New: voice mode for the ORYN assistant
@@ -176,7 +176,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onSignIn
         </motion.a>
         <motion.h1
           {...rise(0.1)}
-          className="mt-6 max-w-4xl text-balance text-5xl font-semibold leading-[1.05] tracking-[-0.035em] md:text-7xl"
+          className="font-display mt-6 max-w-4xl text-balance text-5xl font-semibold leading-[1.05] tracking-[-0.035em] md:text-7xl"
         >
           The operating system <span className="oryn-text-shine">for your whole life</span>
         </motion.h1>
@@ -222,7 +222,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onSignIn
             {[...MODULES, ...MODULES].map((m, i) => (
               <span key={i} className="flex shrink-0 items-center gap-12 text-sm font-medium text-[var(--text-faint)]">
                 {m}
-                <span className="h-1 w-1 rounded-full bg-[var(--border-strong)]" />
+                <span className="h-1 w-1 bg-[var(--border-strong)]" aria-hidden="true" />
               </span>
             ))}
           </div>

@@ -71,7 +71,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<WorkspaceData>(() => createBlankWorkspaceData())
   const [status, setStatus] = useState<Status>('loading')
   const dataRef = useRef(data)
-  dataRef.current = data
+  useEffect(() => {
+    dataRef.current = data
+  }, [data])
   const today = toLocalIsoDate()
 
   useEffect(() => {
@@ -79,8 +81,11 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false
     const cached = readCachedWorkspace(user.uid)
     if (cached) {
-      setData(cached.data)
-      setStatus('ready')
+      queueMicrotask(() => {
+        if (cancelled) return
+        setData(cached.data)
+        setStatus('ready')
+      })
     }
     const fallback = createBlankWorkspaceData({ displayName: user.displayName ?? user.email?.split('@')[0] })
     loadOrInitializeUserWorkspace(user, cached?.data ?? fallback)

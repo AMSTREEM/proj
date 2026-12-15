@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CalendarClock,
   CheckCircle2,
@@ -61,14 +61,26 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   onDeleteProject,
 }) => {
   const [filterKind, setFilterKind] = useState<'all' | ProjectKind>('all');
-  const [statusFilter] = useState<'all' | ProjectStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | ProjectStatus>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [areaFilter, setAreaFilter] = useState('all');
   const [attentionOnly, setAttentionOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<'due' | 'recent' | 'title'>('due');
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const projectTitleInputRef = useRef<HTMLInputElement | null>(null);
+  const editProjectTitleInputRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (showCreateForm) {
+      projectTitleInputRef.current?.focus({ preventScroll: true });
+    }
+  }, [showCreateForm]);
   const currentYear = new Date().getFullYear();
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
+  useEffect(() => {
+    if (editingProjectId) {
+      editProjectTitleInputRef.current?.focus({ preventScroll: true });
+    }
+  }, [editingProjectId]);
   const [editTitle, setEditTitle] = useState('');
   const [editPurpose, setEditPurpose] = useState('');
   const [editSuccessCriteria, setEditSuccessCriteria] = useState('');
@@ -308,6 +320,18 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               ]}
             />
             <PillSelect
+              aria-label="Filter by status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as 'all' | ProjectStatus)}
+              options={[
+                { value: 'all', label: 'All statuses' },
+                { value: 'in_progress', label: 'In progress' },
+                { value: 'not_started', label: 'Not started' },
+                { value: 'on_hold', label: 'On hold' },
+                { value: 'completed', label: 'Completed' },
+              ]}
+            />
+            <PillSelect
               aria-label="Filter by life area"
               value={areaFilter}
               onChange={(e) => setAreaFilter(e.target.value)}
@@ -320,7 +344,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               type="button"
               aria-pressed={attentionOnly}
               onClick={() => setAttentionOnly((value) => !value)}
-              className={`inline-flex h-7 items-center rounded-md border px-2.5 text-[12px] font-medium transition-colors cursor-pointer ${
+              className={`inline-flex h-7 items-center rounded-md border px-2.5 text-[12px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 attentionOnly
                   ? 'border-[var(--border-strong)] bg-[var(--bg-active)] text-[var(--text-primary)]'
                   : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
@@ -347,8 +371,8 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
             className="py-4 border-t border-b border-[var(--border-subtle)] grid grid-cols-1 md:grid-cols-12 gap-2.5"
           >
             <input
+              ref={projectTitleInputRef}
               type="text"
-              autoFocus
               aria-label="Project or goal title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -442,7 +466,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
             description="Create a new project or goal above to map out your milestones."
           />
         ) : (
-          <div className="border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             {visible.map((proj) => {
               const pct = calculateProjectProgress(proj, tasks);
               const stepIds = getProjectActionStepIds(proj);
@@ -454,7 +478,10 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
 
               if (isEditing) {
                 return (
-                  <div key={proj.id} className="py-4">
+                  <div
+                    key={proj.id}
+                    className="rounded-[var(--radius-surface)] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4"
+                  >
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -490,8 +517,8 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <input
+                          ref={editProjectTitleInputRef}
                           type="text"
-                          autoFocus
                           aria-label="Edit project title"
                           value={editTitle}
                           onChange={(e) => setEditTitle(e.target.value)}
@@ -506,7 +533,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                           <X className="h-4 w-4" />
                         </button>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input
                           type="text"
                           aria-label="Edit why this matters"
@@ -568,7 +595,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               return (
                 <article
                   key={proj.id}
-                  className="py-4 px-2 -mx-2 rounded-md space-y-3 group hover:bg-[var(--bg-hover)]/40 transition-colors"
+                  className="flex flex-col justify-between rounded-[var(--radius-surface)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3 group hover:border-[var(--border-default)] transition-colors"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5 min-w-0">
@@ -593,12 +620,12 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                           </span>
                         </p>
                         {proj.purpose && (
-                          <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed max-w-2xl">
+                          <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
                             {proj.purpose}
                           </p>
                         )}
                         {proj.successCriteria && (
-                          <p className="text-[12px] text-[var(--text-muted)] max-w-2xl">
+                          <p className="text-[12px] text-[var(--text-muted)]">
                             <span className="font-medium text-[var(--text-secondary)]">
                               Success:
                             </span>{' '}
@@ -649,7 +676,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="pl-6 space-y-2">
+                  <div className="pl-6 space-y-2 border-t border-[var(--border-subtle)] pt-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
                       <span>
                         <span className="font-mono tabular-nums text-[var(--text-secondary)]">

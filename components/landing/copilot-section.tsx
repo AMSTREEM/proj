@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic'
 import { motion, AnimatePresence } from 'motion/react'
 import { useEffect, useState } from 'react'
-import { Mic } from 'lucide-react'
+import { Check, Mic } from 'lucide-react'
 import type { OrbState } from '@/components/oryn/voice-orb'
 
 const VoiceOrb = dynamic(() => import('@/components/oryn/voice-orb').then((m) => m.VoiceOrb), { ssr: false })
@@ -44,7 +44,7 @@ export function CopilotSection() {
             {['Hands-free capture with live transcription', 'Actions run on your data, with your permission', 'Spoken replies you can interrupt anytime'].map(
               (t) => (
                 <li key={t} className="flex items-center gap-3">
-                  <span className="size-1.5 rounded-full bg-primary" />
+                  <Check className="size-4 shrink-0 text-primary" />
                   {t}
                 </li>
               ),
@@ -83,7 +83,7 @@ export function CopilotSection() {
                 </motion.div>
               )}
             </AnimatePresence>
-            <p className="text-center text-xs uppercase tracking-widest text-muted-foreground">{current.state}</p>
+            <p className="text-center font-mono text-xs text-muted-foreground capitalize">{current.state}</p>
           </div>
         </div>
       </div>

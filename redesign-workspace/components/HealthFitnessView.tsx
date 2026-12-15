@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Check,
   ChevronLeft,
   ChevronRight,
   Dumbbell,
+  Plus,
   Save,
   Settings2,
   X,
@@ -25,6 +27,7 @@ const SESSION_TOPIC = 'Gym Session';
 type GymDay = { day: number; title: string; focus: string; exercises: string[]; rest: boolean };
 type GymPlan = { days: GymDay[]; updatedAt: string };
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const SHORT_DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DEFAULT_PLAN: GymPlan = {
   updatedAt: '',
   days: DAY_NAMES.map((_, i) => ({
@@ -88,10 +91,15 @@ export const HealthFitnessView: React.FC<Props> = ({
   onNavigate,
 }) => {
   const today = toLocalIsoDate();
+  const todayDayIndex = (parseDate(today).getDay() + 6) % 7;
   const [view, setView] = useState<'programme' | 'progress'>('programme');
+  const [selectedDayIndex, setSelectedDayIndex] = useState<number>(todayDayIndex);
   const [monthOffset, setMonthOffset] = useState(0);
   const [editingPlan, setEditingPlan] = useState(false);
   const [draftPlan, setDraftPlan] = useState<GymPlan>(DEFAULT_PLAN);
+  const [sessionTitle, setSessionTitle] = useState('');
+  const [sessionNotes, setSessionNotes] = useState('');
+  const [sessionSavedFlash, setSessionSavedFlash] = useState(false);
 
   const planEntry = entries.find(
     (e) =>
@@ -140,6 +148,9 @@ export const HealthFitnessView: React.FC<Props> = ({
   });
   const maxMonthly = Math.max(1, ...recentMonths.map((m) => m.count));
   const sessionDelta = monthSessions.length - previousSessions.length;
+  const selectedDay = plan.days[selectedDayIndex] ?? plan.days[0];
+  const trainingDaysCount = plan.days.filter((d) => !d.rest).length;
+  const restDaysCount = 7 - trainingDaysCount;
 
   const savePlan = () => {
     const next = { ...draftPlan, updatedAt: today };
@@ -159,6 +170,28 @@ export const HealthFitnessView: React.FC<Props> = ({
     setEditingPlan(false);
   };
 
+  const handleLogSession = (e: React.FormEvent) => {
+    e.preventDefault();
+    const resolvedTitle =
+      sessionTitle.trim() ||
+      (selectedDay.rest ? 'Active recovery session' : `${selectedDay.title} session`);
+    onAddHealthEntry({
+      id: makeSafeId('gym-session'),
+      kind: 'health',
+      title: resolvedTitle,
+      body: sessionNotes.trim(),
+      topic: SESSION_TOPIC,
+      areaId: AREA_ID,
+      favorite: false,
+      status: 'active',
+      createdDate: today,
+    });
+    setSessionTitle('');
+    setSessionNotes('');
+    setSessionSavedFlash(true);
+    window.setTimeout(() => setSessionSavedFlash(false), 1800);
+  };
+
   const startEditing = () => {
     setDraftPlan({
       days: plan.days.map((d) => ({ ...d, exercises: [...d.exercises] })),
@@ -176,7 +209,7 @@ export const HealthFitnessView: React.FC<Props> = ({
     }));
 
   return (
-    <div className="oryn-module oryn-module--gym oryn-doc space-y-8 pb-12">
+    <div className="oryn-module oryn-module--gym oryn-doc-wide space-y-8 pb-12">
       <ViewHeader
         entity="health"
         icon={<Dumbbell className="h-5 w-5" strokeWidth={1.6} />}
@@ -203,7 +236,7 @@ export const HealthFitnessView: React.FC<Props> = ({
         ]}
       />
 
-      <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl<'programme' | 'progress'>
           layoutId="gym-section-tabs"
           ariaLabel="Gym sections"
@@ -214,75 +247,253 @@ export const HealthFitnessView: React.FC<Props> = ({
             { id: 'progress', label: 'Progress' },
           ]}
         />
+        <span className="text-[12px] text-[var(--text-muted)] font-mono tabular-nums">
+          {trainingDaysCount} training days · {restDaysCount} recovery days
+        </span>
       </div>
 
       {view === 'programme' && (
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                Your weekly split
-              </h2>
-              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                Set a focus for every day, including rest days, and list planned exercises.
-              </p>
+        <div className="space-y-8">
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                  Weekly training split
+                </h2>
+                <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+                  Select any day to inspect its full exercise prescription or log a completed workout.
+                </p>
+              </div>
+              <ActionButton size="xs" variant="secondary" onClick={startEditing}>
+                <Settings2 className="h-3.5 w-3.5" /> Edit programme
+              </ActionButton>
             </div>
-            <ActionButton size="xs" variant="secondary" onClick={startEditing}>
-              <Settings2 className="h-3.5 w-3.5" /> Edit programme
-            </ActionButton>
-          </div>
 
-          <div className="border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
-            {plan.days.map((day, i) => (
-              <article key={day.day} className="py-3.5 space-y-2">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-[12px] font-medium text-[var(--text-muted)] w-24 shrink-0">
-                        {DAY_NAMES[i]}
-                      </span>
-                      <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
+              {plan.days.map((day, i) => {
+                const isToday = i === todayDayIndex;
+                const isSelected = i === selectedDayIndex;
+                return (
+                  <button
+                    key={day.day}
+                    type="button"
+                    onClick={() => setSelectedDayIndex(i)}
+                    aria-pressed={isSelected}
+                    className={`flex flex-col justify-between text-left rounded-[var(--radius-surface)] border p-3.5 transition-colors cursor-pointer min-h-[164px] ${
+                      isSelected
+                        ? 'border-[var(--accent-primary)] bg-[var(--bg-active)]/75'
+                        : isToday
+                          ? 'border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-default)] hover:bg-[var(--bg-hover)]/60'
+                    }`}
+                  >
+                    <div className="space-y-1.5 w-full">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">
+                          {SHORT_DAY_NAMES[i]}
+                        </span>
+                        {isToday ? (
+                          <span className="font-mono text-[10px] font-semibold text-[var(--accent-primary)]">
+                            Today
+                          </span>
+                        ) : (
+                          <span className="font-mono text-[11px] tabular-nums text-[var(--text-faint)]">
+                            {day.rest ? 'Rest' : `${day.exercises.length} ex`}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="text-[13px] font-semibold text-[var(--text-primary)] leading-snug line-clamp-2">
                         {day.rest ? 'Rest & recovery' : day.title}
                       </h3>
+                      <p className="text-[11px] text-[var(--text-muted)] truncate">{day.focus}</p>
                     </div>
-                    <p className="mt-0.5 sm:pl-26 text-[12px] text-[var(--text-secondary)]">
-                      {day.focus}
-                    </p>
-                  </div>
-                  {day.rest ? (
-                    <span className="shrink-0 text-[11px] text-[var(--text-faint)]">Rest</span>
-                  ) : (
-                    <span className="shrink-0 text-[11px] text-[var(--text-muted)]">
-                      <span className="font-mono tabular-nums text-[var(--text-secondary)]">
-                        {day.exercises.length}
-                      </span>{' '}
-                      {day.exercises.length === 1 ? 'exercise' : 'exercises'}
-                    </span>
-                  )}
-                </div>
-                {day.exercises.length > 0 ? (
-                  <ul className="sm:pl-26 space-y-1 pt-1">
-                    {day.exercises.map((ex, j) => (
-                      <li
-                        key={j}
-                        className="flex gap-2.5 text-[12px] text-[var(--text-secondary)]"
-                      >
-                        <span className="font-mono text-[11px] tabular-nums text-[var(--text-faint)]">
-                          {String(j + 1).padStart(2, '0')}
-                        </span>
-                        <span>{ex}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="sm:pl-26 text-[12px] text-[var(--text-faint)]">
-                    {day.rest ? 'Mobility, easy movement and recovery.' : 'No exercise list recorded.'}
+
+                    <div className="mt-3 pt-2.5 border-t border-[var(--border-subtle)] w-full">
+                      {day.exercises.length > 0 ? (
+                        <ul className="space-y-1">
+                          {day.exercises.slice(0, 3).map((ex, j) => (
+                            <li
+                              key={j}
+                              className="truncate text-[11px] text-[var(--text-secondary)]"
+                            >
+                              {ex}
+                            </li>
+                          ))}
+                          {day.exercises.length > 3 && (
+                            <li className="font-mono text-[10px] tabular-nums text-[var(--text-faint)]">
+                              +{day.exercises.length - 3} more
+                            </li>
+                          )}
+                        </ul>
+                      ) : (
+                        <p className="text-[11px] text-[var(--text-faint)]">
+                          {day.rest ? 'Mobility & recovery' : 'No exercises listed'}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 border-t border-[var(--border-subtle)] pt-6">
+            <div className="lg:col-span-7 space-y-4 min-w-0">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                    {DAY_NAMES[selectedDayIndex]}
+                    {selectedDayIndex === todayDayIndex ? ' · Today' : ''}
                   </p>
+                  <h3 className="mt-0.5 text-[16px] font-semibold text-[var(--text-primary)]">
+                    {selectedDay.rest ? 'Rest & recovery' : selectedDay.title}
+                  </h3>
+                  <p className="text-[12px] text-[var(--text-secondary)] mt-0.5">
+                    Focus: {selectedDay.focus}
+                  </p>
+                </div>
+                <ActionButton size="xs" variant="secondary" onClick={startEditing}>
+                  <Settings2 className="h-3.5 w-3.5" /> Edit day
+                </ActionButton>
+              </div>
+
+              {selectedDay.exercises.length === 0 ? (
+                <div className="rounded-[var(--radius-surface)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+                  <p className="text-[13px] text-[var(--text-secondary)]">
+                    {selectedDay.rest
+                      ? 'Scheduled recovery day. Keep mobility, hydration, and light steps steady.'
+                      : 'No exercises recorded for this training day yet. Click Edit programme to add sets and reps.'}
+                  </p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-[var(--border-subtle)] border-t border-b border-[var(--border-subtle)]">
+                  {selectedDay.exercises.map((ex, idx) => (
+                    <li key={idx} className="flex items-center gap-3 py-2.5 text-[13px]">
+                      <span className="font-mono text-[11px] tabular-nums text-[var(--text-faint)] w-6">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <span className="text-[var(--text-primary)] font-medium">{ex}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {activeGoals.length > 0 && (
+                <div className="pt-2 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-[13px] font-semibold text-[var(--text-primary)]">
+                      Active health goals
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('projects')}
+                      className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      Open goals
+                    </button>
+                  </div>
+                  <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+                    {activeGoals.slice(0, 3).map((goal) => (
+                      <div key={goal.id} className="flex items-center justify-between py-2 text-[12px]">
+                        <span className="text-[var(--text-primary)] truncate">{goal.title}</span>
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)] shrink-0 ml-2">
+                          Due {goal.dueDate}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="lg:col-span-5 lg:border-l lg:border-[var(--border-subtle)] lg:pl-8 space-y-5 min-w-0">
+              <form onSubmit={handleLogSession} className="space-y-3">
+                <div>
+                  <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                    Log training session
+                  </h3>
+                  <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+                    Saves a timestamped Gym Session record for {labelDate(today)}.
+                  </p>
+                </div>
+                <input
+                  type="text"
+                  aria-label="Session title"
+                  value={sessionTitle}
+                  onChange={(e) => setSessionTitle(e.target.value)}
+                  placeholder={
+                    selectedDay.rest ? 'Active recovery / mobility' : `${selectedDay.title} session`
+                  }
+                  className="ui-input h-8 w-full px-2.5 text-[13px]"
+                />
+                <textarea
+                  rows={2}
+                  aria-label="Session notes"
+                  value={sessionNotes}
+                  onChange={(e) => setSessionNotes(e.target.value)}
+                  placeholder="Top sets, PRs, RPE, or energy notes..."
+                  className="ui-input w-full px-2.5 py-1.5 text-[12px]"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <ActionButton type="submit" variant="primary" size="sm">
+                    {sessionSavedFlash ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" /> Logged today
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="h-3.5 w-3.5" /> Log session
+                      </>
+                    )}
+                  </ActionButton>
+                  <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                    {sessions.length} total logged
+                  </span>
+                </div>
+              </form>
+
+              <div className="border-t border-[var(--border-subtle)] pt-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-[13px] font-semibold text-[var(--text-primary)]">
+                    Recent sessions
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('vault')}
+                    className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    View in Vault
+                  </button>
+                </div>
+                {sessions.length === 0 ? (
+                  <p className="text-[12px] text-[var(--text-muted)] py-2">
+                    No gym sessions recorded yet. Log your first workout above.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+                    {sessions.slice(0, 4).map((s) => (
+                      <div key={s.id} className="flex items-start justify-between gap-2.5 py-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-[12px] font-medium text-[var(--text-primary)]">
+                            {s.title}
+                          </p>
+                          {s.body && (
+                            <p className="mt-0.5 line-clamp-1 text-[11px] text-[var(--text-muted)]">
+                              {s.body}
+                            </p>
+                          )}
+                        </div>
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                          {labelDate(s.createdDate)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 )}
-              </article>
-            ))}
-          </div>
-        </section>
+              </div>
+            </div>
+          </section>
+        </div>
       )}
 
       {view === 'progress' && (

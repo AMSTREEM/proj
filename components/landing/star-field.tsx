@@ -57,24 +57,29 @@ export function StarField({ className }: { className?: string }) {
         const px = s.x - mouse.x * 40 * s.z
         const py = s.y - mouse.y * 40 * s.z
         const a = 0.35 + 0.65 * Math.abs(Math.sin(s.t + time * 0.0008 * s.z))
-        ctx.beginPath()
-        ctx.arc(px, py, s.r * s.z + 0.2, 0, Math.PI * 2)
-        ctx.fillStyle = s.z > 0.85 ? `rgba(245,181,68,${a})` : `rgba(214,226,255,${a * 0.8})`
-        ctx.fill()
-        if (s.z > 0.7) positions.push({ x: px, y: py, z: s.z })
+        ctx.beginPath();
+        ctx.arc(px, py, s.r * s.z + 0.2, 0, Math.PI * 2);
+        ctx.fillStyle =
+          s.z > 0.84
+            ? `rgba(76,141,255,${a})`
+            : s.z > 0.55
+              ? `rgba(147,197,253,${a * 0.78})`
+              : `rgba(226,232,240,${a * 0.58})`;
+        ctx.fill();
+        if (s.z > 0.72) positions.push({ x: px, y: py, z: s.z });
       }
-      ctx.lineWidth = 0.6
+      ctx.lineWidth = 0.6;
       for (let i = 0; i < positions.length; i++) {
         for (let j = i + 1; j < positions.length; j++) {
-          const dx = positions[i].x - positions[j].x
-          const dy = positions[i].y - positions[j].y
-          const d = Math.sqrt(dx * dx + dy * dy)
+          const dx = positions[i].x - positions[j].x;
+          const dy = positions[i].y - positions[j].y;
+          const d = Math.sqrt(dx * dx + dy * dy);
           if (d < 110) {
-            ctx.strokeStyle = `rgba(125,211,252,${(1 - d / 110) * 0.18})`
-            ctx.beginPath()
-            ctx.moveTo(positions[i].x, positions[i].y)
-            ctx.lineTo(positions[j].x, positions[j].y)
-            ctx.stroke()
+            ctx.strokeStyle = `rgba(147,197,253,${(1 - d / 110) * 0.16})`;
+            ctx.beginPath();
+            ctx.moveTo(positions[i].x, positions[i].y);
+            ctx.lineTo(positions[j].x, positions[j].y);
+            ctx.stroke();
           }
         }
       }

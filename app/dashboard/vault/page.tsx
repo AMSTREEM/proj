@@ -1,5 +1,5 @@
-import { VaultView } from '@/components/views/vault-view'
+import { RedesignWorkspace } from '@/redesign-workspace/WorkspaceEntry'
 
 export default function VaultPage() {
-  return <VaultView />
+  return <RedesignWorkspace initialView="vault" />
 }

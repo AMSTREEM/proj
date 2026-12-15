@@ -1,347 +1,189 @@
-// File: /home/Idris/Desktop/anti/app/api/assistant/route.ts
-import * as entry from '../../../../../app/api/assistant/route.js'
-import type { NextRequest } from 'next/server.js'
+import { GoogleGenAI, Type } from '@google/genai'
+import { NextRequest, NextResponse } from 'next/server'
+import firebaseConfig from '@/lib/oryn/firebase-config.json'
 
-type TEntry = typeof import('../../../../../app/api/assistant/route.js')
-
-type SegmentParams<T extends Object = any> = T extends Record<string, any>
-  ? { [K in keyof T]: T[K] extends string ? string | string[] | undefined : never }
-  : T
-
-// Check that the entry is a valid entry
-checkFields<Diff<{
-  GET?: Function
-  HEAD?: Function
-  OPTIONS?: Function
-  POST?: Function
-  PUT?: Function
-  DELETE?: Function
-  PATCH?: Function
-  config?: {}
-  generateStaticParams?: Function
-  revalidate?: RevalidateRange<TEntry> | false
-  dynamic?: 'auto' | 'force-dynamic' | 'error' | 'force-static'
-  dynamicParams?: boolean
-  fetchCache?: 'auto' | 'force-no-store' | 'only-no-store' | 'default-no-store' | 'default-cache' | 'only-cache' | 'force-cache'
-  preferredRegion?: 'auto' | 'global' | 'home' | string | string[]
-  runtime?: 'nodejs' | 'experimental-edge' | 'edge'
-  maxDuration?: number
-  
-}, TEntry, ''>>()
-
-type RouteContext = { params: Promise<SegmentParams> }
-// Check the prop type of the entry function
-if ('GET' in entry) {
-  checkFields<
-    Diff<
-      ParamCheck<Request | NextRequest>,
-      {
-        __tag__: 'GET'
-        __param_position__: 'first'
-        __param_type__: FirstArg<MaybeField<TEntry, 'GET'>>
-      },
-      'GET'
-    >
-  >()
-  checkFields<
-    Diff<
-      ParamCheck<RouteContext>,
-      {
-        __tag__: 'GET'
-        __param_position__: 'second'
-        __param_type__: SecondArg<MaybeField<TEntry, 'GET'>>
-      },
-      'GET'
-    >
-  >()
-  
-  checkFields<
-    Diff<
-      {
-        __tag__: 'GET',
-        __return_type__: Response | void | never | Promise<Response | void | never>
-      },
-      {
-        __tag__: 'GET',
-        __return_type__: ReturnType<MaybeField<TEntry, 'GET'>>
-      },
-      'GET'
-    >
-  >()
-}
-// Check the prop type of the entry function
-if ('HEAD' in entry) {
-  checkFields<
-    Diff<
-      ParamCheck<Request | NextRequest>,
-      {
-        __tag__: 'HEAD'
-        __param_position__: 'first'
-        __param_type__: FirstArg<MaybeField<TEntry, 'HEAD'>>
-      },
-      'HEAD'
-    >
-  >()
-  checkFields<
-    Diff<
-      ParamCheck<RouteContext>,
-      {
-        __tag__: 'HEAD'
-        __param_position__: 'second'
-        __param_type__: SecondArg<MaybeField<TEntry, 'HEAD'>>
-      },
-      'HEAD'
-    >
-  >()
-  
-  checkFields<
-    Diff<
-      {
-        __tag__: 'HEAD',
-        __return_type__: Response | void | never | Promise<Response | void | never>
-      },
-      {
-        __tag__: 'HEAD',
-        __return_type__: ReturnType<MaybeField<TEntry, 'HEAD'>>
-      },
-      'HEAD'
-    >
-  >()
-}
-// Check the prop type of the entry function
-if ('OPTIONS' in entry) {
-  checkFields<
-    Diff<
-      ParamCheck<Request | NextRequest>,
-      {
-        __tag__: 'OPTIONS'
-        __param_position__: 'first'
-        __param_type__: FirstArg<MaybeField<TEntry, 'OPTIONS'>>
-      },
-      'OPTIONS'
-    >
-  >()
-  checkFields<
-    Diff<
-      ParamCheck<RouteContext>,
-      {
-        __tag__: 'OPTIONS'
-        __param_position__: 'second'
-        __param_type__: SecondArg<MaybeField<TEntry, 'OPTIONS'>>
-      },
-      'OPTIONS'
-    >
-  >()
-  
-  checkFields<
-    Diff<
-      {
-        __tag__: 'OPTIONS',
-        __return_type__: Response | void | never | Promise<Response | void | never>
-      },
-      {
-        __tag__: 'OPTIONS',
-        __return_type__: ReturnType<MaybeField<TEntry, 'OPTIONS'>>
-      },
-      'OPTIONS'
-    >
-  >()
-}
-// Check the prop type of the entry function
-if ('POST' in entry) {
-  checkFields<
-    Diff<
-      ParamCheck<Request | NextRequest>,
-      {
-        __tag__: 'POST'
-        __param_position__: 'first'
-        __param_type__: FirstArg<MaybeField<TEntry, 'POST'>>
-      },
-      'POST'
-    >
-  >()
-  checkFields<
-    Diff<
-      ParamCheck<RouteContext>,
-      {
-        __tag__: 'POST'
-        __param_position__: 'second'
-        __param_type__: SecondArg<MaybeField<TEntry, 'POST'>>
-      },
-      'POST'
-    >
-  >()
-  
-  checkFields<
-    Diff<
-      {
-        __tag__: 'POST',
-        __return_type__: Response | void | never | Promise<Response | void | never>
-      },
-      {
-        __tag__: 'POST',
-        __return_type__: ReturnType<MaybeField<TEntry, 'POST'>>
-      },
-      'POST'
-    >
-  >()
-}
-// Check the prop type of the entry function
-if ('PUT' in entry) {
-  checkFields<
-    Diff<
-      ParamCheck<Request | NextRequest>,
-      {
-        __tag__: 'PUT'
-        __param_position__: 'first'
-        __param_type__: FirstArg<MaybeField<TEntry, 'PUT'>>
-      },
-      'PUT'
-    >
-  >()
-  checkFields<
-    Diff<
-      ParamCheck<RouteContext>,
-      {
-        __tag__: 'PUT'
-        __param_position__: 'second'
-        __param_type__: SecondArg<MaybeField<TEntry, 'PUT'>>
-      },
-      'PUT'
-    >
-  >()
-  
-  checkFields<
-    Diff<
-      {
-        __tag__: 'PUT',
-        __return_type__: Response | void | never | Promise<Response | void | never>
-      },
-      {
-        __tag__: 'PUT',
-        __return_type__: ReturnType<MaybeField<TEntry, 'PUT'>>
-      },
-      'PUT'
-    >
-  >()
-}
-// Check the prop type of the entry function
-if ('DELETE' in entry) {
-  checkFields<
-    Diff<
-      ParamCheck<Request | NextRequest>,
-      {
-        __tag__: 'DELETE'
-        __param_position__: 'first'
-        __param_type__: FirstArg<MaybeField<TEntry, 'DELETE'>>
-      },
-      'DELETE'
-    >
-  >()
-  checkFields<
-    Diff<
-      ParamCheck<RouteContext>,
-      {
-        __tag__: 'DELETE'
-        __param_position__: 'second'
-        __param_type__: SecondArg<MaybeField<TEntry, 'DELETE'>>
-      },
-      'DELETE'
-    >
-  >()
-  
-  checkFields<
-    Diff<
-      {
-        __tag__: 'DELETE',
-        __return_type__: Response | void | never | Promise<Response | void | never>
-      },
-      {
-        __tag__: 'DELETE',
-        __return_type__: ReturnType<MaybeField<TEntry, 'DELETE'>>
-      },
-      'DELETE'
-    >
-  >()
-}
-// Check the prop type of the entry function
-if ('PATCH' in entry) {
-  checkFields<
-    Diff<
-      ParamCheck<Request | NextRequest>,
-      {
-        __tag__: 'PATCH'
-        __param_position__: 'first'
-        __param_type__: FirstArg<MaybeField<TEntry, 'PATCH'>>
-      },
-      'PATCH'
-    >
-  >()
-  checkFields<
-    Diff<
-      ParamCheck<RouteContext>,
-      {
-        __tag__: 'PATCH'
-        __param_position__: 'second'
-        __param_type__: SecondArg<MaybeField<TEntry, 'PATCH'>>
-      },
-      'PATCH'
-    >
-  >()
-  
-  checkFields<
-    Diff<
-      {
-        __tag__: 'PATCH',
-        __return_type__: Response | void | never | Promise<Response | void | never>
-      },
-      {
-        __tag__: 'PATCH',
-        __return_type__: ReturnType<MaybeField<TEntry, 'PATCH'>>
-      },
-      'PATCH'
-    >
-  >()
+interface ChatHistoryItem {
+  role: string
+  content: string
 }
 
-// Check the arguments and return type of the generateStaticParams function
-if ('generateStaticParams' in entry) {
-  checkFields<Diff<{ params: SegmentParams }, FirstArg<MaybeField<TEntry, 'generateStaticParams'>>, 'generateStaticParams'>>()
-  checkFields<Diff<{ __tag__: 'generateStaticParams', __return_type__: any[] | Promise<any[]> }, { __tag__: 'generateStaticParams', __return_type__: ReturnType<MaybeField<TEntry, 'generateStaticParams'>> }>>()
+interface AssistantRequestBody {
+  message?: string
+  history?: ChatHistoryItem[]
+  today?: string
+  includeWorkspaceContext?: boolean
+  responseStyle?: string
+  runtimeContext?: Record<string, unknown>
+  workspaceContext?: Record<string, unknown>
 }
 
-export interface PageProps {
-  params?: Promise<SegmentParams>
-  searchParams?: Promise<any>
-}
-export interface LayoutProps {
-  children?: React.ReactNode
-
-  params?: Promise<SegmentParams>
+interface VerifiedFirebaseUser {
+  localId?: string
+  email?: string
 }
 
-// =============
-// Utility types
-type RevalidateRange<T> = T extends { revalidate: any } ? NonNegative<T['revalidate']> : never
+async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFirebaseUser | null> {
+  const apiKey =
+    process.env.FIREBASE_API_KEY ||
+    process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
+    firebaseConfig.apiKey
+  if (!apiKey) return null
 
-// If T is unknown or any, it will be an empty {} type. Otherwise, it will be the same as Omit<T, keyof Base>.
-type OmitWithTag<T, K extends keyof any, _M> = Omit<T, K>
-type Diff<Base, T extends Base, Message extends string = ''> = 0 extends (1 & T) ? {} : OmitWithTag<T, keyof Base, Message>
-
-type FirstArg<T extends Function> = T extends (...args: [infer T, any]) => any ? unknown extends T ? any : T : never
-type SecondArg<T extends Function> = T extends (...args: [any, infer T]) => any ? unknown extends T ? any : T : never
-type MaybeField<T, K extends string> = T extends { [k in K]: infer G } ? G extends Function ? G : never : never
-
-type ParamCheck<T> = {
-  __tag__: string
-  __param_position__: string
-  __param_type__: T
+  const res = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+      cache: 'no-store',
+    },
+  )
+  if (!res.ok) return null
+  const data = (await res.json()) as { users?: VerifiedFirebaseUser[] }
+  return data.users?.[0] ?? null
 }
 
-function checkFields<_ extends { [k in keyof any]: never }>() {}
+function summarizeWorkspaceContext(context: Record<string, unknown> | undefined): string {
+  if (!context) return 'No workspace context shared.'
+  try {
+    const raw = JSON.stringify(context)
+    return raw.length > 24000 ? `${raw.slice(0, 24000)}... [truncated]` : raw
+  } catch {
+    return 'Workspace context unavailable.'
+  }
+}
 
-// https://github.com/sindresorhus/type-fest
-type Numeric = number | bigint
-type Zero = 0 | 0n
-type Negative<T extends Numeric> = T extends Zero ? never : `${T}` extends `-${string}` ? T : never
-type NonNegative<T extends Numeric> = T extends Zero ? T : Negative<T> extends never ? T : '__invalid_negative_number__'
+export async function POST(req: NextRequest) {
+  try {
+    const authHeader = req.headers.get('authorization') || ''
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
+    if (!token) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
+    }
+
+    const verifiedUser = await verifyFirebaseIdToken(token)
+    if (!verifiedUser) {
+      return NextResponse.json({ error: 'Invalid or expired session token.' }, { status: 401 })
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: 'GEMINI_API_KEY is not configured in Settings > Secrets.' },
+        { status: 503 },
+      )
+    }
+
+    const body = (await req.json().catch(() => null)) as AssistantRequestBody | null
+    const message = typeof body?.message === 'string' ? body.message.trim() : ''
+    if (!message) {
+      return NextResponse.json({ error: 'Message is required.' }, { status: 400 })
+    }
+
+    const history = Array.isArray(body?.history)
+      ? body.history
+          .filter((item) => item && typeof item.content === 'string')
+          .slice(-10)
+          .map((item) => `${item.role === 'assistant' ? 'Assistant' : 'User'}: ${item.content.slice(0, 1200)}`)
+          .join('\n')
+      : ''
+
+    const todayIso =
+      typeof body?.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.today)
+        ? body.today
+        : typeof body?.runtimeContext?.todayIso === 'string'
+          ? String(body.runtimeContext.todayIso)
+          : new Date().toISOString().slice(0, 10)
+
+    const shouldIncludeWorkspace =
+      body?.includeWorkspaceContext !== false && Boolean(body?.workspaceContext)
+
+    const systemInstruction = [
+      'You are ORYN, a calm, precise personal operating system assistant.',
+      `Today's date is ${todayIso}.`,
+      body?.responseStyle
+        ? `Preferred response style: ${String(body.responseStyle)}.`
+        : 'Respond concisely in plain, grounded language.',
+      'Only reference records actually present in the provided workspace context; never fabricate tasks, habits, balances, or completions.',
+      'Supported action types in actions array inside payloadJson: create_task, update_task, complete_task, delete_task, create_habit, update_habit, log_habit, toggle_habit, delete_habit, create_project, update_project, delete_project, create_course, update_course, delete_course, create_client, update_client, delete_client, create_finance, update_finance, delete_finance, create_vault, update_vault, delete_vault, navigate.',
+      'Each action must be { "type": string, "payload": object }.',
+      'Return valid JSON matching the schema with a helpful reply string and payloadJson set to a JSON object string like {"actions":[]}.',
+    ].join(' ')
+
+    const promptParts = [
+      body?.runtimeContext ? `Runtime context:\n${JSON.stringify(body.runtimeContext)}` : '',
+      shouldIncludeWorkspace
+        ? `Workspace context:\n${summarizeWorkspaceContext(body?.workspaceContext)}`
+        : 'Workspace context sharing is disabled for this request.',
+      history ? `Recent conversation:\n${history}` : '',
+      `User message:\n${message}`,
+    ].filter(Boolean)
+
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    })
+
+    const result = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: promptParts.join('\n\n'),
+      config: {
+        systemInstruction,
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            reply: {
+              type: Type.STRING,
+              description: 'Concise assistant response grounded in user records.',
+            },
+            payloadJson: {
+              type: Type.STRING,
+              description: 'JSON string containing {"actions": [...]} array of workspace actions.',
+            },
+          },
+          required: ['reply', 'payloadJson'],
+        },
+      },
+    })
+
+    const rawText = (result.text ?? '').trim()
+    let parsed: { reply?: string; payloadJson?: string; actions?: unknown[] } = {}
+    try {
+      parsed = JSON.parse(rawText) as typeof parsed
+    } catch {
+      parsed = { reply: rawText || 'Done.', payloadJson: '{"actions":[]}' }
+    }
+
+    let actions: unknown[] = Array.isArray(parsed.actions) ? parsed.actions : []
+    if (typeof parsed.payloadJson === 'string' && parsed.payloadJson.trim()) {
+      try {
+        const inner = JSON.parse(parsed.payloadJson) as { actions?: unknown[] }
+        if (Array.isArray(inner?.actions)) {
+          actions = inner.actions
+        }
+      } catch {
+        // ignore malformed optional payloadJson string
+      }
+    }
+
+    const reply =
+      typeof parsed.reply === 'string' && parsed.reply.trim()
+        ? parsed.reply.trim()
+        : 'I reviewed your workspace.'
+
+    return NextResponse.json({
+      reply,
+      response: reply,
+      actions,
+      provider: 'Gemini',
+    })
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Assistant request failed.'
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
+}

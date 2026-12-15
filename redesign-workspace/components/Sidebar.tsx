@@ -113,7 +113,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const sidebarRef = useRef<HTMLElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseMobileRef = useRef(onCloseMobile);
-  onCloseMobileRef.current = onCloseMobile;
+  useEffect(() => {
+    onCloseMobileRef.current = onCloseMobile;
+  });
 
   useEffect(() => {
     try {
@@ -264,10 +266,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             layoutId="oryn-nav-active"
             aria-hidden="true"
             transition={{ type: 'spring', stiffness: 520, damping: 38 }}
-            className="absolute inset-0 rounded-md border border-[var(--border-default)] bg-[var(--bg-active)] shadow-[var(--shadow-sm)]"
-          >
-            <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-x-[5px] -translate-y-1/2 rounded-full bg-[var(--accent-primary)] shadow-[0_0_10px_var(--accent-primary)]" />
-          </motion.span>
+            className="absolute inset-0 rounded-md border border-[var(--border-strong)] bg-[var(--bg-active)]"
+          />
         )}
         <span className="relative flex items-center gap-2 min-w-0">
           <IconTile
@@ -282,7 +282,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {item.count !== undefined && item.count > 0 && (
           <span
             data-num=""
-            className={`relative inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--accent-primary-soft)] px-1.5 font-mono text-[11px] font-semibold tabular-nums text-[var(--accent-primary)] shrink-0 ${
+            className={`relative font-mono text-[11px] font-medium tabular-nums text-[var(--text-muted)] shrink-0 ${
               visuallyCollapsed ? 'lg:hidden' : ''
             }`}
           >
@@ -327,28 +327,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
         role={mobileOpen ? 'dialog' : undefined}
         aria-modal={mobileOpen ? true : undefined}
         aria-label={mobileOpen ? 'Mobile workspace navigation' : 'Workspace navigation rail'}
-        className={`oryn-sidebar fixed inset-y-0 left-0 z-50 w-60 max-w-[82vw] flex flex-col transition-[width,transform] duration-200 ease-out lg:sticky lg:top-0 lg:h-screen lg:max-w-none lg:shrink-0 lg:translate-x-0 safe-area-top safe-area-bottom ${
+        className={`oryn-sidebar fixed inset-y-0 left-0 z-50 w-60 max-w-[82vw] flex flex-col transition-[width,transform] duration-200 ease-out lg:sticky lg:top-0 lg:h-dvh lg:max-w-none lg:shrink-0 lg:translate-x-0 safe-area-top safe-area-bottom ${
           visuallyCollapsed ? 'lg:w-14' : 'oryn-sidebar-desktop-expanded lg:w-60'
         } ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        {/* Workspace Header */}
+        {/* Workspace Header (48px height aligned with PageHeader hairline) */}
         <div
-          className={`flex h-14 shrink-0 items-center justify-between gap-1 ${
-            visuallyCollapsed ? 'lg:justify-center lg:px-1.5 px-2.5' : 'px-2.5'
+          className={`flex h-12 shrink-0 items-center justify-between gap-1 border-b border-[var(--border-subtle)] ${
+            visuallyCollapsed ? 'lg:justify-center lg:px-1.5 px-3' : 'px-3'
           }`}
         >
           <button
             type="button"
             onClick={() => handleSelect('command')}
-            title="ORYN — Overview"
-            className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+            title="ORYN"
+            className="flex min-w-0 items-center gap-2.5 rounded-md px-1 py-1 text-left hover:bg-[var(--bg-hover)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)] shadow-[var(--accent-glow)]">
-              <span className="h-3 w-3 rounded-full border-2 border-current" aria-hidden="true" />
+            <span className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--accent-primary)]">
+              <span className="h-2.5 w-2.5 rounded-full border-[1.75px] border-current" aria-hidden="true" />
             </span>
-            <span className={`flex min-w-0 flex-col leading-tight ${visuallyCollapsed ? 'lg:hidden' : ''}`}>
-              <span className="truncate text-[14px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">ORYN</span>
-              <span className="truncate text-[11px] text-[var(--text-muted)]">Personal OS</span>
+            <span className={`truncate text-[14px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] ${visuallyCollapsed ? 'lg:hidden' : ''}`}>
+              ORYN
             </span>
           </button>
 
@@ -468,26 +467,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={onAuthAction}
               disabled={isSyncing}
               title={userEmail ? `Synced: ${userEmail}` : 'Local mode · Sign in to sync'}
-              className={`flex h-8 w-full items-center gap-2 rounded-md squircle-control text-[12px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-60 ${
+              className={`flex h-9 w-full items-center gap-2 rounded-md squircle-control text-[12px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-60 ${
                 visuallyCollapsed ? 'lg:justify-center lg:px-0 px-1.5' : 'px-1.5'
               }`}
             >
-              <span className="relative inline-flex shrink-0">
-                <Avatar name={accountLabel} size="sm" />
-                {(isSyncing || userEmail) && (
-                  <span
-                    aria-hidden="true"
-                    className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-[var(--bg-shell)] ${
-                      isSyncing ? 'bg-[var(--accent-primary)]' : 'bg-[var(--chart-income)]'
-                    }`}
-                  />
-                )}
-              </span>
+              <Avatar name={accountLabel} size="sm" />
               {isSyncing ? (
                 <Skeleton className={`h-3 w-24 ${visuallyCollapsed ? 'lg:hidden' : ''}`} />
               ) : (
-                <span className={`truncate ${visuallyCollapsed ? 'lg:hidden' : ''}`}>
-                  {accountLabel}
+                <span className={`flex min-w-0 flex-1 items-center justify-between gap-2 ${visuallyCollapsed ? 'lg:hidden' : ''}`}>
+                  <span className="truncate text-[var(--text-secondary)]">{accountLabel}</span>
+                  <span className="shrink-0 text-[11px] text-[var(--text-faint)]">
+                    {userEmail ? 'Synced' : 'Local'}
+                  </span>
                 </span>
               )}
             </button>

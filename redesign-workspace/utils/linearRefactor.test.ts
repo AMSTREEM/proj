@@ -48,8 +48,8 @@ function readCssVar(block: string, varName: string): string | null {
   return match ? match[1].trim() : null;
 }
 
-test('THEME_PRESETS swatches match the declared CSS variables in src/index.css', () => {
-  const cssPath = path.resolve(process.cwd(), 'src/index.css');
+test('THEME_PRESETS swatches match the declared CSS variables in app/globals.css', () => {
+  const cssPath = path.resolve(process.cwd(), 'app/globals.css');
   const css = fs.readFileSync(cssPath, 'utf8');
 
   for (const preset of THEME_PRESETS) {

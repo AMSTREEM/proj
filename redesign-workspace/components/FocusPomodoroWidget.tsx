@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { CheckCircle2, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { motion } from 'motion/react';
 import { EASE_SETTLE, SPRING_SNAPPY } from '../utils/motionConfig';
 import {
@@ -53,73 +53,100 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
     [focusMinutes, shortBreakMinutes, longBreakMinutes],
   );
 
-  const [mode, setMode] = useState<TimerMode>('focus');
-  const [secondsLeft, setSecondsLeft] = useState<number>(modeSeconds.focus);
-  const [running, setRunning] = useState(false);
-  const [ambient, setAmbient] = useState<AmbientSoundPreset>(defaultAmbient);
+  const durationSignature = `${modeSeconds.focus}:${modeSeconds.short}:${modeSeconds.long}`;
+  const [timerState, setTimerState] = useState<{
+    signature: string;
+    mode: TimerMode;
+    secondsLeft: number;
+    running: boolean;
+    hasStarted: boolean;
+  }>(() => ({
+    signature: durationSignature,
+    mode: 'focus',
+    secondsLeft: modeSeconds.focus,
+    running: false,
+    hasStarted: false,
+  }));
+
+  const [ambientChoice, setAmbientChoice] = useState<{
+    base: AmbientSoundPreset;
+    selected: AmbientSoundPreset;
+  }>(() => ({
+    base: defaultAmbient,
+    selected: defaultAmbient,
+  }));
+  const [completedSprints, setCompletedSprints] = useState(0);
   const [focusIntent, setFocusIntent] = useState('');
+
+  const ambient = ambientChoice.base === defaultAmbient ? ambientChoice.selected : defaultAmbient;
+  const setAmbient = (next: AmbientSoundPreset) =>
+    setAmbientChoice({ base: defaultAmbient, selected: next });
+
+  // Derive synced idle duration when Settings updates minutes before a sprint starts
+  const activeMode = timerState.mode;
+  const running = timerState.running;
+  const secondsLeft =
+    !running && !timerState.hasStarted && timerState.signature !== durationSignature
+      ? modeSeconds[activeMode]
+      : timerState.secondsLeft;
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const gainRef = useRef<GainNode | null>(null);
   const sourceRef = useRef<AudioBufferSourceNode | null>(null);
-  const completionHandledRef = useRef(false);
-
-  // Sync duration updates from Settings when idle
-  useEffect(() => {
-    if (!running) {
-      setSecondsLeft(modeSeconds[mode]);
-    }
-  }, [modeSeconds, mode, running]);
-
-  // Sync default ambient preference when changed in Settings
-  useEffect(() => {
-    setAmbient(defaultAmbient);
-  }, [defaultAmbient]);
 
   useEffect(() => {
     if (!running) return;
-    completionHandledRef.current = false;
     const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setRunning(false);
-          return 0;
+      setTimerState((prev) => {
+        if (!prev.running) return prev;
+        if (prev.secondsLeft <= 1) {
+          if (focusChimeEnabled) {
+            playFocusChime();
+          }
+          if (browserAlertsEnabled) {
+            sendBrowserNotification(
+              prev.mode === 'focus' ? 'ORYN Focus Sprint Complete' : 'ORYN Break Complete',
+              focusIntent.trim()
+                ? `Completed: ${focusIntent.trim()}`
+                : prev.mode === 'focus'
+                  ? 'Time for a short recovery break.'
+                  : 'Ready for the next focus sprint.',
+            );
+          }
+          if (prev.mode === 'focus') {
+            setCompletedSprints((count) => count + 1);
+          }
+          if (autoAdvanceBreaks && prev.mode === 'focus') {
+            return {
+              signature: durationSignature,
+              mode: 'short',
+              secondsLeft: modeSeconds.short,
+              running: true,
+              hasStarted: true,
+            };
+          }
+          return {
+            ...prev,
+            signature: durationSignature,
+            secondsLeft: 0,
+            running: false,
+            hasStarted: true,
+          };
         }
-        return prev - 1;
+        return {
+          ...prev,
+          secondsLeft: prev.secondsLeft - 1,
+        };
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [running]);
-
-  useEffect(() => {
-    if (secondsLeft !== 0 || running || completionHandledRef.current) return;
-    completionHandledRef.current = true;
-    if (focusChimeEnabled) {
-      playFocusChime();
-    }
-    if (browserAlertsEnabled) {
-      sendBrowserNotification(
-        mode === 'focus' ? 'ORYN Focus Sprint Complete' : 'ORYN Break Complete',
-        focusIntent.trim()
-          ? `Completed: ${focusIntent.trim()}`
-          : mode === 'focus'
-            ? 'Time for a short recovery break.'
-            : 'Ready for the next focus sprint.',
-      );
-    }
-    if (autoAdvanceBreaks && mode === 'focus') {
-      setMode('short');
-      setSecondsLeft(modeSeconds.short);
-      setRunning(true);
-    }
   }, [
-    secondsLeft,
     running,
     focusChimeEnabled,
     browserAlertsEnabled,
     autoAdvanceBreaks,
-    mode,
     focusIntent,
+    durationSignature,
     modeSeconds.short,
   ]);
 
@@ -195,12 +222,16 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
   }, [ambient]);
 
   const handleModeChange = (nextMode: TimerMode) => {
-    setRunning(false);
-    setMode(nextMode);
-    setSecondsLeft(modeSeconds[nextMode]);
+    setTimerState({
+      signature: durationSignature,
+      mode: nextMode,
+      secondsLeft: modeSeconds[nextMode],
+      running: false,
+      hasStarted: false,
+    });
   };
 
-  const totalSeconds = modeSeconds[mode];
+  const totalSeconds = modeSeconds[activeMode];
   const progressRatio = Math.max(0, Math.min(1, (totalSeconds - secondsLeft) / totalSeconds));
   const ringRadius = 24;
   const ringCircumference = 2 * Math.PI * ringRadius;
@@ -212,13 +243,26 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
   return (
     <section aria-label="Focus Timer & Ambient Noise" className="space-y-3.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-[var(--text-primary)]">
-          Focus timer
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium text-[var(--text-primary)]">
+            Focus timer
+          </span>
+          {running && (
+            <span className="font-mono text-[11px] text-[var(--accent-primary)]">
+              Running
+            </span>
+          )}
+          {!running && completedSprints > 0 && (
+            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--semantic-success)]">
+              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+              {completedSprints} done
+            </span>
+          )}
+        </div>
         <SegmentedControl
           layoutId={`pomodoro-mode-${instanceId}`}
           ariaLabel="Focus timer duration preset"
-          value={mode}
+          value={activeMode}
           onChange={handleModeChange}
           options={[
             { id: 'focus', label: `${focusMinutes}m` },
@@ -231,23 +275,32 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="relative h-12 w-12 shrink-0 flex items-center justify-center">
-            <svg className="absolute inset-0 h-12 w-12 -rotate-90" viewBox="0 0 60 60" aria-hidden="true">
+            <svg
+              className="absolute inset-0 h-12 w-12 -rotate-90"
+              viewBox="0 0 60 60"
+              aria-hidden="true"
+              style={
+                running
+                  ? { filter: 'drop-shadow(0 0 6px var(--accent-primary-soft))' }
+                  : undefined
+              }
+            >
               <circle
                 cx="30"
                 cy="30"
                 r={ringRadius}
                 fill="none"
                 stroke="var(--border-subtle)"
-                strokeWidth="3"
+                strokeWidth="3.5"
               />
               <circle
                 cx="30"
                 cy="30"
                 r={ringRadius}
                 fill="none"
-                stroke="var(--text-primary)"
-                strokeWidth="3"
-                strokeLinecap="square"
+                stroke="var(--accent-primary)"
+                strokeWidth="3.5"
+                strokeLinecap="round"
                 strokeDasharray={ringCircumference}
                 strokeDashoffset={ringOffset}
                 style={{
@@ -255,7 +308,7 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
                 }}
               />
             </svg>
-            <span className="relative z-10 font-mono text-[11px] font-medium tabular-nums text-[var(--text-muted)]">
+            <span className="relative z-10 font-mono text-[11px] font-medium tabular-nums text-[var(--text-secondary)]">
               {Math.round(progressRatio * 100)}%
             </span>
           </div>
@@ -274,13 +327,24 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
             whileTap={{ scale: 0.96 }}
             transition={SPRING_SNAPPY}
             onClick={() => {
-              if (!running && secondsLeft === 0) {
-                setSecondsLeft(modeSeconds[mode]);
-              }
-              setRunning((r) => !r);
+              setTimerState((prev) => {
+                const startSeconds =
+                  !prev.running && prev.secondsLeft === 0
+                    ? modeSeconds[prev.mode]
+                    : !prev.running && !prev.hasStarted && prev.signature !== durationSignature
+                      ? modeSeconds[prev.mode]
+                      : prev.secondsLeft;
+                return {
+                  ...prev,
+                  signature: durationSignature,
+                  secondsLeft: startSeconds,
+                  running: !prev.running,
+                  hasStarted: true,
+                };
+              });
             }}
             aria-label={running ? 'Pause focus timer' : 'Start focus timer'}
-            className={`flex h-8 px-2.5 items-center gap-1.5 rounded text-xs font-medium border transition-colors ${
+            className={`flex h-8 cursor-pointer items-center gap-1.5 rounded border px-2.5 text-xs font-medium transition-colors ${
               running
                 ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                 : 'border-transparent bg-[var(--accent-primary)] text-[var(--text-on-accent)] hover:bg-[var(--accent-primary-hover)]'
@@ -293,12 +357,17 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
             type="button"
             whileTap={{ scale: 0.94 }}
             transition={SPRING_SNAPPY}
-            onClick={() => {
-              setRunning(false);
-              setSecondsLeft(modeSeconds[mode]);
-            }}
+            onClick={() =>
+              setTimerState({
+                signature: durationSignature,
+                mode: activeMode,
+                secondsLeft: modeSeconds[activeMode],
+                running: false,
+                hasStarted: false,
+              })
+            }
             aria-label="Reset focus timer"
-            className="flex h-8 w-8 items-center justify-center rounded border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </motion.button>
@@ -326,12 +395,12 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
           />
         )}
 
-      <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5">
         <span className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
           {ambient === 'off' ? (
             <VolumeX className="h-3.5 w-3.5" />
           ) : (
-            <Volume2 className="h-3.5 w-3.5 text-[var(--text-primary)]" />
+            <Volume2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
           )}
           Ambient
         </span>

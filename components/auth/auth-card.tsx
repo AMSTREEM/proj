@@ -219,6 +219,9 @@ export function AuthCard({ mode }: { mode: 'login' | 'signup' }) {
                   {isLogin ? 'Sign up' : 'Sign in'}
                 </Link>
               </p>
+              <p className="mt-4 text-center text-xs text-muted-foreground/80">
+                Local-first cache with encrypted cloud sync across devices.
+              </p>
             </>
           )}
         </motion.div>

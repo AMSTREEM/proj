@@ -60,7 +60,7 @@ const SettingRow: React.FC<{
   </div>
 );
 
-export const SettingsView: React.FC<SettingsViewProps> = ({
+const SettingsViewBody: React.FC<SettingsViewProps> = ({
   data,
   themeVariant,
   onSelectTheme,
@@ -79,16 +79,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [preferences, setPreferences] = useState<WorkspacePreferences>(() =>
     readPreferences(userId),
   );
-  const [preferencesLoadedFor, setPreferencesLoadedFor] = useState(userId || 'local');
-  const [nameDraft, setNameDraft] = useState(displayName);
+  const [nameDraftState, setNameDraftState] = useState<{ base: string; value: string }>(() => ({
+    base: displayName,
+    value: displayName,
+  }));
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => {
-    const next = readPreferences(userId);
-    setPreferences(next);
-    setPreferencesLoadedFor(userId || 'local');
-    applyPreferencesToDocument(next);
-  }, [userId]);
+  const nameDraft = nameDraftState.base === displayName ? nameDraftState.value : displayName;
+  const setNameDraft = (next: string) =>
+    setNameDraftState({ base: displayName, value: next });
 
   useEffect(() => {
     const onExternalUpdate = () => {
@@ -99,13 +98,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   }, [userId]);
 
   useEffect(() => {
-    if (preferencesLoadedFor !== (userId || 'local')) return;
     applyPreferencesToDocument(preferences);
-  }, [preferences, userId, preferencesLoadedFor]);
-
-  useEffect(() => {
-    setNameDraft(displayName);
-  }, [displayName]);
+  }, [preferences]);
 
   const updatePreference = <K extends keyof WorkspacePreferences>(
     key: K,
@@ -164,7 +158,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   ];
 
   return (
-    <div className="oryn-module oryn-module--settings oryn-doc space-y-8 pb-12">
+    <div className="oryn-module oryn-module--settings oryn-doc-wide space-y-8 pb-12">
       <ViewHeader
         entity="vault"
         icon={<Settings className="h-5 w-5" strokeWidth={1.6} />}
@@ -183,244 +177,248 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         />
       </section>
 
-      <section className="space-y-3" aria-labelledby="appearance-heading">
-        <div>
-          <h2
-            id="appearance-heading"
-            className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]"
-          >
-            Appearance
-          </h2>
-          <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-            Choose a flat surface palette. Universal defaults to matte dark charcoal; Steel and Rose offer light and dark variants.
-          </p>
-        </div>
-        <div className="border-t border-b border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
-          {(
-            [
-              {
-                id: 'universal',
-                title: 'Universal',
-                description: 'Flat matte charcoal canvas with restrained teal accent.',
-                variants: ['universal'] as ThemeVariant[],
-              },
-              {
-                id: 'steel',
-                title: 'Steel',
-                description: 'Crisp off-white editorial light or graphite dark.',
-                variants: ['steel-light', 'steel-dark'] as ThemeVariant[],
-              },
-              {
-                id: 'rose',
-                title: 'Rose',
-                description: 'Warm paper light or deep plum dark.',
-                variants: ['rose-light', 'rose-dark'] as ThemeVariant[],
-              },
-            ]
-          ).map((family) => {
-            const preview =
-              THEME_PRESETS.find(
-                (preset) => preset.id === themeVariant && family.variants.includes(preset.id),
-              ) ?? THEME_PRESETS.find((preset) => preset.id === family.variants[0])!;
-            return (
-              <div
-                key={family.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5"
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="lg:col-span-6 space-y-8 min-w-0">
+          <section className="space-y-3" aria-labelledby="appearance-heading">
+            <div>
+              <h2
+                id="appearance-heading"
+                className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className="flex shrink-0 overflow-hidden rounded-md border border-[var(--border-default)]"
-                    aria-hidden="true"
-                  >
-                    {[preview.swatches.canvas, preview.swatches.surface, preview.swatches.accent].map(
-                      (color, i) => (
-                        <span
-                          key={i}
-                          className="h-7 w-5 border-r last:border-r-0 border-[var(--border-subtle)]"
-                          style={{ backgroundColor: color }}
-                        />
-                      ),
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="text-[13px] font-medium text-[var(--text-primary)]">
-                      {family.title}
-                    </h3>
-                    <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                      {family.description}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex gap-1.5 shrink-0 sm:w-48">
-                  {family.variants.map((variant) => {
-                    const option = THEME_PRESETS.find((preset) => preset.id === variant)!;
-                    const active = themeVariant === variant;
-                    return (
-                      <button
-                        key={variant}
-                        type="button"
-                        onClick={() => onSelectTheme(variant)}
-                        aria-pressed={active}
-                        className={`flex-1 inline-flex h-7 items-center justify-center gap-1 rounded-md border px-2.5 text-[12px] font-medium transition-colors cursor-pointer ${
-                          active
-                            ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-canvas)]'
-                            : 'border-[var(--border-default)] bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        <span>
-                          {family.id === 'universal'
-                            ? 'Use palette'
-                            : option.polarity === 'light'
-                              ? 'Light'
-                              : 'Dark'}
-                        </span>
-                        {active && <Check className="h-3 w-3 shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="space-y-3" aria-labelledby="preferences-heading">
-        <h2
-          id="preferences-heading"
-          className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]"
-        >
-          Workspace preferences
-        </h2>
-        <div className="border-t border-b border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 py-3">
-            <label
-              htmlFor="settings-display-name"
-              className="text-[13px] font-medium text-[var(--text-primary)]"
-            >
-              Display name
-            </label>
-            <div className="flex items-center gap-2 sm:w-72">
-              <input
-                id="settings-display-name"
-                value={nameDraft}
-                onChange={(e) => setNameDraft(e.target.value)}
-                maxLength={80}
-                className="ui-input h-7 min-w-0 flex-1 px-2.5 text-[13px]"
-              />
-              <ActionButton variant="primary" size="sm" onClick={saveName}>
-                {saved ? 'Saved' : 'Save'}
-              </ActionButton>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 py-3">
-            <div className="min-w-0">
-              <label
-                htmlFor="settings-currency"
-                className="block text-[13px] font-medium text-[var(--text-primary)]"
-              >
-                Workspace currency
-              </label>
+                Appearance
+              </h2>
               <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                Uses embedded reference rates; original amounts are retained.
+                Choose a flat surface palette. Universal defaults to matte dark charcoal; Steel and Rose offer light and dark variants.
               </p>
             </div>
-            <PillSelect
-              id="settings-currency"
-              aria-label="Workspace currency"
-              value={currencyCode}
-              onChange={(e) => onChangeCurrency(e.target.value as CurrencyCode)}
-              containerClassName="sm:w-56 shrink-0"
-              options={SUPPORTED_CURRENCIES.map((item) => ({
-                value: item.code,
-                label: `${item.code} · ${item.name}`,
-              }))}
-            />
-          </div>
+            <div className="border-t border-b border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
+              {(
+                [
+                  {
+                    id: 'universal',
+                    title: 'Universal',
+                    description: 'Obsidian matte canvas with electric cobalt accent.',
+                    variants: ['universal'] as ThemeVariant[],
+                  },
+                  {
+                    id: 'steel',
+                    title: 'Steel',
+                    description: 'Crisp off-white editorial light or graphite dark.',
+                    variants: ['steel-light', 'steel-dark'] as ThemeVariant[],
+                  },
+                  {
+                    id: 'rose',
+                    title: 'Rose',
+                    description: 'Warm paper light or deep plum dark.',
+                    variants: ['rose-light', 'rose-dark'] as ThemeVariant[],
+                  },
+                ]
+              ).map((family) => {
+                const preview =
+                  THEME_PRESETS.find(
+                    (preset) => preset.id === themeVariant && family.variants.includes(preset.id),
+                  ) ?? THEME_PRESETS.find((preset) => preset.id === family.variants[0])!;
+                return (
+                  <div
+                    key={family.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className="flex shrink-0 overflow-hidden rounded-md border border-[var(--border-default)]"
+                        aria-hidden="true"
+                      >
+                        {[preview.swatches.canvas, preview.swatches.surface, preview.swatches.accent].map(
+                          (color, i) => (
+                            <span
+                              key={i}
+                              className="h-7 w-5 border-r last:border-r-0 border-[var(--border-subtle)]"
+                              style={{ backgroundColor: color }}
+                            />
+                          ),
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-[13px] font-medium text-[var(--text-primary)]">
+                          {family.title}
+                        </h3>
+                        <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+                          {family.description}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex gap-1.5 shrink-0 sm:w-44">
+                      {family.variants.map((variant) => {
+                        const option = THEME_PRESETS.find((preset) => preset.id === variant)!;
+                        const active = themeVariant === variant;
+                        return (
+                          <button
+                            key={variant}
+                            type="button"
+                            onClick={() => onSelectTheme(variant)}
+                            aria-pressed={active}
+                            className={`flex-1 inline-flex h-7 items-center justify-center gap-1 rounded-md border px-2.5 text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                              active
+                                ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-canvas)]'
+                                : 'border-[var(--border-default)] bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            <span>
+                              {family.id === 'universal'
+                                ? 'Use palette'
+                                : option.polarity === 'light'
+                                  ? 'Light'
+                                  : 'Dark'}
+                            </span>
+                            {active && <Check className="h-3 w-3 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
 
-          <SettingRow
-            label="Compact density"
-            description="Reduce vertical spacing across supported views."
-            checked={preferences.density === 'compact'}
-            onChange={(v) => updatePreference('density', v ? 'compact' : 'comfortable')}
-          />
-          <SettingRow
-            label="Larger text"
-            description="Increase interface text size for readability."
-            checked={preferences.textSize === 'large'}
-            onChange={(v) => updatePreference('textSize', v ? 'large' : 'normal')}
-          />
-          <SettingRow
-            label="Reduce motion"
-            description="Limit non-essential interface animation."
-            checked={preferences.reducedMotion}
-            onChange={(v) => updatePreference('reducedMotion', v)}
-          />
-          <SettingRow
-            label="Shortcut hints"
-            description="Show keyboard shortcut badges across navigation and buttons."
-            checked={preferences.showShortcutHints}
-            onChange={(v) => updatePreference('showShortcutHints', v)}
-          />
+          <section className="space-y-3" aria-labelledby="modules-heading">
+            <div>
+              <h2
+                id="modules-heading"
+                className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]"
+              >
+                Modules
+              </h2>
+              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+                Control which specialist workspaces appear in navigation. Hiding a module never deletes its records or linked tasks.
+              </p>
+            </div>
+            <div className="border-t border-b border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
+              {moduleRows.map((module) => {
+                const enabled = enabledModules.includes(module.id);
+                const Icon = module.icon;
+                return (
+                  <div
+                    key={module.id}
+                    className="flex items-center justify-between gap-4 py-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <IconTile
+                        entity={module.entity}
+                        icon={<Icon className="h-3.5 w-3.5" />}
+                        size="sm"
+                        muted={!enabled}
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[13px] font-medium text-[var(--text-primary)]">
+                            {module.label}
+                          </span>
+                          <span className="text-[11px] text-[var(--text-muted)]">
+                            <span className="font-mono tabular-nums">{module.records}</span> records
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+                          {module.description}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[var(--text-faint)]">
+                          {enabled ? 'Visible in navigation' : 'Hidden · data preserved'}
+                        </p>
+                      </div>
+                    </div>
+                    <Toggle
+                      ariaLabel={'Show ' + module.label + ' module'}
+                      checked={enabled}
+                      onChange={() => onToggleModule(module.id)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         </div>
-      </section>
 
-      <section className="space-y-3" aria-labelledby="modules-heading">
-        <div>
+        <section className="lg:col-span-6 lg:border-l lg:border-[var(--border-subtle)] lg:pl-8 space-y-3 min-w-0" aria-labelledby="preferences-heading">
           <h2
-            id="modules-heading"
+            id="preferences-heading"
             className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]"
           >
-            Modules
+            Workspace preferences
           </h2>
-          <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-            Control which specialist workspaces appear in navigation. Hiding a module never deletes its records or linked tasks.
-          </p>
-        </div>
-        <div className="border-t border-b border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
-          {moduleRows.map((module) => {
-            const enabled = enabledModules.includes(module.id);
-            const Icon = module.icon;
-            return (
-              <div
-                key={module.id}
-                className="flex items-center justify-between gap-4 py-3"
+          <div className="border-t border-b border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 py-3">
+              <label
+                htmlFor="settings-display-name"
+                className="text-[13px] font-medium text-[var(--text-primary)]"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <IconTile
-                    entity={module.entity}
-                    icon={<Icon className="h-3.5 w-3.5" />}
-                    size="sm"
-                    muted={!enabled}
-                  />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[13px] font-medium text-[var(--text-primary)]">
-                        {module.label}
-                      </span>
-                      <span className="text-[11px] text-[var(--text-muted)]">
-                        <span className="font-mono tabular-nums">{module.records}</span> records
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                      {module.description}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--text-faint)]">
-                      {enabled ? 'Visible in navigation' : 'Hidden · data preserved'}
-                    </p>
-                  </div>
-                </div>
-                <Toggle
-                  ariaLabel={'Show ' + module.label + ' module'}
-                  checked={enabled}
-                  onChange={() => onToggleModule(module.id)}
+                Display name
+              </label>
+              <div className="flex items-center gap-2 sm:w-64">
+                <input
+                  id="settings-display-name"
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  maxLength={80}
+                  className="ui-input h-7 min-w-0 flex-1 px-2.5 text-[13px]"
                 />
+                <ActionButton variant="primary" size="sm" onClick={saveName}>
+                  {saved ? 'Saved' : 'Save'}
+                </ActionButton>
               </div>
-            );
-          })}
-        </div>
-      </section>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 py-3">
+              <div className="min-w-0">
+                <label
+                  htmlFor="settings-currency"
+                  className="block text-[13px] font-medium text-[var(--text-primary)]"
+                >
+                  Workspace currency
+                </label>
+                <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+                  Uses embedded reference rates; original amounts are retained.
+                </p>
+              </div>
+              <PillSelect
+                id="settings-currency"
+                aria-label="Workspace currency"
+                value={currencyCode}
+                onChange={(e) => onChangeCurrency(e.target.value as CurrencyCode)}
+                containerClassName="sm:w-52 shrink-0"
+                options={SUPPORTED_CURRENCIES.map((item) => ({
+                  value: item.code,
+                  label: `${item.code} · ${item.name}`,
+                }))}
+              />
+            </div>
+
+            <SettingRow
+              label="Compact density"
+              description="Reduce vertical spacing across supported views."
+              checked={preferences.density === 'compact'}
+              onChange={(v) => updatePreference('density', v ? 'compact' : 'comfortable')}
+            />
+            <SettingRow
+              label="Larger text"
+              description="Increase interface text size for readability."
+              checked={preferences.textSize === 'large'}
+              onChange={(v) => updatePreference('textSize', v ? 'large' : 'normal')}
+            />
+            <SettingRow
+              label="Reduce motion"
+              description="Limit non-essential interface animation."
+              checked={preferences.reducedMotion}
+              onChange={(v) => updatePreference('reducedMotion', v)}
+            />
+            <SettingRow
+              label="Shortcut hints"
+              description="Show keyboard shortcut badges across navigation and buttons."
+              checked={preferences.showShortcutHints}
+              onChange={(v) => updatePreference('showShortcutHints', v)}
+            />
+          </div>
+        </section>
+      </div>
 
       <details className="group border-t border-b border-[var(--border-subtle)]">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-[13px] font-semibold text-[var(--text-primary)] marker:hidden">
@@ -510,3 +508,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     </div>
   );
 };
+
+export const SettingsView: React.FC<SettingsViewProps> = (props) => (
+  <SettingsViewBody key={props.userId ?? 'local'} {...props} />
+);

@@ -111,27 +111,27 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
   const completedProjects = data.projects.filter((project) => project.status === 'completed');
 
   return (
-    <section className="overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-surface)]" aria-label="Performance intelligence">
+    <section className="oryn-surface overflow-hidden rounded-[var(--radius-surface)] squircle-surface border border-[var(--border-default)] bg-[var(--bg-surface)]" aria-label="Performance intelligence">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center border border-[var(--border-default)] bg-[var(--bg-sunken)] text-[var(--text-primary)]"><Crosshair className="h-4 w-4" /></span>
+          <span className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-sunken)] text-[var(--accent-primary)]"><Crosshair className="h-4 w-4" /></span>
           <div>
             <p className="ui-section-label">Performance telemetry</p>
-            <h2 className="font-semibold text-lg font-normal text-[var(--text-primary)]">Execution telemetry</h2>
+            <h2 className="text-lg font-semibold tracking-tight text-[var(--text-primary)]">Execution telemetry</h2>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex border border-[var(--border-default)] bg-[var(--bg-sunken)] p-0.5" aria-label="Analysis period">
+          <div className="flex rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-sunken)] p-0.5" aria-label="Analysis period">
             {([7, 14, 30, 90] as Range[]).map((days) => (
               <button key={days} type="button" onClick={() => { setRange(days); setSelectedIso(todayIso); }}
                 aria-pressed={range === days}
-                className={`px-2.5 py-1 text-[11px] font-mono transition-colors ${range === days ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)]' : 'border border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>
+                className={`rounded-[calc(var(--radius-control)-2px)] px-2.5 py-1 text-[11px] font-mono transition-colors cursor-pointer ${range === days ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-default)] shadow-[var(--shadow-sm)]' : 'border border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>
                 {days}D
               </button>
             ))}
           </div>
           <select value={scope} onChange={(event) => setScope(event.target.value as Scope)} aria-label="Filter task records by domain; habit logs remain workspace-wide because the current habit model has no domain link"
-            className="ui-input border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] text-[var(--text-primary)]">
+            className="ui-input rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] text-[var(--text-primary)]">
             <option value="all">All domains</option>
             <option value="life">Personal</option>
             {enabledModules.includes('academics') && <option value="student">Academics</option>}
@@ -170,8 +170,8 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
               <SectionHeader title="Scheduled workload · current status" subtitle="Tasks grouped by due date and current status; habit events grouped by log date" />
             </div>
             <div className="flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
-              <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 bg-[var(--domain-student)]" /> Tasks due · done now</span>
-              <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 bg-[var(--text-primary)]" /> Habit logs · all domains</span>
+              <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-xs bg-[var(--domain-student)]" /> Tasks due · done now</span>
+              <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-xs bg-[var(--accent-primary)]" /> Habit logs · all domains</span>
             </div>
           </div>
           <div className="relative h-[220px] w-full">
@@ -196,7 +196,14 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enab
           <div className="mt-1 flex justify-between font-mono text-[11px] text-[var(--text-muted)]">
             <span>{series[0]?.label}</span><span>{series[Math.floor(series.length / 2)]?.label}</span><span>{series[series.length - 1]?.label}</span>
           </div>
-
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-3 py-2 text-[11px]">
+            <span className="font-mono text-[var(--text-primary)]">{selected.label} ({selected.iso})</span>
+            <span className="flex items-center gap-3 font-mono tabular-nums text-[var(--text-secondary)]">
+              <span>{selected.tasksDone}/{selected.tasksDue} tasks done</span>
+              <span>·</span>
+              <span>{selected.habitsLogged} habit logs</span>
+            </span>
+          </div>
         </div>
 
         <div className="space-y-5 p-4">

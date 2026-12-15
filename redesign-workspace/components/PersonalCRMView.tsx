@@ -339,16 +339,9 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
                               .join(' · ') || 'Relationship details not yet added'}
                           </p>
                           {(contact.contactTags ?? []).length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 mt-1.5">
-                              {(contact.contactTags ?? []).slice(0, 4).map((tag) => (
-                                <span
-                                  key={tag}
-                                  className="px-1.5 py-0.5 rounded border border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]"
-                                >
-                                  {tag}
-                                </span>
-                              ))}
-                            </div>
+                            <p className="mt-1 truncate text-[11px] text-[var(--text-faint)]">
+                              {(contact.contactTags ?? []).slice(0, 4).join(' · ')}
+                            </p>
                           )}
                         </div>
                       </div>

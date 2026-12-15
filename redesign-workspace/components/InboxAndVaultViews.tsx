@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Archive,
@@ -83,7 +83,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
   };
 
   return (
-    <div className="oryn-module oryn-module--inbox oryn-doc space-y-8 pb-12">
+    <div className="oryn-module oryn-module--inbox oryn-doc-wide space-y-8 pb-12">
       <ViewHeader
         entity="vault"
         icon={<Inbox className="h-5 w-5" strokeWidth={1.6} />}
@@ -91,169 +91,191 @@ export const InboxView: React.FC<InboxViewProps> = ({
         subtitle="Pre-categorize raw thoughts, product ideas, study notes, and links before routing them."
       />
 
-      <form
-        onSubmit={handleCapture}
-        className="space-y-2.5 pb-6 border-b border-[var(--border-subtle)]"
-      >
-        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_200px] gap-2">
-          <input
-            type="text"
-            aria-label="Capture title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Capture an idea, content hook, or bookmark..."
-            className="ui-input h-8 px-2.5 text-[13px]"
-          />
-          <PillSelect
-            aria-label="Capture life area"
-            value={areaId}
-            onChange={(e) => setAreaId(e.target.value)}
-            containerClassName="h-8 w-full"
-            options={LIFE_AREAS.map((a) => ({ value: a.id, label: a.name }))}
-          />
-        </div>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <input
-            type="text"
-            aria-label="Capture notes"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder="Optional context or notes..."
-            className="ui-input h-8 flex-1 px-2.5 text-[12px]"
-          />
-          <input
-            type="url"
-            aria-label="Capture URL"
-            value={captureUrl}
-            onChange={(e) => setCaptureUrl(e.target.value)}
-            placeholder="https://... (optional)"
-            className="ui-input h-8 w-full sm:w-44 px-2.5 text-[12px]"
-          />
-          <input
-            type="text"
-            aria-label="Capture topic"
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-            placeholder="Topic"
-            className="ui-input h-8 w-full sm:w-36 px-2.5 text-[12px]"
-          />
-          <ActionButton type="submit" variant="primary" size="md">
-            <Plus className="h-3.5 w-3.5" />
-            <span>Add to Inbox</span>
-          </ActionButton>
-        </div>
-        {errorMsg && (
-          <p role="alert" className="text-[12px] text-[var(--semantic-danger)]">
-            {errorMsg}
-          </p>
-        )}
-      </form>
-
-      <section className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-baseline gap-2">
-            <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-              Items awaiting triage
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <aside className="lg:col-span-4 lg:sticky lg:top-6 space-y-4 rounded-[var(--radius-surface)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+          <div>
+            <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
+              Quick capture
             </h2>
-            <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
-              {inboxItems.length}
-            </span>
+            <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+              Drop a raw note, URL, or task candidate for later triage.
+            </p>
           </div>
-          <label className="relative block w-full sm:max-w-xs">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+          <form onSubmit={handleCapture} className="space-y-2.5">
             <input
-              type="search"
-              aria-label="Search inbox items"
-              value={inboxSearch}
-              onChange={(e) => setInboxSearch(e.target.value)}
-              placeholder="Find something to process..."
-              className="ui-input h-7 w-full pl-8 pr-2.5 text-[12px]"
+              type="text"
+              aria-label="Capture title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Capture an idea, content hook, or bookmark..."
+              className="ui-input h-8 w-full px-2.5 text-[13px]"
             />
-          </label>
-        </div>
+            <PillSelect
+              aria-label="Capture life area"
+              value={areaId}
+              onChange={(e) => setAreaId(e.target.value)}
+              containerClassName="h-8 w-full"
+              options={LIFE_AREAS.map((a) => ({ value: a.id, label: a.name }))}
+            />
+            <textarea
+              rows={3}
+              aria-label="Capture notes"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="Optional context or notes..."
+              className="ui-input w-full px-2.5 py-1.5 text-[12px]"
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2">
+              <input
+                type="url"
+                aria-label="Capture URL"
+                value={captureUrl}
+                onChange={(e) => setCaptureUrl(e.target.value)}
+                placeholder="https://... (optional)"
+                className="ui-input h-8 w-full px-2.5 text-[12px]"
+              />
+              <input
+                type="text"
+                aria-label="Capture topic"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                placeholder="Topic"
+                className="ui-input h-8 w-full px-2.5 text-[12px]"
+              />
+            </div>
+            <ActionButton type="submit" variant="primary" size="md" className="w-full justify-center">
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add to Inbox</span>
+            </ActionButton>
+            {errorMsg && (
+              <p role="alert" className="text-[12px] text-[var(--semantic-danger)]">
+                {errorMsg}
+              </p>
+            )}
+          </form>
 
-        {inboxItems.length === 0 ? (
-          <EmptyState
-            artwork="inbox"
-            title="Inbox zero achieved"
-            description="Capture raw thoughts above whenever inspiration strikes."
-          />
-        ) : visibleInboxItems.length === 0 ? (
-          <EmptyState
-            artwork="inbox"
-            title="No matching captures"
-            description="Try a different search term."
-          />
-        ) : (
-          <ul className="border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
-            <AnimatePresence initial={false}>
-              {visibleInboxItems.map((item) => (
-                <motion.li
-                  key={item.id}
-                  layout
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0 }}
-                  transition={{ duration: 0.16, ease: EASE_SETTLE }}
-                  className="py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 overflow-hidden"
-                >
-                  <div className="space-y-1 min-w-0">
-                    <p className="text-[13px] font-medium text-[var(--text-primary)]">
-                      {item.title}
-                    </p>
-                    {item.body && (
-                      <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed line-clamp-2">
-                        {item.body}
+          <div className="grid grid-cols-2 border-t border-[var(--border-subtle)] pt-3 divide-x divide-[var(--border-subtle)] text-[11px]">
+            <div className="pr-3">
+              <span className="text-[var(--text-muted)] block">Awaiting triage</span>
+              <span className="font-mono text-[16px] font-semibold tabular-nums text-[var(--text-primary)]">
+                {inboxItems.length}
+              </span>
+            </div>
+            <div className="pl-3">
+              <span className="text-[var(--text-muted)] block">Saved links</span>
+              <span className="font-mono text-[16px] font-semibold tabular-nums text-[var(--text-primary)]">
+                {inboxItems.filter((item) => Boolean(item.url)).length}
+              </span>
+            </div>
+          </div>
+        </aside>
+
+        <section className="lg:col-span-8 min-w-0 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                Items awaiting triage
+              </h2>
+              <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+                {inboxItems.length}
+              </span>
+            </div>
+            <label className="relative block w-full sm:max-w-xs">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+              <input
+                type="search"
+                aria-label="Search inbox items"
+                value={inboxSearch}
+                onChange={(e) => setInboxSearch(e.target.value)}
+                placeholder="Find something to process..."
+                className="ui-input h-7 w-full pl-8 pr-2.5 text-[12px]"
+              />
+            </label>
+          </div>
+
+          {inboxItems.length === 0 ? (
+            <EmptyState
+              artwork="inbox"
+              title="Inbox zero achieved"
+              description="Capture raw thoughts on the left whenever inspiration strikes."
+            />
+          ) : visibleInboxItems.length === 0 ? (
+            <EmptyState
+              artwork="inbox"
+              title="No matching captures"
+              description="Try a different search term."
+            />
+          ) : (
+            <ul className="border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
+              <AnimatePresence initial={false}>
+                {visibleInboxItems.map((item) => (
+                  <motion.li
+                    key={item.id}
+                    layout
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0 }}
+                    transition={{ duration: 0.16, ease: EASE_SETTLE }}
+                    className="py-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3 overflow-hidden"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                        {item.title}
                       </p>
-                    )}
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
-                      <span>{item.topic || 'General'}</span>
-                      <span>·</span>
-                      <span>
-                        {LIFE_AREAS.find((a) => a.id === item.areaId)?.name ?? item.areaId}
-                      </span>
-                      {item.url && (
-                        <>
-                          <span>·</span>
-                          <a
-                            href={item.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-0.5 font-medium text-[var(--text-primary)] underline hover:opacity-80"
-                          >
-                            Open captured link
-                            <ArrowUpRight className="h-3 w-3" />
-                          </a>
-                        </>
+                      {item.body && (
+                        <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                          {item.body}
+                        </p>
                       )}
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
+                        <span>{item.topic || 'General'}</span>
+                        <span>·</span>
+                        <span>
+                          {LIFE_AREAS.find((a) => a.id === item.areaId)?.name ?? item.areaId}
+                        </span>
+                        {item.url && (
+                          <>
+                            <span>·</span>
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-0.5 font-medium text-[var(--text-primary)] underline hover:opacity-80"
+                            >
+                              Open captured link
+                              <ArrowUpRight className="h-3 w-3" />
+                            </a>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <ActionButton size="xs" onClick={() => onPromoteToTask(item)}>
-                      Promote to Task
-                    </ActionButton>
-                    <ActionButton size="xs" onClick={() => onPromoteToProject(item)}>
-                      Promote to Project
-                    </ActionButton>
-                    <ActionButton size="xs" onClick={() => onMoveToVault(item.id, 'resource')}>
-                      Save to Vault
-                    </ActionButton>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteVault(item.id)}
-                      aria-label={`Delete inbox item ${item.title}`}
-                      className="p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </motion.li>
-              ))}
-            </AnimatePresence>
-          </ul>
-        )}
-      </section>
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <ActionButton size="xs" onClick={() => onPromoteToTask(item)}>
+                        Promote to Task
+                      </ActionButton>
+                      <ActionButton size="xs" onClick={() => onPromoteToProject(item)}>
+                        Promote to Project
+                      </ActionButton>
+                      <ActionButton size="xs" onClick={() => onMoveToVault(item.id, 'resource')}>
+                        Save to Vault
+                      </ActionButton>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteVault(item.id)}
+                        aria-label={`Delete inbox item ${item.title}`}
+                        className="p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--semantic-danger)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </motion.li>
+                ))}
+              </AnimatePresence>
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 };
@@ -284,7 +306,19 @@ export const VaultView: React.FC<VaultViewProps> = ({
   const [sort, setSort] = useState<VaultSort>('recent');
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
   const [showAddVault, setShowAddVault] = useState(false);
+  const vaultTitleInputRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (showAddVault) {
+      vaultTitleInputRef.current?.focus({ preventScroll: true });
+    }
+  }, [showAddVault]);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const editVaultTitleInputRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (editingId) {
+      editVaultTitleInputRef.current?.focus({ preventScroll: true });
+    }
+  }, [editingId]);
   const [editTitle, setEditTitle] = useState('');
   const [editTopic, setEditTopic] = useState('');
   const [editBody, setEditBody] = useState('');
@@ -499,8 +533,8 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 ]}
               />
               <input
+                ref={vaultTitleInputRef}
                 type="text"
-                autoFocus
                 aria-label="Entry title"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
@@ -563,13 +597,16 @@ export const VaultView: React.FC<VaultViewProps> = ({
           description="Try clearing your search or adding a new note, book summary, or journal entry."
         />
       ) : (
-        <div className="border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           {filtered.map((entry) => {
             const isEditing = editingId === entry.id;
 
             if (isEditing) {
               return (
-                <div key={entry.id} className="py-4">
+                <div
+                  key={entry.id}
+                  className="rounded-[var(--radius-surface)] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4"
+                >
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -587,8 +624,8 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <input
+                        ref={editVaultTitleInputRef}
                         type="text"
-                        autoFocus
                         aria-label="Edit vault title"
                         value={editTitle}
                         onChange={(e) => setEditTitle(e.target.value)}
@@ -651,7 +688,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
             return (
               <article
                 key={entry.id}
-                className="py-4 px-2 -mx-2 rounded-md flex flex-col gap-2 group hover:bg-[var(--bg-hover)]/50 transition-colors"
+                className="rounded-[var(--radius-surface)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex flex-col justify-between gap-2.5 group hover:border-[var(--border-default)] transition-colors"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -827,6 +864,6 @@ export function createPromotedProjectFromInbox(entry: VaultEntry): ProjectOrGoal
     quarter: 'Q1',
     status: 'in_progress',
     actionSteps: entry.body ? [entry.body.slice(0, 140)] : ['Define first milestone'],
-    dueDate: '2027-06-30',
+    dueDate: `${new Date().getFullYear()}-12-31`,
   };
 }

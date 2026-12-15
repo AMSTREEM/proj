@@ -69,6 +69,34 @@ const pipeline = [
   { stage: 'Active', n: 6 },
 ]
 
+const kanbanColumns = [
+  {
+    name: 'Todo',
+    items: [
+      { title: 'Finalize CSC2201 lab', dot: '#5DA9F0' },
+      { title: 'Reconcile April ledger', dot: '#E0A94F' },
+      { title: 'Plan Q2 sprint', dot: '#9A8CF2' },
+    ],
+  },
+  {
+    name: 'Doing',
+    items: [
+      { title: 'Ship Lumen proposal', dot: '#4FC38A' },
+      { title: 'Deep work block', dot: '#4C8DFF' },
+    ],
+  },
+  {
+    name: 'Done',
+    items: [{ title: 'Morning strength', dot: '#4FC38A', done: true }],
+  },
+]
+
+const goalSamples = [
+  { title: 'Launch v2 release', pct: 78 },
+  { title: 'Half-marathon prep', pct: 45 },
+  { title: '6-month reserve', pct: 92 },
+]
+
 export function Features() {
   return (
     <section id="features" className="relative py-28">
@@ -92,19 +120,31 @@ export function Features() {
               <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
                 Priority lanes, due dates, and life areas. Drag between todo, doing, and done on a board that keeps up.
               </p>
-              <div className="mt-6 grid grid-cols-3 gap-3">
-                {['Todo', 'Doing', 'Done'].map((col, ci) => (
-                  <div key={col} className="flex flex-col gap-2 rounded-xl border bg-background/60 p-2.5">
-                    <p className="text-[11px] text-muted-foreground">{col}</p>
-                    {Array.from({ length: 3 - ci }, (_, i) => (
+              <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {kanbanColumns.map((col, ci) => (
+                  <div key={col.name} className="flex flex-col gap-2 rounded-xl border bg-background/60 p-2.5">
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                      <span>{col.name}</span>
+                      <span className="font-mono tabular-nums">{col.items.length}</span>
+                    </div>
+                    {col.items.map((item, i) => (
                       <motion.div
-                        key={i}
-                        initial={{ opacity: 0, x: -10 }}
+                        key={item.title}
+                        initial={{ opacity: 0, x: -8 }}
                         whileInView={{ opacity: 1, x: 0 }}
                         viewport={{ once: true }}
-                        transition={{ delay: 0.2 + ci * 0.15 + i * 0.08 }}
-                        className="h-7 rounded-md border bg-card"
-                      />
+                        transition={{ delay: 0.12 + ci * 0.08 + i * 0.05, ease }}
+                        className="flex items-center gap-2 rounded-lg border bg-card px-2.5 py-2 text-xs"
+                      >
+                        <span
+                          className="size-1.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: item.dot }}
+                          aria-hidden="true"
+                        />
+                        <span className={cn('truncate', item.done ? 'text-muted-foreground line-through' : 'text-foreground')}>
+                          {item.title}
+                        </span>
+                      </motion.div>
                     ))}
                   </div>
                 ))}
@@ -125,15 +165,21 @@ export function Features() {
               <h3 className="font-display mt-4 text-xl font-semibold">Goals to action steps</h3>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Quarterly goals broken into steps you can check off.</p>
               <div className="mt-auto flex flex-col gap-3 pt-6">
-                {[78, 45, 92].map((p, i) => (
-                  <div key={i} className="h-1.5 overflow-hidden rounded-full bg-muted">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      whileInView={{ width: `${p}%` }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 1.2, delay: 0.2 + i * 0.15, ease }}
-                      className="h-full rounded-full bg-accent"
-                    />
+                {goalSamples.map((goal, i) => (
+                  <div key={goal.title} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="truncate text-muted-foreground">{goal.title}</span>
+                      <span className="font-mono tabular-nums text-foreground">{goal.pct}%</span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                      <motion.div
+                        initial={{ width: 0 }}
+                        whileInView={{ width: `${goal.pct}%` }}
+                        viewport={{ once: true }}
+                        transition={{ duration: 0.9, delay: 0.15 + i * 0.1, ease }}
+                        className="h-full rounded-full bg-primary"
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -165,18 +211,25 @@ export function Features() {
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                 Accounts, transactions, and subscriptions in 11 currencies.
               </p>
-              <svg viewBox="0 0 200 60" className="mt-auto w-full pt-6" aria-hidden="true">
-                <motion.path
-                  d="M0 50 C30 45, 40 20, 70 28 S120 50, 140 22 S180 8, 200 12"
-                  fill="none"
-                  stroke="hsl(var(--accent))"
-                  strokeWidth="2"
-                  initial={{ pathLength: 0 }}
-                  whileInView={{ pathLength: 1 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 1.6, ease }}
-                />
-              </svg>
+              <div className="mt-auto pt-5">
+                <div className="mb-2 flex items-baseline justify-between text-xs">
+                  <span className="text-muted-foreground">Monthly net</span>
+                  <span className="font-mono font-medium tabular-nums text-foreground">+$2,480</span>
+                </div>
+                <svg viewBox="0 0 200 60" className="w-full" aria-hidden="true">
+                  <motion.path
+                    d="M0 50 C30 45, 40 20, 70 28 S120 50, 140 22 S180 8, 200 12"
+                    fill="none"
+                    stroke="hsl(var(--primary))"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    initial={{ pathLength: 0 }}
+                    whileInView={{ pathLength: 1 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 1.3, ease }}
+                  />
+                </svg>
+              </div>
             </SpotlightCard>
           </Reveal>
           <Reveal className="md:col-span-3">

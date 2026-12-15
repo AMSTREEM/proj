@@ -1,7 +1,7 @@
 'use client'
 
 import { Canvas, useFrame } from '@react-three/fiber'
-import { Component, useMemo, useRef, type ReactNode } from 'react'
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 
 export type OrbState = 'idle' | 'listening' | 'thinking' | 'speaking'
@@ -50,7 +50,7 @@ void main(){
 `
 
 const fragmentShader = /* glsl */ `
-uniform vec3 uGold;
+uniform vec3 uCobalt;
 uniform vec3 uIce;
 uniform vec3 uDeep;
 uniform float uLevel;
@@ -60,9 +60,9 @@ varying float vDisp;
 void main(){
   float fres = pow(1.0 - max(dot(vNormal, vView), 0.0), 2.2);
   float band = smoothstep(-0.12, 0.2, vDisp);
-  vec3 base = mix(uDeep, uIce, band * 0.75);
-  vec3 col = mix(base, uGold, fres * (0.75 + uLevel * 0.5));
-  col += uGold * pow(fres, 4.0) * 0.9;
+  vec3 base = mix(uDeep, uIce, band * 0.68);
+  vec3 col = mix(base, uCobalt, fres * (0.78 + uLevel * 0.48));
+  col += uIce * pow(fres, 4.0) * 0.72;
   gl_FragColor = vec4(col, 1.0);
 }
 `
@@ -74,39 +74,46 @@ const STATE_TARGET: Record<OrbState, { level: number; freq: number; spin: number
   speaking: { level: 0.55, freq: 2.2, spin: 0.35 },
 }
 
+function createInitialUniforms() {
+  return {
+    uTime: { value: 0 },
+    uLevel: { value: 0.1 },
+    uFreq: { value: 1.4 },
+    uCobalt: { value: new THREE.Color('#4C8DFF') },
+    uIce: { value: new THREE.Color('#93C5FD') },
+    uDeep: { value: new THREE.Color('#08090B') },
+  }
+}
+
 function Blob({ state, levelRef }: { state: OrbState; levelRef?: React.MutableRefObject<number> }) {
   const mesh = useRef<THREE.Mesh>(null)
-  const uniforms = useMemo(
-    () => ({
-      uTime: { value: 0 },
-      uLevel: { value: 0.1 },
-      uFreq: { value: 1.4 },
-      uGold: { value: new THREE.Color('#f5b544') },
-      uIce: { value: new THREE.Color('#7dd3fc') },
-      uDeep: { value: new THREE.Color('#0d1424') },
-    }),
-    [],
-  )
+  const uniformsRef = useRef(createInitialUniforms())
+  const [initialUniforms] = useState(createInitialUniforms)
 
   useFrame((_, delta) => {
     const target = STATE_TARGET[state]
     const live = levelRef?.current ?? 0
     const level = Math.max(target.level, state === 'listening' || state === 'speaking' ? live : 0)
-    uniforms.uTime.value += delta * (1 + target.spin)
-    uniforms.uLevel.value += (level - uniforms.uLevel.value) * Math.min(1, delta * 6)
-    uniforms.uFreq.value += (target.freq - uniforms.uFreq.value) * Math.min(1, delta * 2)
+    const u = uniformsRef.current
+    u.uTime.value += delta * (1 + target.spin)
+    u.uLevel.value += (level - u.uLevel.value) * Math.min(1, delta * 6)
+    u.uFreq.value += (target.freq - u.uFreq.value) * Math.min(1, delta * 2)
+
     if (mesh.current) {
+      const mat = mesh.current.material as THREE.ShaderMaterial
+      mat.uniforms.uTime.value = u.uTime.value
+      mat.uniforms.uLevel.value = u.uLevel.value
+      mat.uniforms.uFreq.value = u.uFreq.value
       mesh.current.rotation.y += delta * target.spin
       mesh.current.rotation.x += delta * target.spin * 0.3
-      const s = 1 + uniforms.uLevel.value * 0.12
-      mesh.current.scale.setScalar(s)
+      mesh.current.scale.setScalar(1 + u.uLevel.value * 0.12)
     }
   })
 
   return (
     <mesh ref={mesh}>
-      <icosahedronGeometry args={[1.25, 64]} />
-      <shaderMaterial uniforms={uniforms} vertexShader={vertexShader} fragmentShader={fragmentShader} />
+      <icosahedronGeometry args={[1.25, 32]} />
+      <shaderMaterial uniforms={initialUniforms} vertexShader={vertexShader} fragmentShader={fragmentShader} />
     </mesh>
   )
 }
@@ -119,8 +126,8 @@ function Ring({ state }: { state: OrbState }) {
   })
   return (
     <mesh ref={ref} rotation={[Math.PI / 2.4, 0, 0]}>
-      <torusGeometry args={[1.85, 0.006, 8, 160]} />
-      <meshBasicMaterial color="#f5b544" transparent opacity={0.45} />
+      <torusGeometry args={[1.85, 0.006, 8, 128]} />
+      <meshBasicMaterial color="#4C8DFF" transparent opacity={0.5} />
     </mesh>
   )
 }
@@ -139,8 +146,8 @@ function FallbackOrb({ state }: { state: OrbState }) {
   return (
     <div className="flex h-full w-full items-center justify-center">
       <div
-        className={`size-48 rounded-full border border-primary/40 bg-[radial-gradient(circle_at_30%_30%,hsl(var(--primary)/0.7),hsl(var(--accent)/0.35)_55%,hsl(var(--background)))] shadow-[0_0_60px_-10px_hsl(var(--primary)/0.55)] transition-transform duration-500 ${
-          state === 'listening' || state === 'speaking' ? 'scale-105 animate-pulse' : ''
+        className={`size-48 rounded-full border border-primary/40 bg-[radial-gradient(circle_at_30%_30%,hsl(var(--primary)/0.75),hsl(var(--accent)/0.32)_55%,hsl(var(--background)))] shadow-[0_0_60px_-10px_hsl(var(--primary)/0.55)] transition-transform duration-500 ${
+          state === 'listening' || state === 'speaking' ? 'scale-105' : ''
         }`}
       />
     </div>
@@ -156,10 +163,39 @@ export function VoiceOrb({
   levelRef?: React.MutableRefObject<number>
   className?: string
 }) {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const [inView, setInView] = useState(true)
+  const [reducedMotion, setReducedMotion] = useState(false)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const syncMotion = () => setReducedMotion(mq.matches)
+    syncMotion()
+    mq.addEventListener('change', syncMotion)
+    return () => mq.removeEventListener('change', syncMotion)
+  }, [])
+
+  useEffect(() => {
+    const el = hostRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { threshold: 0.05 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
   return (
-    <div className={className} aria-hidden="true">
+    <div ref={hostRef} className={className} aria-hidden="true">
       <OrbErrorBoundary fallback={<FallbackOrb state={state} />}>
-        <Canvas camera={{ position: [0, 0, 4.6], fov: 45 }} dpr={[1, 2]} gl={{ antialias: true, alpha: true }}>
+        <Canvas
+          frameloop={inView && !reducedMotion ? 'always' : 'demand'}
+          camera={{ position: [0, 0, 4.6], fov: 45 }}
+          dpr={[1, 1.5]}
+          gl={{ antialias: true, alpha: true }}
+        >
           <Blob state={state} levelRef={levelRef} />
           <Ring state={state} />
         </Canvas>

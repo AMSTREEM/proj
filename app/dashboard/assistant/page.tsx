@@ -1,5 +1,5 @@
-import { AssistantView } from '@/components/views/assistant-view'
+import { RedesignWorkspace } from '@/redesign-workspace/WorkspaceEntry'
 
 export default function AssistantPage() {
-  return <AssistantView />
+  return <RedesignWorkspace initialView="command" initialAssistantOpen />
 }

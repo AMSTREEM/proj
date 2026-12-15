@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Check, GraduationCap, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { GpaScale, StudentCourse, TaskItem } from '../types/os';
@@ -132,6 +132,9 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
   });
 
   const [showCourseForm, setShowCourseForm] = useState(false);
+  const newCourseInputRef = useRef<HTMLInputElement | null>(null);
+  const editCourseInputRef = useRef<HTMLInputElement | null>(null);
+  const editStudentTaskInputRef = useRef<HTMLInputElement | null>(null);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [instructor, setInstructor] = useState('');
@@ -154,6 +157,16 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editTaskTitle, setEditTaskTitle] = useState('');
   const [editTaskDue, setEditTaskDue] = useState(todayIso);
+
+  useEffect(() => {
+    if (showCourseForm) newCourseInputRef.current?.focus({ preventScroll: true });
+  }, [showCourseForm]);
+  useEffect(() => {
+    if (editingCourseId) editCourseInputRef.current?.focus({ preventScroll: true });
+  }, [editingCourseId]);
+  useEffect(() => {
+    if (editingTaskId) editStudentTaskInputRef.current?.focus({ preventScroll: true });
+  }, [editingTaskId]);
 
   const beginEditCourse = (c: StudentCourse) => {
     setEditingCourseId(c.id);
@@ -408,7 +421,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
               {activeSegment ? (
                 <div className="space-y-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] p-2.5">
                   <div className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-[var(--entity-student)]" aria-hidden="true" />
+                    <span className="h-2 w-2 rounded-[2px] bg-[var(--entity-student)]" aria-hidden="true" />
                     <p className="font-mono text-[11px] font-semibold text-[var(--text-primary)]">
                       {activeSegment.course.code}
                     </p>
@@ -433,7 +446,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                     >
                       <span className="flex items-center gap-2 truncate font-mono text-[11px] text-[var(--text-secondary)]">
                         <span
-                          className="h-2 w-2 shrink-0 rounded-full"
+                          className="h-2 w-2 shrink-0 rounded-[2px]"
                           style={{ backgroundColor: SEGMENT_COLORS[idx % SEGMENT_COLORS.length] }}
                         />
                         {seg.course.code}
@@ -598,8 +611,8 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
             className="grid grid-cols-1 gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:grid-cols-6"
           >
             <input
+              ref={newCourseInputRef}
               type="text"
-              autoFocus
               aria-label="Course code"
               value={code}
               onChange={(e) => setCode(e.target.value)}
@@ -698,8 +711,8 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                         {isEditing ? (
                           <div className="space-y-1.5">
                             <input
+                              ref={editCourseInputRef}
                               type="text"
-                              autoFocus
                               aria-label={`Edit course name for ${c.code}`}
                               value={editCourseName}
                               onChange={(e) => setEditCourseName(e.target.value)}
@@ -922,8 +935,8 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                   {isEditingTask ? (
                     <div className="flex flex-1 flex-wrap items-center gap-2">
                       <input
+                        ref={editStudentTaskInputRef}
                         type="text"
-                        autoFocus
                         aria-label={`Edit assignment ${task.title}`}
                         value={editTaskTitle}
                         onChange={(e) => setEditTaskTitle(e.target.value)}

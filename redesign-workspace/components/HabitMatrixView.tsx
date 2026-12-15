@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckSquare,
@@ -91,6 +91,18 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
   const [showCreate, setShowCreate] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [editingHabitId, setEditingHabitId] = useState<string | null>(null);
+  const newHabitInputRef = useRef<HTMLInputElement | null>(null);
+  const editHabitInputRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (showCreate) {
+      newHabitInputRef.current?.focus({ preventScroll: true });
+    }
+  }, [showCreate]);
+  useEffect(() => {
+    if (editingHabitId) {
+      editHabitInputRef.current?.focus({ preventScroll: true });
+    }
+  }, [editingHabitId]);
   const [editTitle, setEditTitle] = useState('');
   const [editCategory, setEditCategory] = useState('Productivity');
   const [newTitle, setNewTitle] = useState('');
@@ -284,7 +296,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
           >
             <div className="flex flex-wrap items-center gap-2">
               <input
-                autoFocus
+                ref={newHabitInputRef}
                 value={newTitle}
                 onChange={(event) => setNewTitle(event.target.value)}
                 placeholder="Name the habit..."
@@ -403,6 +415,11 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
             </p>
           </div>
           <div className="flex items-center gap-2.5">
+            {goodHabits.length > 0 && todayGood === goodHabits.length && (
+              <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--chart-income)]">
+                <Check className="h-3.5 w-3.5" /> All logged
+              </span>
+            )}
             <span className="text-[12px] text-[var(--text-muted)]">
               <span className="font-mono tabular-nums text-[var(--text-primary)]">
                 {todayGood}/{goodHabits.length}
@@ -420,16 +437,47 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
         </div>
 
         {habits.length === 0 ? (
-          <EmptyState
-            artwork="habits"
-            title="Start with one repeatable action"
-            description="Create a habit you want to build or a behaviour you want to reduce. Your history starts when you log it."
-            action={
-              <ActionButton size="sm" variant="primary" onClick={() => setShowCreate(true)}>
-                <Plus className="h-3.5 w-3.5" /> Create first habit
-              </ActionButton>
-            }
-          />
+          <div className="space-y-4">
+            <EmptyState
+              artwork="habits"
+              title="Start with one repeatable action"
+              description="Create a habit you want to build or a behaviour you want to reduce. Your history starts when you log it."
+              action={
+                <ActionButton size="sm" variant="primary" onClick={() => setShowCreate(true)}>
+                  <Plus className="h-3.5 w-3.5" /> Create first habit
+                </ActionButton>
+              }
+            />
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <span className="text-[11px] text-[var(--text-faint)]">Quick templates:</span>
+              {[
+                { title: 'Read 20 pages', category: 'Personal' },
+                { title: 'Strength session', category: 'Fitness' },
+                { title: 'Sleep 7.5h', category: 'Sleep' },
+              ].map((tpl) => (
+                <button
+                  key={tpl.title}
+                  type="button"
+                  onClick={() =>
+                    onAddHabit({
+                      id: makeSafeId('habit'),
+                      title: tpl.title,
+                      category: tpl.category,
+                      polarity: 'good',
+                      targetDaysPerMonth: 25,
+                      completedDates: [],
+                      scheduleDays: [1, 2, 3, 4, 5],
+                      trackingStartDate: todayIso,
+                      missedDates: [],
+                    })
+                  }
+                  className="rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] text-[var(--text-secondary)] hover:border-[var(--accent-primary-border)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                >
+                  + {tpl.title}
+                </button>
+              ))}
+            </div>
+          </div>
         ) : (
           <div className="grid grid-cols-1 gap-8 border-t border-[var(--border-subtle)] pt-2 md:grid-cols-2">
             <div className="divide-y divide-[var(--border-subtle)]">
@@ -727,7 +775,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                       {isEditing ? (
                         <div className="flex min-w-[180px] items-center gap-1">
                           <input
-                            autoFocus
+                            ref={editHabitInputRef}
                             value={editTitle}
                             onChange={(event) => setEditTitle(event.target.value)}
                             aria-label="Edit habit name"
@@ -806,7 +854,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                       ) : (
                         <div className="flex min-w-0 items-center gap-2">
                           <span
-                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                            className={`h-2 w-2 shrink-0 rounded-[2px] ${
                               habit.polarity === 'good'
                                 ? 'bg-[var(--accent-primary)]'
                                 : 'bg-[var(--chart-expense)]'

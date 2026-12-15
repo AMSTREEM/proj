@@ -1,5 +1,5 @@
-import { HabitsView } from '@/components/views/habits-view'
+import { RedesignWorkspace } from '@/redesign-workspace/WorkspaceEntry'
 
 export default function HabitsPage() {
-  return <HabitsView />
+  return <RedesignWorkspace initialView="habits" />
 }
