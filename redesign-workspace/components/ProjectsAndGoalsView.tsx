@@ -10,6 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { LIFE_AREAS, VISION_BOARD_CARDS } from '../data/seedData';
 import {
   DomainType,
@@ -313,7 +314,9 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
             options={[{ id: 'matrix', label: 'Priority matrix' }, { id: 'kanban', label: 'Milestone board' }]}
           />
         </div>
+        <AnimatePresence mode="wait" initial={false}>
         {workflowView === 'matrix' ? (
+          <motion.div key="priority-matrix" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}>
           <div className="grid grid-cols-1 gap-px overflow-hidden border border-[var(--border-subtle)] bg-[var(--border-subtle)] sm:grid-cols-2">
             {[
               { title: 'Do now', detail: 'Urgent · Important', urgent: true, important: true },
@@ -342,7 +345,10 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               );
             })}
           </div>
+          </motion.div>
         ) : (
+          <motion.div key="milestone-kanban" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}>
+          <LayoutGroup>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
             {([
               { id: 'not_started', label: 'Planned' },
@@ -358,7 +364,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                     {items.length ? items.map((project) => {
                       const pct = calculateProjectProgress(project, tasks);
                       const nextStatus: ProjectStatus = lane.id === 'not_started' ? 'in_progress' : lane.id === 'in_progress' ? 'completed' : lane.id === 'on_hold' ? 'in_progress' : 'in_progress';
-                      return <article key={project.id} draggable onDragStart={() => setDraggingProjectId(project.id)} onDragEnd={() => setDraggingProjectId(null)} className="space-y-2 border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 transition-transform active:scale-[0.99]">
+                      return <motion.article layout key={project.id} draggable onDragStart={() => setDraggingProjectId(project.id)} onDragEnd={() => setDraggingProjectId(null)} whileHover={{ y: -2, borderColor: 'var(--border-strong)' }} whileTap={{ scale: 0.985 }} transition={{ layout: { type: 'spring', stiffness: 420, damping: 34 }, duration: 0.18 }} className="space-y-2 border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
                         <p className="text-[12px] font-medium text-[var(--text-primary)]">{project.title}</p>
                         <div className="flex items-center gap-2"><div className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--border-subtle)]"><div className="h-full rounded-full bg-[var(--accent-primary)] transition-[width] duration-300" style={{ width: pct + '%' }} /></div><span className="font-mono text-[10px] text-[var(--text-muted)]">{pct}%</span></div>
                         <button type="button" onClick={() => onUpdateProjectStatus(project.id, nextStatus)} className="text-[10px] font-medium text-[var(--accent-primary)] hover:underline">{lane.id === 'completed' ? 'Reopen milestone' : lane.id === 'on_hold' ? 'Resume' : 'Advance stage →'}</button>
@@ -369,7 +375,10 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               );
             })}
           </div>
+          </LayoutGroup>
+          </motion.div>
         )}
+        </AnimatePresence>
       </section>
 
       {/* Active Projects & Actionable Steps */}
