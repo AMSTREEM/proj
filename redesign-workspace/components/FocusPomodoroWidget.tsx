@@ -276,7 +276,7 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
           value={activeMode}
           onChange={handleModeChange}
           options={[
-            { id: 'focus', label: `${focusMinutes}m` },
+            { id: 'focus', label: `${focusPresetMinutes}m` },
             { id: 'short', label: `${shortBreakMinutes}m` },
             { id: 'long', label: `${longBreakMinutes}m` },
           ]}
