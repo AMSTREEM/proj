@@ -1860,7 +1860,10 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                       return <motion.div layout key={lane.id} className="min-h-[110px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2"><div className="mb-2 flex items-center justify-between"><h3 className="text-[10px] font-semibold text-[var(--text-primary)]">{lane.label}</h3><span className="font-mono text-[10px] text-[var(--text-muted)]">{data.tasks.filter((task) => task.status === lane.id).length}</span></div>{items.map((task) => <motion.button layoutId={`command-task-${task.id}`} key={task.id} type="button" onClick={() => onUpdateTask(task.id, { status: lane.next })} whileHover={{ x: 2 }} whileTap={{ scale: 0.985 }} transition={{ layout: { type: 'spring', stiffness: 430, damping: 34 } }} className="mb-1 block w-full truncate border-t border-[var(--border-subtle)] py-1.5 text-left text-[10px] text-[var(--text-secondary)] hover:text-[var(--accent-primary)]">{task.title} →</motion.button>)}</motion.div>;
                     })}
                   </div>
+                  </LayoutGroup>
+                  </motion.div>
                 )}
+                </AnimatePresence>
               </section>
 
               {/* Active Projects & Goals */}
