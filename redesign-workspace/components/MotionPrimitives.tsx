@@ -891,8 +891,8 @@ export const AnimatedSvgPath: React.FC<AnimatedSvgPathProps> = ({
         reduced
           ? { duration: 0 }
           : {
-              pathLength: { ...PATH_DRAW_TRANSITION, duration: 0.28, ease: [0.22, 1, 0.36, 1], delay },
-              opacity: { duration: 0.28, ease: [0.22, 1, 0.36, 1], delay },
+              pathLength: { ...PATH_DRAW_TRANSITION, duration: 0.28, ease: 'easeOut', delay },
+              opacity: { duration: 0.28, ease: 'easeOut', delay },
             }
       }
       {...pathProps}
