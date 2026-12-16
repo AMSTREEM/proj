@@ -109,9 +109,9 @@ const DonutChart: React.FC<{
                   strokeWidth={isHovered ? 9.5 : 7}
                   strokeDasharray={`${dash} ${circumference}`}
                   strokeDashoffset={offset}
-                  initial={{ strokeDasharray: `0 ${circumference}` }}
+                  initial={{ strokeDasharray: `0 ${circumference}`, opacity: 0.55 }}
                   animate={{ strokeDasharray: `${dash} ${circumference}` }}
-                  transition={{ duration: 0.45, ease: EASE_SETTLE }}
+                  transition={{ duration: 0.82, delay: idx * 0.09, ease: EASE_SETTLE }}
                   onMouseEnter={() => setHoveredIdx(idx)}
                 />
               );
@@ -140,9 +140,12 @@ const DonutChart: React.FC<{
                   const isHovered = hoveredIdx === idx;
                   const color = palette[idx % palette.length];
                   return (
-                    <li
+                    <motion.li
                       key={item.category}
                       onMouseEnter={() => setHoveredIdx(idx)}
+                      initial={{ opacity: 0, x: 8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: 0.28, delay: idx * 0.055, ease: EASE_SETTLE }}
                       className={`grid min-h-9 grid-cols-[10px_minmax(0,1fr)_3.25rem_minmax(4.5rem,auto)] items-center gap-x-2.5 rounded-[4px] px-2.5 py-1.5 cursor-pointer transition-colors ${
                         isHovered ? 'bg-[var(--bg-hover)]' : ''
                       }`}
@@ -176,7 +179,7 @@ const DonutChart: React.FC<{
                       >
                         {formatCurrency(item.amount, currencyCode)}
                       </span>
-                    </li>
+                    </motion.li>
                   );
                 })}
               </ul>
