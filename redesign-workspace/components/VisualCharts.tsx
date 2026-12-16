@@ -2320,10 +2320,10 @@ export const GoalDependencyDiagram: React.FC<GoalDependencyDiagramProps> = ({
               </p>
             </div>
           ) : viewMode === 'graph' ? (
-            <div className="h-[210px] overflow-auto no-scrollbar rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)]">
+            <div className="max-h-[460px] overflow-auto no-scrollbar rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)]">
               <svg
                 viewBox={`0 0 ${model.width} ${model.height}`}
-                className="w-full min-w-[740px] h-auto block select-none"
+                className="block h-auto w-full min-w-[920px] max-w-[1120px] mx-auto select-none"
                 role="img"
                 aria-label="Interactive goal to milestone to task dependency diagram"
               >
@@ -2505,8 +2505,8 @@ export const GoalDependencyDiagram: React.FC<GoalDependencyDiagramProps> = ({
               </svg>
             </div>
           ) : (
-            /* Trajectory Timeline View constrained cleanly inside 210px viewport */
-            <div className="h-[210px] overflow-y-auto grid grid-cols-1 md:grid-cols-4 border border-[var(--border-subtle)] bg-[var(--bg-sunken)] divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)] rounded-[6px]">
+            /* Trajectory Timeline View */
+            <div className="max-h-[360px] overflow-y-auto grid grid-cols-1 md:grid-cols-4 border border-[var(--border-subtle)] bg-[var(--bg-sunken)] divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)] rounded-[6px]">
               {quarters.map((q) => {
                 const qProjects = filteredTrajectoryProjects.filter((p) => p.quarter === q);
                 const avgProgress =
