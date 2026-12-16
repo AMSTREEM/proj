@@ -355,6 +355,31 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
         onSelectStage={setStageFilter}
       />
 
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between gap-2"><div><h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Client pipeline</h2><p className="text-[11px] text-[var(--text-muted)]">Move real client records forward one stage at a time.</p></div><span className="font-mono text-[11px] text-[var(--text-muted)]">{clients.length} total</span></div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-5">
+          {([
+            { id: 'lead', label: 'Lead', next: 'discovery' },
+            { id: 'discovery', label: 'Discovery', next: 'proposal' },
+            { id: 'proposal', label: 'Proposal', next: 'active' },
+            { id: 'active', label: 'Retainer', next: 'completed' },
+            { id: 'completed', label: 'Closed', next: 'lead' },
+          ] as const).map((stage) => {
+            const items = clients.filter((client) => client.stage === stage.id);
+            const total = items.reduce((sum, client) => sum + client.monthlyValue, 0);
+            return <div key={stage.id} className="min-h-[150px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-2.5"><div><h3 className="text-[11px] font-semibold text-[var(--text-primary)]">{stage.label}</h3><p className="font-mono text-[10px] text-[var(--text-muted)]">{formatCurrency(total, currencyCode, { compact: true })}/mo</p></div><span className="font-mono text-[12px] tabular-nums text-[var(--text-secondary)]">{items.length}</span></div>
+              <div className="space-y-2 p-2">
+                {items.length ? items.map((client) => <article key={client.id} className="space-y-2 border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
+                  <div className="min-w-0"><p className="truncate text-[12px] font-medium text-[var(--text-primary)]">{client.company}</p><p className="truncate text-[10px] text-[var(--text-muted)]">{client.name} · {client.nextActionDate || 'No follow-up date'}</p></div>
+                  <div className="flex items-center justify-between gap-2"><span className="font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">{formatCurrency(client.monthlyValue, currencyCode)}/mo</span><button type="button" onClick={() => onUpdateClientStage(client.id, stage.next)} className="text-[10px] font-medium text-[var(--accent-primary)] hover:underline">{stage.id === 'completed' ? 'Reopen →' : stage.id === 'active' ? 'Close →' : 'Advance →'}</button></div>
+                </article>) : <p className="px-1 py-3 text-[10px] text-[var(--text-faint)]">No clients in stage.</p>}
+              </div>
+            </div>;
+          })}
+        </div>
+      </section>
+
       {/* Retainer Flow + Pipeline Distribution */}
       <section className="grid grid-cols-1 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y lg:grid-cols-12 lg:divide-x lg:divide-y-0 divide-[var(--border-subtle)]">
         <div className="min-w-0 space-y-3 p-4 lg:col-span-7">
