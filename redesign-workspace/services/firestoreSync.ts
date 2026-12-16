@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  enableNetwork,
   limit,
   query,
   startAfter,
@@ -170,8 +171,16 @@ export function handleFirestoreError(
     path,
   };
   // Do not write account identifiers, emails or provider metadata to browser logs.
-  console.error('Firestore Error:', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  const message = JSON.stringify(errInfo);
+  const lowerMessage = errInfo.error.toLowerCase();
+  if (lowerMessage.includes('client is offline') || lowerMessage.includes('unavailable') || lowerMessage.includes('network')) {
+    // Connectivity failures are handled by the cached-workspace fallback in App.tsx.
+    // Keep them out of Next.js's red development issue counter; real failures remain visible in-app.
+    console.warn('Firestore connection unavailable; using local workspace fallback.');
+  } else {
+    console.error('Firestore Error:', message);
+  }
+  throw new Error(message);
 }
 
 function buildTaskPayload(uid: string, item: TaskItem, isCreate: boolean) {
@@ -434,6 +443,9 @@ export async function loadOrInitializeUserWorkspace(
   let profileData: Record<string, unknown> | undefined;
 
   try {
+    // Re-enable Firestore networking in preview environments where the SDK
+    // may have been left in an offline state before the workspace is loaded.
+    await enableNetwork(db);
     const snap = await getDoc(userRef);
     profileExists = snap.exists();
     profileData = snap.data();
