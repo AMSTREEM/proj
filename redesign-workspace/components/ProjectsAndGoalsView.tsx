@@ -68,6 +68,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   const [areaFilter, setAreaFilter] = useState('all');
   const [attentionOnly, setAttentionOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<'due' | 'recent' | 'title'>('due');
+  const [projMode, setProjMode] = useState<'goals' | 'diagram' | 'board'>('goals');
   const [workflowView, setWorkflowView] = useState<'matrix' | 'kanban'>('kanban');
   const [draggingProjectId, setDraggingProjectId] = useState<string | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -206,180 +207,199 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
         ]}
       />
 
-      {/* Strategic Pillars */}
-      <section aria-label="Strategic Pillars" className="space-y-2.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
-            {currentYear} strategic pillars
-          </h2>
-          <p className="text-[12px] text-[var(--text-muted)]">
-            Core focus across Agency, Academics, and Personal Discipline
-          </p>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)]">
-          {VISION_BOARD_CARDS.map((card, index) => (
-            <div key={card.id} className="px-4 py-3.5 space-y-1.5">
-              <div className="flex items-center justify-between text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
-                <span className="truncate">{card.subtitle}</span>
-                <span className="font-mono tabular-nums text-[var(--text-faint)]">
-                  0{index + 1}
-                </span>
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+        <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Workspace exploration</h2>
+        <SegmentedControl<'goals' | 'diagram' | 'board'>
+          layoutId="projects-mode-switch"
+          ariaLabel="Projects workspace mode"
+          value={projMode}
+          onChange={setProjMode}
+          options={[
+            { id: 'goals', label: 'Goals & Milestones' },
+            { id: 'diagram', label: 'Dependency Map' },
+            { id: 'board', label: 'Matrix & Board' },
+          ]}
+        />
+      </div>
+
+      <div key={projMode} className="oryn-motion-enter p-5 sm:p-6 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-6">
+        {projMode === 'goals' ? (
+          <div className="space-y-6">
+            {/* Strategic Pillars */}
+            <section aria-label="Strategic Pillars" className="space-y-2.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                  {currentYear} strategic pillars
+                </h2>
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  Core focus across Agency, Academics, and Personal Discipline
+                </p>
               </div>
-              <h3 className="text-[14px] font-medium text-[var(--text-primary)] leading-snug">
-                {card.title}
-              </h3>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Quarterly Roadmap */}
-      <section className="space-y-2.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
-            {currentYear} quarterly roadmap
-          </h2>
-          <p className="text-[12px] text-[var(--text-muted)]">Milestone pacing from Q1 through Q4</p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
-          {quarters.map((q) => {
-            const qItems = projects.filter((p) => p.quarter === q);
-            return (
-              <div key={q} className="px-4 py-3.5 space-y-2.5">
-                <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
-                  <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] tabular-nums text-[var(--text-primary)]">
-                    {q} {currentYear}
-                  </span>
-                  <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-                    {qItems.length}
-                  </span>
-                </div>
-                {qItems.length === 0 ? (
-                  <p className="text-[12px] text-[var(--text-faint)]">No goals assigned</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {qItems.map((item) => (
-                      <li
-                        key={item.id}
-                        className="flex items-start gap-2 border-t border-[var(--border-subtle)] pt-2 first:border-t-0 first:pt-0 text-[12px]"
-                      >
-                        <DomainDot domain={item.domain} className="mt-1.5" />
-                        <div className="min-w-0">
-                          <p className="font-medium text-[var(--text-primary)] leading-snug">
-                            {item.title}
-                          </p>
-                          <p className="text-[11px] text-[var(--text-muted)] mt-0.5 capitalize">
-                            {item.status.replace('_', ' ')}
-                          </p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Interactive Goal -> Milestone -> Task Dependency & Trajectory Diagram */}
-      <GoalDependencyDiagram
-        projects={projects}
-        tasks={tasks}
-        todayIso={todayIso}
-        onUpdateProjectStatus={onUpdateProjectStatus}
-        onEditProject={(proj) => {
-          setEditingProjectId(proj.id);
-          setEditTitle(proj.title);
-          setEditPurpose(proj.purpose ?? '');
-          setEditSuccessCriteria(proj.successCriteria ?? '');
-          setEditQuarter(proj.quarter);
-          setEditDueDate(proj.dueDate);
-          setEditStepsText(proj.actionSteps.join('\n'));
-        }}
-      />
-
-      {/* Interactive priority matrix and milestone swimlanes — derived from saved projects. */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Execution workspace</h2>
-            <p className="text-[11px] text-[var(--text-muted)]">Priority is derived from due dates and project type; status changes save through the project record.</p>
-          </div>
-          <SegmentedControl
-            layoutId="project-execution-view"
-            ariaLabel="Project execution view"
-            value={workflowView}
-            onChange={setWorkflowView}
-            options={[{ id: 'matrix', label: 'Priority matrix' }, { id: 'kanban', label: 'Milestone board' }]}
-          />
-        </div>
-        <AnimatePresence mode="wait" initial={false}>
-        {workflowView === 'matrix' ? (
-          <motion.div key="priority-matrix" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}>
-          <div className="grid grid-cols-1 gap-px overflow-hidden border border-[var(--border-subtle)] bg-[var(--border-subtle)] sm:grid-cols-2">
-            {[
-              { title: 'Do now', detail: 'Urgent · Important', urgent: true, important: true },
-              { title: 'Schedule', detail: 'Important · Not urgent', urgent: false, important: true },
-              { title: 'Handle quickly', detail: 'Urgent · Supporting', urgent: true, important: false },
-              { title: 'Backlog', detail: 'Neither urgent nor time-critical', urgent: false, important: false },
-            ].map((quadrant) => {
-              const items = projects.filter((project) => {
-                const urgent = project.status !== 'completed' && project.dueDate <= dueSoonIso;
-                const important = project.kind !== 'milestone';
-                return urgent === quadrant.urgent && important === quadrant.important;
-              });
-              return (
-                <div key={quadrant.title} className="min-h-[142px] space-y-2 bg-[var(--bg-surface)] p-3.5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="text-[12px] font-semibold text-[var(--text-primary)]">{quadrant.title}</h3>
-                    <span className="font-mono text-[10px] text-[var(--text-muted)]">{quadrant.detail} · {items.length}</span>
-                  </div>
-                  {items.length ? items.map((project) => (
-                    <div key={project.id} className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
-                      <div className="min-w-0"><p className="truncate text-[12px] text-[var(--text-primary)]">{project.title}</p><p className="font-mono text-[10px] text-[var(--text-muted)]">{project.dueDate} · {project.status.replace('_', ' ')}</p></div>
-                      <button type="button" onClick={() => onUpdateProjectStatus(project.id, project.status === 'completed' ? 'in_progress' : 'completed')} className="shrink-0 text-[10px] text-[var(--accent-primary)] hover:underline">{project.status === 'completed' ? 'Reopen' : 'Complete'}</button>
+              <div className="grid grid-cols-1 md:grid-cols-3 border border-[var(--border-subtle)] bg-[var(--bg-canvas)] divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)]">
+                {VISION_BOARD_CARDS.map((card, index) => (
+                  <div key={card.id} className="px-4 py-3.5 space-y-1.5">
+                    <div className="flex items-center justify-between text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                      <span className="truncate">{card.subtitle}</span>
+                      <span className="font-mono tabular-nums text-[var(--text-faint)]">
+                        0{index + 1}
+                      </span>
                     </div>
-                  )) : <p className="pt-2 text-[11px] text-[var(--text-faint)]">No projects in this quadrant.</p>}
-                </div>
-              );
-            })}
-          </div>
-          </motion.div>
-        ) : (
-          <motion.div key="milestone-kanban" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}>
-          <LayoutGroup>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {([
-              { id: 'not_started', label: 'Planned' },
-              { id: 'in_progress', label: 'In progress' },
-              { id: 'on_hold', label: 'On hold' },
-              { id: 'completed', label: 'Completed' },
-            ] as const).map((lane) => {
-              const items = projects.filter((project) => project.kind === 'milestone' && project.status === lane.id);
-              return (
-                <div key={lane.id} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (draggingProjectId) onUpdateProjectStatus(draggingProjectId, lane.id); setDraggingProjectId(null); }} className={`min-h-[160px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] transition-colors ${draggingProjectId ? "border-dashed border-[var(--accent-primary)]/50" : ""}`}>
-                  <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-2.5"><h3 className="text-[11px] font-semibold text-[var(--text-primary)]">{lane.label}</h3><span className="font-mono text-[10px] text-[var(--text-muted)]">{items.length}</span></div>
-                  <div className="space-y-2 p-2.5">
-                    {items.length ? items.map((project) => {
-                      const pct = calculateProjectProgress(project, tasks);
-                      const nextStatus: ProjectStatus = lane.id === 'not_started' ? 'in_progress' : lane.id === 'in_progress' ? 'completed' : lane.id === 'on_hold' ? 'in_progress' : 'in_progress';
-                      return <motion.article layout key={project.id} draggable onDragStart={() => setDraggingProjectId(project.id)} onDragEnd={() => setDraggingProjectId(null)} whileHover={{ y: -2, borderColor: 'var(--border-strong)' }} whileTap={{ scale: 0.985 }} transition={{ layout: { type: 'spring', stiffness: 420, damping: 34 }, duration: 0.18 }} className="space-y-2 border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
-                        <p className="text-[12px] font-medium text-[var(--text-primary)]">{project.title}</p>
-                        <div className="flex items-center gap-2"><div className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--border-subtle)]"><div className="h-full rounded-full bg-[var(--accent-primary)] transition-[width] duration-300" style={{ width: pct + '%' }} /></div><span className="font-mono text-[10px] text-[var(--text-muted)]">{pct}%</span></div>
-                        <button type="button" onClick={() => onUpdateProjectStatus(project.id, nextStatus)} className="text-[10px] font-medium text-[var(--accent-primary)] hover:underline">{lane.id === 'completed' ? 'Reopen milestone' : lane.id === 'on_hold' ? 'Resume' : 'Advance stage →'}</button>
-                      </motion.article>;
-                    }) : <p className="py-3 text-[11px] text-[var(--text-faint)]">No milestones here.</p>}
+                    <h3 className="text-[14px] font-medium text-[var(--text-primary)] leading-snug">
+                      {card.title}
+                    </h3>
                   </div>
-                </div>
-              );
-            })}
+                ))}
+              </div>
+            </section>
+
+            {/* Quarterly Roadmap */}
+            <section className="space-y-2.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                  {currentYear} quarterly roadmap
+                </h2>
+                <p className="text-[12px] text-[var(--text-muted)]">Milestone pacing from Q1 through Q4</p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-[var(--border-subtle)] bg-[var(--bg-canvas)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+                {quarters.map((q) => {
+                  const qItems = projects.filter((p) => p.quarter === q);
+                  return (
+                    <div key={q} className="px-4 py-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
+                        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] tabular-nums text-[var(--text-primary)]">
+                          {q} {currentYear}
+                        </span>
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                          {qItems.length}
+                        </span>
+                      </div>
+                      {qItems.length === 0 ? (
+                        <p className="text-[12px] text-[var(--text-faint)]">No goals assigned</p>
+                      ) : (
+                        <ul className="space-y-2">
+                          {qItems.map((item) => (
+                            <li
+                              key={item.id}
+                              className="flex items-start gap-2 border-t border-[var(--border-subtle)] pt-2 first:border-t-0 first:pt-0 text-[12px]"
+                            >
+                              <DomainDot domain={item.domain} className="mt-1.5" />
+                              <div className="min-w-0">
+                                <p className="font-medium text-[var(--text-primary)] leading-snug">
+                                  {item.title}
+                                </p>
+                                <p className="text-[11px] text-[var(--text-muted)] mt-0.5 capitalize">
+                                  {item.status.replace('_', ' ')}
+                                </p>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
           </div>
-          </LayoutGroup>
-          </motion.div>
+        ) : projMode === 'diagram' ? (
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Goal dependency &amp; trajectory graph</h2>
+              <p className="text-[11px] text-[var(--text-muted)]">Live relationships linking goals to quarterly milestones and active tasks.</p>
+            </div>
+            <GoalDependencyDiagram
+              projects={projects}
+              tasks={tasks}
+              todayIso={todayIso}
+              onUpdateProjectStatus={onUpdateProjectStatus}
+              onEditProject={(proj) => {
+                setEditingProjectId(proj.id);
+                setEditTitle(proj.title);
+                setEditPurpose(proj.purpose ?? '');
+                setEditSuccessCriteria(proj.successCriteria ?? '');
+                setEditQuarter(proj.quarter);
+                setEditDueDate(proj.dueDate);
+                setEditStepsText(proj.actionSteps.join('\n'));
+              }}
+            />
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Execution workspace</h2>
+                <p className="text-[11px] text-[var(--text-muted)]">Priority matrix and milestone swimlanes.</p>
+              </div>
+              <SegmentedControl
+                layoutId="project-execution-view"
+                ariaLabel="Project execution view"
+                value={workflowView}
+                onChange={setWorkflowView}
+                options={[{ id: 'matrix', label: 'Priority matrix' }, { id: 'kanban', label: 'Milestone board' }]}
+              />
+            </div>
+            {workflowView === 'matrix' ? (
+              <div className="grid grid-cols-1 gap-px overflow-hidden border border-[var(--border-subtle)] bg-[var(--border-subtle)] sm:grid-cols-2">
+                {[
+                  { title: 'Do now', detail: 'Urgent · Important', urgent: true, important: true },
+                  { title: 'Schedule', detail: 'Important · Not urgent', urgent: false, important: true },
+                  { title: 'Handle quickly', detail: 'Urgent · Supporting', urgent: true, important: false },
+                  { title: 'Backlog', detail: 'Neither urgent nor time-critical', urgent: false, important: false },
+                ].map((quadrant) => {
+                  const items = projects.filter((project) => {
+                    const urgent = project.status !== 'completed' && project.dueDate <= dueSoonIso;
+                    const important = project.kind !== 'milestone';
+                    return urgent === quadrant.urgent && important === quadrant.important;
+                  });
+                  return (
+                    <div key={quadrant.title} className="min-h-[142px] space-y-2 bg-[var(--bg-canvas)] p-3.5">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h3 className="text-[12px] font-semibold text-[var(--text-primary)]">{quadrant.title}</h3>
+                        <span className="font-mono text-[10px] text-[var(--text-muted)]">{quadrant.detail} · {items.length}</span>
+                      </div>
+                      {items.length ? items.map((project) => (
+                        <div key={project.id} className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
+                          <div className="min-w-0"><p className="truncate text-[12px] text-[var(--text-primary)]">{project.title}</p><p className="font-mono text-[10px] text-[var(--text-muted)]">{project.dueDate} · {project.status.replace('_', ' ')}</p></div>
+                          <button type="button" onClick={() => onUpdateProjectStatus(project.id, project.status === 'completed' ? 'in_progress' : 'completed')} className="shrink-0 text-[10px] text-[var(--accent-primary)] hover:underline">{project.status === 'completed' ? 'Reopen' : 'Complete'}</button>
+                        </div>
+                      )) : <p className="pt-2 text-[11px] text-[var(--text-faint)]">No projects in this quadrant.</p>}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <LayoutGroup>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+                {([
+                  { id: 'not_started', label: 'Planned' },
+                  { id: 'in_progress', label: 'In progress' },
+                  { id: 'on_hold', label: 'On hold' },
+                  { id: 'completed', label: 'Completed' },
+                ] as const).map((lane) => {
+                  const items = projects.filter((project) => project.kind === 'milestone' && project.status === lane.id);
+                  return (
+                    <div key={lane.id} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (draggingProjectId) onUpdateProjectStatus(draggingProjectId, lane.id); setDraggingProjectId(null); }} className={`min-h-[160px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] transition-colors ${draggingProjectId ? "border-dashed border-[var(--accent-primary)]/50" : ""}`}>
+                      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-2.5"><h3 className="text-[11px] font-semibold text-[var(--text-primary)]">{lane.label}</h3><span className="font-mono text-[10px] text-[var(--text-muted)]">{items.length}</span></div>
+                      <div className="space-y-2 p-2.5">
+                        {items.length ? items.map((project) => {
+                          const pct = calculateProjectProgress(project, tasks);
+                          const nextStatus: ProjectStatus = lane.id === 'not_started' ? 'in_progress' : lane.id === 'in_progress' ? 'completed' : lane.id === 'on_hold' ? 'in_progress' : 'in_progress';
+                          return <motion.article layout key={project.id} draggable onDragStart={() => setDraggingProjectId(project.id)} onDragEnd={() => setDraggingProjectId(null)} whileHover={{ y: -2, borderColor: 'var(--border-strong)' }} whileTap={{ scale: 0.985 }} transition={{ layout: { type: 'spring', stiffness: 420, damping: 34 }, duration: 0.18 }} className="space-y-2 border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5">
+                            <p className="text-[12px] font-medium text-[var(--text-primary)]">{project.title}</p>
+                            <div className="flex items-center gap-2"><div className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--border-subtle)]"><div className="h-full rounded-full bg-[var(--accent-primary)] transition-[width] duration-300" style={{ width: pct + '%' }} /></div><span className="font-mono text-[10px] text-[var(--text-muted)]">{pct}%</span></div>
+                            <button type="button" onClick={() => onUpdateProjectStatus(project.id, nextStatus)} className="text-[10px] font-medium text-[var(--accent-primary)] hover:underline">{lane.id === 'completed' ? 'Reopen milestone' : lane.id === 'on_hold' ? 'Resume' : 'Advance stage →'}</button>
+                          </motion.article>;
+                        }) : <p className="py-3 text-[11px] text-[var(--text-faint)]">No milestones here.</p>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              </LayoutGroup>
+            )}
+          </div>
         )}
-        </AnimatePresence>
-      </section>
+      </div>
 
       {/* Active Projects & Actionable Steps */}
       <section className="space-y-4">

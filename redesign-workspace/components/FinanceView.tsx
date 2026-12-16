@@ -226,6 +226,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [transactionSearch, setTransactionSearch] = useState('');
   const [transactionFilter, setTransactionFilter] = useState<'all' | 'income' | 'expense' | 'recurring'>('all');
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
+  const [financeTab, setFinanceTab] = useState<'ledger' | 'visuals'>('ledger');
 
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const editTitleInputRef = useRef<HTMLInputElement | null>(null);
@@ -460,88 +461,107 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         />
       </section>
 
-      {/* Cashflow Velocity Spark-Flow + Trajectory + Category Donuts */}
-      <section className="space-y-6">
-        <FinanceSparkFlowDiagram entries={entries} currencyCode={currencyCode} />
-        <div className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
-          <FinanceAreaChart
-            currentBalance={summary.totalBalance}
-            monthlyIncome={summary.monthlyIncome}
-            monthlyExpense={summary.monthlyExpense}
-            currencyCode={currencyCode}
-            entries={entries}
-          />
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
-            <DonutChart
-              title="Current expenses"
-              totalLabel={formatCurrency(summary.monthlyExpense, currencyCode, { compact: true })}
-              items={summary.expenseByCategory}
-              palette={EXPENSE_PALETTE}
-              currencyCode={currencyCode}
-            />
-          </div>
-          <div className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
-            <DonutChart
-              title="Current income"
-              totalLabel={formatCurrency(summary.monthlyIncome, currencyCode, { compact: true })}
-              items={summary.incomeByCategory}
-              palette={INCOME_PALETTE}
-              currencyCode={currencyCode}
-            />
-          </div>
-        </div>
-      </section>
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+        <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Finance architecture</h2>
+        <SegmentedControl<'ledger' | 'visuals'>
+          layoutId="finance-tab-switch"
+          ariaLabel="Finance view mode"
+          value={financeTab}
+          onChange={setFinanceTab}
+          options={[
+            { id: 'ledger', label: 'Ledger & Budgets' },
+            { id: 'visuals', label: 'Cashflow Visuals' },
+          ]}
+        />
+      </div>
 
-      {/* Accounts Strip */}
-      <section className="space-y-4">
-        <div className="flex items-baseline justify-between gap-2">
-          <div>
-            <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Accounts</h2>
-            <p className="text-[12px] text-[var(--text-muted)]">Liquid balances &amp; reserve buckets</p>
-          </div>
-          <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-            {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}
-          </span>
-        </div>
-        {accounts.length === 0 ? (
-          <EmptyState
-            artwork="finance"
-            title="No accounts added yet"
-            description="Log an account entry above to track checking, savings, or reserve balances."
-          />
+      <div key={financeTab} className="oryn-motion-enter p-5 sm:p-6 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-6">
+        {financeTab === 'visuals' ? (
+          <section className="space-y-6">
+            <FinanceSparkFlowDiagram entries={entries} currencyCode={currencyCode} />
+            <div className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5 sm:p-6">
+              <FinanceAreaChart
+                currentBalance={summary.totalBalance}
+                monthlyIncome={summary.monthlyIncome}
+                monthlyExpense={summary.monthlyExpense}
+                currencyCode={currencyCode}
+                entries={entries}
+              />
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5 sm:p-6">
+                <DonutChart
+                  title="Current expenses"
+                  totalLabel={formatCurrency(summary.monthlyExpense, currencyCode, { compact: true })}
+                  items={summary.expenseByCategory}
+                  palette={EXPENSE_PALETTE}
+                  currencyCode={currencyCode}
+                />
+              </div>
+              <div className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5 sm:p-6">
+                <DonutChart
+                  title="Current income"
+                  totalLabel={formatCurrency(summary.monthlyIncome, currencyCode, { compact: true })}
+                  items={summary.incomeByCategory}
+                  palette={INCOME_PALETTE}
+                  currencyCode={currencyCode}
+                />
+              </div>
+            </div>
+          </section>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {accounts.map((acc) => (
-              <div
-                key={acc.id}
-                className="oryn-surface flex items-center justify-between gap-3 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-4 transition-colors hover:bg-[var(--bg-floating)]/75"
-              >
-                <div className="min-w-0">
-                  <p className="text-[13px] font-medium text-[var(--text-primary)] truncate">
-                    {acc.title}
-                  </p>
-                  <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
-                    {acc.accountName} · {acc.category}
-                  </p>
+          <div className="space-y-6">
+            {/* Accounts Strip */}
+            <section className="space-y-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <div>
+                  <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Accounts</h2>
+                  <p className="text-[12px] text-[var(--text-muted)]">Liquid balances &amp; reserve buckets</p>
                 </div>
-                <span className="font-mono text-[14px] font-semibold tabular-nums text-[var(--text-primary)] shrink-0">
-                  {formatCurrency(acc.amount, currencyCode)}
+                <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                  {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}
                 </span>
               </div>
-            ))}
+              {accounts.length === 0 ? (
+                <EmptyState
+                  artwork="finance"
+                  title="No accounts added yet"
+                  description="Log an account entry above to track checking, savings, or reserve balances."
+                />
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {accounts.map((acc) => (
+                    <div
+                      key={acc.id}
+                      className="oryn-surface flex items-center justify-between gap-3 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-5 py-4 transition-colors hover:bg-[var(--bg-floating)]/75"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-medium text-[var(--text-primary)] truncate">
+                          {acc.title}
+                        </p>
+                        <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                          {acc.accountName} · {acc.category}
+                        </p>
+                      </div>
+                      <span className="font-mono text-[14px] font-semibold tabular-nums text-[var(--text-primary)] shrink-0">
+                        {formatCurrency(acc.amount, currencyCode)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="space-y-3 border-y border-[var(--border-subtle)] py-5">
+              <div className="flex items-baseline justify-between gap-2"><div><h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Expense allocation</h2><p className="text-[11px] text-[var(--text-muted)]">Share of recorded monthly spend · {monthPrefix}. Budget caps are not stored in the current finance model.</p></div><span className="font-mono text-[12px] tabular-nums text-[var(--text-primary)]">{formatCurrency(monthlyExpenseTotal, currencyCode)}</span></div>
+              {categorySpend.length ? <div className="space-y-3">{categorySpend.map(([name, amount]) => {
+                const pct = monthlyExpenseTotal > 0 ? (amount / monthlyExpenseTotal) * 100 : 0;
+                return <div key={name} className="grid grid-cols-[minmax(90px,150px)_1fr_auto] items-center gap-3"><span className="truncate text-[12px] text-[var(--text-secondary)]">{name}</span><div className="relative h-2 overflow-hidden rounded-full bg-[var(--bg-sunken)]"><div className="h-full rounded-full bg-[var(--chart-expense)] transition-[width] duration-500" style={{ width: pct + '%' }} /><span className="absolute inset-y-0 left-[80%] border-l border-dashed border-[var(--semantic-danger)]/70" title="80% of recorded monthly expense share" /></div><span className="w-24 text-right font-mono text-[11px] tabular-nums text-[var(--text-muted)]">{formatCurrency(amount, currencyCode)} · {Math.round(pct)}%</span></div>;
+              })}</div> : <p className="text-[12px] text-[var(--text-muted)]">Record expenses to see category allocation.</p>}
+            </section>
           </div>
         )}
-      </section>
-
-      <section className="space-y-3 border-y border-[var(--border-subtle)] py-5">
-        <div className="flex items-baseline justify-between gap-2"><div><h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Expense allocation</h2><p className="text-[11px] text-[var(--text-muted)]">Share of recorded monthly spend · {monthPrefix}. Budget caps are not stored in the current finance model.</p></div><span className="font-mono text-[12px] tabular-nums text-[var(--text-primary)]">{formatCurrency(monthlyExpenseTotal, currencyCode)}</span></div>
-        {categorySpend.length ? <div className="space-y-3">{categorySpend.map(([name, amount]) => {
-          const pct = monthlyExpenseTotal > 0 ? (amount / monthlyExpenseTotal) * 100 : 0;
-          return <div key={name} className="grid grid-cols-[minmax(90px,150px)_1fr_auto] items-center gap-3"><span className="truncate text-[12px] text-[var(--text-secondary)]">{name}</span><div className="relative h-2 overflow-hidden rounded-full bg-[var(--bg-sunken)]"><div className="h-full rounded-full bg-[var(--chart-expense)] transition-[width] duration-500" style={{ width: pct + '%' }} /><span className="absolute inset-y-0 left-[80%] border-l border-dashed border-[var(--semantic-danger)]/70" title="80% of recorded monthly expense share" /></div><span className="w-24 text-right font-mono text-[11px] tabular-nums text-[var(--text-muted)]">{formatCurrency(amount, currencyCode)} · {Math.round(pct)}%</span></div>;
-        })}</div> : <p className="text-[12px] text-[var(--text-muted)]">Record expenses to see category allocation.</p>}
-      </section>
+      </div>
 
       {/* Transactions & Subscriptions */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

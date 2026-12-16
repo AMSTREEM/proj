@@ -621,30 +621,31 @@ export const VaultView: React.FC<VaultViewProps> = ({
         </div>
       </CollapsiblePanel>
 
-      {viewMode === 'graph' ? (
-        <KnowledgeConstellationMap
-          entries={filtered}
-          projects={projects}
-          onToggleFavorite={onToggleFavorite}
-          onUpdateVault={onUpdateVault}
-          onStartEdit={(entry) => {
-            setViewMode('list');
-            setEditingId(entry.id);
-            setEditTitle(entry.title);
-            setEditTopic(entry.topic);
-            setEditBody(entry.body);
-            setEditUrl(entry.url ?? '');
-            setEditAreaId(entry.areaId || 'knowledge');
-          }}
-        />
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          artwork="vault"
-          title="No entries match this filter"
-          description="Try clearing your search or adding a new note, book summary, or journal entry."
-        />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+      <div key={viewMode} className="oryn-motion-enter p-5 sm:p-6 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-6">
+        {viewMode === 'graph' ? (
+          <KnowledgeConstellationMap
+            entries={filtered}
+            projects={projects}
+            onToggleFavorite={onToggleFavorite}
+            onUpdateVault={onUpdateVault}
+            onStartEdit={(entry) => {
+              setViewMode('list');
+              setEditingId(entry.id);
+              setEditTitle(entry.title);
+              setEditTopic(entry.topic);
+              setEditBody(entry.body);
+              setEditUrl(entry.url ?? '');
+              setEditAreaId(entry.areaId || 'knowledge');
+            }}
+          />
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            artwork="vault"
+            title="No entries match this filter"
+            description="Try clearing your search or adding a new note, book summary, or journal entry."
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
           {filtered.map((entry) => {
             const isEditing = editingId === entry.id;
             const kindLabel = entry.kind === 'book' ? 'Reading log' : entry.kind;
@@ -863,6 +864,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
           })}
         </div>
       )}
+      </div>
     </div>
   );
 };

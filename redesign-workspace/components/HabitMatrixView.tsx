@@ -92,6 +92,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
   const [selectedDate, setSelectedDate] = useState(todayIso);
   const [showCreate, setShowCreate] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [habitTab, setHabitTab] = useState<'matrix' | 'analytics'>('matrix');
   const [editingHabitId, setEditingHabitId] = useState<string | null>(null);
   const newHabitInputRef = useRef<HTMLInputElement | null>(null);
   const editHabitInputRef = useRef<HTMLInputElement | null>(null);
@@ -397,7 +398,33 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
         ]}
       />
 
-      {/* Today's Check-in */}
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+        <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Habit architecture</h2>
+        <SegmentedControl<'matrix' | 'analytics'>
+          layoutId="habit-tab-switch"
+          ariaLabel="Habit view mode"
+          value={habitTab}
+          onChange={setHabitTab}
+          options={[
+            { id: 'matrix', label: 'Matrix' },
+            { id: 'analytics', label: 'Rhythm Analytics' },
+          ]}
+        />
+      </div>
+
+      <div key={habitTab} className="oryn-motion-enter p-5 sm:p-6 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-6">
+        {habitTab === 'analytics' ? (
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">30-day consistency waveform</h2>
+              <p className="text-[11px] text-[var(--text-muted)]">Rhythm momentum across daily check-offs and slip records.</p>
+            </div>
+            {habits.slice(0, 3).map((habit) => (
+              <HabitConsistencyWaveform key={habit.id} habit={habit} />
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-8">
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1400,7 +1427,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
             </div>
           </motion.section>
         )}
-      </AnimatePresence>
+      </div>
     </div>
   );
 };
