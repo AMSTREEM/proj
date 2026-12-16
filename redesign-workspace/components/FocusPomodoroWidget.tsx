@@ -10,6 +10,7 @@ import {
 } from '../utils/preferences';
 import { LivePulseDot, SegmentedControl } from './MotionPrimitives';
 import { SemicircleSolarArc } from './VisualCharts';
+import { TaskItem } from '../types/os';
 
 type TimerMode = 'focus' | 'short' | 'long';
 
@@ -27,6 +28,7 @@ interface FocusPomodoroWidgetProps {
   focusChimeEnabled?: boolean;
   browserAlertsEnabled?: boolean;
   timeFormat?: TimeFormatMode;
+  tasks?: TaskItem[];
 }
 
 export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
@@ -43,14 +45,17 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
   focusChimeEnabled = true,
   browserAlertsEnabled = false,
   timeFormat = '24h',
+  tasks = [],
 }) => {
+  const [focusPresetMinutes, setFocusPresetMinutes] = useState(focusMinutes);
+  const [linkedTaskId, setLinkedTaskId] = useState('');
   const modeSeconds = useMemo<Record<TimerMode, number>>(
     () => ({
-      focus: Math.max(10, focusMinutes) * 60,
+      focus: Math.max(10, focusPresetMinutes) * 60,
       short: Math.max(3, shortBreakMinutes) * 60,
       long: Math.max(10, longBreakMinutes) * 60,
     }),
-    [focusMinutes, shortBreakMinutes, longBreakMinutes],
+    [focusPresetMinutes, shortBreakMinutes, longBreakMinutes],
   );
 
   const durationSignature = `${modeSeconds.focus}:${modeSeconds.short}:${modeSeconds.long}`;
@@ -221,6 +226,11 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
     };
   }, [ambient]);
 
+  const handleFocusPreset = (minutes: number) => {
+    setFocusPresetMinutes(minutes);
+    setTimerState({ signature: `${minutes * 60}:${modeSeconds.short}:${modeSeconds.long}`, mode: 'focus', secondsLeft: minutes * 60, running: false, hasStarted: false });
+  };
+
   const handleModeChange = (nextMode: TimerMode) => {
     setTimerState({
       signature: durationSignature,
@@ -233,7 +243,7 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
 
   const totalSeconds = modeSeconds[activeMode];
   const progressRatio = Math.max(0, Math.min(1, (totalSeconds - secondsLeft) / totalSeconds));
-  const ringRadius = 24;
+  const ringRadius = 25;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference * (1 - progressRatio);
 
@@ -275,9 +285,9 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
 
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="relative h-12 w-12 shrink-0 flex items-center justify-center">
+          <div className="relative h-[68px] w-[68px] shrink-0 flex items-center justify-center">
             <svg
-              className="absolute inset-0 h-12 w-12 -rotate-90"
+              className="absolute inset-0 h-[68px] w-[68px] -rotate-90"
               viewBox="0 0 60 60"
               aria-hidden="true"
               style={
@@ -314,7 +324,24 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
             </span>
           </div>
 
-          <span
+          <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] uppercase tracking-[0.08em] text-[var(--text-faint)]">Focus</span>
+          {[25, 50, 90].map((minutes) => (
+            <button key={minutes} type="button" onClick={() => { handleFocusPreset(minutes); }} aria-pressed={focusPresetMinutes === minutes} className={`rounded border px-2 py-1 font-mono text-[11px] tabular-nums transition-colors ${focusPresetMinutes === minutes ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--text-primary)]' : 'border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--border-strong)]'}`}>
+              {minutes}m
+            </button>
+          ))}
+        </div>
+        {tasks.length > 0 && (
+          <label className="flex min-w-0 items-center gap-2 text-[11px] text-[var(--text-muted)]">
+            <span className="shrink-0">Link task</span>
+            <select aria-label="Link a task to this focus session" value={linkedTaskId} onChange={(event) => { const id = event.target.value; setLinkedTaskId(id); const task = tasks.find((item) => item.id === id); if (task) setFocusIntent(task.title); }} className="ui-input min-w-0 flex-1 px-2 py-1 text-[11px]">
+              <option value="">Choose an open task…</option>
+              {tasks.filter((task) => task.status !== 'done').map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}
+            </select>
+          </label>
+        )}
+        <span
             data-testid="pomodoro-clock"
             className="font-mono text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]"
           >
