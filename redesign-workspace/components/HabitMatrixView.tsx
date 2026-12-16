@@ -571,6 +571,28 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                           Missed
                         </button>
                       </div>
+                      <div className="col-span-2 grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1 pt-1 sm:grid-cols-[repeat(30,minmax(0,1fr))]">
+                        {days.slice(-30).map((iso) => {
+                          const completed = habit.completedDates.includes(iso);
+                          const missed = (habit.missedDates ?? []).includes(iso);
+                          const weekday = new Date(iso + 'T12:00:00').toLocaleDateString('en', { weekday: 'short' });
+                          const dayActivity = activity.find((point) => point.iso === iso);
+                          const count = dayActivity?.good ?? 0;
+                          const peak = Math.max(0, ...activity.map((point) => point.good));
+                          return (
+                            <button
+                              key={iso}
+                              type="button"
+                              onClick={() => { setSelectedDate(iso); setHabitOutcome(habit, iso, completed ? 'unknown' : 'completed'); }}
+                              onMouseEnter={() => setSelectedDate(iso)}
+                              aria-pressed={completed}
+                              aria-label={`${habit.title}, ${iso}, ${completed ? 'completed' : missed ? 'missed' : 'not logged'}`}
+                              title={`${weekday} · ${iso} · ${completed ? 'Completed' : missed ? 'Missed' : 'Not logged'}${count === peak && peak > 0 ? ' · strongest day' : ''}`}
+                              className={`h-3 min-w-0 rounded-[2px] border transition-all duration-150 hover:scale-125 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)] ${completed ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]' : missed ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)]/70' : 'border-[var(--border-subtle)] bg-[var(--bg-sunken)] hover:border-[var(--accent-primary)]'}`}
+                            />
+                          );
+                        })}
+                      </div>
                     </div>
                   );
                 })}
