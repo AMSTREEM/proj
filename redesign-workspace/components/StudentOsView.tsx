@@ -104,6 +104,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
     [courses, gpaScale],
   );
   const [hoveredCourseId, setHoveredCourseId] = useState<string | null>(null);
+  const [targetGradeByCourse, setTargetGradeByCourse] = useState<Record<string, number>>({});
   const [assignmentSearch, setAssignmentSearch] = useState('');
   const [assignmentScope, setAssignmentScope] = useState<'open' | 'all' | 'done'>('open');
 
@@ -332,6 +333,22 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
         hoveredCourseId={hoveredCourseId}
         onHoverCourse={setHoveredCourseId}
       />
+
+      <section className="space-y-3 border-y border-[var(--border-subtle)] py-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><div><h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Course grade simulator</h2><p className="text-[11px] text-[var(--text-muted)]">Credit-weighted projection using recorded course credits and grades. Assignment-level weights are not stored in the current coursework model.</p></div><span className="font-mono text-[12px] font-semibold tabular-nums text-[var(--text-primary)]">Projected GPA {courses.length ? (courses.reduce((sum, course) => sum + (targetGradeByCourse[course.id] ?? course.gradePoints) * course.credits, 0) / Math.max(1, courses.reduce((sum, course) => sum + course.credits, 0))).toFixed(2) : '—'}</span></div>
+        {courses.length ? <div className="space-y-2">{courses.map((course) => {
+          const target = targetGradeByCourse[course.id] ?? course.gradePoints;
+          const maxGrade = gpaScale === '4.0' ? 4 : 5;
+          const creditTotal = courses.reduce((sum, item) => sum + item.credits, 0);
+          const creditShare = creditTotal > 0 ? (course.credits / creditTotal) * 100 : 0;
+          const courseAssignments = assignments.filter((task) => task.courseId === course.id);
+          return <div key={course.id} className="grid grid-cols-1 gap-2 border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:grid-cols-[minmax(0,1fr)_150px_130px] sm:items-center">
+            <div className="min-w-0"><div className="flex items-center justify-between gap-2"><p className="truncate text-[12px] font-medium text-[var(--text-primary)]">{course.code} · {course.name}</p><span className="font-mono text-[10px] text-[var(--text-muted)]">{courseAssignments.length} assignments</span></div><div className="mt-2 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-sunken)]"><div className="h-full rounded-full bg-[var(--entity-student)] transition-[width] duration-300" style={{ width: creditShare + '%' }} /></div><span className="w-16 text-right font-mono text-[10px] text-[var(--text-muted)]">{course.credits} cr · {Math.round(creditShare)}%</span></div></div>
+            <label className="space-y-1 text-[10px] text-[var(--text-muted)]">Target grade · {target.toFixed(1)}<input type="range" min="0" max={maxGrade} step="0.1" value={target} onChange={(event) => setTargetGradeByCourse((current) => ({ ...current, [course.id]: Number(event.target.value) }))} className="block w-full accent-[var(--accent-primary)]" /></label>
+            <div className="flex items-center justify-between gap-2"><span className="font-mono text-[10px] text-[var(--text-muted)]">Current {course.gradePoints.toFixed(1)}</span><button type="button" disabled={Math.abs(target - course.gradePoints) < 0.001} onClick={() => { const letter = GRADE_OPTIONS_4.find((grade) => grade.points === target)?.letter.split(' ')[0] ?? target.toFixed(1); onUpdateCourseGrade(course.id, target, letter); }} className="rounded border border-[var(--border-subtle)] px-2 py-1 text-[10px] text-[var(--accent-primary)] transition-colors hover:border-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-40">Apply</button></div>
+          </div>;
+        })}</div> : <p className="text-[12px] text-[var(--text-muted)]">Add courses to model credit-weighted grade scenarios.</p>}
+      </section>
 
       {/* Top 3-Column Academic Suite */}
       <section className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] border-b border-[var(--border-subtle)] pb-8 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
