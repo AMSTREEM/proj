@@ -13,6 +13,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import {
   CurrencyCode,
   DomainType,
@@ -1722,7 +1723,10 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                       </div>
                     ))}
                   </div>
+                  </LayoutGroup>
+                  </motion.div>
                 )}
+                </AnimatePresence>
               </section>
             )}
           </div>
@@ -1828,7 +1832,9 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
               {/* Live task priority matrix / status lanes */}
               <section className="space-y-3 border-t border-[var(--border-subtle)] pt-5">
                 <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Task execution</h2><p className="text-[11px] text-[var(--text-muted)]">Live workspace tasks · updates sync through the existing task handlers.</p></div><SegmentedControl layoutId="command-task-workspace" ariaLabel="Task execution view" value={taskWorkspaceView} onChange={setTaskWorkspaceView} options={[{ id: 'matrix', label: 'Matrix' }, { id: 'kanban', label: 'Board' }]} /></div>
+                <AnimatePresence mode="wait" initial={false}>
                 {taskWorkspaceView === 'matrix' ? (
+                  <motion.div key="task-priority-matrix" initial={{ opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}>
                   <div className="grid grid-cols-2 gap-px overflow-hidden border border-[var(--border-subtle)] bg-[var(--border-subtle)]">
                     {[
                       { title: 'Do first', urgent: true, important: true },
@@ -1844,11 +1850,14 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                       return <div key={quadrant.title} className="min-h-[104px] space-y-2 bg-[var(--bg-surface)] p-2.5"><h3 className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">{quadrant.title}</h3>{items.length ? items.map((task) => <button key={task.id} type="button" onClick={() => onToggleTask(task.id)} title="Mark task complete" className="block w-full truncate text-left text-[11px] text-[var(--text-primary)] hover:text-[var(--accent-primary)]">{task.status === 'done' ? '✓ ' : '○ '}{task.title}</button>) : <p className="text-[10px] text-[var(--text-faint)]">Clear</p>}</div>;
                     })}
                   </div>
+                  </motion.div>
                 ) : (
+                  <motion.div key="task-status-board" initial={{ opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}>
+                  <LayoutGroup>
                   <div className="grid grid-cols-3 gap-2">
                     {([{ id: 'todo', label: 'To do', next: 'doing' }, { id: 'doing', label: 'Doing', next: 'done' }, { id: 'done', label: 'Done', next: 'todo' }] as const).map((lane) => {
                       const items = data.tasks.filter((task) => task.status === lane.id).slice(0, 5);
-                      return <div key={lane.id} className="min-h-[110px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2"><div className="mb-2 flex items-center justify-between"><h3 className="text-[10px] font-semibold text-[var(--text-primary)]">{lane.label}</h3><span className="font-mono text-[10px] text-[var(--text-muted)]">{data.tasks.filter((task) => task.status === lane.id).length}</span></div>{items.map((task) => <button key={task.id} type="button" onClick={() => onUpdateTask(task.id, { status: lane.next })} className="mb-1 block w-full truncate border-t border-[var(--border-subtle)] py-1.5 text-left text-[10px] text-[var(--text-secondary)] hover:text-[var(--accent-primary)]">{task.title} →</button>)}</div>;
+                      return <motion.div layout key={lane.id} className="min-h-[110px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2"><div className="mb-2 flex items-center justify-between"><h3 className="text-[10px] font-semibold text-[var(--text-primary)]">{lane.label}</h3><span className="font-mono text-[10px] text-[var(--text-muted)]">{data.tasks.filter((task) => task.status === lane.id).length}</span></div>{items.map((task) => <motion.button layoutId={`command-task-${task.id}`} key={task.id} type="button" onClick={() => onUpdateTask(task.id, { status: lane.next })} whileHover={{ x: 2 }} whileTap={{ scale: 0.985 }} transition={{ layout: { type: 'spring', stiffness: 430, damping: 34 } }} className="mb-1 block w-full truncate border-t border-[var(--border-subtle)] py-1.5 text-left text-[10px] text-[var(--text-secondary)] hover:text-[var(--accent-primary)]">{task.title} →</motion.button>)}</motion.div>;
                     })}
                   </div>
                 )}
