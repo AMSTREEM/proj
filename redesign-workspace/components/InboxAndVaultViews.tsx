@@ -23,6 +23,7 @@ import {
   PillSelect,
   ViewHeader,
 } from './DesignSystem';
+import { KnowledgeConstellationMap } from './VisualCharts';
 
 interface InboxViewProps {
   entries: VaultEntry[];
@@ -290,6 +291,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
 interface VaultViewProps {
   entries: VaultEntry[];
+  projects?: ProjectOrGoal[];
   onAddVault: (entry: VaultEntry) => void;
   onUpdateVault: (entryId: string, patch: Partial<VaultEntry>) => void;
   onToggleFavorite: (entryId: string) => void;
@@ -299,14 +301,17 @@ interface VaultViewProps {
 type VaultFilter = 'all' | 'note' | 'book' | 'resource' | 'journal' | 'health' | 'idea';
 type VaultScope = 'active' | 'favorites' | 'archived' | 'all';
 type VaultSort = 'recent' | 'oldest' | 'title';
+type VaultViewMode = 'list' | 'graph';
 
 export const VaultView: React.FC<VaultViewProps> = ({
   entries,
+  projects = [],
   onAddVault,
   onUpdateVault,
   onToggleFavorite,
   onDeleteVault,
 }) => {
+  const [viewMode, setViewMode] = useState<VaultViewMode>('list');
   const [filter, setFilter] = useState<VaultFilter>('all');
   const [scope, setScope] = useState<VaultScope>('active');
   const [search, setSearch] = useState('');
@@ -517,6 +522,16 @@ export const VaultView: React.FC<VaultViewProps> = ({
               { value: 'title', label: 'Title A–Z' },
             ]}
           />
+          <SegmentedControl<VaultViewMode>
+            layoutId="vault-view-mode"
+            ariaLabel="Knowledge vault view mode"
+            value={viewMode}
+            onChange={setViewMode}
+            options={[
+              { id: 'list', label: 'List' },
+              { id: 'graph', label: 'Graph' },
+            ]}
+          />
           <span className="text-[11px] text-[var(--text-muted)] pl-1">
             <span className="font-mono tabular-nums text-[var(--text-secondary)]">
               {filtered.length}
@@ -606,7 +621,23 @@ export const VaultView: React.FC<VaultViewProps> = ({
         </div>
       </CollapsiblePanel>
 
-      {filtered.length === 0 ? (
+      {viewMode === 'graph' ? (
+        <KnowledgeConstellationMap
+          entries={filtered}
+          projects={projects}
+          onToggleFavorite={onToggleFavorite}
+          onUpdateVault={onUpdateVault}
+          onStartEdit={(entry) => {
+            setViewMode('list');
+            setEditingId(entry.id);
+            setEditTitle(entry.title);
+            setEditTopic(entry.topic);
+            setEditBody(entry.body);
+            setEditUrl(entry.url ?? '');
+            setEditAreaId(entry.areaId || 'knowledge');
+          }}
+        />
+      ) : filtered.length === 0 ? (
         <EmptyState
           artwork="vault"
           title="No entries match this filter"

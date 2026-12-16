@@ -13,6 +13,7 @@ import {
 import { useReducedMotion } from 'motion/react';
 import {
   CurrencyCode,
+  DomainType,
   OptionalModuleId,
   ProjectStatus,
   WorkspaceData,
@@ -28,16 +29,26 @@ import {
   aggregatePeriodAnalytics,
   computeHabitPeriodAdherence,
   computePeriodFocusTelemetry,
+  FocusBlockInput,
   getReviewPeriodBounds,
   HabitPeriodAdherenceRow,
   PeriodFocusTelemetry,
   ReviewAnalyticsBundle,
   ReviewPeriodBounds,
 } from '../utils/reviewStudioLogic';
-import { ConsistencyHeatmap } from './VisualCharts';
+import {
+  buildExecutionRadarModel,
+  buildTaskFlowSankeyModel,
+} from '../utils/visualDiagrams';
+import {
+  ConsistencyHeatmap,
+  ExecutionRadarChart,
+  TaskFlowSankeyChart,
+} from './VisualCharts';
 
-type DomainFilter = 'all' | 'life' | 'student' | 'agency';
+export type PerformanceDomainFilter = 'all' | 'life' | 'student' | 'agency';
 type HabitTab = 'adherence' | 'heatmap';
+export type PerformanceSectionMode = 'full' | 'diagrams' | 'audit';
 
 interface PerformanceStudioProps {
   data: WorkspaceData;
@@ -48,6 +59,12 @@ interface PerformanceStudioProps {
   analytics?: ReviewAnalyticsBundle;
   habitAdherence?: HabitPeriodAdherenceRow[];
   focusTelemetry?: PeriodFocusTelemetry;
+  prevFocusTelemetry?: PeriodFocusTelemetry;
+  focusBlocks?: Array<FocusBlockInput & { domain?: DomainType }>;
+  domainFilter?: PerformanceDomainFilter;
+  onChangeDomainFilter?: (next: PerformanceDomainFilter) => void;
+  sectionMode?: PerformanceSectionMode;
+  onJumpToTriage?: () => void;
   onUpdateProjectStatus?: (projectId: string, status: ProjectStatus) => void;
   onNavigate: (view: WorkspaceView) => void;
 }
@@ -73,12 +90,20 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({
   analytics: propAnalytics,
   habitAdherence: propHabitAdherence,
   focusTelemetry: propFocusTelemetry,
+  prevFocusTelemetry: propPrevFocusTelemetry,
+  focusBlocks = [],
+  domainFilter: propDomainFilter,
+  onChangeDomainFilter,
+  sectionMode = 'full',
+  onJumpToTriage,
   onUpdateProjectStatus,
   onNavigate,
 }) => {
   const reduced = Boolean(useReducedMotion());
   const todayIso = toLocalIsoDate();
-  const [domainFilter, setDomainFilter] = useState<DomainFilter>('all');
+  const [internalDomainFilter, setInternalDomainFilter] = useState<PerformanceDomainFilter>('all');
+  const domainFilter = propDomainFilter ?? internalDomainFilter;
+  const setDomainFilter = onChangeDomainFilter ?? setInternalDomainFilter;
   const [habitTab, setHabitTab] = useState<HabitTab>('adherence');
 
   const bounds = useMemo(
@@ -114,6 +139,17 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({
     };
   }, [data, domainFilter, enabledModules]);
 
+  const scopedFocusBlocks = useMemo(
+    () =>
+      focusBlocks.filter((block) => {
+        if (domainFilter !== 'all' && block.domain && block.domain !== domainFilter) {
+          return false;
+        }
+        return true;
+      }),
+    [focusBlocks, domainFilter],
+  );
+
   const analytics = useMemo(() => {
     if (domainFilter === 'all' && propAnalytics) return propAnalytics;
     return aggregatePeriodAnalytics(scopedData, bounds, prevBounds, enabledModules, todayIso);
@@ -126,11 +162,76 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({
     [propHabitAdherence, data, bounds.startDate, bounds.endDate, todayIso],
   );
 
-  const focusTelemetry = useMemo(
+  const focusTelemetry = useMemo(() => {
+    if (domainFilter === 'all' && propFocusTelemetry) return propFocusTelemetry;
+    return computePeriodFocusTelemetry(
+      scopedData,
+      bounds.startDate,
+      bounds.endDate,
+      scopedFocusBlocks,
+    );
+  }, [
+    domainFilter,
+    propFocusTelemetry,
+    scopedData,
+    bounds.startDate,
+    bounds.endDate,
+    scopedFocusBlocks,
+  ]);
+
+  const prevFocusTelemetry = useMemo(() => {
+    if (domainFilter === 'all' && propPrevFocusTelemetry) return propPrevFocusTelemetry;
+    return computePeriodFocusTelemetry(
+      scopedData,
+      prevBounds.startDate,
+      prevBounds.endDate,
+      scopedFocusBlocks,
+    );
+  }, [
+    domainFilter,
+    propPrevFocusTelemetry,
+    scopedData,
+    prevBounds.startDate,
+    prevBounds.endDate,
+    scopedFocusBlocks,
+  ]);
+
+  const radarModel = useMemo(
     () =>
-      propFocusTelemetry ??
-      computePeriodFocusTelemetry(scopedData, bounds.startDate, bounds.endDate),
-    [propFocusTelemetry, scopedData, bounds.startDate, bounds.endDate],
+      buildExecutionRadarModel({
+        data: scopedData,
+        bounds,
+        prevBounds,
+        analytics,
+        focusTelemetry,
+        prevFocusTelemetry,
+        enabledModules,
+        currencyCode,
+        domainFilter,
+      }),
+    [
+      scopedData,
+      bounds,
+      prevBounds,
+      analytics,
+      focusTelemetry,
+      prevFocusTelemetry,
+      enabledModules,
+      currencyCode,
+      domainFilter,
+    ],
+  );
+
+  const sankeyModel = useMemo(
+    () =>
+      buildTaskFlowSankeyModel({
+        tasks: data.tasks,
+        vault: data.vault,
+        bounds,
+        domainFilter,
+        enabledModules,
+      }),
+    [data.tasks, data.vault, bounds, domainFilter, enabledModules],
   );
 
   const taskDelta = signedDelta(analytics.current.tasksCompleted, analytics.previous.tasksCompleted);
@@ -146,50 +247,98 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({
   const academicsOn = isModuleEnabled(enabledModules, 'academics');
   const agencyOn = isModuleEnabled(enabledModules, 'agency');
 
+  const showDiagrams = sectionMode === 'full' || sectionMode === 'diagrams';
+  const showAudit = sectionMode === 'full' || sectionMode === 'audit';
+
+  const domainFilterOptions: Array<{ id: PerformanceDomainFilter; label: string }> = [
+    { id: 'all', label: 'All' },
+    { id: 'life', label: 'Personal' },
+    ...(academicsOn ? [{ id: 'student' as const, label: 'Study' }] : []),
+    ...(agencyOn ? [{ id: 'agency' as const, label: 'Agency' }] : []),
+  ];
+
   return (
     <div className="space-y-6">
-      {/* 1. PERIOD-OVER-PERIOD EXECUTION AUDIT */}
-      <section
-        aria-label="Period execution comparison"
-        className="oryn-surface overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-4">
-          <div>
+      {showDiagrams && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
-              LIVE AUDIT · {bounds.shortLabel} VS {prevBounds.shortLabel}
+              EXECUTION TOPOLOGY &amp; COMMITMENT FLOW · {bounds.shortLabel.toUpperCase()}
             </p>
-            <h3 className="mt-0.5 text-[13px] font-semibold text-[var(--text-primary)]">
-              Execution comparison &amp; cadence curve
-            </h3>
+            <div className="flex items-center gap-0.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5">
+              {domainFilterOptions.map((opt) => {
+                const active = domainFilter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setDomainFilter(opt.id)}
+                    aria-pressed={active}
+                    className={`rounded-[3px] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[var(--bg-floating)] text-[var(--text-primary)] shadow-[var(--surface-highlight)]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <div className="flex items-center gap-0.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5">
-            {(
-              [
-                { id: 'all', label: 'All' },
-                { id: 'life', label: 'Personal' },
-                ...(academicsOn ? [{ id: 'student', label: 'Study' }] : []),
-                ...(agencyOn ? [{ id: 'agency', label: 'Agency' }] : []),
-              ] as Array<{ id: DomainFilter; label: string }>
-            ).map((opt) => {
-              const active = domainFilter === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setDomainFilter(opt.id)}
-                  aria-pressed={active}
-                  className={`rounded-[3px] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[var(--bg-floating)] text-[var(--text-primary)] shadow-[var(--surface-highlight)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
+
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+            <div className="xl:col-span-5">
+              <ExecutionRadarChart model={radarModel} />
+            </div>
+            <div className="xl:col-span-7">
+              <TaskFlowSankeyChart
+                model={sankeyModel}
+                periodLabel={bounds.shortLabel}
+                onJumpToTriage={onJumpToTriage}
+              />
+            </div>
           </div>
         </div>
+      )}
+
+      {showAudit && (
+        <>
+          {/* 1. PERIOD-OVER-PERIOD EXECUTION AUDIT */}
+          <section
+            aria-label="Period execution comparison"
+            className="oryn-surface overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-4">
+              <div>
+                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  LIVE AUDIT · {bounds.shortLabel} VS {prevBounds.shortLabel}
+                </p>
+                <h3 className="mt-0.5 text-[13px] font-semibold text-[var(--text-primary)]">
+                  Execution comparison &amp; cadence curve
+                </h3>
+              </div>
+              <div className="flex items-center gap-0.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5">
+                {domainFilterOptions.map((opt) => {
+                  const active = domainFilter === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setDomainFilter(opt.id)}
+                      aria-pressed={active}
+                      className={`rounded-[3px] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[var(--bg-floating)] text-[var(--text-primary)] shadow-[var(--surface-highlight)]'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
         {/* Period vs Previous Comparison Strip */}
         <div className="grid grid-cols-3 border-b border-[var(--border-subtle)] divide-x divide-[var(--border-subtle)]">
@@ -570,6 +719,9 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({
           </div>
         )}
       </section>
+        </>
+      )}
     </div>
   );
 };
+

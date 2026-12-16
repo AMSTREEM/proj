@@ -80,6 +80,7 @@ import {
 } from './DesignSystem';
 import { QuickCaptureTab } from './QuickCaptureModal';
 import { CommandCenterSchedulePanel } from './CommandCenterSchedulePanel';
+import { DailyCapacityTimelineRibbon } from './VisualCharts';
 
 interface CommandCenterViewProps {
   data: WorkspaceData;
@@ -1149,6 +1150,27 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             </div>
           </section>
         </div>
+
+      {(canvasMode === 'overview' || canvasMode === 'today') && (
+        <DailyCapacityTimelineRibbon
+          plannerItems={selectedDayPlannerItems}
+          selectedDateIso={selectedCalendarDate}
+          todayIso={todayIso}
+          timeFormat={preferences.timeFormat}
+          onOpenBlockComposer={(period) => {
+            setCanvasMode('overview');
+            setBlockPeriod(period);
+            setBlockComposerOpen(true);
+            window.setTimeout(() => {
+              timelineSectionRef.current?.scrollIntoView({
+                behavior: isReducedMotionActive() ? 'auto' : 'smooth',
+                block: 'nearest',
+              });
+            }, 60);
+          }}
+          onSelectOpenSchedule={() => onNavigate('calendar')}
+        />
+      )}
 
       {/* Full-width weekly schedule belongs to Overview, not a separate view. */}
       {canvasMode === 'overview' && (

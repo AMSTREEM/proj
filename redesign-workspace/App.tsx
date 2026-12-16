@@ -2090,6 +2090,7 @@ function WorkspaceShell({
                 {resolvedActiveView === 'vault' && (
                   <VaultView
                     entries={data.vault}
+                    projects={data.projects}
                     onAddVault={handleAddVault}
                     onUpdateVault={handleUpdateVault}
                     onToggleFavorite={handleToggleFavoriteVault}

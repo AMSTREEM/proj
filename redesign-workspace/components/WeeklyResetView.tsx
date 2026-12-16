@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -59,7 +59,7 @@ import {
 } from '../utils/reviewStudioLogic';
 import { readPlannerOverrides } from '../utils/weeklyPlanner';
 import { ActionButton, HeroMetricsRow } from './DesignSystem';
-import { PerformanceStudio } from './PerformanceStudio';
+import { PerformanceDomainFilter, PerformanceStudio } from './PerformanceStudio';
 import { RadarPoint, WheelOfLifeRadar } from './VisualCharts';
 
 interface WeeklyResetViewProps {
@@ -272,6 +272,8 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
   const [anchorIso, setAnchorIso] = useState<string>(todayIso);
   const [timelineScope, setTimelineScope] = useState<'cadence' | 'all'>('cadence');
   const [showAreaRadar, setShowAreaRadar] = useState(false);
+  const [studioDomainFilter, setStudioDomainFilter] = useState<PerformanceDomainFilter>('all');
+  const triageSectionRef = useRef<HTMLElement | null>(null);
 
   // Commitment conversion feedback & project target state
   const [convertedPriorityIdx, setConvertedPriorityIdx] = useState<Record<string, string>>({});
@@ -381,6 +383,17 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
         plannerOverrides.focusBlocks,
       ),
     [data, bounds.startDate, bounds.endDate, plannerOverrides.focusBlocks],
+  );
+
+  const prevFocusTelemetry = useMemo(
+    () =>
+      computePeriodFocusTelemetry(
+        data,
+        prevBounds.startDate,
+        prevBounds.endDate,
+        plannerOverrides.focusBlocks,
+      ),
+    [data, prevBounds.startDate, prevBounds.endDate, plannerOverrides.focusBlocks],
   );
 
   const habitAdherence = useMemo(
@@ -496,6 +509,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
 
   const handleMoveTaskToInbox = (task: TaskItem) => {
     if (!onAddVault || !onDeleteTask) return;
+    const recordDate = bounds.endDate < todayIso ? bounds.endDate : todayIso;
     onAddVault({
       id: makeSafeId('vault'),
       kind: 'inbox',
@@ -505,8 +519,27 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
       areaId: task.areaId || 'personal_dev',
       favorite: false,
       status: 'to_review',
-      createdDate: todayIso,
+      createdDate: recordDate >= bounds.startDate ? recordDate : bounds.endDate,
     });
+    onDeleteTask(task.id);
+  };
+
+  const handleDropTriageTask = (task: TaskItem) => {
+    if (!onDeleteTask) return;
+    if (onAddVault) {
+      const recordDate = bounds.endDate < todayIso ? bounds.endDate : todayIso;
+      onAddVault({
+        id: makeSafeId('vault'),
+        kind: 'inbox',
+        title: task.title,
+        body: `Dropped from ${bounds.periodLabel} review triage (previous due date: ${task.dueDate || 'none'}).`,
+        topic: 'Carry-over Triage',
+        areaId: task.areaId || 'personal_dev',
+        favorite: false,
+        status: 'archived',
+        createdDate: recordDate >= bounds.startDate ? recordDate : bounds.endDate,
+      });
+    }
     onDeleteTask(task.id);
   };
 
@@ -850,6 +883,28 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
         ]}
       />
 
+      {/* 3B. MULTI-DOMAIN EXECUTION RADAR & TASK FLOW SANKEY DIAGNOSTICS */}
+      <PerformanceStudio
+        data={data}
+        currencyCode={currencyCode}
+        enabledModules={enabledModules}
+        bounds={bounds}
+        prevBounds={prevBounds}
+        analytics={analytics}
+        habitAdherence={habitAdherence}
+        focusTelemetry={focusTelemetry}
+        prevFocusTelemetry={prevFocusTelemetry}
+        focusBlocks={plannerOverrides.focusBlocks}
+        domainFilter={studioDomainFilter}
+        onChangeDomainFilter={setStudioDomainFilter}
+        sectionMode="diagrams"
+        onJumpToTriage={() =>
+          triageSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }
+        onUpdateProjectStatus={onUpdateProjectStatus}
+        onNavigate={onNavigate}
+      />
+
       {/* 4. THREE-REGION ARCHITECTURAL WORKSPACE */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* LEFT RAIL — REVIEW TIMELINE & AUDIT PROTOCOL */}
@@ -1042,12 +1097,18 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
             analytics={analytics}
             habitAdherence={habitAdherence}
             focusTelemetry={focusTelemetry}
+            prevFocusTelemetry={prevFocusTelemetry}
+            focusBlocks={plannerOverrides.focusBlocks}
+            domainFilter={studioDomainFilter}
+            onChangeDomainFilter={setStudioDomainFilter}
+            sectionMode="audit"
             onUpdateProjectStatus={onUpdateProjectStatus}
             onNavigate={onNavigate}
           />
 
           {/* Carry-Over Triage Board */}
           <section
+            ref={triageSectionRef}
             aria-label="Carry-over triage board"
             className="oryn-surface overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
           >
@@ -1133,7 +1194,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                         {onDeleteTask && (
                           <button
                             type="button"
-                            onClick={() => onDeleteTask(task.id)}
+                            onClick={() => handleDropTriageTask(task)}
                             title="Drop task"
                             aria-label={`Drop ${task.title}`}
                             className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-sunken)] text-[var(--text-muted)] hover:border-[var(--semantic-danger)]/50 hover:text-[var(--semantic-danger)] cursor-pointer transition-colors"

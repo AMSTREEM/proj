@@ -36,6 +36,7 @@ import {
   StatusGlyph,
   ViewHeader,
 } from './DesignSystem';
+import { GoalDependencyDiagram } from './VisualCharts';
 
 interface ProjectsAndGoalsViewProps {
   projects: ProjectOrGoal[];
@@ -277,6 +278,23 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
           })}
         </div>
       </section>
+
+      {/* Interactive Goal -> Milestone -> Task Dependency & Trajectory Diagram */}
+      <GoalDependencyDiagram
+        projects={projects}
+        tasks={tasks}
+        todayIso={todayIso}
+        onUpdateProjectStatus={onUpdateProjectStatus}
+        onEditProject={(proj) => {
+          setEditingProjectId(proj.id);
+          setEditTitle(proj.title);
+          setEditPurpose(proj.purpose ?? '');
+          setEditSuccessCriteria(proj.successCriteria ?? '');
+          setEditQuarter(proj.quarter);
+          setEditDueDate(proj.dueDate);
+          setEditStepsText(proj.actionSteps.join('\n'));
+        }}
+      />
 
       {/* Active Projects & Actionable Steps */}
       <section className="space-y-4">
