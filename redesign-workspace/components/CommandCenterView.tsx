@@ -1914,6 +1914,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             >
               <FocusPomodoroWidget
                 instanceId="overview-rail"
+                tasks={data.tasks}
                 showSolarArc={false}
                 solarHour={solarHour}
                 focusMinutes={preferences.focusMinutes}
@@ -1940,6 +1941,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
         >
           <FocusPomodoroWidget
             instanceId="overview"
+            tasks={data.tasks}
             showSolarArc
             solarHour={solarHour}
             focusMinutes={preferences.focusMinutes}
