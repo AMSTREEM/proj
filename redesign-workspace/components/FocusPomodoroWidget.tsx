@@ -405,6 +405,14 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
         )}
       </div>
 
+      <div className="flex items-center gap-2 border-t border-[var(--border-subtle)] pt-2">
+        <span className="shrink-0 text-[10px] uppercase tracking-[0.08em] text-[var(--text-faint)]">Session timeline</span>
+        <div className="flex flex-1 items-center gap-1.5" aria-label={`${completedSprints} completed focus rounds`}>
+          {[0, 1, 2, 3].map((round) => <span key={round} title={`Focus round ${round + 1}${round < completedSprints ? ' completed' : round === completedSprints && running ? ' active' : ' pending'}`} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${round < completedSprints ? 'bg-[var(--accent-primary)]' : round === completedSprints && running ? 'animate-pulse bg-[var(--accent-primary)]' : 'bg-[var(--border-subtle)]'}`} />)}
+        </div>
+        <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">{completedSprints}/4</span>
+      </div>
+
       <input
         type="text"
         aria-label="Current focus session target"
