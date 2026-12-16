@@ -324,24 +324,7 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] uppercase tracking-[0.08em] text-[var(--text-faint)]">Focus</span>
-          {[25, 50, 90].map((minutes) => (
-            <button key={minutes} type="button" onClick={() => { handleFocusPreset(minutes); }} aria-pressed={focusPresetMinutes === minutes} className={`rounded border px-2 py-1 font-mono text-[11px] tabular-nums transition-colors ${focusPresetMinutes === minutes ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--text-primary)]' : 'border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--border-strong)]'}`}>
-              {minutes}m
-            </button>
-          ))}
-        </div>
-        {tasks.length > 0 && (
-          <label className="flex min-w-0 items-center gap-2 text-[11px] text-[var(--text-muted)]">
-            <span className="shrink-0">Link task</span>
-            <select aria-label="Link a task to this focus session" value={linkedTaskId} onChange={(event) => { const id = event.target.value; setLinkedTaskId(id); const task = tasks.find((item) => item.id === id); if (task) setFocusIntent(task.title); }} className="ui-input min-w-0 flex-1 px-2 py-1 text-[11px]">
-              <option value="">Choose an open task…</option>
-              {tasks.filter((task) => task.status !== 'done').map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}
-            </select>
-          </label>
-        )}
-        <span
+          <span
             data-testid="pomodoro-clock"
             className="font-mono text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]"
           >
@@ -400,6 +383,26 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
             <RotateCcw className="h-3.5 w-3.5" />
           </motion.button>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px] uppercase tracking-[0.08em] text-[var(--text-faint)]">Focus</span>
+          {[25, 50, 90].map((minutes) => (
+            <button key={minutes} type="button" onClick={() => handleFocusPreset(minutes)} aria-pressed={focusPresetMinutes === minutes} className={`rounded border px-2 py-1 font-mono text-[11px] tabular-nums transition-colors ${focusPresetMinutes === minutes ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--text-primary)]' : 'border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--border-strong)]'}`}>
+              {minutes}m
+            </button>
+          ))}
+        </div>
+        {tasks.length > 0 && (
+          <label className="flex min-w-0 flex-1 items-center gap-2 text-[11px] text-[var(--text-muted)] sm:max-w-[260px]">
+            <span className="shrink-0">Link task</span>
+            <select aria-label="Link a task to this focus session" value={linkedTaskId} onChange={(event) => { const id = event.target.value; setLinkedTaskId(id); const task = tasks.find((item) => item.id === id); if (task) setFocusIntent(task.title); }} className="ui-input min-w-0 flex-1 px-2 py-1 text-[11px]">
+              <option value="">Choose an open task…</option>
+              {tasks.filter((task) => task.status !== 'done').map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}
+            </select>
+          </label>
+        )}
       </div>
 
       <input
