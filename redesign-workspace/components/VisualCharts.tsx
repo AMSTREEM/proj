@@ -191,8 +191,8 @@ const ConstellationItemNode: React.FC<NodeProps<Node<ItemNodeData>>> = ({ data }
       <span
         className="block rounded-none transition-transform group-hover:scale-125"
         style={{
-          width: isGoal ? 8 : isProject ? 6 : 4,
-          height: isGoal ? 8 : isProject ? 6 : 4,
+          width: isGoal ? 10 : isProject ? 8 : 5,
+          height: isGoal ? 10 : isProject ? 8 : 5,
           backgroundColor: isGoal ? color : isProject ? 'var(--text-primary)' : 'var(--text-muted)',
           border: isProject ? `1.5px solid ${color}` : isGoal ? '1.5px solid var(--bg-surface)' : 'none',
           outline: data.isSelected
@@ -201,8 +201,27 @@ const ConstellationItemNode: React.FC<NodeProps<Node<ItemNodeData>>> = ({ data }
               ? '1px solid var(--border-strong)'
               : 'none',
           outlineOffset: '2px',
+          boxShadow: data.isSelected ? `0 0 0 4px color-mix(in srgb, ${color} 18%, transparent)` : 'none',
         }}
       />
+      {(isGoal || isProject || data.isHovered || data.isSelected) && (
+        <span
+          className="pointer-events-none absolute left-1/2 top-[16px] z-20 -translate-x-1/2 whitespace-nowrap border px-1.5 py-0.5 text-[10px] leading-tight"
+          style={{
+            maxWidth: 132,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            background: 'var(--bg-floating)',
+            borderColor: data.isSelected ? color : 'var(--border-subtle)',
+            color: data.isSelected ? 'var(--text-primary)' : 'var(--text-secondary)',
+            opacity: data.dimmed ? 0.45 : 1,
+            fontWeight: data.isSelected ? 600 : 400,
+          }}
+          title={data.title}
+        >
+          {data.title}
+        </span>
+      )}
       <Handle type="source" position={Position.Bottom} className="opacity-0 w-1 h-1" />
     </div>
   );
@@ -223,7 +242,7 @@ export const LifeConstellationMap: React.FC<{
   activeDomainFilter: ConstellationDomain | null;
   onSelectDomainFilter: (domain: ConstellationDomain | null) => void;
   height?: number;
-}> = ({ projects, tasks, enabledModules, activeDomainFilter, onSelectDomainFilter, height = 340 }) => {
+}> = ({ projects, tasks, enabledModules, activeDomainFilter, onSelectDomainFilter, height = 420 }) => {
   const [viewMode, setViewMode] = useState<'graph' | 'list'>('graph');
   const [hoveredInfo, setHoveredInfo] = useState<{
     title: string;
@@ -248,13 +267,13 @@ export const LifeConstellationMap: React.FC<{
   const agencyEnabled = isModuleEnabled(enabledModules, 'agency');
 
   const { flowNodes, flowEdges } = useMemo(() => {
-    const scaleX = 1.45;
-    const scaleY = 1.15;
+    const scaleX = 1;
+    const scaleY = 1;
 
     const anchorNodes: Node<AnchorNodeData>[] = graph.anchors.map((a) => ({
       id: `anchor-${a.domain}`,
       type: 'anchor',
-      position: { x: a.x * scaleX - 36, y: a.y * scaleY - 12 },
+      position: { x: a.x * scaleX - 42, y: a.y * scaleY - 14 },
       draggable: true,
       data: {
         domain: a.domain,
@@ -353,18 +372,18 @@ export const LifeConstellationMap: React.FC<{
     <div className="space-y-2">
       {viewMode === 'graph' ? (
         <div
-          className="relative w-full min-w-0 rounded-none border border-[var(--border-subtle)] bg-[var(--bg-sunken)] overflow-hidden" style={{ height }}
+          className="relative w-full min-w-0 rounded-none border border-[var(--border-subtle)] bg-[var(--bg-sunken)] overflow-hidden" style={{ height: Math.max(height, 400), minHeight: 400 }}
           role="region"
-          aria-label="Interactive domain topology graph"
+          aria-label="Interactive goals, projects and tasks constellation"
         >
           <ReactFlow
             nodes={flowNodes}
             edges={flowEdges}
             nodeTypes={CONSTELLATION_NODE_TYPES}
             fitView
-            fitViewOptions={{ padding: 0.22 }}
-            minZoom={0.6}
-            maxZoom={2}
+            fitViewOptions={{ padding: 0.28, minZoom: 0.35, maxZoom: 1.35 }}
+            minZoom={0.35}
+            maxZoom={1.6}
             zoomOnScroll={false}
             panOnScroll={false}
             proOptions={{ hideAttribution: true }}
