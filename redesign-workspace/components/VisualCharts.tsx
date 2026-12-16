@@ -1755,7 +1755,7 @@ export const DailyCapacityTimelineRibbon: React.FC<DailyCapacityTimelineRibbonPr
   return (
     <section
       aria-label="Daily capacity and focus timeline"
-      className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-[18px] py-[18px] sm:px-5 space-y-2.5"
+      className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 space-y-2.5"
     >
       <SingleRowDiagramHeader
         title={
@@ -2204,7 +2204,7 @@ export const GoalDependencyDiagram: React.FC<GoalDependencyDiagramProps> = ({
   return (
     <section
       aria-label="Goal dependency and trajectory diagram"
-      className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-[18px] py-[18px] sm:px-5 space-y-3"
+      className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-4 space-y-3"
     >
       <SingleRowDiagramHeader
         title={
@@ -2320,10 +2320,10 @@ export const GoalDependencyDiagram: React.FC<GoalDependencyDiagramProps> = ({
               </p>
             </div>
           ) : viewMode === 'graph' ? (
-            <div className="max-h-[460px] overflow-auto no-scrollbar rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)]">
+            <div className="h-[220px] overflow-auto no-scrollbar rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-4">
               <svg
                 viewBox={`0 0 ${model.width} ${model.height}`}
-                className="block h-auto w-full min-w-[920px] max-w-[1120px] mx-auto select-none"
+                className="block h-[188px] w-full min-w-0 max-w-full mx-auto select-none"
                 role="img"
                 aria-label="Interactive goal to milestone to task dependency diagram"
               >
@@ -2734,7 +2734,7 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
   return (
     <section
       aria-label="Knowledge constellation map"
-      className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-[18px] py-[18px] sm:px-5 space-y-3"
+      className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-4 space-y-3"
     >
       <SingleRowDiagramHeader
         title={
@@ -2842,11 +2842,11 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
           <DiagramPanelReveal
             revealKey={`${edgeFilter}:${favoritesOnly}`}
-            className="lg:col-span-8 h-[240px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] overflow-hidden"
+            className="lg:col-span-8 h-[250px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] overflow-hidden p-4"
           >
             <svg
               viewBox={`0 0 ${model.width} ${model.height}`}
-              className="w-full h-[240px] block select-none"
+              className="w-full h-[218px] block select-none"
               role="img"
               aria-label="Knowledge constellation relationship graph"
             >
@@ -3349,13 +3349,13 @@ export const ExecutionRadarChart: React.FC<{
 
       <DiagramPanelReveal
         revealKey={model.currentPeriodLabel}
-        className="flex-1 px-5 py-[18px] flex flex-col sm:flex-row items-center gap-4 lg:h-[210px]"
+        className="flex-1 px-4 py-3 flex flex-col sm:flex-row items-center gap-3 lg:h-[210px]"
       >
         {/* Compact Interactive SVG Radar */}
         <div className="flex items-center justify-center shrink-0">
           <svg
             viewBox={`0 0 ${width} ${height}`}
-            className="h-[178px] w-[224px] select-none overflow-visible"
+            className="h-[170px] w-[210px] max-w-full select-none overflow-visible"
             role="img"
             aria-label={`Execution radar comparing ${model.currentPeriodLabel} and ${model.previousPeriodLabel} across ${model.axes.map((a) => a.label).join(', ')}`}
           >
@@ -3722,7 +3722,7 @@ export const TaskFlowSankeyChart: React.FC<{
       {model.totalCommitted === 0 ? (
         <DiagramPanelReveal
           revealKey={periodLabel}
-          className="flex flex-1 flex-col items-center justify-center gap-1.5 px-5 py-6 text-center lg:h-[210px]"
+          className="flex flex-1 flex-col items-center justify-center gap-1.5 px-4 py-4 text-center lg:h-[210px]"
         >
           <p className="text-[12.5px] font-medium text-[var(--text-secondary)]">
             No task commitments recorded for {periodLabel}.
@@ -3734,7 +3734,7 @@ export const TaskFlowSankeyChart: React.FC<{
       ) : (
         <DiagramPanelReveal
           revealKey={periodLabel}
-          className="flex flex-1 flex-col justify-between px-5 py-[18px] lg:h-[210px]"
+          className="flex flex-1 flex-col justify-between px-4 py-3 lg:h-[210px]"
         >
           {/* Compact Interactive Sankey SVG */}
           <div className="w-full overflow-x-auto no-scrollbar">
