@@ -14,7 +14,7 @@ import {
   Sparkles,
   Wallet,
 } from 'lucide-react';
-import { motion, MotionConfig } from 'motion/react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { auth, googleProvider, testFirestoreConnection } from './firebase';
 import { createSeedWorkspaceData } from './data/seedData';
@@ -1934,7 +1934,16 @@ function WorkspaceShell({
           )}
 
           <main className="oryn-main flex-1 px-5 sm:px-7 lg:px-9 pt-6 pb-24 lg:py-8 w-full">
-            <div className="oryn-page-frame oryn-view-frame w-full" key={resolvedActiveView}>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                className="oryn-page-frame oryn-view-frame w-full"
+                key={resolvedActiveView}
+                initial={isReducedMotionActive() ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={isReducedMotionActive() ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                transition={isReducedMotionActive() ? { duration: 0 } : { duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                style={{ willChange: isReducedMotionActive() ? "auto" : "transform, opacity" }}
+              >
                 {resolvedActiveView === 'command' && (
                   <CommandCenterView
                     data={data}
@@ -2140,7 +2149,8 @@ function WorkspaceShell({
                     onOpenAssistant={() => setAssistantOpen(true)}
                   />
                 )}
-            </div>
+              </motion.div>
+            </AnimatePresence>
           </main>
         </div>
 
