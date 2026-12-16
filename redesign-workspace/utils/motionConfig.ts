@@ -42,7 +42,7 @@ export const SPRING_SHEET: Transition = SPRINGS.sheet;
 export const BAR_TRANSITION: Transition = SPRINGS.toggle;
 
 export const CHECK_DRAW_TRANSITION: Transition = {
-  duration: 0.14,
+  duration: 0.22,
   ease: EASE_SETTLE,
 };
 
