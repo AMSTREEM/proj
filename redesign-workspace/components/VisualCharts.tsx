@@ -3990,11 +3990,11 @@ export const HabitConsistencyWaveform: React.FC<{
   return (
     <section
       aria-label="Habit consistency waveform and streak rhythm diagram"
-      className="oryn-surface flex h-[175px] flex-col justify-between overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3"
+      className="oryn-surface flex h-[175px] flex-col justify-between overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3"
     >
       <SingleRowDiagramHeader
         title={
-          <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+          <span className="text-[12px] font-semibold text-[var(--text-primary)]">
             Streak waveform
           </span>
         }
@@ -4327,11 +4327,11 @@ export const FinanceSparkFlowDiagram: React.FC<{
   return (
     <section
       aria-label="Cashflow velocity and runway spark-flow diagram"
-      className="oryn-surface flex h-[185px] flex-col justify-between overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3"
+      className="oryn-surface flex h-[185px] flex-col justify-between overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3"
     >
       <SingleRowDiagramHeader
         title={
-          <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+          <span className="text-[12px] font-semibold text-[var(--text-primary)]">
             Cashflow velocity &amp; runway
           </span>
         }
@@ -4641,11 +4641,11 @@ export const AgencyDealFunnelDiagram: React.FC<{
   return (
     <section
       aria-label="Agency deal pipeline funnel and weighted value flow diagram"
-      className="oryn-surface flex h-[175px] flex-col justify-between overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3"
+      className="oryn-surface flex h-[175px] flex-col justify-between overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3"
     >
       <SingleRowDiagramHeader
         title={
-          <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+          <span className="text-[12px] font-semibold text-[var(--text-primary)]">
             Deal pipeline funnel
           </span>
         }
@@ -4886,11 +4886,11 @@ export const AcademicTrajectoryChart: React.FC<{
   return (
     <section
       aria-label="Course load and cumulative GPA trajectory chart"
-      className="oryn-surface flex h-[175px] flex-col justify-between overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3"
+      className="oryn-surface flex h-[175px] flex-col justify-between overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3"
     >
       <SingleRowDiagramHeader
         title={
-          <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+          <span className="text-[12px] font-semibold text-[var(--text-primary)]">
             Course load &amp; GPA curve
           </span>
         }
@@ -5116,11 +5116,11 @@ export const GymVolumeBalanceDiagram: React.FC<{
   return (
     <section
       aria-label="Weekly training volume and muscle split balance diagram"
-      className="oryn-surface flex h-[165px] flex-col justify-between overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3"
+      className="oryn-surface flex h-[165px] flex-col justify-between overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3"
     >
       <SingleRowDiagramHeader
         title={
-          <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+          <span className="text-[12px] font-semibold text-[var(--text-primary)]">
             Weekly volume &amp; split
           </span>
         }
@@ -5308,11 +5308,11 @@ export const RelationshipPulseStrip: React.FC<{
   return (
     <section
       aria-label="Relationship cadence and touchpoint pulse strip"
-      className="oryn-surface flex h-[155px] flex-col justify-between overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3"
+      className="oryn-surface flex h-[155px] flex-col justify-between overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3"
     >
       <SingleRowDiagramHeader
         title={
-          <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+          <span className="text-[12px] font-semibold text-[var(--text-primary)]">
             Relationship cadence pulse
           </span>
         }
