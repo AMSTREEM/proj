@@ -221,7 +221,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [date, setDate] = useState(todayIso);
   const [err, setErr] = useState('');
   const [transactionSearch, setTransactionSearch] = useState('');
-  const [transactionFilter, setTransactionFilter] = useState<'all' | 'income' | 'expense'>('all');
+  const [transactionFilter, setTransactionFilter] = useState<'all' | 'income' | 'expense' | 'recurring'>('all');
+  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
 
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const editTitleInputRef = useRef<HTMLInputElement | null>(null);
@@ -236,13 +237,22 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [editDate, setEditDate] = useState(todayIso);
   const transactions = entries.filter((e) => e.entryType === 'transaction');
   const subscriptions = entries.filter((e) => e.entryType === 'subscription');
-  const visibleTransactions = transactions.filter((tx) => {
-    if (transactionFilter !== 'all' && tx.txType !== transactionFilter) return false;
+  const activityEntries = transactionFilter === 'recurring' ? subscriptions : transactions;
+  const visibleTransactions = activityEntries.filter((tx) => {
+    if (transactionFilter === 'income' && tx.txType !== 'income') return false;
+    if (transactionFilter === 'expense' && tx.txType !== 'expense') return false;
     const q = transactionSearch.trim().toLowerCase();
-    return (
-      !q || (tx.title + ' ' + tx.category + ' ' + tx.accountName).toLowerCase().includes(q)
-    );
+    return !q || (tx.title + ' ' + tx.category + ' ' + tx.accountName).toLowerCase().includes(q);
   });
+  const categorySpend = Object.entries(
+    transactions.filter((entry) => entry.txType === 'expense' && entry.date.startsWith(monthPrefix))
+      .reduce<Record<string, number>>((totals, entry) => {
+        totals[entry.category || 'Uncategorised'] = (totals[entry.category || 'Uncategorised'] ?? 0) + entry.amount;
+        return totals;
+      }, {}),
+  ).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const selectedEntry = entries.find((entry) => entry.id === selectedEntryId) ?? null;
+  const monthlyExpenseTotal = categorySpend.reduce((sum, [, amount]) => sum + amount, 0);
 
   const beginEditEntry = (entry: FinanceEntry) => {
     setEditingEntryId(entry.id);
@@ -522,6 +532,14 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         )}
       </section>
 
+      <section className="space-y-3 border-y border-[var(--border-subtle)] py-5">
+        <div className="flex items-baseline justify-between gap-2"><div><h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Budget allocation</h2><p className="text-[11px] text-[var(--text-muted)]">Recorded expense categories · {monthPrefix}</p></div><span className="font-mono text-[12px] tabular-nums text-[var(--text-primary)]">{formatCurrency(monthlyExpenseTotal, currencyCode)}</span></div>
+        {categorySpend.length ? <div className="space-y-3">{categorySpend.map(([name, amount], index) => {
+          const pct = monthlyExpenseTotal > 0 ? (amount / monthlyExpenseTotal) * 100 : 0;
+          return <div key={name} className="grid grid-cols-[minmax(90px,150px)_1fr_auto] items-center gap-3"><span className="truncate text-[12px] text-[var(--text-secondary)]">{name}</span><div className="relative h-2 overflow-hidden rounded-full bg-[var(--bg-sunken)]"><div className="h-full rounded-full bg-[var(--chart-expense)] transition-[width] duration-500" style={{ width: pct + '%' }} /><span className="absolute inset-y-0 left-[80%] border-l border-dashed border-[var(--semantic-danger)]/70" title="80% allocation marker" /></div><span className="w-24 text-right font-mono text-[11px] tabular-nums text-[var(--text-muted)]">{formatCurrency(amount, currencyCode)} · {Math.round(pct)}%</span></div>;
+        })}</div> : <p className="text-[12px] text-[var(--text-muted)]">Record expenses to see category allocation.</p>}
+      </section>
+
       {/* Transactions & Subscriptions */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="lg:col-span-8 space-y-4 min-w-0">
@@ -546,26 +564,17 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   className="ui-input h-7 w-40 sm:w-48 pl-8 pr-2.5 text-[12px]"
                 />
               </label>
-              <PillSelect
-                aria-label="Filter transaction type"
-                value={transactionFilter}
-                onChange={(e) =>
-                  setTransactionFilter(e.target.value as 'all' | 'income' | 'expense')
-                }
-                options={[
-                  { value: 'all', label: 'All activity' },
-                  { value: 'income', label: 'Income only' },
-                  { value: 'expense', label: 'Expenses only' },
-                ]}
-              />
+              <div className="inline-flex items-center gap-0.5 rounded border border-[var(--border-subtle)] p-0.5">
+                {([{ id: 'all', label: 'All' }, { id: 'income', label: 'Income' }, { id: 'expense', label: 'Expenses' }, { id: 'recurring', label: 'Recurring' }] as const).map((item) => <button key={item.id} type="button" onClick={() => setTransactionFilter(item.id)} aria-pressed={transactionFilter === item.id} className={`rounded px-2 py-1 text-[10px] font-medium transition-colors ${transactionFilter === item.id ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>{item.label}</button>)}
+              </div>
             </div>
           </div>
 
-          {transactions.length === 0 ? (
+          {activityEntries.length === 0 ? (
             <EmptyState
               artwork="finance"
               title="No transactions recorded"
-              description="Use Log Entry above to capture income or expenses."
+              description={transactionFilter === 'recurring' ? 'Add a subscription or recurring commitment to see it here.' : 'Use Log Entry above to capture income or expenses.'}
             />
           ) : visibleTransactions.length === 0 ? (
             <EmptyState
@@ -695,6 +704,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                               >
                                 <Pencil className="h-3.5 w-3.5" />
                               </button>
+                              <button type="button" onClick={() => setSelectedEntryId(selectedEntryId === tx.id ? null : tx.id)} aria-label={`Show details for ${tx.title}`} title="Details" className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"><Search className="h-3.5 w-3.5" /></button>
                               <button
                                 type="button"
                                 onClick={() => onDeleteFinance(tx.id)}
@@ -712,6 +722,14 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 </tbody>
               </table>
             </div>
+          )}
+          {selectedEntry && (
+            <aside className="mt-3 space-y-2 border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3" aria-label="Transaction details">
+              <div className="flex items-center justify-between gap-2"><h3 className="text-[12px] font-semibold text-[var(--text-primary)]">Entry details</h3><button type="button" onClick={() => setSelectedEntryId(null)} aria-label="Close entry details" className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]">Close</button></div>
+              <p className="text-[13px] font-medium text-[var(--text-primary)]">{selectedEntry.title}</p>
+              <div className="grid grid-cols-2 gap-2 text-[11px] text-[var(--text-muted)]"><span>Category · {selectedEntry.category}</span><span>Account · {selectedEntry.accountName}</span><span>Date · {selectedEntry.date}</span><span>Type · {selectedEntry.entryType === 'subscription' ? 'Recurring' : selectedEntry.txType}</span></div>
+              <p className="font-mono text-[15px] font-semibold tabular-nums text-[var(--text-primary)]">{formatCurrency(selectedEntry.amount, currencyCode)}</p>
+            </aside>
           )}
         </section>
 
