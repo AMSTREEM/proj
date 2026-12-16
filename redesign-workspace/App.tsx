@@ -1836,6 +1836,25 @@ function WorkspaceShell({
 
   return (
     <MotionConfig reducedMotion="user">
+      <style>{`
+        @keyframes oryn-widget-enter {
+          from { opacity: 0; transform: translate3d(0, 10px, 0); filter: blur(2px); }
+          to { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+        }
+        .oryn-module > :nth-child(1) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 20ms both; }
+        .oryn-module > :nth-child(2) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 75ms both; }
+        .oryn-module > :nth-child(3) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 130ms both; }
+        .oryn-module > :nth-child(4) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 185ms both; }
+        .oryn-module > :nth-child(5) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 240ms both; }
+        .oryn-module > :nth-child(6) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 295ms both; }
+        .oryn-module > :nth-child(n+7) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 350ms both; }
+        .oryn-module button:not(:disabled), .oryn-module [role="button"] { transition: transform 160ms cubic-bezier(.16,1,.3,1), border-color 160ms ease, background-color 160ms ease; }
+        .oryn-module button:not(:disabled):active, .oryn-module [role="button"]:active { transform: scale(.985); }
+        @media (prefers-reduced-motion: reduce) {
+          .oryn-module > * { animation: none !important; }
+          .oryn-module button:not(:disabled):active, .oryn-module [role="button"]:active { transform: none; }
+        }
+      `}</style>
       <div className="oryn-shell min-h-dvh w-full flex bg-[var(--bg-shell)] text-[var(--text-primary)] lg:py-2 lg:pr-2">
         <Sidebar
           activeView={resolvedActiveView}
@@ -1938,10 +1957,10 @@ function WorkspaceShell({
               <motion.div
                 className="oryn-page-frame oryn-view-frame w-full"
                 key={resolvedActiveView}
-                initial={isReducedMotionActive() ? false : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={isReducedMotionActive() ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                transition={isReducedMotionActive() ? { duration: 0 } : { duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                initial={isReducedMotionActive() ? false : { opacity: 0, y: 10, scale: 0.992, filter: "blur(2px)" }}
+                animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+                exit={isReducedMotionActive() ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.996 }}
+                transition={isReducedMotionActive() ? { duration: 0 } : { duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
                 style={{ willChange: isReducedMotionActive() ? "auto" : "transform, opacity" }}
               >
                 {resolvedActiveView === 'command' && (
