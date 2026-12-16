@@ -1,6 +1,6 @@
 import { getApp, getApps, initializeApp } from 'firebase/app'
 import { getAuth, GoogleAuthProvider } from 'firebase/auth'
-import { getFirestore } from 'firebase/firestore'
+import { enableNetwork, getFirestore } from 'firebase/firestore'
 
 // Public Firebase web settings. Environment variables override these defaults,
 // so deployments can point to another Firebase project without changing code.
@@ -40,6 +40,8 @@ export const firebaseApiKey = firebaseConfig.apiKey
 export async function testFirestoreConnection(): Promise<boolean> {
   if (typeof window === 'undefined') return false
   try {
+    // This is a network recovery step, not a credential or database-read test.
+    await enableNetwork(db)
     return Boolean(app.options.projectId && db.app.name)
   } catch {
     return false
