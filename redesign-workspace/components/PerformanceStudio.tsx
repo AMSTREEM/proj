@@ -283,7 +283,7 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({
                       type="button"
                       onClick={() => setDomainFilter(opt.id)}
                       aria-pressed={active}
-                      className={`rounded-[3px] px-2.5 py-1 text-[11px] font-medium transition-colors duration-[180ms] cursor-pointer ${
+                      className={`rounded-[3px] px-2.5 py-1 text-[11px] font-medium transition-colors [transition-duration:180ms] cursor-pointer ${
                         active
                           ? 'bg-[var(--bg-floating)] text-[var(--text-primary)] shadow-[var(--surface-highlight)]'
                           : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
