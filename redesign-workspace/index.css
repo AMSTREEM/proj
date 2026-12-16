@@ -1203,3 +1203,29 @@ html[data-motion="reduced"] *::after {
     animation: none;
   }
 }
+
+
+
+/* ORYN motion system: compositor-friendly opacity and transform animations. */
+@keyframes oryn-fade-slide-up { from { opacity: 0; transform: translate3d(0, 6px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes oryn-draw-stroke { from { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: .45; } to { stroke-dasharray: 1; stroke-dashoffset: 0; opacity: 1; } }
+@keyframes oryn-bar-rise { from { transform: translate3d(0, 7px, 0) scaleY(.72); opacity: .35; } to { transform: translate3d(0, 0, 0) scaleY(1); opacity: 1; } }
+@keyframes oryn-pulse-ring { 0% { transform: scale(.82); opacity: .55; } 78%, 100% { transform: scale(1.9); opacity: 0; } }
+@keyframes oryn-shimmer-line { from { transform: translate3d(-110%, 0, 0); } to { transform: translate3d(110%, 0, 0); } }
+.oryn-motion-enter { animation: oryn-fade-slide-up 220ms cubic-bezier(.16, 1, .3, 1) both; }
+.oryn-svg-draw { stroke-dasharray: 1; stroke-dashoffset: 0; animation: oryn-draw-stroke 680ms cubic-bezier(.22, 1, .36, 1) both; }
+.oryn-bar-rise { transform-box: fill-box; transform-origin: center bottom; animation: oryn-bar-rise 520ms cubic-bezier(.16, 1, .3, 1) both; }
+.oryn-pulse-ring { transform-box: fill-box; transform-origin: center; animation: oryn-pulse-ring 2s cubic-bezier(0, 0, .2, 1) infinite; }
+.oryn-shimmer-line { animation: oryn-shimmer-line 850ms cubic-bezier(.16, 1, .3, 1) both; }
+.oryn-lift, .oryn-action-button, .oryn-nav-item { backface-visibility: hidden; }
+.oryn-nav-item { transition: color 180ms ease, background-color 180ms ease, transform 180ms cubic-bezier(.16, 1, .3, 1); }
+.oryn-nav-item:active { transform: translate3d(0, 1px, 0) scale(.985); }
+.oryn-check-pop { transition: transform 180ms cubic-bezier(.2, 1.4, .4, 1); }
+.oryn-check-pop:active { transform: scale(.92); }
+.oryn-diagram-motion path:not(.oryn-svg-draw) { animation: oryn-fade-slide-up 460ms cubic-bezier(.16, 1, .3, 1) both; }
+.oryn-diagram-motion rect:not([fill="none"]) { transform-box: fill-box; transform-origin: center bottom; animation: oryn-bar-rise 520ms cubic-bezier(.16, 1, .3, 1) both; }
+.oryn-diagram-motion polygon { transform-box: fill-box; transform-origin: center; animation: oryn-fade-slide-up 420ms cubic-bezier(.16, 1, .3, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .oryn-motion-enter, .oryn-svg-draw, .oryn-bar-rise, .oryn-pulse-ring, .oryn-shimmer-line,
+  .oryn-diagram-motion path, .oryn-diagram-motion rect, .oryn-diagram-motion polygon { animation-duration: .001ms; animation-iteration-count: 1; }
+}
