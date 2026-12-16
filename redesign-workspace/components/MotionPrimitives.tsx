@@ -153,7 +153,7 @@ export const TactileCheckbox: React.FC<TactileCheckboxProps> = ({
       onClick={onToggle}
       whileTap={{ scale: 0.94 }}
       transition={SPRINGS.press}
-      className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] cursor-pointer"
+      className="oryn-check-pop relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] cursor-pointer"
     >
       <span
         className={`flex h-4 w-4 items-center justify-center rounded-[3px] border transition-colors ${
@@ -884,6 +884,7 @@ export const AnimatedSvgPath: React.FC<AnimatedSvgPathProps> = ({
 
   return (
     <motion.path
+      pathLength={1}
       key={revealKey !== undefined ? String(revealKey) : undefined}
       initial={reduced ? false : { pathLength: 0, opacity: 0.45 }}
       animate={{ pathLength: 1, opacity: 1 }}
@@ -896,6 +897,7 @@ export const AnimatedSvgPath: React.FC<AnimatedSvgPathProps> = ({
             }
       }
       {...pathProps}
+      className={`oryn-svg-draw ${pathProps.className ?? ""}`}
     />
   );
 };
