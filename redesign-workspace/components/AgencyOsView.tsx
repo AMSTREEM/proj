@@ -881,6 +881,8 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
               );
             })}
           </div>
+          </LayoutGroup>
+          </motion.div>
         ) : visibleClients.length === 0 ? (
           <EmptyState
             artwork="agency"
@@ -889,6 +891,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
             description="Switch the stage filter or add a new lead to populate your pipeline."
           />
         ) : (
+          <motion.div key="agency-pipeline-table" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}>
           <div className="overflow-x-auto border-y border-[var(--border-subtle)]">
             <table className="oryn-table w-full min-w-[680px] border-collapse text-left">
               <thead>
@@ -1066,6 +1069,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
               </tbody>
             </table>
           </div>
+          </motion.div>
         )}
         </AnimatePresence>
       </section>
