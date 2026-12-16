@@ -1086,7 +1086,9 @@ export const FinanceAreaChart: React.FC<{
               fill="var(--chart-expense)"
               fillOpacity={0.85}
               isAnimationActive={!reduced}
-              animationDuration={500}
+              animationDuration={850}
+              animationBegin={340}
+              animationEasing="ease-out"
             />
           </ComposedChart>
         </ResponsiveContainer>
