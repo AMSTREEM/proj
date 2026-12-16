@@ -3551,7 +3551,7 @@ export const ExecutionRadarChart: React.FC<{
                   onClick={() =>
                     setPinnedAxisId((cur) => (cur === axis.id ? null : axis.id))
                   }
-                  className={`w-full flex items-center justify-between gap-2 rounded-[3px] px-2.5 py-0.5 text-[11px] transition-colors duration-[180ms] cursor-pointer ${
+                  className={`w-full flex items-center justify-between gap-2 rounded-[3px] px-2.5 py-0.5 text-[11px] transition-colors duration-[time:180ms] cursor-pointer ${
                     isActive
                       ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                       : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
@@ -4521,7 +4521,7 @@ export const FinanceSparkFlowDiagram: React.FC<{
                 onMouseEnter={() => setHoveredCategory(cat.category)}
                 onMouseLeave={() => setHoveredCategory(null)}
                 title={`${cat.category}: ${cat.percent}% (${formatCurrency(cat.amount, currencyCode)})`}
-                className="h-full cursor-pointer transition-opacity duration-[180ms]"
+                className="h-full cursor-pointer transition-opacity duration-[time:180ms]"
               />
             ))
           ) : (
@@ -5163,7 +5163,7 @@ export const GymVolumeBalanceDiagram: React.FC<{
                   onMouseLeave={() => setHoveredDayIdx(null)}
                   aria-pressed={isSelected}
                   aria-label={`${d.shortDay}: ${d.rest ? 'Recovery' : `${d.exerciseCount} exercises (${d.focus})`}`}
-                  className={`group flex h-full flex-col items-center justify-end gap-1 rounded-[4px] px-1 py-0.5 transition-colors duration-[180ms] cursor-pointer ${
+                  className={`group flex h-full flex-col items-center justify-end gap-1 rounded-[4px] px-1 py-0.5 transition-colors duration-[time:180ms] cursor-pointer ${
                     isSelected
                       ? 'bg-[var(--bg-active)]/70'
                       : isHovered
@@ -5177,7 +5177,7 @@ export const GymVolumeBalanceDiagram: React.FC<{
                   <div className="flex h-[38px] w-full items-end justify-center bg-[var(--bg-sunken)] rounded-[2px] overflow-hidden border border-[var(--border-subtle)]">
                     <div
                       style={{ height: `${heightPct}%` }}
-                      className={`w-full transition-all duration-[180ms] ease-out ${
+                      className={`w-full transition-all duration-[time:180ms] ease-out ${
                         d.rest
                           ? 'bg-[var(--border-default)]/55'
                           : isSelected || d.isToday
@@ -5239,7 +5239,7 @@ export const GymVolumeBalanceDiagram: React.FC<{
                 <div className="h-1 w-full overflow-hidden rounded-[2px] bg-[var(--bg-sunken)]">
                   <div
                     style={{ width: `${Math.max(4, item.sharePct)}%` }}
-                    className="h-full bg-[var(--entity-health)] transition-all duration-[180ms]"
+                    className="h-full bg-[var(--entity-health)] transition-all duration-[time:180ms]"
                   />
                 </div>
               </div>
