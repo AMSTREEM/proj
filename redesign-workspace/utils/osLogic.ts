@@ -645,13 +645,15 @@ export function buildConstellationGraph(
   tasks: TaskItem[],
   enabledModules?: OptionalModuleId[],
 ): ConstellationGraph {
-  const width = 360;
-  const height = 220;
+  // A wider graph coordinate space prevents nodes from bunching together
+  // when the constellation is displayed inside a dashboard panel.
+  const width = 520;
+  const height = 320;
 
   const anchorCoords: Record<ConstellationDomain, { label: string; x: number; y: number }> = {
-    life: { label: 'PERSONAL', x: 76, y: 146 },
-    student: { label: 'ACADEMICS', x: 180, y: 54 },
-    agency: { label: 'AGENCY', x: 284, y: 146 },
+    life: { label: 'PERSONAL', x: 104, y: 218 },
+    student: { label: 'ACADEMICS', x: 260, y: 76 },
+    agency: { label: 'AGENCY', x: 416, y: 218 },
   };
 
   const activeDomains: ConstellationDomain[] = (['life', 'student', 'agency'] as ConstellationDomain[]).filter(
@@ -689,9 +691,9 @@ export function buildConstellationGraph(
       const baseAngle = domain === 'student' ? Math.PI * 0.5 : domain === 'life' ? Math.PI * 1.15 : -Math.PI * 0.15;
       const spread = ((idx - (domItems.length - 1) / 2) * 0.62) + ((deterministicHash(proj.id) % 100) / 500 - 0.1);
       const angle = baseAngle + spread;
-      const dist = isGoal ? 34 + (idx % 2) * 10 : 46 + (idx % 3) * 8;
-      const x = clampNumber(Math.round(anchor.x + Math.cos(angle) * dist), 18, width - 18);
-      const y = clampNumber(Math.round(anchor.y + Math.sin(angle) * dist), 22, height - 22);
+      const dist = isGoal ? 48 + (idx % 2) * 12 : 64 + (idx % 3) * 10;
+      const x = clampNumber(Math.round(anchor.x + Math.cos(angle) * dist), 24, width - 24);
+      const y = clampNumber(Math.round(anchor.y + Math.sin(angle) * dist), 28, height - 28);
 
       projectPositions.set(proj.id, { x, y });
       nodes.push({
@@ -725,9 +727,9 @@ export function buildConstellationGraph(
       const origin = parentPos ?? anchor;
       const h = deterministicHash(task.id);
       const angle = ((idx * 137.5 + (h % 60)) * Math.PI) / 180;
-      const dist = parentPos ? 16 + (idx % 3) * 6 : 24 + (idx % 4) * 9;
-      const x = clampNumber(Math.round(origin.x + Math.cos(angle) * dist), 14, width - 14);
-      const y = clampNumber(Math.round(origin.y + Math.sin(angle) * dist), 16, height - 16);
+      const dist = parentPos ? 22 + (idx % 3) * 7 : 34 + (idx % 4) * 10;
+      const x = clampNumber(Math.round(origin.x + Math.cos(angle) * dist), 20, width - 20);
+      const y = clampNumber(Math.round(origin.y + Math.sin(angle) * dist), 24, height - 24);
 
       nodes.push({
         id: task.id,
