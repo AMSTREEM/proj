@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Briefcase, CalendarClock, Check, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { AgencyClient, ClientStage, CurrencyCode, TaskItem } from '../types/os';
 import {
   calculateAgencyMetrics,
@@ -781,7 +781,10 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
           </form>
         </CollapsiblePanel>
 
+        <AnimatePresence mode="wait" initial={false}>
         {pipelineMode === 'board' ? (
+          <motion.div key="agency-pipeline-board" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}>
+          <LayoutGroup>
           <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] sm:grid-cols-2 xl:grid-cols-4 xl:divide-x xl:divide-y-0">
             {FUNNEL_STAGES.map((col, idx) => {
               const colClients = visibleClients.filter((c) => c.stage === col.id);
@@ -817,7 +820,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                       colClients.map((client) => {
                         const nextStage = getNextStage(client.stage);
                         return (
-                          <div key={client.id} className="space-y-2 py-2.5 first:pt-1">
+                          <motion.div layoutId={`agency-client-${client.id}`} key={client.id} whileHover={{ x: 2 }} transition={{ layout: { type: 'spring', stiffness: 440, damping: 36 }, duration: 0.16 }} className="space-y-2 py-2.5 first:pt-1">
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex min-w-0 items-center gap-2">
                                 <Avatar name={client.name || client.company} size="sm" />
@@ -869,7 +872,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                                 </button>
                               </div>
                             </div>
-                          </div>
+                          </motion.div>
                         );
                       })
                     )}
@@ -1064,6 +1067,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
             </table>
           </div>
         )}
+        </AnimatePresence>
       </section>
 
       {/* Deliverables Queue */}
