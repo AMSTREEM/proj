@@ -851,7 +851,7 @@ export const SingleRowDiagramHeader: React.FC<SingleRowDiagramHeaderProps> = ({
 }) => {
   return (
     <div
-      className={`flex min-h-[36px] flex-wrap items-center justify-between gap-x-3 gap-y-1.5 ${className}`}
+      className={`flex h-9 min-h-[36px] items-center justify-between gap-x-3 overflow-hidden ${className}`}
     >
       <div className="flex min-w-0 items-center gap-2.5">
         <div className="flex min-w-0 items-center gap-2 text-[12px] font-medium tracking-[0.01em] text-[var(--text-secondary)]">
@@ -860,7 +860,7 @@ export const SingleRowDiagramHeader: React.FC<SingleRowDiagramHeaderProps> = ({
         {leftSlot}
       </div>
       {rightSlot && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5 text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
+        <div className="flex shrink-0 items-center gap-2.5 text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
           {rightSlot}
         </div>
       )}
@@ -891,8 +891,8 @@ export const AnimatedSvgPath: React.FC<AnimatedSvgPathProps> = ({
         reduced
           ? { duration: 0 }
           : {
-              pathLength: { ...PATH_DRAW_TRANSITION, delay },
-              opacity: { duration: 0.18, delay },
+              pathLength: { ...PATH_DRAW_TRANSITION, duration: 0.28, ease: [0.22, 1, 0.36, 1], delay },
+              opacity: { duration: 0.28, ease: [0.22, 1, 0.36, 1], delay },
             }
       }
       {...pathProps}
