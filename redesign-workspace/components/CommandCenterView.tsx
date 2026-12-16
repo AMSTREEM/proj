@@ -1723,10 +1723,6 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                       </div>
                     ))}
                   </div>
-                  </LayoutGroup>
-                  </motion.div>
-                )}
-                </AnimatePresence>
               </section>
             )}
           </div>
