@@ -258,6 +258,8 @@ export const MotionProgressBar: React.FC<MotionProgressBarProps> = ({
   ariaLabel = 'Progress',
 }) => {
   const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+  const prefersReducedMotion = useReducedMotion();
+  const reduced = Boolean(prefersReducedMotion) || isReducedMotionActive();
   const fillColor = PROGRESS_FILL_CLASS[accent];
 
   return (
@@ -271,7 +273,7 @@ export const MotionProgressBar: React.FC<MotionProgressBarProps> = ({
       className={`${heightClass} w-full rounded-full bg-[var(--border-subtle)] overflow-hidden`}
     >
       <motion.div
-        initial={false}
+        initial={reduced ? false : { scaleX: 0 }}
         animate={{ scaleX: clamped / 100 }}
         transition={BAR_TRANSITION}
         style={{ transformOrigin: 'left center' }}
@@ -293,8 +295,8 @@ export const RollingNumber: React.FC<RollingNumberProps> = ({
   className = '',
 }) => {
   const prefersReducedMotion = useReducedMotion();
-  const [display, setDisplay] = useState(value);
-  const currentRef = useRef(value);
+  const [display, setDisplay] = useState(0);
+  const currentRef = useRef(0);
   const reduced = Boolean(prefersReducedMotion) || isReducedMotionActive();
 
   useEffect(() => {
