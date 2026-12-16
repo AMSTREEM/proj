@@ -68,6 +68,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   const [attentionOnly, setAttentionOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<'due' | 'recent' | 'title'>('due');
   const [workflowView, setWorkflowView] = useState<'matrix' | 'kanban'>('kanban');
+  const [draggingProjectId, setDraggingProjectId] = useState<string | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const projectTitleInputRef = useRef<HTMLInputElement | null>(null);
   const editProjectTitleInputRef = useRef<HTMLInputElement | null>(null);
@@ -351,13 +352,13 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
             ] as const).map((lane) => {
               const items = projects.filter((project) => project.kind === 'milestone' && project.status === lane.id);
               return (
-                <div key={lane.id} className="min-h-[160px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                <div key={lane.id} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (draggingProjectId) onUpdateProjectStatus(draggingProjectId, lane.id); setDraggingProjectId(null); }} className={`min-h-[160px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] transition-colors ${draggingProjectId ? "border-dashed border-[var(--accent-primary)]/50" : ""}`}>
                   <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-2.5"><h3 className="text-[11px] font-semibold text-[var(--text-primary)]">{lane.label}</h3><span className="font-mono text-[10px] text-[var(--text-muted)]">{items.length}</span></div>
                   <div className="space-y-2 p-2.5">
                     {items.length ? items.map((project) => {
                       const pct = calculateProjectProgress(project, tasks);
                       const nextStatus: ProjectStatus = lane.id === 'not_started' ? 'in_progress' : lane.id === 'in_progress' ? 'completed' : lane.id === 'on_hold' ? 'in_progress' : 'in_progress';
-                      return <article key={project.id} className="space-y-2 border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
+                      return <article key={project.id} draggable onDragStart={() => setDraggingProjectId(project.id)} onDragEnd={() => setDraggingProjectId(null)} className="space-y-2 border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 transition-transform active:scale-[0.99]">
                         <p className="text-[12px] font-medium text-[var(--text-primary)]">{project.title}</p>
                         <div className="flex items-center gap-2"><div className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--border-subtle)]"><div className="h-full rounded-full bg-[var(--accent-primary)] transition-[width] duration-300" style={{ width: pct + '%' }} /></div><span className="font-mono text-[10px] text-[var(--text-muted)]">{pct}%</span></div>
                         <button type="button" onClick={() => onUpdateProjectStatus(project.id, nextStatus)} className="text-[10px] font-medium text-[var(--accent-primary)] hover:underline">{lane.id === 'completed' ? 'Reopen milestone' : lane.id === 'on_hold' ? 'Resume' : 'Advance stage →'}</button>
