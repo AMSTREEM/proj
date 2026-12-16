@@ -67,6 +67,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   const [areaFilter, setAreaFilter] = useState('all');
   const [attentionOnly, setAttentionOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<'due' | 'recent' | 'title'>('due');
+  const [workflowView, setWorkflowView] = useState<'matrix' | 'kanban'>('kanban');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const projectTitleInputRef = useRef<HTMLInputElement | null>(null);
   const editProjectTitleInputRef = useRef<HTMLInputElement | null>(null);
@@ -295,6 +296,80 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
           setEditStepsText(proj.actionSteps.join('\n'));
         }}
       />
+
+      {/* Interactive priority matrix and milestone swimlanes — derived from saved projects. */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Execution workspace</h2>
+            <p className="text-[11px] text-[var(--text-muted)]">Priority is derived from due dates and project type; status changes save through the project record.</p>
+          </div>
+          <SegmentedControl
+            layoutId="project-execution-view"
+            ariaLabel="Project execution view"
+            value={workflowView}
+            onChange={setWorkflowView}
+            options={[{ id: 'matrix', label: 'Priority matrix' }, { id: 'kanban', label: 'Milestone board' }]}
+          />
+        </div>
+        {workflowView === 'matrix' ? (
+          <div className="grid grid-cols-1 gap-px overflow-hidden border border-[var(--border-subtle)] bg-[var(--border-subtle)] sm:grid-cols-2">
+            {[
+              { title: 'Do now', detail: 'Urgent · Important', urgent: true, important: true },
+              { title: 'Schedule', detail: 'Important · Not urgent', urgent: false, important: true },
+              { title: 'Handle quickly', detail: 'Urgent · Supporting', urgent: true, important: false },
+              { title: 'Backlog', detail: 'Neither urgent nor time-critical', urgent: false, important: false },
+            ].map((quadrant) => {
+              const items = projects.filter((project) => {
+                const urgent = project.status !== 'completed' && project.dueDate <= dueSoonIso;
+                const important = project.kind !== 'milestone';
+                return urgent === quadrant.urgent && important === quadrant.important;
+              });
+              return (
+                <div key={quadrant.title} className="min-h-[142px] space-y-2 bg-[var(--bg-surface)] p-3.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h3 className="text-[12px] font-semibold text-[var(--text-primary)]">{quadrant.title}</h3>
+                    <span className="font-mono text-[10px] text-[var(--text-muted)]">{quadrant.detail} · {items.length}</span>
+                  </div>
+                  {items.length ? items.map((project) => (
+                    <div key={project.id} className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
+                      <div className="min-w-0"><p className="truncate text-[12px] text-[var(--text-primary)]">{project.title}</p><p className="font-mono text-[10px] text-[var(--text-muted)]">{project.dueDate} · {project.status.replace('_', ' ')}</p></div>
+                      <button type="button" onClick={() => onUpdateProjectStatus(project.id, project.status === 'completed' ? 'in_progress' : 'completed')} className="shrink-0 text-[10px] text-[var(--accent-primary)] hover:underline">{project.status === 'completed' ? 'Reopen' : 'Complete'}</button>
+                    </div>
+                  )) : <p className="pt-2 text-[11px] text-[var(--text-faint)]">No projects in this quadrant.</p>}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {([
+              { id: 'not_started', label: 'Planned' },
+              { id: 'in_progress', label: 'In progress' },
+              { id: 'on_hold', label: 'On hold' },
+              { id: 'completed', label: 'Completed' },
+            ] as const).map((lane) => {
+              const items = projects.filter((project) => project.kind === 'milestone' && project.status === lane.id);
+              return (
+                <div key={lane.id} className="min-h-[160px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                  <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-2.5"><h3 className="text-[11px] font-semibold text-[var(--text-primary)]">{lane.label}</h3><span className="font-mono text-[10px] text-[var(--text-muted)]">{items.length}</span></div>
+                  <div className="space-y-2 p-2.5">
+                    {items.length ? items.map((project) => {
+                      const pct = calculateProjectProgress(project, tasks);
+                      const nextStatus: ProjectStatus = lane.id === 'not_started' ? 'in_progress' : lane.id === 'in_progress' ? 'completed' : lane.id === 'on_hold' ? 'in_progress' : 'in_progress';
+                      return <article key={project.id} className="space-y-2 border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
+                        <p className="text-[12px] font-medium text-[var(--text-primary)]">{project.title}</p>
+                        <div className="flex items-center gap-2"><div className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--border-subtle)]"><div className="h-full rounded-full bg-[var(--accent-primary)] transition-[width] duration-300" style={{ width: pct + '%' }} /></div><span className="font-mono text-[10px] text-[var(--text-muted)]">{pct}%</span></div>
+                        <button type="button" onClick={() => onUpdateProjectStatus(project.id, nextStatus)} className="text-[10px] font-medium text-[var(--accent-primary)] hover:underline">{lane.id === 'completed' ? 'Reopen milestone' : lane.id === 'on_hold' ? 'Resume' : 'Advance stage →'}</button>
+                      </article>;
+                    }) : <p className="py-3 text-[11px] text-[var(--text-faint)]">No milestones here.</p>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* Active Projects & Actionable Steps */}
       <section className="space-y-4">
