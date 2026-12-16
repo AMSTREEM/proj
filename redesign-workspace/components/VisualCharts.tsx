@@ -841,7 +841,8 @@ export const WheelOfLifeRadar: React.FC<{ points: RadarPoint[]; compact?: boolea
               name="Domain Score"
               dataKey="score"
               isAnimationActive={!reduced}
-              animationDuration={650}
+              animationDuration={900}
+              animationBegin={120}
               animationEasing="ease-out"
               stroke="var(--accent-primary)"
               strokeWidth={1.5}
@@ -1059,7 +1060,9 @@ export const FinanceAreaChart: React.FC<{
                 strokeWidth={1.5}
                 fill="url(#oryn-net-area)"
                 isAnimationActive={!reduced}
-                animationDuration={500}
+                animationDuration={850}
+                animationBegin={100}
+                animationEasing="ease-out"
                 dot={false}
               />
             )}
@@ -1071,7 +1074,9 @@ export const FinanceAreaChart: React.FC<{
               fill="var(--chart-income)"
               fillOpacity={0.85}
               isAnimationActive={!reduced}
-              animationDuration={500}
+              animationDuration={850}
+              animationBegin={220}
+              animationEasing="ease-out"
             />
             <Bar
               dataKey="expense"
@@ -1214,7 +1219,7 @@ export const ExecutionMomentumChart: React.FC<{
                 <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <Area type="monotone" dataKey="habitLogs" name="Habit area" stroke="none" fill="url(#oryn-habit-area)" isAnimationActive={!reduced} animationDuration={650} animationEasing="ease-out" tooltipType="none" legendType="none" />
+            <Area type="monotone" dataKey="habitLogs" name="Habit area" stroke="none" fill="url(#oryn-habit-area)" isAnimationActive={!reduced} animationDuration={900} animationBegin={140} animationEasing="ease-out" tooltipType="none" legendType="none" />
             <Bar dataKey="tasksDone" name="Tasks completed" isAnimationActive={!reduced} animationDuration={650} animationEasing="ease-out" barSize={8} radius={[4, 4, 0, 0]} fill="var(--entity-student)" fillOpacity={0.75} />
             <Line type="monotone" dataKey="habitLogs" name="Habit check-offs" isAnimationActive={!reduced} animationDuration={650} animationEasing="ease-out" stroke="var(--accent-primary)" strokeWidth={2} dot={false} activeDot={{ r: 4.5, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 2 }} />
             <Line type="monotone" dataKey="slipLogs" name="Slip records" isAnimationActive={!reduced} animationDuration={650} animationEasing="ease-out" stroke="var(--chart-expense)" strokeOpacity={0.85} strokeDasharray="4 3" strokeWidth={1.5} dot={false} />
