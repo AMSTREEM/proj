@@ -19,6 +19,7 @@ import {
   summarizeWeekLoad,
   writePlannerOverrides,
 } from '../utils/weeklyPlanner';
+import { LivePulseDot } from './MotionPrimitives';
 
 interface CommandCenterSchedulePanelProps {
   data: WorkspaceData;
@@ -446,8 +447,9 @@ export const CommandCenterSchedulePanel: React.FC<CommandCenterSchedulePanelProp
 
                     <div className="pt-0.5 shrink-0">
                       {isToday ? (
-                        <span className="inline-flex items-center rounded-[4px] border border-[var(--accent-primary)]/35 bg-[var(--accent-primary-soft)] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[var(--accent-primary)]">
-                          Today
+                        <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--accent-primary)]/35 bg-[var(--accent-primary-soft)] px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--accent-primary)]">
+                          <LivePulseDot size="xs" />
+                          <span>Today</span>
                         </span>
                       ) : hoursForDay > 0 ? (
                         <span className="font-mono text-[10px] tabular-nums text-[var(--text-faint)]">

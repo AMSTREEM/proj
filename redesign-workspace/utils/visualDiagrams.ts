@@ -1,17 +1,25 @@
 import { LIFE_AREAS } from '../data/seedData';
 import {
+  AgencyClient,
+  ClientStage,
   CurrencyCode,
   DomainType,
+  FinanceEntry,
+  GpaScale,
+  HabitItem,
   OptionalModuleId,
   ProjectOrGoal,
+  StudentCourse,
   TaskItem,
   VaultEntry,
   WorkspaceData,
 } from '../types/os';
 import {
+  addDaysIso,
   calculateFinanceSummary,
   calculateGPA,
   calculateProjectProgress,
+  clampNumber,
   formatCurrency,
   isModuleEnabled,
 } from './osLogic';
@@ -317,15 +325,15 @@ export function buildGoalDependencyGraph(options: {
   const goals = filteredProjects.filter((p) => p.kind === 'goal');
   const milestonesAndProjects = filteredProjects.filter((p) => p.kind !== 'goal');
 
-  const width = 960;
+  const width = 920;
   const colPositions: Record<0 | 1 | 2, { x: number; w: number }> = {
-    0: { x: 24, w: 268 },
-    1: { x: 346, w: 268 },
-    2: { x: 668, w: 268 },
+    0: { x: 16, w: 264 },
+    1: { x: 328, w: 264 },
+    2: { x: 640, w: 264 },
   };
-  const nodeHeight = 58;
-  const rowGap = 14;
-  const topPad = 46;
+  const nodeHeight = 42;
+  const rowGap = 8;
+  const topPad = 30;
 
   const nodes: DependencyGraphNode[] = [];
   const edges: DependencyGraphEdge[] = [];
@@ -438,12 +446,12 @@ export function buildGoalDependencyGraph(options: {
   }
 
   const maxRows = Math.max(1, goalSlice.length, cappedMilestones.length, linkedTasksPool.length);
-  const height = Math.max(260, topPad + maxRows * (nodeHeight + rowGap) + 20);
+  const height = Math.max(216, topPad + maxRows * (nodeHeight + rowGap) + 12);
 
   const computeCenteredY = (index: number, count: number) => {
     if (count <= 0) return topPad;
     const totalColHeight = count * nodeHeight + (count - 1) * rowGap;
-    const available = height - topPad - 20;
+    const available = height - topPad - 12;
     const offset = Math.max(0, (available - totalColHeight) / 2);
     return topPad + offset + index * (nodeHeight + rowGap);
   };
@@ -651,8 +659,8 @@ export function buildKnowledgeConstellationModel(options: {
   projects?: ProjectOrGoal[];
 }): KnowledgeConstellationModel {
   const { entries, projects = [] } = options;
-  const width = 920;
-  const height = 540;
+  const width = 760;
+  const height = 280;
   const cx = width / 2;
   const cy = height / 2;
 
@@ -669,7 +677,7 @@ export function buildKnowledgeConstellationModel(options: {
   const projectAnchors: ConstellationProjectAnchor[] = [];
   const edges: ConstellationLinkEdge[] = [];
 
-  const hubRadius = areaIds.length <= 1 ? 0 : Math.min(185, 115 + areaIds.length * 11);
+  const hubRadius = areaIds.length <= 1 ? 0 : Math.min(102, 58 + areaIds.length * 7);
 
   areaIds.forEach((areaId, idx) => {
     const areaInfo = LIFE_AREAS.find((a) => a.id === areaId);
@@ -695,9 +703,9 @@ export function buildKnowledgeConstellationModel(options: {
     const ringCount = areaEntries.length;
     areaEntries.forEach((entry, nIdx) => {
       const localAngle = angle + ((nIdx + 0.5) / Math.max(1, ringCount) - 0.5) * Math.PI * 1.45;
-      const dist = 58 + (nIdx % 3) * 26;
-      const nx = Math.max(48, Math.min(width - 48, hx + dist * Math.cos(localAngle)));
-      const ny = Math.max(44, Math.min(height - 44, hy + dist * Math.sin(localAngle)));
+      const dist = 30 + (nIdx % 3) * 15;
+      const nx = Math.max(32, Math.min(width - 32, hx + dist * Math.cos(localAngle)));
+      const ny = Math.max(26, Math.min(height - 26, hy + dist * Math.sin(localAngle)));
       const nodeId = `note:${entry.id}`;
 
       nodes.push({
@@ -712,7 +720,7 @@ export function buildKnowledgeConstellationModel(options: {
         createdDate: entry.createdDate,
         x: nx,
         y: ny,
-        radius: entry.favorite ? 8 : 6,
+        radius: entry.favorite ? 4.5 : 3.2,
         degree: 1,
         entry,
       });
@@ -764,9 +772,9 @@ export function buildKnowledgeConstellationModel(options: {
     const baseAngle = cluster
       ? Math.atan2(cluster.y - cy, cluster.x - cx)
       : (pIdx / Math.max(1, activeProjects.length)) * Math.PI * 2;
-    const anchorRadius = Math.max(60, hubRadius - 58);
-    const px = Math.max(56, Math.min(width - 56, cx + anchorRadius * Math.cos(baseAngle + 0.22)));
-    const py = Math.max(48, Math.min(height - 48, cy + anchorRadius * Math.sin(baseAngle + 0.22)));
+    const anchorRadius = Math.max(36, hubRadius - 32);
+    const px = Math.max(36, Math.min(width - 36, cx + anchorRadius * Math.cos(baseAngle + 0.22)));
+    const py = Math.max(28, Math.min(height - 28, cy + anchorRadius * Math.sin(baseAngle + 0.22)));
     const anchorId = `project:${proj.id}`;
 
     projectAnchors.push({
@@ -1487,3 +1495,927 @@ export function buildTaskFlowSankeyModel(options: {
     ],
   };
 }
+
+// ============================================================================
+// 6. HABITS — 30-DAY CONSISTENCY WAVEFORM & STREAK RHYTHM MODEL
+// ============================================================================
+
+export interface HabitWaveformDay {
+  iso: string;
+  shortDate: string;
+  weekdayShort: string;
+  weekdayIndex: number; // 0=Mon..6=Sun
+  completedCount: number;
+  scheduledCount: number;
+  missedCount: number;
+  slipCount: number;
+  completionRatePct: number;
+  rolling7AvgPct: number;
+  streakMomentum: number;
+  completedTitles: string[];
+  slipTitles: string[];
+}
+
+export interface HabitWeekdayStat {
+  weekdayIndex: number;
+  label: string;
+  avgRatePct: number;
+  totalCheckoffs: number;
+  totalScheduled: number;
+  daysObserved: number;
+}
+
+export interface HabitWaveformModel {
+  days: HabitWaveformDay[];
+  weekdayProfile: HabitWeekdayStat[];
+  strongestDay: HabitWeekdayStat | null;
+  weakestDay: HabitWeekdayStat | null;
+  totalCheckoffs: number;
+  totalSlips: number;
+  activeDaysCount: number;
+  currentStreakDays: number;
+  avgCompletionPct: number | null;
+  goodHabitCount: number;
+  badHabitCount: number;
+  hasAnyLogs: boolean;
+}
+
+const WEEKDAY_MON_FIRST = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+
+export function buildHabitWaveformModel(options: {
+  habits: HabitItem[];
+  todayIso: string;
+  daysCount?: number;
+}): HabitWaveformModel {
+  const { habits, todayIso, daysCount = 30 } = options;
+  const safeDays = clampNumber(Math.floor(daysCount), 7, 90);
+  const goodHabits = habits.filter((h) => h.polarity === 'good');
+  const badHabits = habits.filter((h) => h.polarity === 'bad');
+
+  const rawDays: Omit<HabitWaveformDay, 'rolling7AvgPct' | 'streakMomentum'>[] = [];
+  let totalCheckoffs = 0;
+  let totalSlips = 0;
+  let activeDaysCount = 0;
+
+  for (let offset = safeDays - 1; offset >= 0; offset -= 1) {
+    const iso = addDaysIso(todayIso, -offset);
+    const dt = new Date(`${iso}T12:00:00`);
+    const jsDay = dt.getDay(); // 0=Sun..6=Sat
+    const weekdayIndex = (jsDay + 6) % 7; // 0=Mon..6=Sun
+
+    const completedTitles: string[] = [];
+    const slipTitles: string[] = [];
+    let scheduledCount = 0;
+    let missedCount = 0;
+
+    for (const h of goodHabits) {
+      const doneToday = h.completedDates.includes(iso);
+      if (doneToday) completedTitles.push(h.title);
+      if (h.missedDates?.includes(iso)) missedCount += 1;
+
+      if (h.scheduleDays && h.scheduleDays.length > 0) {
+        const afterStart = !h.trackingStartDate || iso >= h.trackingStartDate;
+        if (afterStart && h.scheduleDays.includes(jsDay)) {
+          scheduledCount += 1;
+        } else if (doneToday) {
+          // Include bonus unscheduled completions so rate stays bounded
+          scheduledCount += 1;
+        }
+      } else {
+        scheduledCount += 1;
+      }
+    }
+
+    for (const h of badHabits) {
+      if (h.completedDates.includes(iso)) {
+        slipTitles.push(h.title);
+      }
+    }
+
+    const completedCount = completedTitles.length;
+    const slipCount = slipTitles.length;
+    totalCheckoffs += completedCount;
+    totalSlips += slipCount;
+    if (completedCount > 0) activeDaysCount += 1;
+
+    const completionRatePct =
+      scheduledCount > 0
+        ? Math.min(100, Math.round((completedCount / scheduledCount) * 100))
+        : 0;
+
+    rawDays.push({
+      iso,
+      shortDate: iso.slice(5),
+      weekdayShort: WEEKDAY_MON_FIRST[weekdayIndex],
+      weekdayIndex,
+      completedCount,
+      scheduledCount,
+      missedCount,
+      slipCount,
+      completionRatePct,
+      completedTitles,
+      slipTitles,
+    });
+  }
+
+  let runningStreak = 0;
+  const days: HabitWaveformDay[] = rawDays.map((day, idx) => {
+    runningStreak = day.completedCount > 0 ? runningStreak + 1 : 0;
+    const winStart = Math.max(0, idx - 6);
+    const winSlice = rawDays.slice(winStart, idx + 1);
+    const rollingSum = winSlice.reduce((sum, item) => sum + item.completionRatePct, 0);
+    return {
+      ...day,
+      rolling7AvgPct: Math.round(rollingSum / Math.max(1, winSlice.length)),
+      streakMomentum: runningStreak,
+    };
+  });
+
+  // Trailing streak ending at todayIso (or yesterday if today not yet logged)
+  let currentStreakDays = 0;
+  if (days.length > 0) {
+    let cursorIdx = days[days.length - 1].completedCount > 0 ? days.length - 1 : days.length - 2;
+    while (cursorIdx >= 0 && days[cursorIdx].completedCount > 0) {
+      currentStreakDays += 1;
+      cursorIdx -= 1;
+    }
+  }
+
+  const weekdayBuckets = WEEKDAY_MON_FIRST.map((label, weekdayIndex) => ({
+    weekdayIndex,
+    label,
+    totalCheckoffs: 0,
+    totalScheduled: 0,
+    daysObserved: 0,
+  }));
+
+  for (const day of days) {
+    if (day.scheduledCount > 0) {
+      const b = weekdayBuckets[day.weekdayIndex];
+      b.totalCheckoffs += day.completedCount;
+      b.totalScheduled += day.scheduledCount;
+      b.daysObserved += 1;
+    }
+  }
+
+  const weekdayProfile: HabitWeekdayStat[] = weekdayBuckets.map((b) => ({
+    weekdayIndex: b.weekdayIndex,
+    label: b.label,
+    avgRatePct:
+      b.totalScheduled > 0 ? Math.min(100, Math.round((b.totalCheckoffs / b.totalScheduled) * 100)) : 0,
+    totalCheckoffs: b.totalCheckoffs,
+    totalScheduled: b.totalScheduled,
+    daysObserved: b.daysObserved,
+  }));
+
+  const hasAnyLogs = totalCheckoffs > 0 || totalSlips > 0;
+  const rankedWeekdays = weekdayProfile.filter((w) => w.totalScheduled > 0);
+  const sortedBest = [...rankedWeekdays].sort(
+    (a, b) => b.avgRatePct - a.avgRatePct || b.totalCheckoffs - a.totalCheckoffs,
+  );
+  const strongestDay = hasAnyLogs && sortedBest.length > 0 ? sortedBest[0] : null;
+  const weakestDay =
+    hasAnyLogs && sortedBest.length > 1 ? sortedBest[sortedBest.length - 1] : null;
+
+  const avgCompletionPct =
+    goodHabits.length > 0 && hasAnyLogs
+      ? Math.round(days.reduce((sum, d) => sum + d.completionRatePct, 0) / days.length)
+      : null;
+
+  return {
+    days,
+    weekdayProfile,
+    strongestDay,
+    weakestDay,
+    totalCheckoffs,
+    totalSlips,
+    activeDaysCount,
+    currentStreakDays,
+    avgCompletionPct,
+    goodHabitCount: goodHabits.length,
+    badHabitCount: badHabits.length,
+    hasAnyLogs,
+  };
+}
+
+// ============================================================================
+// 7. FINANCE — CASHFLOW VELOCITY & RUNWAY SPARK-FLOW MODEL
+// ============================================================================
+
+export interface FinanceSparkPoint {
+  iso: string;
+  label: string;
+  inflow: number;
+  outflow: number;
+  net: number;
+  cumulativeNet: number;
+  txCount: number;
+  topDescription: string;
+}
+
+export interface FinanceCategoryShare {
+  category: string;
+  amount: number;
+  percent: number;
+}
+
+export interface FinanceSparkFlowModel {
+  currencyCode: CurrencyCode;
+  points: FinanceSparkPoint[];
+  totalBalance: number;
+  monthlyIncome: number;
+  monthlyExpense: number;
+  monthlyNet: number;
+  monthlySubscriptions: number;
+  runwayMonths: number | null;
+  runwayStatus: 'cash_positive' | 'burn_runway' | 'depleted' | 'no_flow';
+  runwayLabel: string;
+  inflowSharePct: number;
+  outflowSharePct: number;
+  savingsRatePct: number | null;
+  topExpenseCategories: FinanceCategoryShare[];
+  hasTransactions: boolean;
+}
+
+export function buildFinanceSparkFlowModel(options: {
+  entries: FinanceEntry[];
+  currencyCode: CurrencyCode;
+  todayIso: string;
+}): FinanceSparkFlowModel {
+  const { entries, currencyCode, todayIso } = options;
+  const monthPrefix = todayIso.slice(0, 7);
+  const summary = calculateFinanceSummary(entries, monthPrefix);
+
+  const transactions = entries
+    .filter((e) => e.entryType === 'transaction' && Boolean(e.date))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  // Anchor a 30-day window ending on todayIso (or latest recorded transaction if older history only)
+  const latestTxDate = transactions[transactions.length - 1]?.date;
+  const anchorEndIso =
+    latestTxDate && latestTxDate < addDaysIso(todayIso, -29) ? latestTxDate : todayIso;
+  const windowStartIso = addDaysIso(anchorEndIso, -29);
+
+  const byIso = new Map<
+    string,
+    { inflow: number; outflow: number; txCount: number; topAmount: number; topDescription: string }
+  >();
+  for (const tx of transactions) {
+    if (tx.date < windowStartIso || tx.date > anchorEndIso) continue;
+    const prev = byIso.get(tx.date) ?? {
+      inflow: 0,
+      outflow: 0,
+      txCount: 0,
+      topAmount: -1,
+      topDescription: '',
+    };
+    if (tx.txType === 'income') prev.inflow += tx.amount;
+    else if (tx.txType === 'expense') prev.outflow += tx.amount;
+    prev.txCount += 1;
+    if (tx.amount > prev.topAmount) {
+      prev.topAmount = tx.amount;
+      prev.topDescription = tx.title;
+    }
+    byIso.set(tx.date, prev);
+  }
+
+  let cumulativeNet = 0;
+  const points: FinanceSparkPoint[] = [];
+  for (let i = 29; i >= 0; i -= 1) {
+    const iso = addDaysIso(anchorEndIso, -i);
+    const dayData = byIso.get(iso);
+    const inflow = Math.round((dayData?.inflow ?? 0) * 100) / 100;
+    const outflow = Math.round((dayData?.outflow ?? 0) * 100) / 100;
+    const net = Math.round((inflow - outflow) * 100) / 100;
+    cumulativeNet = Math.round((cumulativeNet + net) * 100) / 100;
+    points.push({
+      iso,
+      label: iso.slice(5),
+      inflow,
+      outflow,
+      net,
+      cumulativeNet,
+      txCount: dayData?.txCount ?? 0,
+      topDescription: dayData?.topDescription || 'No activity',
+    });
+  }
+
+  const totalFlow = Math.max(0, summary.monthlyIncome) + Math.max(0, summary.monthlyExpense);
+  const inflowSharePct =
+    totalFlow > 0 ? Math.round((Math.max(0, summary.monthlyIncome) / totalFlow) * 100) : 0;
+  const outflowSharePct = totalFlow > 0 ? 100 - inflowSharePct : 0;
+  const savingsRatePct =
+    summary.monthlyIncome > 0
+      ? Math.round((summary.monthlyNet / summary.monthlyIncome) * 100)
+      : null;
+
+  // Runway computed honestly from liquid balance and monthly net burn / fixed subscriptions
+  const effectiveNetBurn =
+    summary.monthlyNet < 0
+      ? Math.abs(summary.monthlyNet)
+      : summary.monthlyIncome === 0 && summary.monthlySubscriptions > 0
+        ? summary.monthlySubscriptions
+        : 0;
+
+  let runwayMonths: number | null = null;
+  let runwayStatus: FinanceSparkFlowModel['runwayStatus'] = 'no_flow';
+  let runwayLabel = 'Awaiting cashflow';
+
+  if (effectiveNetBurn > 0) {
+    if (summary.totalBalance > 0) {
+      runwayMonths = Number((summary.totalBalance / effectiveNetBurn).toFixed(1));
+      runwayStatus = 'burn_runway';
+      runwayLabel = `${runwayMonths} mo runway`;
+    } else {
+      runwayMonths = 0;
+      runwayStatus = 'depleted';
+      runwayLabel = '0.0 mo reserve';
+    }
+  } else if (summary.monthlyIncome > 0 || summary.monthlyExpense > 0) {
+    runwayStatus = 'cash_positive';
+    runwayLabel = 'Cashflow positive';
+  }
+
+  // Group top 3 expense categories + "Other" when >= 4 categories exist
+  const exp = summary.expenseByCategory;
+  let topExpenseCategories: FinanceCategoryShare[] = exp.slice(0, 4);
+  if (exp.length > 4) {
+    const top3 = exp.slice(0, 3);
+    const restAmount = exp.slice(3).reduce((s, item) => s + item.amount, 0);
+    const restPercent = Math.max(
+      1,
+      100 - top3.reduce((s, item) => s + item.percent, 0),
+    );
+    topExpenseCategories = [
+      ...top3,
+      { category: 'Other', amount: Math.round(restAmount * 100) / 100, percent: restPercent },
+    ];
+  }
+
+  return {
+    currencyCode,
+    points,
+    totalBalance: summary.totalBalance,
+    monthlyIncome: summary.monthlyIncome,
+    monthlyExpense: summary.monthlyExpense,
+    monthlyNet: summary.monthlyNet,
+    monthlySubscriptions: summary.monthlySubscriptions,
+    runwayMonths,
+    runwayStatus,
+    runwayLabel,
+    inflowSharePct,
+    outflowSharePct,
+    savingsRatePct,
+    topExpenseCategories,
+    hasTransactions: transactions.length > 0,
+  };
+}
+
+// ============================================================================
+// 8. AGENCY CRM — DEAL PIPELINE FUNNEL & WEIGHTED VALUE FLOW MODEL
+// ============================================================================
+
+export type AgencyFunnelStageId = 'lead' | 'proposal' | 'active' | 'completed';
+
+export interface AgencyFunnelStage {
+  id: AgencyFunnelStageId;
+  filterStage: ClientStage;
+  label: string;
+  count: number;
+  rawValue: number;
+  weightedValue: number;
+  cumulativeReachCount: number;
+  conversionFromPrevPct: number | null;
+  detailText: string;
+  topClients: { id: string; company: string; monthlyValue: number; stage: ClientStage }[];
+}
+
+export interface AgencyFunnelModel {
+  stages: AgencyFunnelStage[];
+  totalDeals: number;
+  rawOpenPipeline: number;
+  weightedOpenPipeline: number;
+  activeMrr: number;
+  projectedRunRate: number;
+  closedValue: number;
+  leadToActiveConversionPct: number | null;
+}
+
+export function buildAgencyFunnelModel(options: {
+  clients: AgencyClient[];
+  currencyCode: CurrencyCode;
+}): AgencyFunnelModel {
+  const { clients } = options;
+
+  const leadClients = clients.filter((c) => c.stage === 'lead');
+  const discoveryClients = clients.filter((c) => c.stage === 'discovery');
+  const proposalClients = clients.filter((c) => c.stage === 'proposal');
+  const midFunnelClients = [...discoveryClients, ...proposalClients];
+  const activeClients = clients.filter((c) => c.stage === 'active');
+  const closedClients = clients.filter((c) => c.stage === 'completed');
+
+  const sumVal = (list: AgencyClient[]) => list.reduce((s, c) => s + Math.max(0, c.monthlyValue), 0);
+
+  const leadRaw = sumVal(leadClients);
+  const leadWeighted = Math.round(leadRaw * 0.15);
+
+  const midRaw = sumVal(midFunnelClients);
+  const midWeighted = Math.round(
+    sumVal(discoveryClients) * 0.3 + sumVal(proposalClients) * 0.55,
+  );
+
+  const activeRaw = sumVal(activeClients);
+  const closedRaw = sumVal(closedClients);
+
+  // Cumulative funnel reach ensures conversion stays in 0..100% even when deals enter mid-funnel
+  const reachClosed = closedClients.length;
+  const reachActive = activeClients.length + reachClosed;
+  const reachProposal = midFunnelClients.length + reachActive;
+  const reachLead = leadClients.length + reachProposal;
+
+  const midDetailParts: string[] = [];
+  if (discoveryClients.length > 0) midDetailParts.push(`${discoveryClients.length} discovery`);
+  if (proposalClients.length > 0) midDetailParts.push(`${proposalClients.length} proposal`);
+
+  const stages: AgencyFunnelStage[] = [
+    {
+      id: 'lead',
+      filterStage: 'lead',
+      label: 'Lead',
+      count: leadClients.length,
+      rawValue: leadRaw,
+      weightedValue: leadWeighted,
+      cumulativeReachCount: reachLead,
+      conversionFromPrevPct: null,
+      detailText: `${leadClients.length} prospect${leadClients.length === 1 ? '' : 's'} (15% wt)`,
+      topClients: [...leadClients].sort((a, b) => b.monthlyValue - a.monthlyValue).slice(0, 3),
+    },
+    {
+      id: 'proposal',
+      filterStage: proposalClients.length > 0 ? 'proposal' : 'discovery',
+      label: 'Proposal',
+      count: midFunnelClients.length,
+      rawValue: midRaw,
+      weightedValue: midWeighted,
+      cumulativeReachCount: reachProposal,
+      conversionFromPrevPct:
+        reachLead > 0 ? Math.round((reachProposal / reachLead) * 100) : null,
+      detailText:
+        midDetailParts.length > 0
+          ? `${midDetailParts.join(' · ')} (30–55% wt)`
+          : '0 in discovery/proposal',
+      topClients: [...midFunnelClients].sort((a, b) => b.monthlyValue - a.monthlyValue).slice(0, 3),
+    },
+    {
+      id: 'active',
+      filterStage: 'active',
+      label: 'Active',
+      count: activeClients.length,
+      rawValue: activeRaw,
+      weightedValue: activeRaw,
+      cumulativeReachCount: reachActive,
+      conversionFromPrevPct:
+        reachProposal > 0 ? Math.round((reachActive / reachProposal) * 100) : null,
+      detailText: `${activeClients.length} live retainer${activeClients.length === 1 ? '' : 's'} (100% wt)`,
+      topClients: [...activeClients].sort((a, b) => b.monthlyValue - a.monthlyValue).slice(0, 3),
+    },
+    {
+      id: 'completed',
+      filterStage: 'completed',
+      label: 'Closed',
+      count: closedClients.length,
+      rawValue: closedRaw,
+      weightedValue: closedRaw,
+      cumulativeReachCount: reachClosed,
+      conversionFromPrevPct:
+        reachActive > 0 ? Math.round((reachClosed / reachActive) * 100) : null,
+      detailText: `${closedClients.length} completed engagement${closedClients.length === 1 ? '' : 's'}`,
+      topClients: [...closedClients].sort((a, b) => b.monthlyValue - a.monthlyValue).slice(0, 3),
+    },
+  ];
+
+  const rawOpenPipeline = leadRaw + midRaw;
+  const weightedOpenPipeline = leadWeighted + midWeighted;
+
+  return {
+    stages,
+    totalDeals: clients.length,
+    rawOpenPipeline,
+    weightedOpenPipeline,
+    activeMrr: activeRaw,
+    projectedRunRate: activeRaw + weightedOpenPipeline,
+    closedValue: closedRaw,
+    leadToActiveConversionPct:
+      reachLead > 0 ? Math.round((reachActive / reachLead) * 100) : null,
+  };
+}
+
+// ============================================================================
+// 9. ACADEMICS — COURSE LOAD & GRADE TRAJECTORY CURVE MODEL
+// ============================================================================
+
+export interface AcademicCoursePoint {
+  courseId: string;
+  code: string;
+  name: string;
+  semester: string;
+  credits: number;
+  creditSharePct: number;
+  gradePoints: number;
+  letterGrade: string;
+  cumulativeGpa: number;
+  courseStrengthPct: number;
+  cumulativeStrengthPct: number;
+  openTasksCount: number;
+  upcomingExamsCount: number;
+}
+
+export interface AcademicDeadlineMarker {
+  id: string;
+  title: string;
+  dueDate: string;
+  courseCode: string;
+  isExam: boolean;
+  overdue: boolean;
+  daysOffset: number;
+}
+
+export interface AcademicTrajectoryModel {
+  gpaScale: GpaScale;
+  overallGpa: number;
+  overallStrengthPct: number;
+  totalCredits: number;
+  standingLabel: string;
+  points: AcademicCoursePoint[];
+  deadlines: AcademicDeadlineMarker[];
+  overdueCount: number;
+  upcomingExamCount: number;
+  upcomingWorkCount: number;
+}
+
+function normalizeGpaToStrengthPct(gpa: number, scale: GpaScale): number {
+  if (scale === '4.0') {
+    return Math.round(clampNumber((gpa / 4.0) * 100, 0, 100));
+  }
+  return Math.round(clampNumber(((5.0 - gpa) / 4.0) * 100, 0, 100));
+}
+
+export function buildAcademicTrajectoryModel(options: {
+  courses: StudentCourse[];
+  tasks: TaskItem[];
+  gpaScale: GpaScale;
+  todayIso: string;
+}): AcademicTrajectoryModel {
+  const { courses, tasks, gpaScale, todayIso } = options;
+  const summary = calculateGPA(courses, gpaScale);
+  const studentTasks = tasks.filter((t) => t.domain === 'student');
+  const openStudentTasks = studentTasks.filter((t) => t.status !== 'done');
+  const totalCredits = courses.reduce((sum, c) => sum + Math.max(0.5, c.credits), 0);
+
+  let runningWeightedSum = 0;
+  let runningCredits = 0;
+  const points: AcademicCoursePoint[] = courses.map((course) => {
+    const credits = Math.max(0.5, course.credits);
+    runningWeightedSum += course.gradePoints * credits;
+    runningCredits += credits;
+    const cumulativeGpa = Number((runningWeightedSum / Math.max(0.5, runningCredits)).toFixed(2));
+    const linkedOpen = openStudentTasks.filter((t) => t.courseId === course.id);
+
+    return {
+      courseId: course.id,
+      code: course.code,
+      name: course.name,
+      semester: course.semester || 'Current',
+      credits: course.credits,
+      creditSharePct: totalCredits > 0 ? Math.round((credits / totalCredits) * 100) : 0,
+      gradePoints: course.gradePoints,
+      letterGrade: course.letterGrade,
+      cumulativeGpa,
+      courseStrengthPct: normalizeGpaToStrengthPct(course.gradePoints, gpaScale),
+      cumulativeStrengthPct: normalizeGpaToStrengthPct(cumulativeGpa, gpaScale),
+      openTasksCount: linkedOpen.length,
+      upcomingExamsCount: linkedOpen.filter((t) => t.isExam).length,
+    };
+  });
+
+  const todayMs = new Date(`${todayIso}T12:00:00`).getTime();
+  const horizonIso = addDaysIso(todayIso, 21);
+
+  const deadlines: AcademicDeadlineMarker[] = openStudentTasks
+    .filter((t) => t.dueDate <= horizonIso)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .map((task) => {
+      const course = courses.find((c) => c.id === task.courseId);
+      const dueMs = new Date(`${task.dueDate}T12:00:00`).getTime();
+      const daysOffset = Math.round((dueMs - todayMs) / 86_400_000);
+      return {
+        id: task.id,
+        title: task.title,
+        dueDate: task.dueDate,
+        courseCode: course?.code ?? 'GEN',
+        isExam: Boolean(task.isExam),
+        overdue: task.dueDate < todayIso,
+        daysOffset,
+      };
+    });
+
+  return {
+    gpaScale,
+    overallGpa: summary.gpa,
+    overallStrengthPct:
+      courses.length > 0 ? normalizeGpaToStrengthPct(summary.gpa, gpaScale) : 0,
+    totalCredits: summary.totalCredits,
+    standingLabel: summary.standingLabel,
+    points,
+    deadlines,
+    overdueCount: openStudentTasks.filter((t) => t.dueDate < todayIso).length,
+    upcomingExamCount: openStudentTasks.filter((t) => t.isExam).length,
+    upcomingWorkCount: openStudentTasks.length,
+  };
+}
+
+// ============================================================================
+// 10. GYM — WEEKLY TRAINING VOLUME & MUSCLE-SPLIT BALANCE MODEL
+// ============================================================================
+
+export interface GymPlanDayInput {
+  day: number; // 0=Mon..6=Sun
+  title: string;
+  focus: string;
+  exercises: string[];
+  rest: boolean;
+}
+
+export interface GymWeekdayVolumeNode {
+  dayIndex: number; // 0=Mon..6=Sun
+  shortDay: string;
+  title: string;
+  focus: string;
+  rest: boolean;
+  exerciseCount: number;
+  logged28dCount: number;
+  loggedTotalCount: number;
+  isToday: boolean;
+}
+
+export interface GymFocusShare {
+  focus: string;
+  dayCount: number;
+  exerciseCount: number;
+  sharePct: number;
+}
+
+export interface GymVolumeBalanceModel {
+  days: GymWeekdayVolumeNode[];
+  focusSplit: GymFocusShare[];
+  trainingDaysCount: number;
+  restDaysCount: number;
+  totalWeeklyExercises: number;
+  maxDailyExercises: number;
+  logged28dSessions: number;
+  totalSessions: number;
+}
+
+export function buildGymVolumeBalanceModel(options: {
+  planDays: GymPlanDayInput[];
+  sessions: VaultEntry[];
+  todayIso: string;
+}): GymVolumeBalanceModel {
+  const { planDays, sessions, todayIso } = options;
+  const todayDayIndex = (new Date(`${todayIso}T12:00:00`).getDay() + 6) % 7;
+  const start28Iso = addDaysIso(todayIso, -27);
+
+  const logged28dByDay = new Array<number>(7).fill(0);
+  const loggedTotalByDay = new Array<number>(7).fill(0);
+  let logged28dSessions = 0;
+
+  for (const session of sessions) {
+    if (!session.createdDate) continue;
+    const idx = (new Date(`${session.createdDate}T12:00:00`).getDay() + 6) % 7;
+    loggedTotalByDay[idx] += 1;
+    if (session.createdDate >= start28Iso && session.createdDate <= todayIso) {
+      logged28dByDay[idx] += 1;
+      logged28dSessions += 1;
+    }
+  }
+
+  const normalizedDays: GymWeekdayVolumeNode[] = WEEKDAY_MON_FIRST.map((shortDay, idx) => {
+    const src = planDays.find((d) => d.day === idx) ?? planDays[idx];
+    const rest = src ? Boolean(src.rest) : idx === 6;
+    const exerciseCount = rest || !src ? 0 : src.exercises.length;
+    return {
+      dayIndex: idx,
+      shortDay,
+      title: src?.title || (rest ? 'Rest & recover' : 'Workout'),
+      focus: src?.focus || (rest ? 'Recovery' : 'Strength'),
+      rest,
+      exerciseCount,
+      logged28dCount: logged28dByDay[idx],
+      loggedTotalCount: loggedTotalByDay[idx],
+      isToday: idx === todayDayIndex,
+    };
+  });
+
+  const trainingDays = normalizedDays.filter((d) => !d.rest);
+  const trainingDaysCount = trainingDays.length;
+  const restDaysCount = 7 - trainingDaysCount;
+  const totalWeeklyExercises = trainingDays.reduce((s, d) => s + d.exerciseCount, 0);
+  const maxDailyExercises = Math.max(1, ...normalizedDays.map((d) => d.exerciseCount));
+
+  // Build muscle/focus split from active training days (or fallback to all 7 days when none active)
+  const focusSource = trainingDays.length > 0 ? trainingDays : normalizedDays;
+  const focusBuckets = new Map<string, { focus: string; dayCount: number; exerciseCount: number; weight: number }>();
+
+  for (const d of focusSource) {
+    const cleanFocus = (d.focus || 'Strength').trim() || 'Strength';
+    const key = cleanFocus.toLowerCase();
+    const prev = focusBuckets.get(key) ?? {
+      focus: cleanFocus,
+      dayCount: 0,
+      exerciseCount: 0,
+      weight: 0,
+    };
+    prev.dayCount += 1;
+    prev.exerciseCount += d.exerciseCount;
+    prev.weight += totalWeeklyExercises > 0 ? Math.max(1, d.exerciseCount) : 1;
+    focusBuckets.set(key, prev);
+  }
+
+  const totalWeight = Array.from(focusBuckets.values()).reduce((s, b) => s + b.weight, 0);
+  const focusSplit: GymFocusShare[] = Array.from(focusBuckets.values())
+    .sort((a, b) => b.weight - a.weight || a.focus.localeCompare(b.focus))
+    .map((b) => ({
+      focus: b.focus,
+      dayCount: b.dayCount,
+      exerciseCount: b.exerciseCount,
+      sharePct: totalWeight > 0 ? Math.round((b.weight / totalWeight) * 100) : 0,
+    }));
+
+  return {
+    days: normalizedDays,
+    focusSplit,
+    trainingDaysCount,
+    restDaysCount,
+    totalWeeklyExercises,
+    maxDailyExercises,
+    logged28dSessions,
+    totalSessions: sessions.length,
+  };
+}
+
+// ============================================================================
+// 11. PERSONAL CRM — RELATIONSHIP CADENCE & TOUCHPOINT PULSE STRIP MODEL
+// ============================================================================
+
+export type RelationshipCadenceStatus = 'overdue' | 'due_soon' | 'healthy' | 'unscheduled';
+
+export interface RelationshipPulseNode {
+  id: string;
+  name: string;
+  roleOrOrg: string;
+  status: RelationshipCadenceStatus;
+  followUpDate: string;
+  lastContactedDate: string;
+  daysSinceLastContact: number | null;
+  daysUntilFollowUp: number | null;
+  xPct: number;
+  yPct: number;
+  statusDetail: string;
+}
+
+export interface RelationshipPulseModel {
+  nodes: RelationshipPulseNode[];
+  totalContacts: number;
+  overdueCount: number;
+  dueSoonCount: number;
+  healthyCount: number;
+  unscheduledCount: number;
+  healthPct: number | null;
+}
+
+export function buildRelationshipPulseModel(options: {
+  contacts: VaultEntry[];
+  todayIso: string;
+}): RelationshipPulseModel {
+  const { contacts, todayIso } = options;
+  const todayMs = new Date(`${todayIso}T12:00:00`).getTime();
+  const dueSoonCutoff = addDaysIso(todayIso, 14);
+  const healthyRecencyCutoff = addDaysIso(todayIso, -45);
+
+  const diffDays = (iso: string): number =>
+    Math.round((new Date(`${iso}T12:00:00`).getTime() - todayMs) / 86_400_000);
+
+  let overdueCount = 0;
+  let dueSoonCount = 0;
+  let healthyCount = 0;
+  let unscheduledCount = 0;
+
+  const laneCounters: Record<RelationshipCadenceStatus, number> = {
+    overdue: 0,
+    due_soon: 0,
+    healthy: 0,
+    unscheduled: 0,
+  };
+
+  const nodes: RelationshipPulseNode[] = contacts.map((contact) => {
+    const followUp = contact.contactFollowUpDate || '';
+    const lastContacted = contact.contactLastContacted || '';
+    const daysUntilFollowUp = followUp ? diffDays(followUp) : null;
+    const daysSinceLastContact = lastContacted ? Math.max(0, -diffDays(lastContacted)) : null;
+
+    let status: RelationshipCadenceStatus;
+    let statusDetail: string;
+
+    if (followUp && followUp < todayIso) {
+      status = 'overdue';
+      overdueCount += 1;
+      const lateDays = Math.abs(daysUntilFollowUp ?? 0);
+      statusDetail = `Overdue by ${lateDays}d (due ${followUp})`;
+    } else if (followUp && followUp <= dueSoonCutoff) {
+      status = 'due_soon';
+      dueSoonCount += 1;
+      statusDetail =
+        daysUntilFollowUp === 0 ? 'Follow-up due today' : `Follow-up in ${daysUntilFollowUp}d (${followUp})`;
+    } else if (
+      (followUp && followUp > dueSoonCutoff) ||
+      (lastContacted && lastContacted >= healthyRecencyCutoff)
+    ) {
+      status = 'healthy';
+      healthyCount += 1;
+      statusDetail = followUp
+        ? `Scheduled ${followUp}`
+        : `Connected ${daysSinceLastContact}d ago`;
+    } else {
+      status = 'unscheduled';
+      unscheduledCount += 1;
+      statusDetail = lastContacted
+        ? `Last touch ${daysSinceLastContact}d ago · no follow-up`
+        : 'No follow-up or touchpoint logged';
+    }
+
+    // Map into 4 distinct horizontal cadence zones:
+    // overdue: 5..25%, due_soon: 29..49%, healthy: 53..74%, unscheduled: 78..95%
+    const laneIdx = laneCounters[status];
+    laneCounters[status] += 1;
+    let xPct = 50;
+    if (status === 'overdue') {
+      const clampLate = clampNumber(Math.abs(daysUntilFollowUp ?? 1), 1, 30);
+      xPct = 24 - (clampLate / 30) * 18;
+    } else if (status === 'due_soon') {
+      const clampSoon = clampNumber(daysUntilFollowUp ?? 0, 0, 14);
+      xPct = 30 + (clampSoon / 14) * 18;
+    } else if (status === 'healthy') {
+      const recencyFactor =
+        daysSinceLastContact !== null ? clampNumber(daysSinceLastContact / 45, 0, 1) : 0.4;
+      xPct = 54 + recencyFactor * 18;
+    } else {
+      const jitter = (deterministicHashPct(contact.id) % 15);
+      xPct = 78 + jitter;
+    }
+
+    const rowPattern = [28, 50, 72, 39, 61];
+    const yPct = rowPattern[(laneIdx + (deterministicHashPct(contact.id) % 3)) % rowPattern.length];
+
+    return {
+      id: contact.id,
+      name: contact.title,
+      roleOrOrg:
+        [contact.contactRole, contact.contactOrganization].filter(Boolean).join(' · ') ||
+        'Personal network',
+      status,
+      followUpDate: followUp,
+      lastContactedDate: lastContacted,
+      daysSinceLastContact,
+      daysUntilFollowUp,
+      xPct: Number(xPct.toFixed(1)),
+      yPct,
+      statusDetail,
+    };
+  });
+
+  const activeTracked = overdueCount + dueSoonCount + healthyCount;
+  const healthPct =
+    contacts.length > 0 && activeTracked > 0
+      ? Math.round(((dueSoonCount + healthyCount) / Math.max(1, activeTracked)) * 100)
+      : null;
+
+  return {
+    nodes,
+    totalContacts: contacts.length,
+    overdueCount,
+    dueSoonCount,
+    healthyCount,
+    unscheduledCount,
+    healthPct,
+  };
+}
+
+function deterministicHashPct(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h) % 100;
+}
+

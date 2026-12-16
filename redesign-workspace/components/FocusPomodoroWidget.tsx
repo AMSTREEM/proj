@@ -8,7 +8,7 @@ import {
   sendBrowserNotification,
   TimeFormatMode,
 } from '../utils/preferences';
-import { SegmentedControl } from './MotionPrimitives';
+import { LivePulseDot, SegmentedControl } from './MotionPrimitives';
 import { SemicircleSolarArc } from './VisualCharts';
 
 type TimerMode = 'focus' | 'short' | 'long';
@@ -248,8 +248,9 @@ export const FocusPomodoroWidget: React.FC<FocusPomodoroWidgetProps> = ({
             Focus timer
           </span>
           {running && (
-            <span className="font-mono text-[11px] text-[var(--accent-primary)]">
-              Running
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--accent-primary)]">
+              <LivePulseDot size="xs" />
+              <span>Running</span>
             </span>
           )}
           {!running && completedSprints > 0 && (

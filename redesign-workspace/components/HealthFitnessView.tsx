@@ -13,6 +13,7 @@ import {
 import { HabitItem, ProjectOrGoal, TaskItem, VaultEntry } from '../types/os';
 import { makeSafeId, toLocalIsoDate } from '../utils/osLogic';
 import { SegmentedControl } from './MotionPrimitives';
+import { GymVolumeBalanceDiagram } from './VisualCharts';
 import {
   ActionButton,
   EmptyState,
@@ -294,6 +295,12 @@ export const HealthFitnessView: React.FC<Props> = ({
 
       {view === 'programme' && (
         <div className="space-y-6">
+          <GymVolumeBalanceDiagram
+            planDays={plan.days}
+            sessions={sessions}
+            selectedDayIndex={selectedDayIndex}
+            onSelectDay={setSelectedDayIndex}
+          />
           <section className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border-subtle)]">
               <div>

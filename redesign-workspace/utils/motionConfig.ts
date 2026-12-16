@@ -69,6 +69,29 @@ export const CLIP_REVEAL_LINE_TRANSITION: Transition = {
   ease: EASE_SETTLE,
 };
 
+export const EASE_DIAGRAM: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+export const DIAGRAM_REVEAL_TRANSITION: Transition = {
+  duration: 0.26,
+  ease: EASE_SETTLE,
+};
+
+export const PATH_DRAW_TRANSITION: Transition = {
+  duration: 0.36,
+  ease: EASE_DIAGRAM,
+};
+
+export const NODE_HOVER_TRANSITION: Transition = {
+  duration: 0.18,
+  ease: 'easeOut',
+};
+
+export const AMBIENT_PULSE_TRANSITION: Transition = {
+  duration: 2.2,
+  repeat: Infinity,
+  ease: [0, 0, 0.2, 1],
+};
+
 export const SWIPE_DISMISS_THRESHOLDS = {
   distanceY: 92,
   velocityY: 420,

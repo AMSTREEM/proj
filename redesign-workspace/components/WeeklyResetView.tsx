@@ -707,9 +707,9 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
   );
 
   return (
-    <div className="oryn-module oryn-module--review oryn-doc-wide space-y-8 pb-14">
+    <div className="oryn-module oryn-module--review oryn-doc-wide space-y-5 pb-12">
       {/* 1. EDITORIAL HEADER */}
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
         <div className="min-w-0 space-y-1">
           <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--text-muted)]">
             06 / REFLECTION · {promptSpec.depthTag.toUpperCase()}

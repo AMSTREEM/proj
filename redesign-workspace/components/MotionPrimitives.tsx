@@ -16,7 +16,9 @@ import {
   CLIP_REVEAL_LINE_TRANSITION,
   CLIP_REVEAL_OPEN,
   CLIP_REVEAL_TRANSITION,
+  DIAGRAM_REVEAL_TRANSITION,
   isReducedMotionActive,
+  PATH_DRAW_TRANSITION,
   shouldDismissSwipe,
   SPRINGS,
   SWIPE_DISMISS_THRESHOLDS,
@@ -789,6 +791,138 @@ export const SwipeToDismissSheet: React.FC<SwipeToDismissSheetProps> = ({
           {renderedChildren}
         </motion.div>
       </motion.div>
+    </motion.div>
+  );
+};
+
+interface LivePulseDotProps {
+  color?: string;
+  size?: 'xs' | 'sm';
+  label?: string;
+  className?: string;
+}
+
+export const LivePulseDot: React.FC<LivePulseDotProps> = ({
+  color = 'var(--accent-primary)',
+  size = 'sm',
+  label,
+  className = '',
+}) => {
+  const prefersReducedMotion = useReducedMotion();
+  const reduced = Boolean(prefersReducedMotion) || isReducedMotionActive();
+  const boxCls = size === 'xs' ? 'h-2 w-2' : 'h-2.5 w-2.5';
+  const dotCls = size === 'xs' ? 'h-1.5 w-1.5' : 'h-1.5 w-1.5';
+
+  return (
+    <span
+      title={label}
+      aria-hidden={label ? undefined : 'true'}
+      aria-label={label}
+      className={`relative inline-flex shrink-0 items-center justify-center ${boxCls} ${className}`}
+    >
+      {!reduced && (
+        <span
+          aria-hidden="true"
+          style={{ backgroundColor: color }}
+          className="oryn-pulse absolute inset-0 rounded-full opacity-60"
+        />
+      )}
+      <span
+        aria-hidden="true"
+        style={{ backgroundColor: color }}
+        className={`relative rounded-full ${dotCls}`}
+      />
+    </span>
+  );
+};
+
+interface SingleRowDiagramHeaderProps {
+  title: React.ReactNode;
+  leftSlot?: React.ReactNode;
+  rightSlot?: React.ReactNode;
+  className?: string;
+}
+
+export const SingleRowDiagramHeader: React.FC<SingleRowDiagramHeaderProps> = ({
+  title,
+  leftSlot,
+  rightSlot,
+  className = '',
+}) => {
+  return (
+    <div
+      className={`flex min-h-[36px] flex-wrap items-center justify-between gap-x-3 gap-y-1.5 ${className}`}
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2 text-[12px] font-medium tracking-[0.01em] text-[var(--text-secondary)]">
+          {title}
+        </div>
+        {leftSlot}
+      </div>
+      {rightSlot && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5 text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
+          {rightSlot}
+        </div>
+      )}
+    </div>
+  );
+};
+
+interface AnimatedSvgPathProps
+  extends Omit<React.ComponentProps<typeof motion.path>, 'initial' | 'animate' | 'transition'> {
+  revealKey?: string | number;
+  delay?: number;
+}
+
+export const AnimatedSvgPath: React.FC<AnimatedSvgPathProps> = ({
+  revealKey,
+  delay = 0,
+  ...pathProps
+}) => {
+  const prefersReducedMotion = useReducedMotion();
+  const reduced = Boolean(prefersReducedMotion) || isReducedMotionActive();
+
+  return (
+    <motion.path
+      key={revealKey !== undefined ? String(revealKey) : undefined}
+      initial={reduced ? false : { pathLength: 0, opacity: 0.45 }}
+      animate={{ pathLength: 1, opacity: 1 }}
+      transition={
+        reduced
+          ? { duration: 0 }
+          : {
+              pathLength: { ...PATH_DRAW_TRANSITION, delay },
+              opacity: { duration: 0.18, delay },
+            }
+      }
+      {...pathProps}
+    />
+  );
+};
+
+interface DiagramPanelRevealProps {
+  revealKey?: string | number;
+  children: React.ReactNode;
+  className?: string;
+}
+
+export const DiagramPanelReveal: React.FC<DiagramPanelRevealProps> = ({
+  revealKey,
+  children,
+  className = '',
+}) => {
+  const prefersReducedMotion = useReducedMotion();
+  const reduced = Boolean(prefersReducedMotion) || isReducedMotionActive();
+
+  return (
+    <motion.div
+      key={revealKey !== undefined ? String(revealKey) : undefined}
+      initial={reduced ? false : { opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={reduced ? { duration: 0 } : DIAGRAM_REVEAL_TRANSITION}
+      className={className}
+    >
+      {children}
     </motion.div>
   );
 };

@@ -11,6 +11,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useReducedMotion } from 'motion/react';
+import { SingleRowDiagramHeader } from './MotionPrimitives';
 import {
   CurrencyCode,
   DomainType,
@@ -258,40 +259,49 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {showDiagrams && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
-              EXECUTION TOPOLOGY &amp; COMMITMENT FLOW · {bounds.shortLabel.toUpperCase()}
-            </p>
-            <div className="flex items-center gap-0.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5">
-              {domainFilterOptions.map((opt) => {
-                const active = domainFilter === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setDomainFilter(opt.id)}
-                    aria-pressed={active}
-                    className={`rounded-[3px] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[var(--bg-floating)] text-[var(--text-primary)] shadow-[var(--surface-highlight)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+        <div className="space-y-2.5">
+          <SingleRowDiagramHeader
+            title={
+              <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+                Execution topology &amp; commitment flow
+              </span>
+            }
+            leftSlot={
+              <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                {bounds.shortLabel}
+              </span>
+            }
+            rightSlot={
+              <div className="flex items-center gap-0.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5 font-sans">
+                {domainFilterOptions.map((opt) => {
+                  const active = domainFilter === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setDomainFilter(opt.id)}
+                      aria-pressed={active}
+                      className={`rounded-[3px] px-2.5 py-1 text-[11px] font-medium transition-colors duration-[180ms] cursor-pointer ${
+                        active
+                          ? 'bg-[var(--bg-floating)] text-[var(--text-primary)] shadow-[var(--surface-highlight)]'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            }
+          />
 
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
-            <div className="xl:col-span-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <div className="lg:col-span-5">
               <ExecutionRadarChart model={radarModel} />
             </div>
-            <div className="xl:col-span-7">
+            <div className="lg:col-span-7">
               <TaskFlowSankeyChart
                 model={sankeyModel}
                 periodLabel={bounds.shortLabel}

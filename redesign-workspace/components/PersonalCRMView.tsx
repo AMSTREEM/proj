@@ -10,6 +10,7 @@ import {
   HeroMetricsRow,
   ViewHeader,
 } from './DesignSystem';
+import { RelationshipPulseStrip } from './VisualCharts';
 
 interface PersonalCRMViewProps {
   contacts: VaultEntry[];
@@ -155,6 +156,12 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
             value: contacts.filter((c) => c.contactEmail || c.contactPhone).length,
           },
         ]}
+      />
+
+      <RelationshipPulseStrip
+        contacts={contacts}
+        selectedId={selectedId}
+        onSelectContact={setSelectedId}
       />
 
       {showForm && (

@@ -12,7 +12,7 @@ import {
 } from '../utils/osLogic';
 import { EASE_SETTLE } from '../utils/motionConfig';
 import { CollapsiblePanel } from './MotionPrimitives';
-import { FinanceAreaChart } from './VisualCharts';
+import { FinanceAreaChart, FinanceSparkFlowDiagram } from './VisualCharts';
 import {
   ActionButton,
   DatePill,
@@ -447,8 +447,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         />
       </section>
 
-      {/* Cash Flow Trajectory + Category Donuts */}
+      {/* Cashflow Velocity Spark-Flow + Trajectory + Category Donuts */}
       <section className="space-y-6">
+        <FinanceSparkFlowDiagram entries={entries} currencyCode={currencyCode} />
         <div className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
           <FinanceAreaChart
             currentBalance={summary.totalBalance}

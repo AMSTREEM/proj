@@ -12,7 +12,7 @@ import {
 } from '../utils/osLogic';
 import { SPRING_SNAPPY } from '../utils/motionConfig';
 import { CollapsiblePanel, MotionProgressBar, SegmentedControl } from './MotionPrimitives';
-import { AgencyPipelineChart } from './VisualCharts';
+import { AgencyDealFunnelDiagram, AgencyPipelineChart } from './VisualCharts';
 import {
   ActionButton,
   Avatar,
@@ -346,6 +346,14 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
           </div>
         </div>
       </section>
+
+      {/* Deal Pipeline Funnel & Weighted Value Flow */}
+      <AgencyDealFunnelDiagram
+        clients={clients}
+        currencyCode={currencyCode}
+        activeStageFilter={stageFilter}
+        onSelectStage={setStageFilter}
+      />
 
       {/* Retainer Flow + Pipeline Distribution */}
       <section className="grid grid-cols-1 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y lg:grid-cols-12 lg:divide-x lg:divide-y-0 divide-[var(--border-subtle)]">

@@ -1,10 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildAcademicTrajectoryModel,
+  buildAgencyFunnelModel,
   buildDailyCapacityRibbonModel,
   buildExecutionRadarModel,
+  buildFinanceSparkFlowModel,
   buildGoalDependencyGraph,
+  buildGymVolumeBalanceModel,
+  buildHabitWaveformModel,
   buildKnowledgeConstellationModel,
+  buildRelationshipPulseModel,
   buildTaskFlowSankeyModel,
 } from './visualDiagrams';
 import {
@@ -13,7 +19,16 @@ import {
   getReviewPeriodBounds,
 } from './reviewStudioLogic';
 import type { PlannerItem } from './weeklyPlanner';
-import type { ProjectOrGoal, TaskItem, VaultEntry, WorkspaceData } from '../types/os';
+import type {
+  AgencyClient,
+  FinanceEntry,
+  HabitItem,
+  ProjectOrGoal,
+  StudentCourse,
+  TaskItem,
+  VaultEntry,
+  WorkspaceData,
+} from '../types/os';
 
 test('visualDiagrams: buildDailyCapacityRibbonModel allocates blocks, free windows, and live now marker', () => {
   const todayIso = '2026-05-14';
@@ -415,4 +430,279 @@ test('visualDiagrams: buildTaskFlowSankeyModel conserves commitments across comp
   assert.equal(sankey.onTimeRatePct, 20);
   assert.equal(sankey.carryOverRatePct, 60);
 });
+
+test('visualDiagrams: buildHabitWaveformModel computes 30-day momentum, streak, and strongest/weakest days', () => {
+  const habits: HabitItem[] = [
+    {
+      id: 'h1',
+      title: 'Deep Work Block',
+      category: 'Focus',
+      polarity: 'good',
+      targetDaysPerMonth: 25,
+      completedDates: ['2026-05-12', '2026-05-13', '2026-05-14'],
+    },
+    {
+      id: 'h2',
+      title: 'Late Doomscroll',
+      category: 'Sleep',
+      polarity: 'bad',
+      targetDaysPerMonth: 0,
+      completedDates: ['2026-05-11'],
+    },
+  ];
+
+  const model = buildHabitWaveformModel({ habits, todayIso: '2026-05-14', daysCount: 30 });
+  assert.equal(model.days.length, 30);
+  assert.equal(model.totalCheckoffs, 3);
+  assert.equal(model.totalSlips, 1);
+  assert.equal(model.currentStreakDays, 3);
+  assert.ok(model.hasAnyLogs);
+  assert.ok(model.strongestDay !== null);
+  assert.ok(model.weakestDay !== null);
+  const todayNode = model.days[model.days.length - 1];
+  assert.equal(todayNode.iso, '2026-05-14');
+  assert.equal(todayNode.completionRatePct, 100);
+});
+
+test('visualDiagrams: buildFinanceSparkFlowModel computes cashflow pulses, runway months, and category shares', () => {
+  const entries: FinanceEntry[] = [
+    {
+      id: 'acc1',
+      entryType: 'account',
+      title: 'Checking',
+      amount: 10000,
+      txType: 'balance',
+      category: 'Reserve',
+      accountName: 'Main',
+      date: '2026-05-01',
+    },
+    {
+      id: 'tx1',
+      entryType: 'transaction',
+      title: 'Client invoice',
+      amount: 1500,
+      txType: 'income',
+      category: 'Retainer',
+      accountName: 'Main',
+      date: '2026-05-05',
+    },
+    {
+      id: 'tx2',
+      entryType: 'transaction',
+      title: 'Studio rent',
+      amount: 3500,
+      txType: 'expense',
+      category: 'Operations',
+      accountName: 'Main',
+      date: '2026-05-10',
+    },
+  ];
+
+  const model = buildFinanceSparkFlowModel({
+    entries,
+    currencyCode: 'USD',
+    todayIso: '2026-05-14',
+  });
+  assert.equal(model.points.length, 30);
+  assert.equal(model.totalBalance, 8000);
+  assert.equal(model.monthlyIncome, 1500);
+  assert.equal(model.monthlyExpense, 3500);
+  assert.equal(model.monthlyNet, -2000);
+  assert.equal(model.runwayStatus, 'burn_runway');
+  assert.equal(model.runwayMonths, 4.0);
+  assert.equal(model.topExpenseCategories[0]?.category, 'Operations');
+});
+
+test('visualDiagrams: buildAgencyFunnelModel computes 4-stage weighted value and bounded conversion percentages', () => {
+  const clients: AgencyClient[] = [
+    {
+      id: 'c1',
+      name: 'Alice',
+      company: 'Acme Co',
+      serviceType: 'Funnel',
+      stage: 'lead',
+      monthlyValue: 2000,
+      nextAction: 'Audit',
+      nextActionDate: '2026-05-15',
+    },
+    {
+      id: 'c2',
+      name: 'Bob',
+      company: 'Beta Labs',
+      serviceType: 'Growth',
+      stage: 'proposal',
+      monthlyValue: 4000,
+      nextAction: 'Send deck',
+      nextActionDate: '2026-05-16',
+    },
+    {
+      id: 'c3',
+      name: 'Cara',
+      company: 'Core AI',
+      serviceType: 'Retainer',
+      stage: 'active',
+      monthlyValue: 5000,
+      nextAction: 'Weekly sync',
+      nextActionDate: '2026-05-18',
+    },
+  ];
+
+  const funnel = buildAgencyFunnelModel({ clients, currencyCode: 'USD' });
+  assert.equal(funnel.stages.length, 4);
+  assert.equal(funnel.activeMrr, 5000);
+  assert.equal(funnel.rawOpenPipeline, 6000);
+  // weighted: lead 2000*0.15=300 + proposal 4000*0.55=2200 -> 2500
+  assert.equal(funnel.weightedOpenPipeline, 2500);
+  assert.equal(funnel.leadToActiveConversionPct, 33);
+});
+
+test('visualDiagrams: buildAcademicTrajectoryModel normalizes both 4.0 and 5.0_ph GPA scales upward', () => {
+  const courses: StudentCourse[] = [
+    {
+      id: 'cs1',
+      code: 'CS 101',
+      name: 'Systems',
+      instructor: 'Prof A',
+      schedule: 'MWF',
+      credits: 3,
+      gradePoints: 1.5,
+      letterGrade: '1.50',
+      semester: 'Spring',
+    },
+    {
+      id: 'cs2',
+      code: 'CS 201',
+      name: 'Algorithms',
+      instructor: 'Prof B',
+      schedule: 'TTh',
+      credits: 3,
+      gradePoints: 1.0,
+      letterGrade: '1.00',
+      semester: 'Spring',
+    },
+  ];
+  const tasks: TaskItem[] = [
+    {
+      id: 'st1',
+      title: 'Final Exam',
+      domain: 'student',
+      status: 'todo',
+      priority: 'high',
+      dueDate: '2026-05-20',
+      areaId: 'studies',
+      courseId: 'cs2',
+      isExam: true,
+    },
+  ];
+
+  const model = buildAcademicTrajectoryModel({
+    courses,
+    tasks,
+    gpaScale: '5.0_ph',
+    todayIso: '2026-05-14',
+  });
+  assert.equal(model.overallGpa, 1.25);
+  assert.equal(model.points.length, 2);
+  assert.ok(model.points[1].cumulativeStrengthPct > model.points[0].cumulativeStrengthPct);
+  assert.equal(model.upcomingExamCount, 1);
+  assert.equal(model.deadlines[0]?.courseCode, 'CS 201');
+});
+
+test('visualDiagrams: buildGymVolumeBalanceModel summarizes 7-day exercise load and 28d logged sessions', () => {
+  const planDays = [
+    { day: 0, title: 'Push A', focus: 'Push', exercises: ['Bench', 'OHP', 'Dips'], rest: false },
+    { day: 1, title: 'Pull A', focus: 'Pull', exercises: ['Row', 'Pullup'], rest: false },
+    { day: 2, title: 'Rest', focus: 'Recovery', exercises: [], rest: true },
+    { day: 3, title: 'Legs A', focus: 'Legs', exercises: ['Squat', 'RDL', 'Calf'], rest: false },
+    { day: 4, title: 'Upper', focus: 'Push', exercises: ['Incline', 'Fly'], rest: false },
+    { day: 5, title: 'Conditioning', focus: 'Cardio', exercises: ['Sled'], rest: false },
+    { day: 6, title: 'Rest', focus: 'Recovery', exercises: [], rest: true },
+  ];
+  const sessions: VaultEntry[] = [
+    {
+      id: 'gs1',
+      kind: 'health',
+      title: 'Push A session',
+      body: '',
+      topic: 'Gym Session',
+      areaId: 'health_fitness',
+      favorite: false,
+      status: 'active',
+      createdDate: '2026-05-11', // Monday
+    },
+  ];
+
+  const model = buildGymVolumeBalanceModel({
+    planDays,
+    sessions,
+    todayIso: '2026-05-14',
+  });
+  assert.equal(model.trainingDaysCount, 5);
+  assert.equal(model.restDaysCount, 2);
+  assert.equal(model.totalWeeklyExercises, 11);
+  assert.equal(model.logged28dSessions, 1);
+  assert.equal(model.days[0].logged28dCount, 1);
+  assert.equal(model.focusSplit[0]?.focus, 'Push');
+});
+
+test('visualDiagrams: buildRelationshipPulseModel classifies overdue, due soon, healthy, and unscheduled contacts', () => {
+  const contacts: VaultEntry[] = [
+    {
+      id: 'p1',
+      kind: 'contact',
+      title: 'Overdue Contact',
+      body: '',
+      topic: 'Personal CRM',
+      areaId: 'relationships',
+      favorite: false,
+      status: 'active',
+      createdDate: '2026-01-01',
+      contactFollowUpDate: '2026-05-10',
+    },
+    {
+      id: 'p2',
+      kind: 'contact',
+      title: 'Due Soon Contact',
+      body: '',
+      topic: 'Personal CRM',
+      areaId: 'relationships',
+      favorite: false,
+      status: 'active',
+      createdDate: '2026-01-01',
+      contactFollowUpDate: '2026-05-20',
+    },
+    {
+      id: 'p3',
+      kind: 'contact',
+      title: 'Healthy Contact',
+      body: '',
+      topic: 'Personal CRM',
+      areaId: 'relationships',
+      favorite: false,
+      status: 'active',
+      createdDate: '2026-01-01',
+      contactLastContacted: '2026-05-01',
+    },
+    {
+      id: 'p4',
+      kind: 'contact',
+      title: 'Unscheduled Contact',
+      body: '',
+      topic: 'Personal CRM',
+      areaId: 'relationships',
+      favorite: false,
+      status: 'active',
+      createdDate: '2026-01-01',
+    },
+  ];
+
+  const pulse = buildRelationshipPulseModel({ contacts, todayIso: '2026-05-14' });
+  assert.equal(pulse.totalContacts, 4);
+  assert.equal(pulse.overdueCount, 1);
+  assert.equal(pulse.dueSoonCount, 1);
+  assert.equal(pulse.healthyCount, 1);
+  assert.equal(pulse.unscheduledCount, 1);
+  assert.equal(pulse.healthPct, 67);
+});
+
 

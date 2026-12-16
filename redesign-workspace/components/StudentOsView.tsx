@@ -12,6 +12,7 @@ import { DRAW_TRANSITION } from '../utils/motionConfig';
 import { DEFAULT_PREFERENCES, WorkspacePreferences } from '../utils/preferences';
 import { FocusPomodoroWidget } from './FocusPomodoroWidget';
 import { CollapsiblePanel, SegmentedControl } from './MotionPrimitives';
+import { AcademicTrajectoryChart } from './VisualCharts';
 import {
   ActionButton,
   DatePill,
@@ -322,6 +323,14 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
             subtext: 'Marked underway',
           },
         ]}
+      />
+
+      <AcademicTrajectoryChart
+        courses={courses}
+        tasks={tasks}
+        gpaScale={gpaScale}
+        hoveredCourseId={hoveredCourseId}
+        onHoverCourse={setHoveredCourseId}
       />
 
       {/* Top 3-Column Academic Suite */}

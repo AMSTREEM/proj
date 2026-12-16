@@ -31,6 +31,8 @@ import {
   PillSelect,
   ViewHeader,
 } from './DesignSystem';
+import { LivePulseDot } from './MotionPrimitives';
+import { HabitConsistencyWaveform } from './VisualCharts';
 
 type Range = 7 | 14 | 30 | 60 | 90;
 type PolarityFilter = 'all' | HabitPolarity;
@@ -262,14 +264,6 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
         : [...daysValue, day].sort((a, b) => a - b),
     );
   };
-
-  const chartMax = Math.max(1, ...activity.flatMap((point) => [point.good, point.slips]));
-  const chartWidth = 720;
-  const chartHeight = 136;
-  const xAt = (index: number) => 24 + (index / Math.max(1, activity.length - 1)) * (chartWidth - 36);
-  const yAt = (count: number) => chartHeight - 16 - (count / chartMax) * (chartHeight - 32);
-  const positivePath = activity.map((point, index) => `${xAt(index)},${yAt(point.good)}`).join(' ');
-  const slipPath = activity.map((point, index) => `${xAt(index)},${yAt(point.slips)}`).join(' ');
 
   return (
     <div className="oryn-module oryn-module--habits oryn-doc-wide space-y-8 pb-12">
@@ -552,8 +546,12 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                             isToday: iso === todayIso,
                           }))}
                         />
-                        <span className="flex w-11 shrink-0 items-center justify-end gap-1 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-                          <Flame className="h-3 w-3" />
+                        <span className="flex w-12 shrink-0 items-center justify-end gap-1 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                          {streak > 0 ? (
+                            <LivePulseDot size="xs" />
+                          ) : (
+                            <Flame className="h-3 w-3" />
+                          )}
                           {streak}d
                         </span>
                         <button
@@ -1020,101 +1018,26 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
 
       {/* Activity Signal */}
       <section className="grid grid-cols-1 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y xl:divide-y-0 xl:divide-x divide-[var(--border-subtle)] xl:grid-cols-[minmax(0,1.65fr)_minmax(260px,0.75fr)]">
-        <div className="min-w-0 space-y-3 p-4">
+        <div className="min-w-0 space-y-2.5 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                Daily recorded behaviour
+                Habit consistency waveform
               </h2>
               <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                Event counts across the selected window. Select any day to inspect its records.
+                Completion momentum and streak rhythm. Hover or click any day to inspect records.
               </p>
             </div>
             <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
               {dateLabel(days[0])} — {dateLabel(todayIso)}
             </span>
           </div>
-          <div className="relative h-[152px] rounded-md border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-2">
-            <svg
-              viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-              preserveAspectRatio="none"
-              className="h-full w-full"
-              role="img"
-              aria-label="Daily habit check-offs and slip records"
-            >
-              {[0, 0.5, 1].map((fraction) => {
-                const y = 12 + fraction * (chartHeight - 28);
-                return (
-                  <g key={fraction}>
-                    <line
-                      x1="22"
-                      x2={chartWidth - 10}
-                      y1={y}
-                      y2={y}
-                      stroke="var(--border-subtle)"
-                      strokeDasharray="3 5"
-                    />
-                    <text
-                      x="2"
-                      y={y + 3}
-                      fontSize="11"
-                      fontFamily="JetBrains Mono, monospace"
-                      fill="var(--text-muted)"
-                    >
-                      {Math.round(chartMax * (1 - fraction))}
-                    </text>
-                  </g>
-                );
-              })}
-              <polyline
-                points={positivePath}
-                fill="none"
-                stroke="var(--accent-primary)"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <polyline
-                points={slipPath}
-                fill="none"
-                stroke="var(--chart-expense)"
-                strokeOpacity="0.85"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              {activity.map((point, index) => (
-                <g key={point.iso}>
-                  <circle
-                    cx={xAt(index)}
-                    cy={yAt(point.good)}
-                    r={point.iso === selectedDate ? 4 : 2}
-                    fill="var(--accent-primary)"
-                  />
-                  <circle
-                    cx={xAt(index)}
-                    cy={yAt(point.slips)}
-                    r={point.iso === selectedDate ? 4 : 2}
-                    fill="var(--chart-expense)"
-                  />
-                </g>
-              ))}
-            </svg>
-            <div className="absolute inset-2 flex">
-              {activity.map((point) => (
-                <button
-                  key={point.iso}
-                  type="button"
-                  onClick={() => setSelectedDate(point.iso)}
-                  title={`${point.iso}: ${point.good} check-offs, ${point.slips} slips`}
-                  aria-label={`Inspect ${point.iso}`}
-                  className={`flex-1 rounded border-x border-transparent hover:bg-[var(--bg-hover)]/40 cursor-pointer ${
-                    selectedDate === point.iso ? 'bg-[var(--bg-active)]/40' : ''
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
+          <HabitConsistencyWaveform
+            habits={habits}
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+            daysCount={range}
+          />
         </div>
 
         <div className="space-y-3 p-4">
