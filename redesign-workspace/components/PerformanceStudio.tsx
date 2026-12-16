@@ -297,11 +297,11 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({
             }
           />
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <div className="lg:col-span-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+            <div className="min-w-0 lg:col-span-5">
               <ExecutionRadarChart model={radarModel} />
             </div>
-            <div className="lg:col-span-7">
+            <div className="min-w-0 lg:col-span-7">
               <TaskFlowSankeyChart
                 model={sankeyModel}
                 periodLabel={bounds.shortLabel}
