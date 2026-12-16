@@ -587,7 +587,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                               onMouseEnter={() => setSelectedDate(iso)}
                               aria-pressed={completed}
                               aria-label={`${habit.title}, ${iso}, ${completed ? 'completed' : missed ? 'missed' : 'not logged'}`}
-                              title={`${weekday} · ${iso} · ${completed ? 'Completed' : missed ? 'Missed' : 'Not logged'}${count === peak && peak > 0 ? ' · strongest day' : ''}`}
+                              title={`${weekday} · ${iso} · ${completed ? 'Completed' : missed ? 'Missed' : 'Not logged'}${count === peak && peak > 0 ? ' · strongest day' : count === Math.min(...activity.map((point) => point.good)) ? ' · weakest day' : ''}`}
                               className={`h-3 min-w-0 rounded-[2px] border transition-all duration-150 hover:scale-125 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)] ${completed ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]' : missed ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)]/70' : 'border-[var(--border-subtle)] bg-[var(--bg-sunken)] hover:border-[var(--accent-primary)]'}`}
                             />
                           );
@@ -659,6 +659,17 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                         <span className="w-20 shrink-0 text-right font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                           {clear === null ? '—' : `${clear}d clear`}
                         </span>
+                        <div className="col-span-2 grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1 pt-1 sm:grid-cols-[repeat(30,minmax(0,1fr))]">
+                          {days.slice(-30).map((iso) => {
+                            const slipped = habit.completedDates.includes(iso);
+                            const weekday = new Date(iso + 'T12:00:00').toLocaleDateString('en', { weekday: 'short' });
+                            const dayPoint = activity.find((point) => point.iso === iso);
+                            const count = dayPoint?.slips ?? 0;
+                            const peak = Math.max(0, ...activity.map((point) => point.slips));
+                            const lowest = Math.min(...activity.map((point) => point.slips));
+                            return <button key={iso} type="button" onClick={() => { setSelectedDate(iso); onToggleHabitDate(habit.id, iso); }} onMouseEnter={() => setSelectedDate(iso)} aria-pressed={slipped} aria-label={`${habit.title}, ${iso}, ${slipped ? 'slip recorded' : 'no slip recorded'}`} title={`${weekday} · ${iso} · ${slipped ? 'Slip recorded' : 'No slip'}${count === peak && peak > 0 ? ' · highest slip day' : count === lowest ? ' · lowest slip day' : ''}`} className={`h-3 min-w-0 rounded-[2px] border transition-all duration-150 hover:scale-125 ${slipped ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)]' : 'border-[var(--border-subtle)] bg-[var(--bg-sunken)] hover:border-[var(--chart-expense)]'}`} />;
+                          })}
+                        </div>
                       </div>
                     );
                   })}
