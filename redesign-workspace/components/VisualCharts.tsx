@@ -4049,7 +4049,7 @@ export const HabitConsistencyWaveform: React.FC<{
           <svg
             viewBox={`0 0 ${width} ${height}`}
             preserveAspectRatio="none"
-            className="h-full w-full select-none block"
+            className="oryn-diagram-motion h-full w-full select-none block"
             role="img"
             aria-label={`30-day habit consistency waveform, ${model.totalCheckoffs} checkoffs, current streak ${model.currentStreakDays} days`}
           >
@@ -4378,7 +4378,7 @@ export const FinanceSparkFlowDiagram: React.FC<{
           <svg
             viewBox={`0 0 ${width} ${height}`}
             preserveAspectRatio="none"
-            className="h-full w-full select-none block"
+            className="oryn-diagram-motion h-full w-full select-none block"
             role="img"
             aria-label={`30-day cashflow velocity spark-flow, ${model.runwayLabel}`}
           >
@@ -4933,7 +4933,7 @@ export const AcademicTrajectoryChart: React.FC<{
           <svg
             viewBox={`0 0 ${width} ${height}`}
             preserveAspectRatio="none"
-            className="h-full w-full select-none block"
+            className="oryn-diagram-motion h-full w-full select-none block"
             role="img"
             aria-label={`Cumulative GPA trajectory (${model.overallGpa.toFixed(2)}) across ${model.points.length} courses`}
           >
@@ -5354,7 +5354,7 @@ export const RelationshipPulseStrip: React.FC<{
           <svg
             viewBox={`0 0 ${width} ${height}`}
             preserveAspectRatio="none"
-            className="h-full w-full select-none block"
+            className="oryn-diagram-motion h-full w-full select-none block"
             role="img"
             aria-label={`Relationship cadence strip: ${model.overdueCount} overdue, ${model.dueSoonCount} due soon, ${model.healthyCount} healthy`}
           >
