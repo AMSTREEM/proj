@@ -359,11 +359,11 @@ export function buildGoalDependencyGraph(options: {
   // Map projects/milestones to matching goals by same areaId (or domain fallback)
   for (const proj of milestonesAndProjects.slice(0, 12)) {
     const pct = calculateProjectProgress(proj, tasks);
-    const parentGoals = goalSlice.filter((g) => g.areaId === proj.areaId);
-    const fallbackGoals =
-      parentGoals.length > 0
-        ? parentGoals
-        : goalSlice.filter((g) => g.domain === proj.domain).slice(0, 1);
+    // Give each milestone one clear parent to keep the dependency graph readable.
+    // Prefer an exact life-area match, then fall back to the first goal in the same domain.
+    const parentGoal = goalSlice.find((g) => g.areaId === proj.areaId);
+    const fallbackGoal =
+      parentGoal ?? goalSlice.find((g) => g.domain === proj.domain);
 
     milestoneList.push({
       nodeId: `ms:${proj.id}`,
@@ -379,7 +379,7 @@ export function buildGoalDependencyGraph(options: {
       overdue: proj.status !== 'completed' && proj.dueDate < todayIso,
       progressPct: pct,
       projectRef: proj,
-      parentGoalIds: fallbackGoals.map((g) => `goal:${g.id}`),
+      parentGoalIds: fallbackGoal ? [`goal:${fallbackGoal.id}`] : [],
     });
   }
 
