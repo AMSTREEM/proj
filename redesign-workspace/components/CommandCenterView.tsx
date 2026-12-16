@@ -1723,6 +1723,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                       </div>
                     ))}
                   </div>
+                )}
               </section>
             )}
           </div>
