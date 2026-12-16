@@ -34,6 +34,7 @@ jobs:
           redesign-workspace/components/FinanceView.tsx
           redesign-workspace/components/AgencyOsView.tsx
           redesign-workspace/components/StudentOsView.tsx
+          redesign-workspace/components/VisualCharts.tsx
       - name: Unit tests
         run: npm test
       - name: Smoke-test dashboard routes on port 3000
