@@ -35,9 +35,9 @@ export const THEME_SWATCH_CSS_VARS = {
 } as const;
 
 export const RADIUS_SCALE = {
-  control: 6,
+  control: 4,
   surface: 6,
-  panel: 12,
+  panel: 8,
   pill: 999,
 } as const;
 
@@ -52,20 +52,20 @@ export const LEGACY_THEME_VARIANT_STORAGE_KEY = 'kairos_theme_variant_v1';
 export const THEME_PRESETS: ThemePreset[] = [
   {
     id: 'universal',
-    label: 'Universal · Dark',
-    shortLabel: 'Universal',
+    label: 'Universal · Warm Obsidian',
+    shortLabel: 'Obsidian',
     polarity: 'dark',
-    description: 'Deep obsidian workspace with hairline dividers and electric cobalt accents.',
-    swatches: { canvas: '#0C0E12', surface: '#161A22', accent: '#4C8DFF' },
+    description: 'Warm deep obsidian workspace with elevated graphite surfaces and brushed bronze accents.',
+    swatches: { canvas: '#151412', surface: '#24211D', accent: '#C89B6E' },
     surfaces: {
-      shell: '#08090B',
-      canvas: '#0C0E12',
-      recessed: '#090B0E',
-      surface: '#11141A',
-      elevated: '#161A22',
-      floating: '#161A22',
-      borderSubtle: 'rgba(255, 255, 255, 0.065)',
-      borderDefault: 'rgba(255, 255, 255, 0.10)',
+      shell: '#0E0D0C',
+      canvas: '#151412',
+      recessed: '#12110F',
+      surface: '#1C1A17',
+      elevated: '#24211D',
+      floating: '#24211D',
+      borderSubtle: 'rgba(255, 248, 238, 0.06)',
+      borderDefault: 'rgba(255, 248, 238, 0.09)',
     },
   },
   {

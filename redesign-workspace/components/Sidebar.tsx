@@ -253,12 +253,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         onClick={() => handleSelect(item.id)}
         aria-label={item.label}
         aria-current={isActive ? 'page' : undefined}
-        className={`oryn-nav-item group relative flex h-8 w-full items-center gap-2 rounded-md squircle-control text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-          visuallyCollapsed ? 'lg:justify-center lg:px-0 px-1.5 justify-between' : 'justify-between px-1.5'
+        className={`oryn-nav-item group relative flex h-9 w-full items-center gap-2.5 rounded-[6px] text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+          visuallyCollapsed ? 'lg:justify-center lg:px-0 px-2.5 justify-between' : 'justify-between px-2.5'
         } ${
           isActive
             ? 'text-[var(--text-primary)]'
-            : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+            : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)]/75 hover:text-[var(--text-primary)]'
         }`}
       >
         {isActive && (
@@ -266,16 +266,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
             layoutId="oryn-nav-active"
             aria-hidden="true"
             transition={{ type: 'spring', stiffness: 520, damping: 38 }}
-            className="absolute inset-0 rounded-md border border-[var(--border-strong)] bg-[var(--bg-active)]"
-          />
+            className="absolute inset-0 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--surface-highlight)]"
+          >
+            <span className="absolute left-0 top-2 bottom-2 w-[2px] rounded-r-[1px] bg-[var(--accent-primary)]" />
+          </motion.span>
         )}
-        <span className="relative flex items-center gap-2 min-w-0">
+        <span className="relative flex items-center gap-2.5 min-w-0">
           <IconTile
             entity={VIEW_ENTITY_TONE[item.id]}
             size="sm"
             muted={!isActive}
-            className="group-hover:opacity-100"
-            icon={<Icon className="h-3.5 w-3.5" strokeWidth={1.6} />}
+            className="rounded-[4px] border-transparent group-hover:opacity-100"
+            icon={<Icon className="h-3.5 w-3.5" strokeWidth={1.65} />}
           />
           <span className={`truncate ${visuallyCollapsed ? 'lg:hidden' : ''}`}>{item.label}</span>
         </span>
@@ -331,19 +333,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
           visuallyCollapsed ? 'lg:w-14' : 'oryn-sidebar-desktop-expanded lg:w-60'
         } ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        {/* Workspace Header (48px height aligned with PageHeader hairline) */}
+        {/* Workspace Header */}
         <div
-          className={`flex h-12 shrink-0 items-center justify-between gap-1 border-b border-[var(--border-subtle)] ${
-            visuallyCollapsed ? 'lg:justify-center lg:px-1.5 px-3' : 'px-3'
+          className={`flex h-14 shrink-0 items-center justify-between gap-1 ${
+            visuallyCollapsed ? 'lg:justify-center lg:px-2 px-3.5' : 'px-3.5'
           }`}
         >
           <button
             type="button"
             onClick={() => handleSelect('command')}
             title="ORYN"
-            className="flex min-w-0 items-center gap-2.5 rounded-md px-1 py-1 text-left hover:bg-[var(--bg-hover)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="flex min-w-0 items-center gap-2.5 rounded-[6px] px-1.5 py-1.5 text-left hover:bg-[var(--bg-hover)]/75 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--accent-primary)]">
+            <span className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-[var(--surface-highlight)]">
               <span className="h-2.5 w-2.5 rounded-full border-[1.75px] border-current" aria-hidden="true" />
             </span>
             <span className={`truncate text-[14px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] ${visuallyCollapsed ? 'lg:hidden' : ''}`}>
@@ -381,7 +383,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {visuallyCollapsed && (
-          <div className="hidden lg:flex justify-center py-1">
+          <div className="hidden lg:flex justify-center py-1.5">
             <Tooltip content="Expand sidebar" side="right">
               <IconButton size="sm" onClick={onToggleCollapse} aria-label="Expand sidebar">
                 <PanelLeftOpen className="h-4 w-4" strokeWidth={1.5} />
@@ -391,23 +393,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {onOpenQuickCapture && (
-          <div className={`pt-1 pb-2 ${visuallyCollapsed ? 'lg:hidden px-2' : 'px-2'}`}>
-            <div className="flex items-center gap-1.5">
+          <div className={`pt-1 pb-3 ${visuallyCollapsed ? 'lg:hidden px-3' : 'px-3'}`}>
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onOpenQuickCapture}
-                className="oryn-btn-primary flex h-8 flex-1 items-center gap-2 rounded-lg px-2.5 text-[13px] font-medium cursor-pointer"
+                className="oryn-btn-primary flex h-8 flex-1 items-center gap-2 rounded-[4px] px-2.5 text-[13px] font-medium cursor-pointer"
               >
                 <Plus className="h-4 w-4" strokeWidth={2} />
                 Quick Create
-                <span className="ml-auto rounded border border-white/25 px-1 font-mono text-[10px] opacity-80">C</span>
+                <span className="ml-auto rounded-[4px] border border-black/20 px-1 py-0.5 font-mono text-[10px] leading-none tracking-[0.04em] opacity-80">C</span>
               </button>
               <IconButton
                 size="sm"
                 onClick={() => handleSelect('inbox')}
                 aria-label="Open inbox"
                 title="Inbox"
-                className="h-8 w-8 rounded-lg border border-[var(--border-default)]"
+                className="h-8 w-8 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-floating)]"
               >
                 <Inbox className="h-4 w-4" strokeWidth={1.6} />
               </IconButton>
@@ -418,34 +420,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Navigation Sections */}
         <nav
           aria-label="Workspace Navigation"
-          className={`flex-1 overflow-y-auto py-1.5 space-y-3 ${
-            visuallyCollapsed ? 'lg:px-1.5 px-2' : 'px-2'
+          className={`flex-1 overflow-y-auto py-2 space-y-5 ${
+            visuallyCollapsed ? 'lg:px-2 px-3' : 'px-3'
           }`}
         >
           {sections.map((section) => {
             const isOpen = sectionsOpen[section.key];
             return (
-              <div key={section.key} className="space-y-0.5">
+              <div key={section.key} className="space-y-1">
                 {!visuallyCollapsed && (
                   <button
                     type="button"
                     onClick={() => toggleSection(section.key)}
                     aria-expanded={isOpen}
-                    className="flex h-6 w-full items-center gap-1 rounded px-2 text-left ui-section-label hover:text-[var(--text-secondary)] transition-colors cursor-pointer"
+                    className="flex h-6 w-full items-center gap-1.5 rounded-[4px] px-2.5 text-left font-mono text-[10px] font-medium uppercase tracking-[0.07em] text-[var(--text-faint)] hover:text-[var(--text-secondary)] transition-colors cursor-pointer"
                   >
                     {isOpen ? (
-                      <ChevronDown className="h-3 w-3 shrink-0" strokeWidth={1.5} />
+                      <ChevronDown className="h-3 w-3 shrink-0 opacity-70" strokeWidth={1.5} />
                     ) : (
-                      <ChevronRight className="h-3 w-3 shrink-0" strokeWidth={1.5} />
+                      <ChevronRight className="h-3 w-3 shrink-0 opacity-70" strokeWidth={1.5} />
                     )}
                     <span>{section.label}</span>
                   </button>
                 )}
                 {visuallyCollapsed ? (
-                  <div className="space-y-0.5">{section.items.map(renderNavItem)}</div>
+                  <div className="space-y-1">{section.items.map(renderNavItem)}</div>
                 ) : (
                   <CollapsiblePanel open={isOpen}>
-                    <div className="space-y-0.5">{section.items.map(renderNavItem)}</div>
+                    <div className="space-y-1">{section.items.map(renderNavItem)}</div>
                   </CollapsiblePanel>
                 )}
               </div>
@@ -455,8 +457,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Pinned Footer: Settings & Compact User Chip */}
         <div
-          className={`shrink-0 border-t border-[var(--border-subtle)] py-2 space-y-0.5 ${
-            visuallyCollapsed ? 'lg:px-1.5 px-2' : 'px-2'
+          className={`shrink-0 border-t border-[var(--border-subtle)] py-3 space-y-1 ${
+            visuallyCollapsed ? 'lg:px-2 px-3' : 'px-3'
           }`}
         >
           {renderNavItem(navRegistry.settings)}
@@ -467,8 +469,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={onAuthAction}
               disabled={isSyncing}
               title={userEmail ? `Synced: ${userEmail}` : 'Local mode · Sign in to sync'}
-              className={`flex h-9 w-full items-center gap-2 rounded-md squircle-control text-[12px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-60 ${
-                visuallyCollapsed ? 'lg:justify-center lg:px-0 px-1.5' : 'px-1.5'
+              className={`flex h-9 w-full items-center gap-2.5 rounded-[6px] text-[12px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]/75 hover:text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-60 ${
+                visuallyCollapsed ? 'lg:justify-center lg:px-0 px-2.5' : 'px-2.5'
               }`}
             >
               <Avatar name={accountLabel} size="sm" />
@@ -477,7 +479,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               ) : (
                 <span className={`flex min-w-0 flex-1 items-center justify-between gap-2 ${visuallyCollapsed ? 'lg:hidden' : ''}`}>
                   <span className="truncate text-[var(--text-secondary)]">{accountLabel}</span>
-                  <span className="shrink-0 text-[11px] text-[var(--text-faint)]">
+                  <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--text-faint)]">
                     {userEmail ? 'Synced' : 'Local'}
                   </span>
                 </span>

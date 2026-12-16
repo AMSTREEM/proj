@@ -1,36 +1,30 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  AlertTriangle,
-  Archive,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   BookmarkCheck,
   CalendarClock,
+  Check,
   CheckCircle2,
-  Compass,
-  Flame,
-  RefreshCw,
+  Inbox,
+  Plus,
   RotateCcw,
   Sparkles,
+  Target,
+  Trash2,
+  X,
 } from 'lucide-react';
-import {
-  Bar,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ResponsiveContainer,
-  Tooltip as RechartsTooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { motion, useReducedMotion } from 'motion/react';
 import { auth } from '../firebase';
-import { WEEKLY_RESET_STEPS } from '../data/seedData';
 import {
   CurrencyCode,
+  DomainType,
   OptionalModuleId,
+  ProjectOrGoal,
   ProjectStatus,
+  ReviewHorizon,
+  ReviewLifeAreaScores,
+  ReviewRecord,
   TaskItem,
   VaultEntry,
   WorkspaceData,
@@ -39,42 +33,34 @@ import {
 import {
   addDaysIso,
   DEFAULT_ENABLED_MODULES,
-  formatCurrency,
+  getProjectActionStepIds,
   getWeekDaysIso,
   makeSafeId,
   toLocalIsoDate,
 } from '../utils/osLogic';
-import { SPRING_SNAPPY } from '../utils/motionConfig';
+import { readPreferences } from '../utils/preferences';
 import {
-  computeHorizonMetrics,
-  formatReviewForVault,
-  getHorizonMeta,
   listArchivedReviews,
   readLegacyWeeklyReflection,
   readReviewArchive,
   REVIEW_HORIZONS,
-  ReviewArchiveStore,
-  ReviewHorizon,
-  ReviewReflectionEntry,
-  shiftHorizonAnchor,
-  upsertReviewEntry,
-  writeReviewArchive,
 } from '../utils/reviewStudio';
-import { MotionProgressBar, SegmentedControl } from './MotionPrimitives';
 import {
-  ConsistencyHeatmap,
-  RadarPoint,
-  WheelOfLifeRadar,
-} from './VisualCharts';
-import {
-  ActionButton,
-  CompletionRing,
-  DomainDot,
-  EmptyState,
-  IconButton,
-  StatusGlyph,
-  ViewHeader,
-} from './DesignSystem';
+  aggregatePeriodAnalytics,
+  buildDefaultReviewRecord,
+  buildReviewId,
+  computeHabitPeriodAdherence,
+  computePeriodFocusTelemetry,
+  getHorizonChecklist,
+  getHorizonPromptSpec,
+  getReviewPeriodBounds,
+  LIFE_AREA_SCORE_META,
+  mergeReviewsWithLegacyArchive,
+} from '../utils/reviewStudioLogic';
+import { readPlannerOverrides } from '../utils/weeklyPlanner';
+import { ActionButton, HeroMetricsRow } from './DesignSystem';
+import { PerformanceStudio } from './PerformanceStudio';
+import { RadarPoint, WheelOfLifeRadar } from './VisualCharts';
 
 interface WeeklyResetViewProps {
   data: WorkspaceData;
@@ -84,230 +70,524 @@ interface WeeklyResetViewProps {
   isSignedIn?: boolean;
   onToggleResetStep: (stepId: string) => void;
   onClearResetSteps: () => void;
+  onSaveReview: (review: ReviewRecord, toastMessage?: string) => void;
   onNavigate: (view: WorkspaceView) => void;
   onToggleTask?: (taskId: string) => void;
   onRescheduleTask?: (taskId: string, nextDueDate: string) => void;
   onUpdateTask?: (taskId: string, patch: Partial<TaskItem>) => void;
   onAddTask?: (task: TaskItem) => void;
+  onDeleteTask?: (taskId: string) => void;
   onUpdateProjectStatus?: (projectId: string, status: ProjectStatus) => void;
+  onUpdateProject?: (projectId: string, patch: Partial<ProjectOrGoal>) => void;
+  onAddProject?: (project: ProjectOrGoal) => void;
   onAddVault?: (entry: VaultEntry) => void;
   onOpenAssistant?: () => void;
 }
 
-interface ReflectionDraft {
-  wins: string;
-  lessons: string;
-  bottleneck: string;
-  nextFocus: string;
-}
+const HORIZON_TABS: Array<{ id: ReviewHorizon; label: string; tag: string }> = [
+  { id: 'daily', label: 'Daily', tag: 'DAY' },
+  { id: 'weekly', label: 'Weekly', tag: 'WK' },
+  { id: 'monthly', label: 'Monthly', tag: 'MO' },
+  { id: 'quarterly', label: 'Quarterly', tag: 'QTR' },
+  { id: 'annual', label: 'Annual', tag: 'YR' },
+];
 
-function deltaTone(delta: number | null): string {
-  if (delta === null || delta === 0) return 'text-[var(--text-muted)]';
-  return delta > 0 ? 'text-[var(--chart-income)]' : 'text-[var(--chart-expense)]';
-}
+const HORIZON_TAG_MAP: Record<ReviewHorizon, string> = {
+  daily: 'DAY',
+  weekly: 'WK',
+  monthly: 'MO',
+  quarterly: 'QTR',
+  annual: 'YR',
+};
 
-function formatSignedDelta(delta: number | null, suffix = ''): string {
-  if (delta === null) return '—';
+function formatSignedDelta(delta: number | null, suffix = ''): string | undefined {
+  if (delta === null) return undefined;
   if (delta === 0) return `0${suffix}`;
   return `${delta > 0 ? '+' : ''}${delta}${suffix}`;
 }
+
+function deltaTone(delta: number | null): 'positive' | 'negative' | 'neutral' {
+  if (delta === null || delta === 0) return 'neutral';
+  return delta > 0 ? 'positive' : 'negative';
+}
+
+function formatReviewMarkdown(
+  review: ReviewRecord,
+  summaryLine: string,
+): string {
+  const sections: string[] = [
+    `# ${review.horizon.toUpperCase()} REVIEW · ${review.periodLabel}`,
+    `Period: ${review.startDate} to ${review.endDate}`,
+    `Status: ${review.status === 'completed' ? 'Completed' : 'In Progress'}`,
+    '',
+    `## Snapshot`,
+    summaryLine,
+  ];
+  const pushList = (heading: string, items: string[]) => {
+    if (items.length === 0) return;
+    sections.push('', `## ${heading}`);
+    items.forEach((item) => sections.push(`- ${item}`));
+  };
+  pushList('Wins & Proof', review.wins);
+  pushList('Friction & Root Causes', review.obstacles);
+  pushList('Key Lessons', review.lessons);
+  pushList('Decisions', review.decisions);
+  pushList('Next-Period Priorities', review.nextPriorities);
+  if (review.reflectionSummary.trim()) {
+    sections.push('', '## Narrative Summary', review.reflectionSummary.trim());
+  }
+  if (review.aiObservation?.trim()) {
+    sections.push('', '## AI Synthesis (Advisory)', review.aiObservation.trim());
+  }
+  return sections.join('\n');
+}
+
+interface StructuredListEditorProps {
+  title: string;
+  items: string[];
+  placeholder: string;
+  onChange: (next: string[]) => void;
+  maxItems?: number;
+  renderRowAction?: (item: string, index: number) => React.ReactNode;
+}
+
+const StructuredListEditor: React.FC<StructuredListEditorProps> = ({
+  title,
+  items,
+  placeholder,
+  onChange,
+  maxItems = 15,
+  renderRowAction,
+}) => {
+  const [draft, setDraft] = useState('');
+
+  const handleAdd = () => {
+    const clean = draft.trim().slice(0, 240);
+    if (!clean || items.length >= maxItems) return;
+    onChange([...items, clean]);
+    setDraft('');
+  };
+
+  return (
+    <div className="border-b border-[var(--border-subtle)] px-5 py-4 last:border-b-0">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <span className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+          {title}
+        </span>
+        <span className="font-mono text-[10px] tabular-nums text-[var(--text-faint)]">
+          {items.length}/{maxItems}
+        </span>
+      </div>
+
+      {items.length > 0 && (
+        <ul className="mb-3 space-y-1.5">
+          {items.map((item, idx) => (
+            <li
+              key={`${idx}-${item.slice(0, 16)}`}
+              className="group flex min-h-11 items-start justify-between gap-2.5 rounded-[4px] bg-[var(--bg-sunken)]/65 px-3 py-2.5 text-[12px] transition-colors hover:bg-[var(--bg-hover)]/75"
+            >
+              <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                <span className="mt-0.5 font-mono text-[10px] tabular-nums text-[var(--text-faint)]">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <span className="min-w-0 flex-1 text-[var(--text-primary)] leading-snug break-words">
+                  {item}
+                </span>
+              </div>
+              <div className="flex items-center gap-1 shrink-0 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                {renderRowAction?.(item, idx)}
+                <button
+                  type="button"
+                  onClick={() => onChange(items.filter((_, i) => i !== idx))}
+                  aria-label={`Remove item ${idx + 1} from ${title}`}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[var(--text-faint)] hover:bg-[var(--bg-active)] hover:text-[var(--semantic-danger)] transition-colors cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex items-center gap-2">
+        <input
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              handleAdd();
+            }
+          }}
+          placeholder={placeholder}
+          disabled={items.length >= maxItems}
+          className="ui-input h-8 min-w-0 flex-1 rounded-[4px] px-3 text-[12px]"
+        />
+        <button
+          type="button"
+          onClick={handleAdd}
+          disabled={!draft.trim() || items.length >= maxItems}
+          aria-label={`Add to ${title}`}
+          className="inline-flex h-8 items-center gap-1 rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-sunken)] px-3 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40 cursor-pointer shrink-0 transition-colors"
+        >
+          <Plus className="h-3 w-3" /> Add
+        </button>
+      </div>
+    </div>
+  );
+};
 
 export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
   data,
   currencyCode,
   enabledModules = DEFAULT_ENABLED_MODULES,
   storageScope = null,
-  isSignedIn = false,
   onToggleResetStep,
   onClearResetSteps,
+  onSaveReview,
   onNavigate,
   onToggleTask,
   onRescheduleTask,
+  onAddTask,
+  onDeleteTask,
   onUpdateProjectStatus,
+  onUpdateProject,
   onAddVault,
   onOpenAssistant,
 }) => {
-  const todayIso = toLocalIsoDate();
-  const tomorrowIso = addDaysIso(todayIso, 1);
+  const todayIso = useMemo(() => toLocalIsoDate(), []);
+  const tomorrowIso = useMemo(() => addDaysIso(todayIso, 1), [todayIso]);
+  const weekStartsOn = useMemo(
+    () => readPreferences(storageScope).weekStartsOn,
+    [storageScope],
+  );
   const nextMondayIso = useMemo(() => {
-    const thisWeek = getWeekDaysIso(todayIso, 'mon');
+    const thisWeek = getWeekDaysIso(todayIso, weekStartsOn);
     return addDaysIso(thisWeek[0].iso, 7);
-  }, [todayIso]);
-  const reducedMotion = Boolean(useReducedMotion());
+  }, [todayIso, weekStartsOn]);
 
   const [horizon, setHorizon] = useState<ReviewHorizon>('weekly');
   const [anchorIso, setAnchorIso] = useState<string>(todayIso);
-  const [visualMode, setVisualMode] = useState<'balance' | 'discipline'>('balance');
-  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [timelineScope, setTimelineScope] = useState<'cadence' | 'all'>('cadence');
+  const [showAreaRadar, setShowAreaRadar] = useState(false);
 
-  const [archiveStore, setArchiveStore] = useState<ReviewArchiveStore>(() =>
-    readReviewArchive(storageScope),
+  // Commitment conversion feedback & project target state
+  const [convertedPriorityIdx, setConvertedPriorityIdx] = useState<Record<string, string>>({});
+  const [goalStepPicker, setGoalStepPicker] = useState<{ reviewId: string; idx: number } | null>(
+    null,
   );
-  const [vaultSavedNotice, setVaultSavedNotice] = useState<string | null>(null);
+  const [selectedGoalId, setSelectedGoalId] = useState<string>('');
+  const [commitmentDomain, setCommitmentDomain] = useState<DomainType>('life');
 
-  // Real Gemini synthesis state (strictly separated from recorded workspace metrics)
-  const [aiStatus, setAiStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
-  const [aiSummary, setAiSummary] = useState<string>('');
-  const [aiError, setAiError] = useState<string>('');
-
-  useEffect(() => {
-    setArchiveStore(readReviewArchive(storageScope));
-  }, [storageScope]);
-
-  const metrics = useMemo(
-    () =>
-      computeHorizonMetrics({
-        data,
-        horizon,
-        anchorIso,
-        todayIso,
-        enabledModules,
-      }),
-    [data, horizon, anchorIso, todayIso, enabledModules],
+  // Optional AI synthesis state (clearly isolated from recorded data)
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiErrorState, setAiErrorState] = useState<{ reviewId: string; text: string } | null>(null);
+  const [vaultNoticeState, setVaultNoticeState] = useState<{ reviewId: string; text: string } | null>(
+    null,
   );
 
-  const horizonMeta = useMemo(() => getHorizonMeta(horizon), [horizon]);
-  const { periodKey, title: periodTitle } = metrics.bounds;
+  const bounds = useMemo(
+    () => getReviewPeriodBounds(horizon, anchorIso, weekStartsOn, todayIso),
+    [horizon, anchorIso, weekStartsOn, todayIso],
+  );
+  const prevBounds = useMemo(
+    () => getReviewPeriodBounds(horizon, bounds.previousAnchorIso, weekStartsOn, todayIso),
+    [horizon, bounds.previousAnchorIso, weekStartsOn, todayIso],
+  );
+  const nextBounds = useMemo(
+    () => getReviewPeriodBounds(horizon, bounds.nextAnchorIso, weekStartsOn, todayIso),
+    [horizon, bounds.nextAnchorIso, weekStartsOn, todayIso],
+  );
 
-  // Resolve draft for the active horizon + periodKey (with legacy migration for weekly)
-  const activeSavedEntry = archiveStore.entriesByKey[periodKey];
-  const [draft, setDraft] = useState<ReflectionDraft>(() => {
-    if (activeSavedEntry) {
-      return {
-        wins: activeSavedEntry.wins,
-        lessons: activeSavedEntry.lessons,
-        bottleneck: activeSavedEntry.bottleneck,
-        nextFocus: activeSavedEntry.nextFocus,
-      };
-    }
-    if (horizon === 'weekly') {
-      const legacy = readLegacyWeeklyReflection(metrics.bounds.startIso);
-      if (legacy) {
-        return {
-          wins: legacy.wins,
-          lessons: '',
-          bottleneck: legacy.bottleneck,
-          nextFocus: legacy.nextFocus,
-        };
-      }
-    }
-    return { wins: '', lessons: '', bottleneck: '', nextFocus: '' };
-  });
-
-  // Sync draft when switching periodKey / horizon / scope
-  useEffect(() => {
-    const existing = archiveStore.entriesByKey[periodKey];
-    if (existing) {
-      setDraft({
-        wins: existing.wins,
-        lessons: existing.lessons,
-        bottleneck: existing.bottleneck,
-        nextFocus: existing.nextFocus,
-      });
-    } else if (horizon === 'weekly') {
-      const legacy = readLegacyWeeklyReflection(metrics.bounds.startIso);
-      setDraft(
-        legacy
-          ? {
-              wins: legacy.wins,
-              lessons: '',
-              bottleneck: legacy.bottleneck,
-              nextFocus: legacy.nextFocus,
-            }
-          : { wins: '', lessons: '', bottleneck: '', nextFocus: '' },
-      );
-    } else {
-      setDraft({ wins: '', lessons: '', bottleneck: '', nextFocus: '' });
-    }
-    setVaultSavedNotice(null);
-    setAiStatus('idle');
-    setAiSummary('');
-    setAiError('');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [periodKey, horizon, storageScope]);
-
-  const persistReflection = (nextDraft: ReflectionDraft, savedToVaultId?: string) => {
-    const hasContent = Boolean(
-      nextDraft.wins.trim() ||
-        nextDraft.lessons.trim() ||
-        nextDraft.bottleneck.trim() ||
-        nextDraft.nextFocus.trim(),
+  // Merge Firestore reviews with any historical localStorage entries for zero data loss
+  const mergedReviews = useMemo(() => {
+    const store = readReviewArchive(storageScope);
+    const legacyArchived = listArchivedReviews(store);
+    const legacyWeek = readLegacyWeeklyReflection(bounds.startDate);
+    const extraLegacy = legacyWeek
+      ? [
+          {
+            horizon: 'weekly' as const,
+            periodKey: `weekly:${bounds.startDate}`,
+            periodTitle: bounds.periodLabel,
+            wins: legacyWeek.wins,
+            lessons: '',
+            bottleneck: legacyWeek.bottleneck,
+            nextFocus: legacyWeek.nextFocus,
+            updatedAt: todayIso,
+          },
+        ]
+      : [];
+    return mergeReviewsWithLegacyArchive(
+      data.reviews,
+      [...legacyArchived, ...extraLegacy],
+      todayIso,
     );
-    if (!hasContent && !archiveStore.entriesByKey[periodKey]) return;
-    const nextStore = upsertReviewEntry(archiveStore, {
-      horizon,
-      periodKey,
-      periodTitle,
-      wins: nextDraft.wins,
-      lessons: nextDraft.lessons,
-      bottleneck: nextDraft.bottleneck,
-      nextFocus: nextDraft.nextFocus,
-      savedToVaultId,
-    });
-    setArchiveStore(nextStore);
-    writeReviewArchive(storageScope, nextStore);
+  }, [data.reviews, storageScope, bounds.startDate, bounds.periodLabel, todayIso]);
+
+  const activeReview: ReviewRecord = useMemo(() => {
+    const found = mergedReviews.find((r) => r.periodKey === bounds.periodKey);
+    if (found) {
+      // Preserve legacy weeklyResetDoneIds on the active current week if stepDoneIds is empty
+      if (
+        horizon === 'weekly' &&
+        bounds.isCurrentPeriod &&
+        found.stepDoneIds.length === 0 &&
+        data.weeklyResetDoneIds.length > 0
+      ) {
+        return { ...found, stepDoneIds: data.weeklyResetDoneIds };
+      }
+      return found;
+    }
+    const base = buildDefaultReviewRecord(bounds, todayIso);
+    if (horizon === 'weekly' && bounds.isCurrentPeriod && data.weeklyResetDoneIds.length > 0) {
+      return { ...base, stepDoneIds: data.weeklyResetDoneIds };
+    }
+    return base;
+  }, [mergedReviews, bounds, horizon, data.weeklyResetDoneIds, todayIso]);
+
+  const [summaryDraftState, setSummaryDraftState] = useState<{
+    reviewId: string;
+    text: string;
+  } | null>(null);
+  const summaryDraft =
+    summaryDraftState?.reviewId === activeReview.id
+      ? summaryDraftState.text
+      : activeReview.reflectionSummary;
+  const vaultNotice =
+    vaultNoticeState?.reviewId === activeReview.id ? vaultNoticeState.text : null;
+  const aiError = aiErrorState?.reviewId === activeReview.id ? aiErrorState.text : '';
+  const goalStepPickerIdx =
+    goalStepPicker?.reviewId === activeReview.id ? goalStepPicker.idx : null;
+
+  const plannerOverrides = useMemo(
+    () => readPlannerOverrides(storageScope),
+    [storageScope],
+  );
+
+  const analytics = useMemo(
+    () => aggregatePeriodAnalytics(data, bounds, prevBounds, enabledModules, todayIso),
+    [data, bounds, prevBounds, enabledModules, todayIso],
+  );
+
+  const focusTelemetry = useMemo(
+    () =>
+      computePeriodFocusTelemetry(
+        data,
+        bounds.startDate,
+        bounds.endDate,
+        plannerOverrides.focusBlocks,
+      ),
+    [data, bounds.startDate, bounds.endDate, plannerOverrides.focusBlocks],
+  );
+
+  const habitAdherence = useMemo(
+    () => computeHabitPeriodAdherence(data, bounds.startDate, bounds.endDate, todayIso),
+    [data, bounds.startDate, bounds.endDate, todayIso],
+  );
+
+  const checklistSteps = useMemo(
+    () => getHorizonChecklist(horizon, enabledModules),
+    [horizon, enabledModules],
+  );
+
+  const promptSpec = useMemo(() => getHorizonPromptSpec(horizon), [horizon]);
+
+  // Carry-over tasks: unfinished in period + overdue tasks (deduped)
+  const triageTasks = useMemo(() => {
+    const seen = new Set<string>();
+    const combined: TaskItem[] = [];
+    for (const task of [...analytics.unfinishedTasks, ...analytics.overdueTasks]) {
+      if (seen.has(task.id)) continue;
+      seen.add(task.id);
+      combined.push(task);
+    }
+    return combined;
+  }, [analytics.unfinishedTasks, analytics.overdueTasks]);
+
+  const inboxWaitingCount = useMemo(
+    () => data.vault.filter((v) => v.kind === 'inbox').length,
+    [data.vault],
+  );
+
+  const activeGoalsList = useMemo(
+    () => data.projects.filter((p) => p.status !== 'completed'),
+    [data.projects],
+  );
+  const effectiveSelectedGoalId = activeGoalsList.some((p) => p.id === selectedGoalId)
+    ? selectedGoalId
+    : (activeGoalsList[0]?.id ?? '');
+
+  const saveReviewPatch = (patch: Partial<ReviewRecord>, toastMessage?: string) => {
+    const updated: ReviewRecord = {
+      ...activeReview,
+      ...patch,
+      id: activeReview.id || buildReviewId(bounds.horizon, bounds.periodKey),
+      horizon: bounds.horizon,
+      periodKey: bounds.periodKey,
+      periodLabel: bounds.periodLabel,
+      startDate: bounds.startDate,
+      endDate: bounds.endDate,
+      updatedDate: todayIso,
+    };
+    onSaveReview(updated, toastMessage);
   };
 
-  const handleFieldChange = (field: keyof ReflectionDraft, value: string) => {
-    const nextDraft = { ...draft, [field]: value };
-    setDraft(nextDraft);
-    persistReflection(nextDraft);
+  const handleToggleChecklistStep = (stepId: string) => {
+    const exists = activeReview.stepDoneIds.includes(stepId);
+    const nextSteps = exists
+      ? activeReview.stepDoneIds.filter((id) => id !== stepId)
+      : [...activeReview.stepDoneIds, stepId];
+    saveReviewPatch({ stepDoneIds: nextSteps });
+
+    if (horizon === 'weekly' && bounds.isCurrentPeriod) {
+      onToggleResetStep(stepId);
+    }
+  };
+
+  const handleResetChecklist = () => {
+    saveReviewPatch({ stepDoneIds: [] });
+    if (horizon === 'weekly' && bounds.isCurrentPeriod) {
+      onClearResetSteps();
+    }
+  };
+
+  const handleToggleCompleteStatus = () => {
+    const nextStatus = activeReview.status === 'completed' ? 'in_progress' : 'completed';
+    saveReviewPatch(
+      { status: nextStatus },
+      nextStatus === 'completed'
+        ? `Marked ${bounds.shortLabel} review completed`
+        : `Reopened ${bounds.shortLabel} review`,
+    );
   };
 
   const handleSaveToVault = () => {
     if (!onAddVault) return;
-    const vaultId = makeSafeId('vault');
-    const body = formatReviewForVault(
-      {
-        horizon,
-        periodTitle,
-        ...draft,
-      },
-      metrics,
-      currencyCode,
-    );
+    const committedReview: ReviewRecord = {
+      ...activeReview,
+      reflectionSummary: summaryDraft,
+      updatedDate: todayIso,
+    };
+    const summaryLine = [
+      `Tasks: ${analytics.current.tasksCompleted}/${analytics.current.tasksDue} (${analytics.current.completionRate ?? '—'}%)`,
+      `Habits: ${analytics.current.habitCheckIns} logs (${analytics.current.habitAdherenceRate ?? '—'}%)`,
+      `Focus logged: ${focusTelemetry.formattedLoggedHours ?? 'Unlogged'}`,
+      `Active goals: ${activeGoalsList.length}`,
+    ].join(' · ');
     onAddVault({
-      id: vaultId,
+      id: makeSafeId('vault'),
       kind: 'journal',
-      title: `${horizonMeta.label} Review · ${periodTitle}`,
-      body,
-      topic: `${horizonMeta.label} Review`,
+      title: `${promptSpec.label} Review · ${bounds.periodLabel}`,
+      body: formatReviewMarkdown(committedReview, summaryLine),
+      topic: `${promptSpec.label} Review`,
       areaId: 'personal_dev',
       favorite: false,
       status: 'active',
       createdDate: todayIso,
     });
-    persistReflection(draft, vaultId);
-    setVaultSavedNotice('Saved journal snapshot to Knowledge Vault.');
+    setVaultNoticeState({
+      reviewId: activeReview.id,
+      text: 'Snapshot archived to Knowledge Vault.',
+    });
+  };
+
+  const handleMoveTaskToInbox = (task: TaskItem) => {
+    if (!onAddVault || !onDeleteTask) return;
+    onAddVault({
+      id: makeSafeId('vault'),
+      kind: 'inbox',
+      title: task.title,
+      body: `Triaged from ${bounds.periodLabel} review (previous due date: ${task.dueDate || 'none'}).`,
+      topic: 'Carry-over Triage',
+      areaId: task.areaId || 'personal_dev',
+      favorite: false,
+      status: 'to_review',
+      createdDate: todayIso,
+    });
+    onDeleteTask(task.id);
+  };
+
+  const handleCreateTaskFromPriority = (priorityText: string, index: number) => {
+    if (!onAddTask || !priorityText.trim()) return;
+    const dueIso = horizon === 'daily' ? tomorrowIso : nextBounds.startDate;
+    onAddTask({
+      id: makeSafeId('task'),
+      title: priorityText.trim().slice(0, 200),
+      domain: commitmentDomain,
+      status: 'todo',
+      priority: 'high',
+      dueDate: dueIso,
+      areaId:
+        commitmentDomain === 'agency'
+          ? 'business_agency'
+          : commitmentDomain === 'student'
+            ? 'studies'
+            : 'personal_dev',
+      isExam: false,
+    });
+    setConvertedPriorityIdx((prev) => ({
+      ...prev,
+      [`${activeReview.id}:${index}`]: `Task (${dueIso})`,
+    }));
+  };
+
+  const handleAttachPriorityToGoal = (priorityText: string, index: number) => {
+    if (!onUpdateProject || !effectiveSelectedGoalId || !priorityText.trim()) return;
+    const target = data.projects.find((p) => p.id === effectiveSelectedGoalId);
+    if (!target || target.actionSteps.length >= 15) return;
+    const existingIds = getProjectActionStepIds(target);
+    const nextStepId = makeSafeId('step');
+    onUpdateProject(target.id, {
+      actionSteps: [...target.actionSteps, priorityText.trim().slice(0, 150)],
+      actionStepIds: [...existingIds, nextStepId],
+    });
+    setConvertedPriorityIdx((prev) => ({
+      ...prev,
+      [`${activeReview.id}:${index}`]: `Step -> ${target.title.slice(0, 18)}`,
+    }));
+    setGoalStepPicker(null);
   };
 
   const handleGenerateAiSynthesis = async () => {
     const currentUser = auth.currentUser;
     if (!currentUser) {
-      setAiStatus('error');
-      setAiError('Sign in to generate an AI synthesis from your recorded workspace metrics.');
+      setAiErrorState({
+        reviewId: activeReview.id,
+        text: 'Sign in to generate an AI synthesis grounded in your recorded workspace metrics.',
+      });
       return;
     }
-
-    setAiStatus('loading');
-    setAiError('');
+    setAiLoading(true);
+    setAiErrorState(null);
     try {
       const idToken = await currentUser.getIdToken();
       const prompt = [
-        `Provide a concise, grounded ${horizonMeta.label.toLowerCase()} operational review for "${periodTitle}" (${metrics.bounds.startIso} to ${metrics.bounds.endIso}).`,
-        'Use ONLY recorded metrics below. Separate factual observations from recommended next steps (3 bullets max).',
+        `Provide a concise, grounded ${promptSpec.label.toLowerCase()} operational synthesis for "${bounds.periodLabel}" (${bounds.startDate} to ${bounds.endDate}).`,
+        'Use ONLY the recorded telemetry below. Separate factual observations from 2-3 high-leverage recommendations.',
         JSON.stringify({
-          tasks: metrics.tasks,
-          habits: metrics.habits,
-          gym: metrics.gym,
-          finance: metrics.finance.enabled ? metrics.finance : undefined,
-          diagnostics: {
-            overdueCount: metrics.diagnostics.overdueCount,
-            dueTodayCount: metrics.diagnostics.dueTodayCount,
-            inboxWaitingCount: metrics.diagnostics.inboxWaitingCount,
-            stalledProjects: metrics.projects.stalledCount,
+          telemetry: {
+            tasksCompleted: analytics.current.tasksCompleted,
+            tasksDue: analytics.current.tasksDue,
+            completionRate: analytics.current.completionRate,
+            prevTasksCompleted: analytics.previous.tasksCompleted,
+            habitCheckIns: analytics.current.habitCheckIns,
+            habitAdherenceRate: analytics.current.habitAdherenceRate,
+            loggedFocusMinutes: focusTelemetry.loggedMinutes,
+            timedBlocksCount: focusTelemetry.timedBlocksCount,
+            overdueTasksCount: analytics.overdueTasks.length,
+            stalledProjectsCount: analytics.stalledProjects.length,
           },
-          userReflection: draft,
+          reflection: {
+            wins: activeReview.wins,
+            obstacles: activeReview.obstacles,
+            lessons: activeReview.lessons,
+            decisions: activeReview.decisions,
+            nextPriorities: activeReview.nextPriorities,
+            summary: summaryDraft,
+          },
         }),
       ].join('\n\n');
 
@@ -317,869 +597,908 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
           'Content-Type': 'application/json',
           Authorization: `Bearer ${idToken}`,
         },
-        body: JSON.stringify({
-          message: prompt,
-          today: todayIso,
-          includeWorkspaceContext: true,
-          responseStyle: 'concise analytical review',
-          runtimeContext: {
-            activeView: 'reset',
-            horizon,
-            periodKey,
-          },
-          workspaceContext: {
-            tasks: data.tasks.slice(0, 60),
-            projects: data.projects.slice(0, 30),
-            habits: data.habits.slice(0, 25),
-          },
-        }),
+        body: JSON.stringify({ message: prompt, context: { activeView: 'reset', todayIso } }),
       });
-
-      const payload = (await res.json().catch(() => ({}))) as {
-        reply?: string;
-        error?: string;
-      };
-      if (!res.ok) {
-        setAiStatus('error');
-        setAiError(payload.error || 'Could not generate review synthesis.');
-        return;
+      const payload = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
+      if (!res.ok || !payload.reply) {
+        throw new Error(payload.error || `AI synthesis request failed (${res.status})`);
       }
-
-      setAiSummary(payload.reply || 'Review synthesis ready.');
-      setAiStatus('ready');
+      saveReviewPatch({ aiObservation: payload.reply.trim().slice(0, 2000) });
     } catch (err) {
-      setAiStatus('error');
-      setAiError(err instanceof Error ? err.message : 'Request failed.');
+      setAiErrorState({
+        reviewId: activeReview.id,
+        text: err instanceof Error ? err.message : 'Could not reach AI synthesis service.',
+      });
+    } finally {
+      setAiLoading(false);
     }
   };
 
-  const archivedList = useMemo(() => listArchivedReviews(archiveStore), [archiveStore]);
+  // Timeline items: current draft + historical reviews with period-over-period delta
+  const timelineItems = useMemo(() => {
+    const baseList = mergedReviews.filter(
+      (r) => timelineScope === 'all' || r.horizon === horizon,
+    );
+    const hasCurrentInList = baseList.some((r) => r.periodKey === bounds.periodKey);
+    const listWithCurrent = hasCurrentInList ? baseList : [activeReview, ...baseList];
 
-  const radarPoints = useMemo<RadarPoint[]>(
-    () => metrics.areaRadar.map((pt) => ({ label: pt.label, score: pt.score })),
-    [metrics.areaRadar],
+    return listWithCurrent
+      .slice()
+      .sort((a, b) => b.startDate.localeCompare(a.startDate))
+      .map((item) => {
+        const itemBounds = getReviewPeriodBounds(item.horizon, item.startDate, weekStartsOn, todayIso);
+        const itemPrevBounds = getReviewPeriodBounds(
+          item.horizon,
+          itemBounds.previousAnchorIso,
+          weekStartsOn,
+          todayIso,
+        );
+        const itemAnalytics = aggregatePeriodAnalytics(
+          data,
+          itemBounds,
+          itemPrevBounds,
+          enabledModules,
+          todayIso,
+        );
+        const deltaTasks =
+          itemAnalytics.current.tasksCompleted - itemAnalytics.previous.tasksCompleted;
+        return {
+          review: item,
+          bounds: itemBounds,
+          tasksDone: itemAnalytics.current.tasksCompleted,
+          deltaTasks,
+        };
+      });
+  }, [mergedReviews, timelineScope, horizon, bounds.periodKey, activeReview, weekStartsOn, todayIso, data, enabledModules]);
+
+  const checklistDoneCount = checklistSteps.filter((s) =>
+    activeReview.stepDoneIds.includes(s.id),
+  ).length;
+
+  const taskRateDelta =
+    analytics.current.completionRate !== null && analytics.previous.completionRate !== null
+      ? analytics.current.completionRate - analytics.previous.completionRate
+      : null;
+  const habitRateDelta =
+    analytics.current.habitAdherenceRate !== null && analytics.previous.habitAdherenceRate !== null
+      ? analytics.current.habitAdherenceRate - analytics.previous.habitAdherenceRate
+      : null;
+
+  const areaRadarPoints: RadarPoint[] = useMemo(
+    () =>
+      LIFE_AREA_SCORE_META.map((area) => ({
+        label: area.shortLabel,
+        score: ((activeReview.areaScores?.[area.key] ?? 5) * 10),
+      })),
+    [activeReview.areaScores],
   );
 
-  const completedReset = data.weeklyResetDoneIds.length;
-  const resetPct = Math.round((completedReset / WEEKLY_RESET_STEPS.length) * 100);
-
-  const jumpToArchived = (entry: ReviewReflectionEntry) => {
-    setHorizon(entry.horizon);
-    // Extract ISO anchor from periodKey if possible
-    const suffix = entry.periodKey.split(':')[1] ?? '';
-    if (/^\d{4}-\d{2}-\d{2}$/.test(suffix)) {
-      setAnchorIso(suffix);
-    } else if (/^\d{4}-\d{2}$/.test(suffix)) {
-      setAnchorIso(`${suffix}-15`);
-    } else if (/^\d{4}-Q([1-4])$/.test(suffix)) {
-      const [yr, qStr] = suffix.split('-Q');
-      const monthNum = String((Number(qStr) - 1) * 3 + 1).padStart(2, '0');
-      setAnchorIso(`${yr}-${monthNum}-15`);
-    } else if (/^\d{4}$/.test(suffix)) {
-      setAnchorIso(`${suffix}-06-15`);
-    }
-    setArchiveOpen(false);
-  };
-
   return (
-    <div className="oryn-module oryn-module--review oryn-doc-wide space-y-7 pb-12">
-      <ViewHeader
-        entity="accent"
-        icon={<RefreshCw className="h-5 w-5" strokeWidth={1.6} />}
-        title="Review studio"
-        subtitle="Multi-horizon diagnostics, period comparisons, reflection boards, and commitment triage."
-        rightSlot={
-          <div className="flex flex-wrap items-center gap-2">
-            <ActionButton
-              size="sm"
-              variant="secondary"
-              icon={<Archive className="h-3.5 w-3.5" />}
-              onClick={() => setArchiveOpen((v) => !v)}
-            >
-              Archive ({archivedList.length})
-            </ActionButton>
-            {onAddVault && (
-              <ActionButton
-                size="sm"
-                variant="primary"
-                icon={<BookmarkCheck className="h-3.5 w-3.5" />}
-                onClick={handleSaveToVault}
-              >
-                Save to Vault
-              </ActionButton>
-            )}
-          </div>
-        }
-      />
-
-      {/* Horizon Switcher + Period Navigator Bar */}
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-panel)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <SegmentedControl<ReviewHorizon>
-            layoutId="review-horizon-tabs"
-            ariaLabel="Review time horizon"
-            value={horizon}
-            onChange={(next) => setHorizon(next)}
-            options={REVIEW_HORIZONS.map((h) => ({ id: h.id, label: h.label }))}
-          />
+    <div className="oryn-module oryn-module--review oryn-doc-wide space-y-8 pb-14">
+      {/* 1. EDITORIAL HEADER */}
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
+        <div className="min-w-0 space-y-1">
+          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--text-muted)]">
+            06 / REFLECTION · {promptSpec.depthTag.toUpperCase()}
+          </p>
+          <h1 className="text-[24px] font-semibold tracking-[-0.025em] text-[var(--text-primary)] leading-tight">
+            Review Studio
+          </h1>
+          <p className="text-[13px] text-[var(--text-muted)]">{promptSpec.cadenceDescription}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="text-right hidden sm:block">
-            <p className="text-[13px] font-semibold text-[var(--text-primary)]">{periodTitle}</p>
-            <p data-num="" className="font-mono text-[11px] text-[var(--text-muted)]">
-              {metrics.bounds.startIso} → {metrics.bounds.endIso} · Day {metrics.bounds.elapsedDays} of{' '}
-              {metrics.bounds.totalDays}
-            </p>
-          </div>
-          <div className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-sunken)] p-0.5">
-            <IconButton
-              size="xs"
-              aria-label={`Previous ${horizonMeta.shortLabel.toLowerCase()}`}
-              onClick={() => setAnchorIso((cur) => shiftHorizonAnchor(cur, horizon, -1))}
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-            </IconButton>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Period Navigator */}
+          <div className="oryn-surface flex items-center overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-x divide-[var(--border-subtle)]">
             <button
               type="button"
-              onClick={() => setAnchorIso(todayIso)}
-              className="px-2.5 py-1 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] rounded-[6px] transition-colors whitespace-nowrap cursor-pointer"
+              onClick={() => setAnchorIso(bounds.previousAnchorIso)}
+              aria-label={`Previous ${horizon} period`}
+              className="inline-flex h-8 w-8 items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
             >
-              Current
+              <ArrowLeft className="h-3.5 w-3.5" />
             </button>
-            <IconButton
-              size="xs"
-              aria-label={`Next ${horizonMeta.shortLabel.toLowerCase()}`}
-              onClick={() => setAnchorIso((cur) => shiftHorizonAnchor(cur, horizon, 1))}
+            <span className="px-3.5 font-mono text-[11px] font-medium tabular-nums text-[var(--text-primary)] whitespace-nowrap">
+              {bounds.periodLabel}
+            </span>
+            {!bounds.isCurrentPeriod && (
+              <button
+                type="button"
+                onClick={() => setAnchorIso(todayIso)}
+                className="px-2.5 h-8 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--accent-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
+              >
+                Current
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setAnchorIso(bounds.nextAnchorIso)}
+              aria-label={`Next ${horizon} period`}
+              className="inline-flex h-8 w-8 items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
             >
               <ArrowRight className="h-3.5 w-3.5" />
-            </IconButton>
+            </button>
           </div>
-        </div>
-      </section>
 
-      {vaultSavedNotice && (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] px-3.5 py-2 text-[12px] text-[var(--text-primary)]"
-        >
-          <span>{vaultSavedNotice}</span>
+          {/* Completion Status Toggle */}
+          <button
+            type="button"
+            onClick={handleToggleCompleteStatus}
+            aria-pressed={activeReview.status === 'completed'}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-[4px] border px-3 font-mono text-[10.5px] uppercase tracking-[0.06em] transition-colors cursor-pointer ${
+              activeReview.status === 'completed'
+                ? 'border-[var(--semantic-success)]/35 bg-[var(--semantic-success-soft)] text-[var(--chart-income)]'
+                : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            <span>{activeReview.status === 'completed' ? 'Completed' : 'In Progress'}</span>
+          </button>
+
+          {onAddVault && (
+            <ActionButton
+              variant="secondary"
+              size="sm"
+              onClick={handleSaveToVault}
+            >
+              <BookmarkCheck className="h-3.5 w-3.5" />
+              <span>Save to Vault</span>
+            </ActionButton>
+          )}
+        </div>
+      </header>
+
+      {vaultNotice && (
+        <div className="oryn-surface flex items-center justify-between gap-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-[12px] text-[var(--text-primary)]">
+          <span>{vaultNotice}</span>
           <button
             type="button"
             onClick={() => onNavigate('vault')}
-            className="font-medium text-[var(--accent-primary)] underline cursor-pointer"
+            className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--accent-primary)] hover:underline cursor-pointer"
           >
-            Open Vault →
+            Open Knowledge Vault <ArrowUpRight className="h-3 w-3" />
           </button>
         </div>
       )}
 
-      {/* Expandable Archive Drawer */}
-      {archiveOpen && (
-        <section className="rounded-[var(--radius-panel)] border border-[var(--border-default)] bg-[var(--bg-elevated)] p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                Saved review archive
-              </h2>
-              <p className="text-[12px] text-[var(--text-muted)]">
-                Jump back into past daily, weekly, monthly, quarterly, or annual logs.
-              </p>
-            </div>
+      {/* 2. MULTI-CADENCE SWITCHER */}
+      <div
+        role="tablist"
+        aria-label="Review cadence"
+        className="oryn-surface grid grid-cols-2 sm:grid-cols-5 gap-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
+      >
+        {HORIZON_TABS.map((tab) => {
+          const active = horizon === tab.id;
+          const completedCount = mergedReviews.filter(
+            (r) => r.horizon === tab.id && r.status === 'completed',
+          ).length;
+          return (
             <button
+              key={tab.id}
               type="button"
-              onClick={() => setArchiveOpen(false)}
-              className="text-[12px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setHorizon(tab.id)}
+              className={`flex items-center justify-between gap-2 rounded-[4px] border px-3 py-2 text-left transition-all cursor-pointer ${
+                active
+                  ? 'border-[var(--border-subtle)] bg-[var(--bg-floating)] text-[var(--text-primary)] shadow-[var(--surface-highlight)]'
+                  : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-hover)]/65 hover:text-[var(--text-primary)]'
+              }`}
             >
-              Close
-            </button>
-          </div>
-          {archivedList.length === 0 ? (
-            <p className="text-[12px] text-[var(--text-muted)] py-2">
-              No saved reflections yet. Fill out any prompt below and it will archive automatically.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-              {archivedList.map((entry) => (
-                <button
-                  key={entry.periodKey}
-                  type="button"
-                  onClick={() => jumpToArchived(entry)}
-                  className="rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-left hover:border-[var(--border-strong)] transition-colors cursor-pointer space-y-1"
-                >
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
-                      {getHorizonMeta(entry.horizon).label}
-                    </span>
-                    <span className="font-mono text-[var(--text-muted)]">
-                      {entry.updatedAt.slice(0, 10)}
-                    </span>
-                  </div>
-                  <p className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
-                    {entry.periodTitle}
-                  </p>
-                  <p className="text-[12px] text-[var(--text-secondary)] line-clamp-2">
-                    {entry.wins || entry.nextFocus || entry.lessons || entry.bottleneck}
-                  </p>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Recorded Telemetry Cards with Period-over-Period Deltas */}
-      <section aria-label="Recorded Workspace Telemetry" className="space-y-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[13px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)]">
-            Recorded workspace telemetry · {periodTitle}
-          </h2>
-          <span className="text-[11px] text-[var(--text-faint)]">
-            Strictly derived from saved records · {metrics.bounds.comparisonLabel} ({metrics.bounds.prevTitle})
-          </span>
-        </div>
-
-        <div
-          className={`grid grid-cols-2 gap-3 ${
-            metrics.finance.enabled ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
-          }`}
-        >
-          <div className="rounded-[var(--radius-surface)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 space-y-1.5">
-            <p className="text-[12px] text-[var(--text-muted)]">Tasks completed</p>
-            <div className="flex items-baseline justify-between gap-2">
-              <span data-num="" className="font-mono text-[24px] font-semibold tabular-nums text-[var(--text-primary)]">
-                {metrics.tasks.completedCount}
-                <span className="text-[15px] text-[var(--text-faint)]">/{metrics.tasks.dueCount}</span>
-              </span>
-              <span data-num="" className={`font-mono text-[11px] font-medium tabular-nums ${deltaTone(metrics.tasks.rateDelta)}`}>
-                {metrics.tasks.completionRate !== null
-                  ? `${metrics.tasks.completionRate}% (${formatSignedDelta(metrics.tasks.rateDelta, '%')})`
-                  : 'No dated tasks'}
-              </span>
-            </div>
-            <p className="text-[11px] text-[var(--text-faint)]">
-              Prior window: {metrics.tasks.prevCompletedCount}/{metrics.tasks.prevDueCount} done
-            </p>
-          </div>
-
-          <div className="rounded-[var(--radius-surface)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 space-y-1.5">
-            <p className="text-[12px] text-[var(--text-muted)]">Habit check-ins</p>
-            <div className="flex items-baseline justify-between gap-2">
-              <span data-num="" className="font-mono text-[24px] font-semibold tabular-nums text-[var(--text-primary)]">
-                {metrics.habits.adherenceRate !== null
-                  ? `${metrics.habits.adherenceRate}%`
-                  : metrics.habits.loggedSessions}
-              </span>
-              <span data-num="" className={`font-mono text-[11px] font-medium tabular-nums ${deltaTone(metrics.habits.adherenceDelta)}`}>
-                {metrics.habits.adherenceDelta !== null
-                  ? formatSignedDelta(metrics.habits.adherenceDelta, '%')
-                  : `${metrics.habits.loggedSessions} logs`}
-              </span>
-            </div>
-            <p className="text-[11px] text-[var(--text-faint)]">
-              Prior window: {metrics.habits.prevLoggedSessions} logs · {metrics.habits.explicitMissed} missed
-            </p>
-          </div>
-
-          <div className="rounded-[var(--radius-surface)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 space-y-1.5">
-            <p className="text-[12px] text-[var(--text-muted)]">Gym sessions</p>
-            <div className="flex items-baseline justify-between gap-2">
-              <span data-num="" className="font-mono text-[24px] font-semibold tabular-nums text-[var(--text-primary)]">
-                {metrics.gym.sessionsCount}
-              </span>
-              <span data-num="" className={`font-mono text-[11px] font-medium tabular-nums ${deltaTone(metrics.gym.delta)}`}>
-                {formatSignedDelta(metrics.gym.delta)} vs prior
-              </span>
-            </div>
-            <p className="text-[11px] text-[var(--text-faint)]">
-              Prior window: {metrics.gym.prevSessionsCount} logged
-            </p>
-          </div>
-
-          {metrics.finance.enabled && (
-            <div className="rounded-[var(--radius-surface)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 space-y-1.5">
-              <p className="text-[12px] text-[var(--text-muted)]">Period net cashflow</p>
-              <div className="flex items-baseline justify-between gap-2">
+              <div className="min-w-0">
                 <span
-                  data-num=""
-                  className={`font-mono text-[22px] font-semibold tabular-nums ${
-                    metrics.finance.net >= 0
-                      ? 'text-[var(--chart-income)]'
-                      : 'text-[var(--chart-expense)]'
+                  className={`block font-mono text-[10px] uppercase tracking-[0.08em] ${
+                    active ? 'text-[var(--accent-primary)]' : 'text-[var(--text-faint)]'
                   }`}
                 >
-                  {formatCurrency(metrics.finance.net, currencyCode, { signed: true, compact: true })}
+                  {tab.tag}
                 </span>
-                <span data-num="" className={`font-mono text-[11px] font-medium tabular-nums ${deltaTone(metrics.finance.netDelta)}`}>
-                  {formatCurrency(metrics.finance.netDelta, currencyCode, { signed: true, compact: true })}
-                </span>
+                <span className="block truncate text-[12px] font-medium">{tab.label}</span>
               </div>
-              <p className="text-[11px] text-[var(--text-faint)]">
-                In {formatCurrency(metrics.finance.income, currencyCode, { compact: true })} · Out{' '}
-                {formatCurrency(metrics.finance.expense, currencyCode, { compact: true })}
-              </p>
-            </div>
-          )}
-
-          <div className="rounded-[var(--radius-surface)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 space-y-1.5">
-            <p className="text-[12px] text-[var(--text-muted)]">Active goals & carry-over</p>
-            <div className="flex items-baseline justify-between gap-2">
-              <span data-num="" className="font-mono text-[24px] font-semibold tabular-nums text-[var(--text-primary)]">
-                {metrics.projects.avgProgress !== null ? `${metrics.projects.avgProgress}%` : '—'}
+              <span className="hidden sm:inline font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                {completedCount}
               </span>
-              <span
-                data-num=""
-                className={`font-mono text-[11px] font-medium tabular-nums ${
-                  metrics.diagnostics.overdueCount > 0
-                    ? 'text-[var(--semantic-danger)]'
-                    : 'text-[var(--text-muted)]'
-                }`}
-              >
-                {metrics.diagnostics.overdueCount} overdue
-              </span>
-            </div>
-            <p className="text-[11px] text-[var(--text-faint)]">
-              {metrics.projects.totalActive} active · {metrics.projects.stalledCount} need focus
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Interactive Analytics Row: Period Execution Chart + Area Balance / 28-Day Discipline */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 rounded-[var(--radius-panel)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                {horizonMeta.label} Execution Rhythm
-              </h2>
-              <p className="text-[12px] text-[var(--text-muted)]">
-                Tasks completed, due load, habit check-offs, and training sessions inside {periodTitle}
-              </p>
-            </div>
-            <div className="flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-sm bg-[var(--entity-student)]" />
-                Tasks done
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[var(--accent-primary)]" />
-                Habits
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-sm bg-[var(--entity-health)]" />
-                Gym
-              </span>
-            </div>
-          </div>
-
-          <div className="h-[240px] w-full min-w-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={metrics.timeline} margin={{ top: 10, right: 10, left: -14, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="var(--border-subtle)" />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <RechartsTooltip
-                  cursor={{ fill: 'var(--bg-hover)' }}
-                  content={({ active, payload }) => {
-                    if (!active || !payload?.length) return null;
-                    const row = payload[0].payload as (typeof metrics.timeline)[number];
-                    return (
-                      <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-floating)] px-3 py-2 text-[11.5px] font-mono tabular-nums space-y-1 shadow-[var(--shadow-md)]">
-                        <p className="text-[var(--text-muted)]">{row.label}</p>
-                        <p className="text-[var(--text-primary)]">
-                          Tasks: {row.tasksDone}/{row.tasksDue}
-                        </p>
-                        <p className="text-[var(--text-primary)]">Habits: {row.habitLogs}</p>
-                        <p className="text-[var(--text-primary)]">Gym: {row.gymSessions}</p>
-                      </div>
-                    );
-                  }}
-                />
-                <Bar
-                  dataKey="tasksDone"
-                  barSize={14}
-                  radius={[4, 4, 0, 0]}
-                  fill="var(--entity-student)"
-                  fillOpacity={0.8}
-                  isAnimationActive={!reducedMotion}
-                />
-                <Bar
-                  dataKey="gymSessions"
-                  barSize={10}
-                  radius={[4, 4, 0, 0]}
-                  fill="var(--entity-health)"
-                  fillOpacity={0.8}
-                  isAnimationActive={!reducedMotion}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="habitLogs"
-                  stroke="var(--accent-primary)"
-                  strokeWidth={2}
-                  dot={{ r: 3, fill: 'var(--accent-primary)' }}
-                  isAnimationActive={!reducedMotion}
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="lg:col-span-5 rounded-[var(--radius-panel)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                {visualMode === 'balance' ? 'Life-Area Balance' : '28-Day Discipline'}
-              </h2>
-              <p className="text-[12px] text-[var(--text-muted)]">
-                {visualMode === 'balance'
-                  ? 'Execution across tracked life areas (untracked areas omitted)'
-                  : 'Rolling 28-day combined habit and task cadence'}
-              </p>
-            </div>
-            <SegmentedControl<'balance' | 'discipline'>
-              layoutId="review-visual-toggle"
-              ariaLabel="Select diagnostic chart"
-              value={visualMode}
-              onChange={setVisualMode}
-              options={[
-                { id: 'balance', label: 'Balance' },
-                { id: 'discipline', label: 'Heatmap' },
-              ]}
-            />
-          </div>
-
-          {visualMode === 'balance' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-              {radarPoints.length >= 3 ? (
-                <WheelOfLifeRadar points={radarPoints} compact />
-              ) : (
-                <div className="min-h-44 flex flex-col items-center justify-center text-center px-3 rounded-lg border border-dashed border-[var(--border-subtle)]">
-                  <Compass className="h-5 w-5 text-[var(--text-muted)]" />
-                  <p className="text-[12px] font-medium text-[var(--text-secondary)] mt-2">
-                    Need 3+ tracked areas
-                  </p>
-                  <p className="text-[11px] text-[var(--text-muted)] mt-1">
-                    Assign tasks or milestones across 3 areas for radar view.
-                  </p>
-                </div>
-              )}
-
-              <div className="space-y-2.5">
-                {metrics.areaRadar.length === 0 ? (
-                  <p className="text-[12px] text-[var(--text-muted)]">
-                    No recorded area execution data yet.
-                  </p>
-                ) : (
-                  metrics.areaRadar.map((pt) => (
-                    <div key={pt.areaId} className="space-y-1">
-                      <div className="flex items-center justify-between text-[12px]">
-                        <span className="font-medium text-[var(--text-secondary)]">{pt.label}</span>
-                        <span data-num="" className="font-mono text-[11px] font-semibold tabular-nums text-[var(--text-primary)]">
-                          {pt.completedUnits}/{pt.trackedUnits} · {pt.score}%
-                        </span>
-                      </div>
-                      <MotionProgressBar percent={pt.score} accent="accent" />
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          ) : (
-            <ConsistencyHeatmap habits={data.habits} tasks={data.tasks} />
-          )}
-        </div>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Main Split Studio: Left = Reflection Boards + Sunday Audit; Right = Triage + Review Intelligence */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Structured Reflection Studio & Weekly Audit Checklist */}
-        <div className="lg:col-span-6 space-y-6">
-          <section className="rounded-[var(--radius-panel)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* 3. EQUAL-WIDTH 4-COLUMN LIVE TELEMETRY BAR */}
+      <HeroMetricsRow
+        items={[
+          {
+            label: 'Tasks Completed',
+            value: analytics.current.tasksCompleted,
+            delta: formatSignedDelta(taskRateDelta, '%'),
+            deltaTone: deltaTone(taskRateDelta),
+            subtext:
+              analytics.current.tasksDue > 0
+                ? `${analytics.current.completionRate ?? 0}% of ${analytics.current.tasksDue} scheduled`
+                : 'No tasks due in period',
+          },
+          {
+            label: 'Habit Consistency',
+            value:
+              analytics.current.habitAdherenceRate !== null
+                ? `${analytics.current.habitAdherenceRate}%`
+                : '—',
+            delta: formatSignedDelta(habitRateDelta, '%'),
+            deltaTone: deltaTone(habitRateDelta),
+            subtext:
+              analytics.current.habitPossible > 0
+                ? `${analytics.current.habitCheckIns}/${analytics.current.habitPossible} logs recorded`
+                : 'No active habits',
+          },
+          {
+            label: 'Focus / Scheduled Hours',
+            value: focusTelemetry.formattedLoggedHours ?? '—',
+            subtext:
+              focusTelemetry.timedBlocksCount > 0
+                ? `${focusTelemetry.completedBlocksCount}/${focusTelemetry.timedBlocksCount} timed blocks completed`
+                : 'No timed blocks logged',
+          },
+          {
+            label: 'Active Goals',
+            value: activeGoalsList.length,
+            subtext:
+              analytics.avgGoalProgress !== null
+                ? `${analytics.avgGoalProgress}% avg progress${analytics.stalledProjects.length > 0 ? ` · ${analytics.stalledProjects.length} stalled` : ''}`
+                : analytics.stalledProjects.length > 0
+                  ? `${analytics.stalledProjects.length} stalled`
+                  : 'No active goals',
+          },
+        ]}
+      />
+
+      {/* 4. THREE-REGION ARCHITECTURAL WORKSPACE */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        {/* LEFT RAIL — REVIEW TIMELINE & AUDIT PROTOCOL */}
+        <aside className="xl:col-span-3 space-y-6">
+          {/* Review Timeline & History */}
+          <section
+            aria-label="Review timeline and history"
+            className="oryn-surface overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-4">
               <div>
-                <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                  {horizonMeta.label} Reflection Board
-                </h2>
-                <p className="text-[12px] text-[var(--text-muted)]">
-                  Auto-saved locally per period for {periodTitle}
+                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  TIMELINE
                 </p>
-              </div>
-              <span className="font-mono text-[11px] text-[var(--text-faint)]">
-                {periodKey}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="space-y-1.5">
-                <label htmlFor="rev-wins" className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
-                  <Flame className="h-3.5 w-3.5 text-[var(--chart-income)]" />
-                  <span>{horizonMeta.winsPrompt}</span>
-                </label>
-                <textarea
-                  id="rev-wins"
-                  rows={3}
-                  value={draft.wins}
-                  onChange={(e) => handleFieldChange('wins', e.target.value)}
-                  placeholder="Concrete wins and shipped milestones..."
-                  className="ui-input w-full px-2.5 py-2 text-[13px]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="rev-lessons" className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                  <span>{horizonMeta.lessonsPrompt}</span>
-                </label>
-                <textarea
-                  id="rev-lessons"
-                  rows={3}
-                  value={draft.lessons}
-                  onChange={(e) => handleFieldChange('lessons', e.target.value)}
-                  placeholder="What worked reliably and why..."
-                  className="ui-input w-full px-2.5 py-2 text-[13px]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="rev-bottleneck" className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
-                  <AlertTriangle className="h-3.5 w-3.5 text-[var(--semantic-warning)]" />
-                  <span>{horizonMeta.bottleneckPrompt}</span>
-                </label>
-                <textarea
-                  id="rev-bottleneck"
-                  rows={3}
-                  value={draft.bottleneck}
-                  onChange={(e) => handleFieldChange('bottleneck', e.target.value)}
-                  placeholder="Carry-over friction or energy leaks..."
-                  className="ui-input w-full px-2.5 py-2 text-[13px]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="rev-next" className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
-                  <ArrowUpRight className="h-3.5 w-3.5 text-[var(--entity-life)]" />
-                  <span>{horizonMeta.nextFocusPrompt}</span>
-                </label>
-                <textarea
-                  id="rev-next"
-                  rows={3}
-                  value={draft.nextFocus}
-                  onChange={(e) => handleFieldChange('nextFocus', e.target.value)}
-                  placeholder="Clear non-negotiables to schedule next..."
-                  className="ui-input w-full px-2.5 py-2 text-[13px]"
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Sunday Weekly Operational Audit Checklist (preserves weeklyResetDoneIds) */}
-          <section className="rounded-[var(--radius-panel)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                  Operational reset checklist
+                <h2 className="mt-0.5 text-[13px] font-semibold text-[var(--text-primary)]">
+                  Review history
                 </h2>
-                <p className="text-[12px] text-[var(--text-muted)]">
-                  6-step workspace hygiene sweep synced to your profile
-                </p>
               </div>
-              <div className="flex items-center gap-2.5">
-                <CompletionRing percent={resetPct} size={24} />
-                <span data-num="" className="font-mono text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
-                  {resetPct}%
-                </span>
-                <ActionButton variant="secondary" size="xs" onClick={onClearResetSteps}>
-                  <RotateCcw className="h-3 w-3" />
-                  <span>Reset</span>
-                </ActionButton>
+              <div className="flex items-center gap-0.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setTimelineScope('cadence')}
+                  className={`rounded-[3px] px-2 py-0.5 font-mono text-[10px] uppercase transition-colors cursor-pointer ${
+                    timelineScope === 'cadence'
+                      ? 'bg-[var(--bg-floating)] text-[var(--text-primary)] shadow-[var(--surface-highlight)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {HORIZON_TAG_MAP[horizon]}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTimelineScope('all')}
+                  className={`rounded-[3px] px-2 py-0.5 font-mono text-[10px] uppercase transition-colors cursor-pointer ${
+                    timelineScope === 'all'
+                      ? 'bg-[var(--bg-floating)] text-[var(--text-primary)] shadow-[var(--surface-highlight)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  All
+                </button>
               </div>
             </div>
 
-            <MotionProgressBar percent={resetPct} accent={resetPct === 100 ? 'success' : 'accent'} heightClass="h-1" />
-
-            <ul className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
-              {WEEKLY_RESET_STEPS.map((step, idx) => {
-                const checked = data.weeklyResetDoneIds.includes(step.id);
+            <div className="max-h-[360px] overflow-y-auto p-2 space-y-1">
+              {timelineItems.map(({ review, bounds: itemBounds, tasksDone, deltaTasks }) => {
+                const isSelected = review.periodKey === bounds.periodKey;
                 return (
-                  <li key={step.id}>
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.995 }}
-                      transition={SPRING_SNAPPY}
-                      onClick={() => onToggleResetStep(step.id)}
-                      aria-pressed={checked}
-                      className="w-full py-2.5 px-2 -mx-2 rounded-md flex items-start gap-2.5 text-left hover:bg-[var(--bg-hover)]/50 transition-colors cursor-pointer"
-                    >
-                      <StatusGlyph status={checked ? 'done' : 'todo'} className="mt-0.5" />
-                      <div className="min-w-0">
-                        <p
-                          className={`text-[13px] font-medium transition-colors ${
-                            checked
-                              ? 'line-through text-[var(--text-muted)]'
-                              : 'text-[var(--text-primary)]'
-                          }`}
-                        >
-                          <span className="font-mono text-[11px] tabular-nums text-[var(--text-faint)] mr-1.5">
-                            {String(idx + 1).padStart(2, '0')}
-                          </span>
-                          {step.title}
-                        </p>
-                        <p className="text-[12px] text-[var(--text-muted)] mt-0.5 leading-relaxed">
-                          {step.detail}
-                        </p>
-                      </div>
-                    </motion.button>
-                  </li>
+                  <button
+                    key={review.periodKey}
+                    type="button"
+                    onClick={() => {
+                      setHorizon(review.horizon);
+                      setAnchorIso(review.startDate || itemBounds.startDate);
+                    }}
+                    className={`w-full rounded-[4px] border px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'border-[var(--border-subtle)] bg-[var(--bg-floating)] shadow-[var(--surface-highlight)]'
+                        : 'border-transparent hover:bg-[var(--bg-hover)]/75'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+                      <span className="uppercase tracking-[0.07em] text-[var(--text-muted)]">
+                        {HORIZON_TAG_MAP[review.horizon]} · {itemBounds.shortLabel}
+                      </span>
+                      <span
+                        className={
+                          review.status === 'completed'
+                            ? 'text-[var(--chart-income)]'
+                            : 'text-[var(--text-faint)]'
+                        }
+                      >
+                        {review.status === 'completed' ? 'DONE' : 'DRAFT'}
+                      </span>
+                    </div>
+                    <p className="mt-1 truncate text-[12px] font-medium text-[var(--text-primary)]">
+                      {review.periodLabel || itemBounds.periodLabel}
+                    </p>
+                    <div className="mt-1 flex items-center justify-between font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                      <span>{tasksDone} tasks done</span>
+                      <span
+                        className={
+                          deltaTasks > 0
+                            ? 'text-[var(--chart-income)]'
+                            : deltaTasks < 0
+                              ? 'text-[var(--chart-expense)]'
+                              : 'text-[var(--text-faint)]'
+                        }
+                      >
+                        {deltaTasks > 0 ? `+${deltaTasks}` : deltaTasks} vs prior
+                      </span>
+                    </div>
+                  </button>
                 );
               })}
-            </ul>
+            </div>
           </section>
-        </div>
 
-        {/* Right: Carry-Over Diagnostics, Triage Queue & Review Intelligence */}
-        <div className="lg:col-span-6 space-y-6">
-          {/* Diagnostics + Unfinished Commitments Triage */}
-          <section className="rounded-[var(--radius-panel)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Cadence Audit Protocol Checklist */}
+          <section
+            aria-label="Cadence audit protocol"
+            className="oryn-surface overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-4">
               <div>
-                <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                  Carry-over diagnostics & commitment triage
+                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  CADENCE PROTOCOL
+                </p>
+                <h2 className="mt-0.5 text-[13px] font-semibold text-[var(--text-primary)]">
+                  {promptSpec.label} checklist
                 </h2>
-                <p className="text-[12px] text-[var(--text-muted)]">
-                  Resolve overdue tasks, unactioned goals, and pending follow-ups directly
-                </p>
               </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('inbox')}
-                className="text-[12px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
-              >
-                Inbox ({metrics.diagnostics.inboxWaitingCount}) →
-              </button>
-            </div>
-
-            <div className="grid grid-cols-4 gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-2.5 text-center">
-              <div>
-                <p className="text-[11px] text-[var(--text-muted)]">Overdue</p>
-                <p data-num="" className={`font-mono text-[16px] font-semibold tabular-nums ${metrics.diagnostics.overdueCount > 0 ? 'text-[var(--semantic-danger)]' : 'text-[var(--text-primary)]'}`}>
-                  {metrics.diagnostics.overdueCount}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] text-[var(--text-muted)]">Stale 7d+</p>
-                <p data-num="" className="font-mono text-[16px] font-semibold tabular-nums text-[var(--text-primary)]">
-                  {metrics.diagnostics.staleTasksCount}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] text-[var(--text-muted)]">Stalled goals</p>
-                <p data-num="" className="font-mono text-[16px] font-semibold tabular-nums text-[var(--text-primary)]">
-                  {metrics.projects.stalledCount}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] text-[var(--text-muted)]">Follow-ups</p>
-                <p data-num="" className="font-mono text-[16px] font-semibold tabular-nums text-[var(--text-primary)]">
-                  {metrics.diagnostics.overdueFollowupsCount}
-                </p>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] tabular-nums text-[var(--text-primary)]">
+                  {checklistDoneCount}/{checklistSteps.length}
+                </span>
+                {activeReview.stepDoneIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleResetChecklist}
+                    aria-label="Reset checklist steps"
+                    title="Reset checks"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                  </button>
+                )}
               </div>
             </div>
 
-            {metrics.diagnostics.triageQueue.length === 0 ? (
-              <EmptyState
-                artwork="tasks"
-                title="Zero unresolved carry-overs"
-                description="All dated tasks, goal milestones, and follow-ups are up to date."
+            <div className="h-[2px] w-full bg-[var(--bg-sunken)]">
+              <div
+                className="h-full bg-[var(--accent-primary)] transition-all duration-300"
+                style={{
+                  width: `${checklistSteps.length ? (checklistDoneCount / checklistSteps.length) * 100 : 0}%`,
+                }}
               />
-            ) : (
-              <ul className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] max-h-[380px] overflow-y-auto pr-1">
-                {metrics.diagnostics.triageQueue.slice(0, 14).map((item) => (
-                  <li key={item.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <DomainDot domain={item.domain} />
-                        <span className="truncate text-[13px] font-medium text-[var(--text-primary)]">
-                          {item.title}
-                        </span>
-                      </div>
-                      <p className="text-[11px] font-mono text-[var(--text-muted)] truncate pl-3.5">
-                        {item.detail}
+            </div>
+
+            <div className="p-2 space-y-1">
+              {checklistSteps.map((step) => {
+                const checked = activeReview.stepDoneIds.includes(step.id);
+                return (
+                  <button
+                    key={step.id}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={checked}
+                    onClick={() => handleToggleChecklistStep(step.id)}
+                    className="flex min-h-11 w-full items-start gap-2.5 rounded-[4px] px-3 py-2.5 text-left hover:bg-[var(--bg-hover)]/75 transition-colors cursor-pointer"
+                  >
+                    <span
+                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] border transition-colors ${
+                        checked
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--text-on-accent)]'
+                          : 'border-[var(--border-strong)] bg-transparent'
+                      }`}
+                    >
+                      {checked && <Check className="h-2.5 w-2.5" strokeWidth={2.5} />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className={`text-[12px] font-medium leading-snug ${
+                          checked
+                            ? 'line-through text-[var(--text-muted)]'
+                            : 'text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {step.title}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[var(--text-faint)] leading-snug">
+                        {step.detail}
                       </p>
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-1 shrink-0">
-                      {item.kind === 'task' && (
-                        <>
-                          {onToggleTask && (
-                            <button
-                              type="button"
-                              onClick={() => onToggleTask(item.sourceId)}
-                              className="rounded border border-[var(--border-default)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary-border)] hover:bg-[var(--accent-primary-soft)] transition-colors cursor-pointer"
-                            >
-                              Done
-                            </button>
-                          )}
-                          {onRescheduleTask && item.dueDate !== todayIso && (
-                            <button
-                              type="button"
-                              onClick={() => onRescheduleTask(item.sourceId, todayIso)}
-                              className="rounded border border-[var(--border-subtle)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
-                            >
-                              Today
-                            </button>
-                          )}
-                          {onRescheduleTask && (
-                            <button
-                              type="button"
-                              onClick={() => onRescheduleTask(item.sourceId, tomorrowIso)}
-                              className="rounded border border-[var(--border-subtle)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
-                            >
-                              Tomorrow
-                            </button>
-                          )}
-                          {onRescheduleTask && (
-                            <button
-                              type="button"
-                              onClick={() => onRescheduleTask(item.sourceId, nextMondayIso)}
-                              title={`Move to next Monday (${nextMondayIso})`}
-                              className="rounded border border-[var(--border-subtle)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
-                            >
-                              <CalendarClock className="inline h-3 w-3 mr-0.5" />
-                              Next wk
-                            </button>
-                          )}
-                        </>
-                      )}
-
-                      {item.kind === 'project' && (
-                        <>
-                          {onUpdateProjectStatus && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => onUpdateProjectStatus(item.sourceId, 'completed')}
-                                className="rounded border border-[var(--border-default)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--accent-primary-soft)] cursor-pointer"
-                              >
-                                Complete
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => onUpdateProjectStatus(item.sourceId, 'on_hold')}
-                                className="rounded border border-[var(--border-subtle)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-                              >
-                                Pause
-                              </button>
-                            </>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => onNavigate('projects')}
-                            className="rounded border border-[var(--border-subtle)] px-2 py-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                          >
-                            Open
-                          </button>
-                        </>
-                      )}
-
-                      {(item.kind === 'client' || item.kind === 'followup') && (
-                        <button
-                          type="button"
-                          onClick={() => onNavigate(item.kind === 'client' ? 'agency' : 'contacts')}
-                          className="rounded border border-[var(--border-default)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
-                        >
-                          Open CRM
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+                  </button>
+                );
+              })}
+            </div>
           </section>
+        </aside>
 
-          {/* Review Intelligence (Strictly separated AI synthesis via /api/assistant) */}
-          <section className="rounded-[var(--radius-panel)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.7} />
-                <div>
-                  <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                    Review Intelligence
-                  </h2>
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    AI synthesis grounded in your recorded {horizonMeta.label.toLowerCase()} metrics
-                  </p>
-                </div>
+        {/* MAIN LEFT COLUMN — LIVE AUDIT & CARRY-OVER TRIAGE */}
+        <div className="xl:col-span-5 space-y-6">
+          <PerformanceStudio
+            data={data}
+            currencyCode={currencyCode}
+            enabledModules={enabledModules}
+            bounds={bounds}
+            prevBounds={prevBounds}
+            analytics={analytics}
+            habitAdherence={habitAdherence}
+            focusTelemetry={focusTelemetry}
+            onUpdateProjectStatus={onUpdateProjectStatus}
+            onNavigate={onNavigate}
+          />
+
+          {/* Carry-Over Triage Board */}
+          <section
+            aria-label="Carry-over triage board"
+            className="oryn-surface overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-4">
+              <div>
+                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  CARRY-OVER TRIAGE BOARD
+                </p>
+                <h2 className="mt-0.5 text-[13px] font-semibold text-[var(--text-primary)]">
+                  Unfinished &amp; overdue items ({triageTasks.length})
+                </h2>
               </div>
-              <div className="flex items-center gap-2">
-                {onOpenAssistant && (
-                  <ActionButton size="xs" variant="secondary" onClick={onOpenAssistant}>
-                    Assistant
-                  </ActionButton>
-                )}
-                <ActionButton
-                  size="xs"
-                  variant="primary"
-                  disabled={aiStatus === 'loading'}
-                  onClick={handleGenerateAiSynthesis}
+              {inboxWaitingCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('inbox')}
+                  className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--accent-primary)] hover:underline cursor-pointer"
                 >
-                  {aiStatus === 'loading' ? 'Synthesizing...' : 'Synthesize period'}
-                </ActionButton>
-              </div>
+                  {inboxWaitingCount} in Inbox <ArrowUpRight className="h-3 w-3" />
+                </button>
+              )}
             </div>
 
-            {aiStatus === 'idle' && (
-              <p className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-3 text-[12px] text-[var(--text-muted)] leading-relaxed">
-                {isSignedIn
-                  ? 'Generate a concise synthesis separating recorded patterns from suggested adjustments for the next horizon.'
-                  : 'Running in local workspace mode. Sign in to run Gemini Review Intelligence on your recorded metrics, or open Assistant.'}
-              </p>
-            )}
+            {triageTasks.length === 0 ? (
+              <div className="px-5 py-6 text-[12px] text-[var(--text-muted)]">
+                Zero carry-over or overdue tasks for {bounds.shortLabel}. Runway is clear.
+              </div>
+            ) : (
+              <div className="p-2 space-y-1">
+                {triageTasks.slice(0, 12).map((task) => {
+                  const isOverdue = task.dueDate < todayIso;
+                  const targetDate = horizon === 'daily' ? tomorrowIso : nextMondayIso;
+                  return (
+                    <div
+                      key={task.id}
+                      className="group flex min-h-11 flex-wrap sm:flex-nowrap items-center justify-between gap-3 rounded-[4px] px-3 py-2.5 text-[12px] transition-colors hover:bg-[var(--bg-hover)]/75"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium text-[var(--text-primary)]">
+                          {task.title}
+                        </p>
+                        <p className="mt-0.5 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                          <span className="uppercase">{task.domain}</span>
+                          <span> · </span>
+                          <span className={isOverdue ? 'text-[var(--chart-expense)]' : ''}>
+                            Due {task.dueDate || 'unscheduled'}
+                          </span>
+                          {task.priority !== 'normal' && <span> · {task.priority.toUpperCase()}</span>}
+                        </p>
+                      </div>
 
-            {aiStatus === 'error' && (
-              <p className="rounded-md border border-[var(--semantic-danger)]/35 bg-[var(--semantic-danger-soft)] p-3 text-[12px] text-[var(--text-primary)]">
-                {aiError}
-              </p>
-            )}
-
-            {aiStatus === 'ready' && aiSummary && (
-              <div className="rounded-md border border-[var(--accent-primary-border)] bg-[var(--bg-sunken)] p-3.5 space-y-1.5">
-                <p className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--accent-primary)]">
-                  AI Synthesis · {periodTitle}
-                </p>
-                <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--text-primary)]">
-                  {aiSummary}
-                </p>
+                      <div className="flex items-center gap-1 shrink-0 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                        {onToggleTask && (
+                          <button
+                            type="button"
+                            onClick={() => onToggleTask(task.id)}
+                            title="Mark done"
+                            className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-sunken)] px-2 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                          >
+                            <Check className="h-3 w-3" /> Done
+                          </button>
+                        )}
+                        {onRescheduleTask && (
+                          <button
+                            type="button"
+                            onClick={() => onRescheduleTask(task.id, targetDate)}
+                            title={`Reschedule to ${targetDate}`}
+                            className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-sunken)] px-2 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                          >
+                            <CalendarClock className="h-3 w-3" /> {promptSpec.triageActionLabel}
+                          </button>
+                        )}
+                        {onAddVault && onDeleteTask && (
+                          <button
+                            type="button"
+                            onClick={() => handleMoveTaskToInbox(task)}
+                            title="Move back to Inbox"
+                            className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-sunken)] px-2 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                          >
+                            <Inbox className="h-3 w-3" /> Inbox
+                          </button>
+                        )}
+                        {onDeleteTask && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteTask(task.id)}
+                            title="Drop task"
+                            aria-label={`Drop ${task.title}`}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-sunken)] text-[var(--text-muted)] hover:border-[var(--semantic-danger)]/50 hover:text-[var(--semantic-danger)] cursor-pointer transition-colors"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </section>
         </div>
+
+        {/* MAIN RIGHT COLUMN — STRUCTURED REFLECTION & COMMITMENTS */}
+        <div className="xl:col-span-4 space-y-6">
+          {/* Guided Reflection Prompts */}
+          <section
+            aria-label="Structured reflection"
+            className="oryn-surface overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-4">
+              <div>
+                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  STRUCTURED REFLECTION
+                </p>
+                <h2 className="mt-0.5 text-[13px] font-semibold text-[var(--text-primary)]">
+                  {promptSpec.label} debrief
+                </h2>
+              </div>
+              <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--text-faint)]">
+                Synced · {activeReview.updatedDate || todayIso}
+              </span>
+            </div>
+
+            <StructuredListEditor
+              title={promptSpec.winsTitle}
+              items={activeReview.wins}
+              placeholder={promptSpec.winsPlaceholder}
+              onChange={(wins) => saveReviewPatch({ wins })}
+            />
+            <StructuredListEditor
+              title={promptSpec.obstaclesTitle}
+              items={activeReview.obstacles}
+              placeholder={promptSpec.obstaclesPlaceholder}
+              onChange={(obstacles) => saveReviewPatch({ obstacles })}
+            />
+            <StructuredListEditor
+              title={promptSpec.lessonsTitle}
+              items={activeReview.lessons}
+              placeholder={promptSpec.lessonsPlaceholder}
+              onChange={(lessons) => saveReviewPatch({ lessons })}
+            />
+            <StructuredListEditor
+              title={promptSpec.decisionsTitle}
+              items={activeReview.decisions}
+              placeholder={promptSpec.decisionsPlaceholder}
+              onChange={(decisions) => saveReviewPatch({ decisions })}
+            />
+
+            <div className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  {promptSpec.summaryTitle}
+                </span>
+                <span className="font-mono text-[10px] tabular-nums text-[var(--text-faint)]">
+                  {summaryDraft.length}/2000
+                </span>
+              </div>
+              <textarea
+                rows={3}
+                value={summaryDraft}
+                onChange={(e) =>
+                  setSummaryDraftState({
+                    reviewId: activeReview.id,
+                    text: e.target.value.slice(0, 2000),
+                  })
+                }
+                onBlur={() => {
+                  if (summaryDraft !== activeReview.reflectionSummary) {
+                    saveReviewPatch({ reflectionSummary: summaryDraft });
+                  }
+                  setSummaryDraftState(null);
+                }}
+                placeholder={promptSpec.summaryPlaceholder}
+                className="ui-input w-full rounded-[4px] px-3 py-2.5 text-[12px] leading-relaxed"
+              />
+            </div>
+
+            {/* Energy / Focus / Alignment Calibration for Weekly+ */}
+            {promptSpec.showRatings && (
+              <div className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3">
+                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  Self-calibration (1–5)
+                </p>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {(
+                    [
+                      { key: 'energyRating', label: 'Energy' },
+                      { key: 'focusRating', label: 'Focus' },
+                      { key: 'alignmentRating', label: 'Align' },
+                    ] as const
+                  ).map((metric) => {
+                    const currentVal = activeReview[metric.key];
+                    return (
+                      <div key={metric.key} className="space-y-1.5">
+                        <span className="block font-mono text-[10px] uppercase text-[var(--text-faint)]">
+                          {metric.label}
+                        </span>
+                        <div className="grid grid-cols-5 gap-0.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5">
+                          {[1, 2, 3, 4, 5].map((n) => {
+                            const selected = currentVal === n;
+                            return (
+                              <button
+                                key={n}
+                                type="button"
+                                onClick={() => saveReviewPatch({ [metric.key]: n })}
+                                className={`h-6 rounded-[3px] font-mono text-[10px] tabular-nums cursor-pointer transition-colors ${
+                                  selected
+                                    ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)] font-semibold'
+                                    : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                                }`}
+                              >
+                                {n}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Quarterly / Annual Life-Area Matrix */}
+            {promptSpec.showAreaScores && (
+              <div className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                    Life-area calibration (1–10)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowAreaRadar((v) => !v)}
+                    className="font-mono text-[10px] uppercase text-[var(--accent-primary)] hover:underline cursor-pointer"
+                  >
+                    {showAreaRadar ? 'Sliders' : 'Radar'}
+                  </button>
+                </div>
+
+                {showAreaRadar ? (
+                  <WheelOfLifeRadar points={areaRadarPoints} compact />
+                ) : (
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+                    {LIFE_AREA_SCORE_META.map((area) => {
+                      const val = activeReview.areaScores?.[area.key] ?? 5;
+                      return (
+                        <label key={area.key} className="space-y-1 text-[11px]">
+                          <span className="flex items-center justify-between text-[var(--text-secondary)]">
+                            <span>{area.shortLabel}</span>
+                            <span className="font-mono tabular-nums text-[var(--text-primary)]">
+                              {val}/10
+                            </span>
+                          </span>
+                          <input
+                            type="range"
+                            min={1}
+                            max={10}
+                            value={val}
+                            onChange={(e) => {
+                              const nextScores: ReviewLifeAreaScores = {
+                                ...(activeReview.areaScores ?? {}),
+                                [area.key]: Number(e.target.value),
+                              };
+                              saveReviewPatch({ areaScores: nextScores });
+                            }}
+                            className="w-full accent-[var(--accent-primary)]"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Actionable Next-Period Priorities */}
+          <section
+            aria-label="Actionable next-period priorities"
+            className="oryn-surface overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-4">
+              <div>
+                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  NEXT-PERIOD COMMITMENTS
+                </p>
+                <h2 className="mt-0.5 text-[13px] font-semibold text-[var(--text-primary)]">
+                  Convert priorities into tasks or goals
+                </h2>
+              </div>
+              <select
+                value={commitmentDomain}
+                onChange={(e) => setCommitmentDomain(e.target.value as DomainType)}
+                aria-label="Default domain for created tasks"
+                className="ui-input h-7 rounded-[4px] px-2.5 font-mono text-[10px] uppercase"
+              >
+                <option value="life">Personal</option>
+                {enabledModules.includes('academics') && <option value="student">Study</option>}
+                {enabledModules.includes('agency') && <option value="agency">Agency</option>}
+              </select>
+            </div>
+
+            <StructuredListEditor
+              title={promptSpec.prioritiesTitle}
+              items={activeReview.nextPriorities}
+              placeholder={promptSpec.prioritiesPlaceholder}
+              onChange={(nextPriorities) => saveReviewPatch({ nextPriorities })}
+              renderRowAction={(priorityText, idx) => {
+                const badge = convertedPriorityIdx[`${activeReview.id}:${idx}`];
+                return (
+                  <div className="flex items-center gap-1">
+                    {badge && (
+                      <span className="font-mono text-[10px] text-[var(--chart-income)] mr-1">
+                        {badge}
+                      </span>
+                    )}
+                    {onAddTask && (
+                      <button
+                        type="button"
+                        onClick={() => handleCreateTaskFromPriority(priorityText, idx)}
+                        title="Create scheduled task"
+                        className="inline-flex h-6 items-center gap-1 rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-sunken)] px-2 font-mono text-[10px] text-[var(--text-secondary)] hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                      >
+                        + Task
+                      </button>
+                    )}
+                    {onUpdateProject && activeGoalsList.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setGoalStepPicker(
+                            goalStepPickerIdx === idx
+                              ? null
+                              : { reviewId: activeReview.id, idx },
+                          )
+                        }
+                        title="Attach as step on an active goal"
+                        className="inline-flex h-6 items-center gap-1 rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-sunken)] px-2 font-mono text-[10px] text-[var(--text-secondary)] hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                      >
+                        <Target className="h-2.5 w-2.5" /> Goal
+                      </button>
+                    )}
+                  </div>
+                );
+              }}
+            />
+
+            {goalStepPickerIdx !== null && activeGoalsList.length > 0 && (
+              <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-5 py-3.5 space-y-2">
+                <p className="font-mono text-[10px] uppercase tracking-[0.07em] text-[var(--text-muted)]">
+                  Append step #{goalStepPickerIdx + 1} to active goal
+                </p>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={effectiveSelectedGoalId}
+                    onChange={(e) => setSelectedGoalId(e.target.value)}
+                    className="ui-input h-8 min-w-0 flex-1 rounded-[4px] px-2.5 text-[11px]"
+                  >
+                    {activeGoalsList.map((proj) => (
+                      <option key={proj.id} value={proj.id}>
+                        {proj.title} ({proj.actionSteps.length}/15 steps)
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleAttachPriorityToGoal(
+                        activeReview.nextPriorities[goalStepPickerIdx] ?? '',
+                        goalStepPickerIdx,
+                      )
+                    }
+                    className="h-8 rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
+                  >
+                    Attach
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Optional AI Period Synthesis (strictly separated from recorded data) */}
+          <section
+            aria-label="AI period synthesis"
+            className="oryn-surface overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-4">
+              <div>
+                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  AI SYNTHESIS · SEPARATE FROM TELEMETRY
+                </p>
+                <h2 className="mt-0.5 text-[13px] font-semibold text-[var(--text-primary)]">
+                  Period executive brief
+                </h2>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {onOpenAssistant && (
+                  <button
+                    type="button"
+                    onClick={onOpenAssistant}
+                    className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-[var(--border-default)] px-2.5 font-mono text-[10px] uppercase text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                  >
+                    Assistant
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleGenerateAiSynthesis}
+                  disabled={aiLoading}
+                  className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-floating)] px-2.5 font-mono text-[10px] uppercase text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50 cursor-pointer transition-colors"
+                >
+                  <Sparkles className="h-3 w-3 text-[var(--accent-primary)]" />
+                  {aiLoading ? 'Synthesizing...' : activeReview.aiObservation ? 'Refresh' : 'Synthesize'}
+                </button>
+              </div>
+            </div>
+
+            <div className="px-5 py-4 text-[12px]">
+              {aiError && (
+                <p className="text-[11px] text-[var(--semantic-danger)]">{aiError}</p>
+              )}
+              {activeReview.aiObservation ? (
+                <div className="space-y-3">
+                  <p className="whitespace-pre-wrap leading-relaxed text-[var(--text-secondary)]">
+                    {activeReview.aiObservation}
+                  </p>
+                  <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2.5 font-mono text-[10px] text-[var(--text-faint)]">
+                    <span>AI-generated interpretation of recorded metrics</span>
+                    <button
+                      type="button"
+                      onClick={() => saveReviewPatch({ aiObservation: '' })}
+                      className="hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                !aiError && (
+                  <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                    Optionally synthesize recorded execution metrics and your written debrief into a concise 3-point brief.
+                  </p>
+                )
+              )}
+            </div>
+          </section>
+        </div>
       </div>
 
-      {/* Footer Quick Link */}
-      <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-[12px]">
-        <span className="text-[var(--text-muted)]">
-          Recorded telemetry above never fabricates missing scores; untracked areas stay omitted.
-        </span>
-        <button
-          type="button"
-          onClick={() => onNavigate('command')}
-          className="font-medium text-[var(--text-primary)] underline hover:opacity-80 cursor-pointer"
-        >
-          Return to Overview →
-        </button>
-      </div>
+      {/* Preserve unused import guard check if any horizon metadata is referenced */}
+      <span className="sr-only">{REVIEW_HORIZONS.length}</span>
     </div>
   );
 };

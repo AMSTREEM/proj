@@ -14,7 +14,6 @@ import {
 import {
   Area,
   Bar,
-  Cell,
   CartesianGrid,
   ComposedChart,
   Line,
@@ -31,6 +30,7 @@ import {
   AgencyClient,
   ClientStage,
   CurrencyCode,
+  FinanceEntry,
   HabitItem,
   OptionalModuleId,
   ProjectOrGoal,
@@ -783,89 +783,257 @@ export const WheelOfLifeRadar: React.FC<{ points: RadarPoint[]; compact?: boolea
 };
 
 // ============================================================================
-// 4. NET WORTH TRAJECTORY AREA CHART (RECHARTS — 1.5PX CURVE + HAIRLINE GRID)
+// 4. COMPACT COMPARATIVE CASHFLOW BAR & AREA CHART
 // ============================================================================
 export const FinanceAreaChart: React.FC<{
   currentBalance: number;
   monthlyIncome: number;
   monthlyExpense: number;
   currencyCode: CurrencyCode;
-}> = ({ currentBalance, monthlyIncome, monthlyExpense, currencyCode }) => {
+  entries?: FinanceEntry[];
+}> = ({ currentBalance, monthlyIncome, monthlyExpense, currencyCode, entries = [] }) => {
   const currencyMeta = getCurrencyMeta(currencyCode);
+  const reduced = Boolean(useReducedMotion());
   const monthlyNet = monthlyIncome - monthlyExpense;
-  const bars = [
-    { label: 'Income', amount: Math.max(0, monthlyIncome), fill: 'var(--chart-income)', opacity: 1 },
-    { label: 'Expenses', amount: Math.max(0, monthlyExpense), fill: 'var(--chart-expense)', opacity: 0.85 },
-  ];
+  const totalFlow = Math.max(0, monthlyIncome) + Math.max(0, monthlyExpense);
+  const incomeSharePct = totalFlow > 0 ? Math.round((Math.max(0, monthlyIncome) / totalFlow) * 100) : 0;
+  const expenseSharePct = totalFlow > 0 ? 100 - incomeSharePct : 0;
+  const savingsRatePct =
+    monthlyIncome > 0 ? Math.round((monthlyNet / monthlyIncome) * 100) : null;
+
+  const series = useMemo(() => {
+    const txs = entries
+      .filter((entry) => entry.entryType === 'transaction' && Boolean(entry.date))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const byDate = new Map<string, { income: number; expense: number }>();
+    for (const tx of txs) {
+      const prev = byDate.get(tx.date) ?? { income: 0, expense: 0 };
+      if (tx.txType === 'income') prev.income += tx.amount;
+      else if (tx.txType === 'expense') prev.expense += tx.amount;
+      byDate.set(tx.date, prev);
+    }
+
+    if (byDate.size >= 2) {
+      let runningNet = 0;
+      return Array.from(byDate.entries()).map(([iso, vals]) => {
+        runningNet += vals.income - vals.expense;
+        return {
+          label: iso.slice(5),
+          iso,
+          income: vals.income,
+          expense: vals.expense,
+          net: runningNet,
+        };
+      });
+    }
+
+    return [
+      {
+        label: 'Income',
+        iso: 'Recorded income',
+        income: Math.max(0, monthlyIncome),
+        expense: 0,
+        net: Math.max(0, monthlyIncome),
+      },
+      {
+        label: 'Expenses',
+        iso: 'Recorded expenses',
+        income: 0,
+        expense: Math.max(0, monthlyExpense),
+        net: Math.max(0, monthlyExpense),
+      },
+      {
+        label: 'Net',
+        iso: 'Recorded monthly net',
+        income: monthlyNet > 0 ? monthlyNet : 0,
+        expense: monthlyNet < 0 ? Math.abs(monthlyNet) : 0,
+        net: monthlyNet,
+      },
+    ];
+  }, [entries, monthlyIncome, monthlyExpense, monthlyNet]);
+
+  const hasTimeline = series.length > 3 || (series[0]?.iso.length === 10 && series.length >= 2);
 
   return (
     <div className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="font-sans text-[13px] font-semibold text-[var(--text-primary)]">
             Monthly cash flow ({currencyMeta.code})
           </h3>
-          <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-            Recorded income and expenses for the selected month
+          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+            {hasTimeline
+              ? 'Recorded inflows, outflows & cumulative net trajectory'
+              : 'Comparative inflow vs outflow & monthly net balance'}
           </p>
         </div>
-        <div className="text-right shrink-0">
-          <span className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
-            {formatCurrency(currentBalance, currencyCode)}
-          </span>
-          <p className="text-[11px] text-[var(--text-muted)]">Current balance</p>
+        <div className="flex items-center gap-4 shrink-0 text-right">
+          <div>
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.07em] text-[var(--text-faint)]">
+              Net flow
+            </p>
+            <p
+              className={`font-mono text-[13px] font-semibold tabular-nums ${
+                monthlyNet >= 0 ? 'text-[var(--chart-income)]' : 'text-[var(--chart-expense)]'
+              }`}
+            >
+              {formatCurrency(monthlyNet, currencyCode, { signed: true })}
+            </p>
+          </div>
+          <div className="border-l border-[var(--border-subtle)] pl-4">
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.07em] text-[var(--text-faint)]">
+              Balance
+            </p>
+            <p className="font-mono text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
+              {formatCurrency(currentBalance, currencyCode)}
+            </p>
+          </div>
         </div>
       </div>
 
-      <div className="h-[170px] w-full min-w-0">
+      {/* Compact comparative allocation bar */}
+      <div className="space-y-1.5">
+        <div className="flex h-2 w-full overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)]">
+          {totalFlow > 0 ? (
+            <>
+              <div
+                style={{ width: `${incomeSharePct}%` }}
+                className="h-full bg-[var(--chart-income)]/80 transition-all duration-300"
+                title={`Income share: ${incomeSharePct}%`}
+              />
+              <div
+                style={{ width: `${expenseSharePct}%` }}
+                className="h-full bg-[var(--chart-expense)]/80 transition-all duration-300"
+                title={`Expense share: ${expenseSharePct}%`}
+              />
+            </>
+          ) : (
+            <div className="h-full w-full bg-[var(--border-subtle)]/40" />
+          )}
+        </div>
+        <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-[var(--text-muted)]">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 bg-[var(--chart-income)]" />
+            INFLOW {incomeSharePct}%
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            OUTFLOW {expenseSharePct}%
+            <span className="h-1.5 w-1.5 bg-[var(--chart-expense)]" />
+          </span>
+        </div>
+      </div>
+
+      <div className="h-[156px] w-full min-w-0 border-t border-[var(--border-subtle)] pt-2">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={bars} layout="vertical" margin={{ top: 8, right: 16, left: 4, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 4" horizontal={false} stroke="var(--border-subtle)" />
+          <ComposedChart data={series} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+            <defs>
+              <linearGradient id="oryn-net-area" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--text-primary)" stopOpacity={0.14} />
+                <stop offset="100%" stopColor="var(--text-primary)" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="var(--border-subtle)" />
             <XAxis
-              type="number"
-              tickFormatter={(value: number) => formatCurrency(value, currencyCode, { compact: true })}
-              tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }}
+              dataKey="label"
+              tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'var(--font-mono)' }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
-              type="category"
-              dataKey="label"
-              width={68}
-              tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
+              width={48}
+              tickFormatter={(value: number) => formatCurrency(value, currencyCode, { compact: true })}
+              tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'var(--font-mono)' }}
               axisLine={false}
               tickLine={false}
             />
-            <defs>
-              <linearGradient id="oryn-income-grad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="var(--chart-income)" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="var(--chart-income)" stopOpacity={1} />
-              </linearGradient>
-              <linearGradient id="oryn-expense-grad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="var(--chart-expense)" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="var(--chart-expense)" stopOpacity={0.95} />
-              </linearGradient>
-            </defs>
             <RechartsTooltip
-              cursor={{ fill: 'var(--bg-hover)', radius: 8 }}
-              formatter={(value) => formatCurrency(Number(value), currencyCode)}
-              contentStyle={{ background: 'var(--bg-floating)', border: '1px solid var(--border-default)', borderRadius: 10, fontSize: 12, boxShadow: 'var(--shadow-md)', padding: '8px 12px' }}
-              labelStyle={{ color: 'var(--text-muted)', marginBottom: 2 }}
-              itemStyle={{ color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}
+              cursor={{ fill: 'var(--bg-hover)' }}
+              content={({ active, payload }) => {
+                if (!active || !payload?.length) return null;
+                const pt = payload[0].payload as (typeof series)[number];
+                return (
+                  <div className="space-y-1 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-floating)] px-2.5 py-2 text-[11px] font-mono tabular-nums shadow-[var(--shadow-md)]">
+                    <p className="text-[var(--text-muted)]">{pt.iso}</p>
+                    {pt.income > 0 && (
+                      <p className="text-[var(--chart-income)]">
+                        +{formatCurrency(pt.income, currencyCode)}
+                      </p>
+                    )}
+                    {pt.expense > 0 && (
+                      <p className="text-[var(--chart-expense)]">
+                        -{formatCurrency(pt.expense, currencyCode)}
+                      </p>
+                    )}
+                    {hasTimeline && (
+                      <p className="border-t border-[var(--border-subtle)] pt-1 text-[var(--text-primary)]">
+                        Net {formatCurrency(pt.net, currencyCode, { signed: true })}
+                      </p>
+                    )}
+                  </div>
+                );
+              }}
             />
-            <Bar dataKey="amount" barSize={22} radius={[0, 8, 8, 0]} background={{ fill: 'var(--bg-sunken)', radius: 8 }} animationDuration={700} animationEasing="ease-out">
-              {bars.map((bar) => (
-                <Cell key={bar.label} fill={bar.label === 'Income' ? 'url(#oryn-income-grad)' : 'url(#oryn-expense-grad)'} />
-              ))}
-            </Bar>
+            {hasTimeline && (
+              <Area
+                type="monotone"
+                dataKey="net"
+                stroke="var(--text-secondary)"
+                strokeWidth={1.5}
+                fill="url(#oryn-net-area)"
+                isAnimationActive={!reduced}
+                animationDuration={500}
+                dot={false}
+              />
+            )}
+            <Bar
+              dataKey="income"
+              name="Income"
+              barSize={hasTimeline ? 12 : 28}
+              radius={[2, 2, 0, 0]}
+              fill="var(--chart-income)"
+              fillOpacity={0.85}
+              isAnimationActive={!reduced}
+              animationDuration={500}
+            />
+            <Bar
+              dataKey="expense"
+              name="Expenses"
+              barSize={hasTimeline ? 12 : 28}
+              radius={[2, 2, 0, 0]}
+              fill="var(--chart-expense)"
+              fillOpacity={0.85}
+              isAnimationActive={!reduced}
+              animationDuration={500}
+            />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2">
-        <span className="text-[12px] text-[var(--text-muted)]">Recorded monthly net</span>
-        <span className={`font-mono text-xs font-semibold tabular-nums ${monthlyNet >= 0 ? 'text-[var(--chart-income)]' : 'text-[var(--chart-expense)]'}`}>
-          {formatCurrency(monthlyNet, currencyCode, { signed: true })}
-        </span>
+
+      <div className="grid grid-cols-3 border-t border-[var(--border-subtle)] divide-x divide-[var(--border-subtle)] pt-2.5 text-[11px]">
+        <div className="pr-3">
+          <span className="block font-mono text-[10px] uppercase tracking-[0.07em] text-[var(--text-faint)]">
+            Recorded inflow
+          </span>
+          <span className="font-mono font-semibold tabular-nums text-[var(--chart-income)]">
+            {formatCurrency(monthlyIncome, currencyCode, { signed: true })}
+          </span>
+        </div>
+        <div className="px-3">
+          <span className="block font-mono text-[10px] uppercase tracking-[0.07em] text-[var(--text-faint)]">
+            Recorded outflow
+          </span>
+          <span className="font-mono font-semibold tabular-nums text-[var(--chart-expense)]">
+            -{formatCurrency(monthlyExpense, currencyCode)}
+          </span>
+        </div>
+        <div className="pl-3 text-right">
+          <span className="block font-mono text-[10px] uppercase tracking-[0.07em] text-[var(--text-faint)]">
+            Savings rate
+          </span>
+          <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
+            {savingsRatePct === null ? '—' : `${savingsRatePct}%`}
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -953,7 +1121,7 @@ export const ExecutionMomentumChart: React.FC<{
                 if (!active || !payload?.length) return null;
                 const point = payload[0].payload as (typeof series)[number];
                 return (
-                  <div className="flex flex-col gap-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-floating)] px-3 py-2.5 text-[11.5px] tabular-nums shadow-[var(--shadow-md)]">
+                  <div className="flex flex-col gap-1 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-floating)] px-3 py-2.5 text-[11.5px] tabular-nums shadow-[var(--shadow-md)]">
                     <p className="font-mono text-[var(--text-muted)]">{point.iso}</p>
                     <p className="flex items-center gap-2 text-[var(--text-primary)]"><span className="h-2 w-2 rounded-sm bg-[var(--entity-student)]" />{point.tasksDone}/{point.tasksDue} tasks completed</p>
                     <p className="flex items-center gap-2 text-[var(--text-primary)]"><span className="h-2 w-2 rounded-full bg-[var(--accent-primary)]" />{point.habitLogs} habit check-offs</p>

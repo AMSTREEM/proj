@@ -37,6 +37,7 @@ import {
   upsertFinanceRemote,
   upsertHabitRemote,
   upsertProjectRemote,
+  upsertReviewRemote,
   upsertTaskRemote,
   upsertVaultRemote,
   writeCachedWorkspace,
@@ -51,6 +52,7 @@ import {
   OptionalModuleId,
   ProjectOrGoal,
   ProjectStatus,
+  ReviewRecord,
   StudentCourse,
   TaskItem,
   TaskPriority,
@@ -1526,6 +1528,41 @@ function WorkspaceShell({
     });
   };
 
+  // Review Studio handlers (persisted to users/{uid}/reviews + SWR cache)
+  const handleSaveReview = (review: ReviewRecord, toastMessage?: string) => {
+    const existingList = dataRef.current.reviews ?? [];
+    const existing = existingList.find((item) => item.id === review.id);
+    const isCreate = !existing;
+    runOptimisticMutation({
+      resourceKey: `review:${review.id}`,
+      updater: (prev) => {
+        const list = prev.reviews ?? [];
+        const exists = list.some((item) => item.id === review.id);
+        return {
+          ...prev,
+          reviews: exists
+            ? list.map((item) => (item.id === review.id ? review : item))
+            : [review, ...list],
+        };
+      },
+      rollback: (current) => {
+        const list = current.reviews ?? [];
+        return {
+          ...current,
+          reviews: existing
+            ? list.map((item) => (item.id === review.id ? existing : item))
+            : list.filter((item) => item.id !== review.id),
+        };
+      },
+      remote: (userId, key) => upsertReviewRemote(userId, review, isCreate, key),
+      keySeed: [isCreate ? 'create' : 'update', review],
+      errorMessage: `Could not save ${review.horizon} review.`,
+    });
+    if (toastMessage) {
+      showToast(toastMessage);
+    }
+  };
+
   // Workspace Backup, Import, and Clean-Slate Reset handlers
   const handleExportBackup = () => {
     try {
@@ -1658,6 +1695,7 @@ function WorkspaceShell({
     syncCollection('clients', prev.clients, next.clients, upsertClientRemote);
     syncCollection('finance', prev.finance, next.finance, upsertFinanceRemote);
     syncCollection('vault', prev.vault, next.vault, upsertVaultRemote);
+    syncCollection('reviews', prev.reviews ?? [], next.reviews ?? [], upsertReviewRemote);
 
     if (
       prev.displayName !== next.displayName ||
@@ -1798,7 +1836,7 @@ function WorkspaceShell({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="oryn-shell min-h-dvh w-full flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <div className="oryn-shell min-h-dvh w-full flex bg-[var(--bg-shell)] text-[var(--text-primary)] lg:py-2 lg:pr-2">
         <Sidebar
           activeView={resolvedActiveView}
           onSelectView={navigateWithTransition}
@@ -1895,7 +1933,7 @@ function WorkspaceShell({
             </div>
           )}
 
-          <main className="oryn-main flex-1 px-5 sm:px-6 lg:px-8 pt-5 pb-20 lg:py-7 w-full">
+          <main className="oryn-main flex-1 px-5 sm:px-7 lg:px-9 pt-6 pb-24 lg:py-8 w-full">
             <div className="oryn-page-frame oryn-view-frame w-full" key={resolvedActiveView}>
                 {resolvedActiveView === 'command' && (
                   <CommandCenterView
@@ -2087,12 +2125,16 @@ function WorkspaceShell({
                     isSignedIn={Boolean(user)}
                     onToggleResetStep={handleToggleResetStep}
                     onClearResetSteps={handleClearResetSteps}
+                    onSaveReview={handleSaveReview}
                     onNavigate={setActiveView}
                     onToggleTask={handleToggleTask}
                     onRescheduleTask={handleRescheduleTask}
                     onUpdateTask={handleUpdateTask}
                     onAddTask={handleAddTask}
+                    onDeleteTask={handleDeleteTask}
                     onUpdateProjectStatus={handleUpdateProjectStatus}
+                    onUpdateProject={handleUpdateProject}
+                    onAddProject={handleAddProject}
                     onAddVault={handleAddVault}
                     onOpenAssistant={() => setAssistantOpen(true)}
                   />

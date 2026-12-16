@@ -182,77 +182,77 @@
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-display: var(--font-display), var(--font-sans);
 
-  --bg-shell: #08090B;
-  --bg-canvas: #0C0E12;
-  --bg-surface: #11141A;
-  --bg-floating: #161A22;
-  --bg-elevated: #161A22;
-  --bg-sunken: #090B0E;
-  --bg-recessed: #090B0E;
-  --bg-hover: rgba(255, 255, 255, 0.045);
-  --bg-active: #1A1E27;
-  --bg-backdrop: rgba(3, 4, 6, 0.64);
+  --bg-shell: #0E0D0C;
+  --bg-canvas: #151412;
+  --bg-surface: #1C1A17;
+  --bg-floating: #24211D;
+  --bg-elevated: #24211D;
+  --bg-sunken: #12110F;
+  --bg-recessed: #12110F;
+  --bg-hover: #24211D;
+  --bg-active: #2B2722;
+  --bg-backdrop: rgba(8, 7, 6, 0.72);
 
-  --border-subtle: rgba(255, 255, 255, 0.065);
-  --border-default: rgba(255, 255, 255, 0.10);
-  --border-strong: rgba(255, 255, 255, 0.18);
+  --border-subtle: rgba(255, 248, 238, 0.06);
+  --border-default: rgba(255, 248, 238, 0.09);
+  --border-strong: rgba(255, 248, 238, 0.16);
 
-  --text-primary: #F3F4F6;
-  --text-secondary: #B8BEC8;
-  --text-muted: #8E95A2;
-  --text-faint: #676E7B;
+  --text-primary: #F4F1EA;
+  --text-secondary: #C8C1B6;
+  --text-muted: #9A9389;
+  --text-faint: #6D675F;
 
-  --accent-primary: #4C8DFF;
-  --accent-primary-hover: #6A9FFF;
-  --accent-primary-soft: rgba(76, 141, 255, 0.12);
-  --text-on-accent: #FFFFFF;
+  --accent-primary: #C89B6E;
+  --accent-primary-hover: #D6AE84;
+  --accent-primary-soft: rgba(200, 155, 110, 0.11);
+  --text-on-accent: #14100C;
 
-  --semantic-success: #4ade80;
-  --semantic-success-soft: rgba(74, 222, 128, 0.12);
-  --semantic-warning: #facc15;
-  --semantic-warning-soft: rgba(250, 204, 21, 0.12);
-  --semantic-danger: #f87171;
-  --semantic-danger-soft: rgba(248, 113, 113, 0.12);
+  --semantic-success: #6B9E7E;
+  --semantic-success-soft: rgba(107, 158, 126, 0.10);
+  --semantic-warning: #C89B6E;
+  --semantic-warning-soft: rgba(200, 155, 110, 0.11);
+  --semantic-danger: #B86B5E;
+  --semantic-danger-soft: rgba(184, 107, 94, 0.11);
 
-  --domain-life: #9A8CF2;
-  --domain-student: #5DA9F0;
-  --domain-agency: #4FC38A;
-  --domain-finance: #E0A94F;
+  --domain-life: #8E7CA6;
+  --domain-student: #6E85A3;
+  --domain-agency: #6B9E7E;
+  --domain-finance: #C89B6E;
 
-  --entity-life: #9A8CF2;
-  --entity-life-soft: rgba(154, 140, 242, 0.12);
-  --entity-life-border: rgba(154, 140, 242, 0.25);
-  --entity-student: #5DA9F0;
-  --entity-student-soft: rgba(93, 169, 240, 0.12);
-  --entity-student-border: rgba(93, 169, 240, 0.25);
-  --entity-agency: #4FC38A;
-  --entity-agency-soft: rgba(79, 195, 138, 0.12);
-  --entity-agency-border: rgba(79, 195, 138, 0.25);
-  --entity-finance: #E0A94F;
-  --entity-finance-soft: rgba(224, 169, 79, 0.12);
-  --entity-finance-border: rgba(224, 169, 79, 0.25);
-  --entity-health: #E5736B;
-  --entity-health-soft: rgba(229, 115, 107, 0.12);
-  --entity-health-border: rgba(229, 115, 107, 0.25);
-  --entity-vault: #8A8F98;
-  --entity-vault-soft: rgba(138, 143, 152, 0.12);
-  --entity-vault-border: rgba(138, 143, 152, 0.25);
+  --entity-life: #8E7CA6;
+  --entity-life-soft: rgba(142, 124, 166, 0.11);
+  --entity-life-border: rgba(142, 124, 166, 0.24);
+  --entity-student: #6E85A3;
+  --entity-student-soft: rgba(110, 133, 163, 0.11);
+  --entity-student-border: rgba(110, 133, 163, 0.24);
+  --entity-agency: #6B9E7E;
+  --entity-agency-soft: rgba(107, 158, 126, 0.10);
+  --entity-agency-border: rgba(107, 158, 126, 0.22);
+  --entity-finance: #C89B6E;
+  --entity-finance-soft: rgba(200, 155, 110, 0.11);
+  --entity-finance-border: rgba(200, 155, 110, 0.24);
+  --entity-health: #B86B5E;
+  --entity-health-soft: rgba(184, 107, 94, 0.11);
+  --entity-health-border: rgba(184, 107, 94, 0.24);
+  --entity-vault: #9A9389;
+  --entity-vault-soft: rgba(154, 147, 137, 0.11);
+  --entity-vault-border: rgba(154, 147, 137, 0.22);
   --entity-accent: var(--accent-primary);
   --entity-accent-soft: var(--accent-primary-soft);
-  --entity-accent-border: rgba(76, 141, 255, 0.28);
+  --entity-accent-border: rgba(200, 155, 110, 0.28);
 
-  --chart-income: #3FB27F;
-  --chart-expense: #E5736B;
+  --chart-income: #6B9E7E;
+  --chart-expense: #B86B5E;
 
-  --radius-control: 8px;
-  --radius-surface: 10px;
-  --radius-panel: 12px;
+  --radius-control: 4px;
+  --radius-surface: 6px;
+  --radius-panel: 8px;
   --radius-pill: 999px;
 
-  --space-row-y: 6px;
-  --space-section-y: 16px;
-  --space-panel-pad: 12px;
-  --space-control-gap: 6px;
+  --space-row-y: 8px;
+  --space-section-y: 24px;
+  --space-panel-pad: 20px;
+  --space-control-gap: 8px;
 }
 
 /* Flat Light (steel-light) */
@@ -456,17 +456,19 @@
 
 /* Shared derived tokens (work across every theme) */
 :root {
-  --accent-primary-border: color-mix(in oklab, var(--accent-primary) 45%, transparent);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.18), 0 0 0 1px color-mix(in oklab, var(--text-primary) 3%, transparent);
-  --shadow-md: 0 6px 20px -6px rgba(0, 0, 0, 0.35), 0 2px 6px -2px rgba(0, 0, 0, 0.2);
-  --shadow-lg: 0 24px 60px -18px rgba(0, 0, 0, 0.55), 0 8px 20px -8px rgba(0, 0, 0, 0.3);
+  --accent-primary-border: color-mix(in oklab, var(--accent-primary) 42%, transparent);
+  --surface-highlight: inset 0 1px 0 rgba(255, 248, 238, 0.05);
+  --shadow-sm: inset 0 1px 0 rgba(255, 248, 238, 0.05), 0 8px 24px -14px rgba(0, 0, 0, 0.52);
+  --shadow-md: inset 0 1px 0 rgba(255, 248, 238, 0.06), 0 14px 32px -14px rgba(0, 0, 0, 0.58);
+  --shadow-lg: inset 0 1px 0 rgba(255, 248, 238, 0.07), 0 24px 64px -18px rgba(0, 0, 0, 0.72);
 }
 
 [data-theme="steel-light"],
 [data-theme="rose-light"],
 [data-theme="rose"],
 [data-theme="paper"] {
-  --shadow-sm: 0 1px 2px rgba(16, 18, 24, 0.06), 0 0 0 1px rgba(16, 18, 24, 0.02);
+  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 3px rgba(16, 18, 24, 0.06);
   --shadow-md: 0 6px 20px -6px rgba(16, 18, 24, 0.12), 0 2px 6px -2px rgba(16, 18, 24, 0.06);
   --shadow-lg: 0 24px 60px -18px rgba(16, 18, 24, 0.22), 0 8px 20px -8px rgba(16, 18, 24, 0.1);
 }
@@ -477,9 +479,9 @@ html[data-font-preset="technical"] :is(h1, h2, h3) {
 }
 
 html[data-radius-mode="crisp"] {
-  --radius-control: 8px;
-  --radius-surface: 10px;
-  --radius-panel: 12px;
+  --radius-control: 4px;
+  --radius-surface: 6px;
+  --radius-panel: 8px;
 }
 
 html[data-radius-mode="sharp"] {
@@ -653,22 +655,28 @@ html[data-shortcuts="hidden"] [data-shortcut] {
     position: sticky;
     top: 0;
     z-index: 1;
-    height: 30px;
-    padding: 0 8px;
+    height: 36px;
+    padding: 0 12px;
     text-align: left;
-    font-family: var(--font-sans);
-    font-size: 11px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
     font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
     color: var(--text-muted);
-    background-color: var(--bg-canvas);
+    background-color: var(--bg-surface);
     border-bottom: 1px solid var(--border-subtle);
     white-space: nowrap;
   }
 
   .oryn-table tbody tr {
-    height: 32px;
+    height: 44px;
     border-bottom: 1px solid var(--border-subtle);
-    transition: background-color 100ms ease;
+    transition: background-color 120ms ease;
+  }
+
+  .oryn-table tbody tr:last-child {
+    border-bottom: none;
   }
 
   .oryn-table tbody tr:hover {
@@ -676,7 +684,7 @@ html[data-shortcuts="hidden"] [data-shortcut] {
   }
 
   .oryn-table tbody td {
-    padding: 4px 8px;
+    padding: 8px 12px;
     vertical-align: middle;
     color: var(--text-primary);
   }
@@ -926,7 +934,7 @@ html[data-shortcuts="hidden"] [data-shortcut] {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-color: rgba(255, 246, 235, 0.14) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -939,8 +947,12 @@ html[data-shortcuts="hidden"] [data-shortcut] {
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: var(--border-strong);
+  background-color: var(--border-default);
   border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--border-strong);
 }
 
 /* ==========================================================================
@@ -1016,13 +1028,13 @@ html[data-shortcuts="hidden"] [data-shortcut] {
    ========================================================================== */
 
 :root {
-  --radius-control: 8px;
-  --radius-surface: 10px;
-  --radius-panel: 12px;
+  --radius-control: 4px;
+  --radius-surface: 6px;
+  --radius-panel: 8px;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --surface-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0) 42%);
-  --accent-glow: 0 1px 0 rgba(255, 255, 255, 0.14) inset;
-  --grid-dot: rgba(255, 255, 255, 0.032);
+  --surface-sheen: linear-gradient(180deg, rgba(255, 248, 238, 0.025), rgba(255, 248, 238, 0) 48%);
+  --accent-glow: 0 1px 0 rgba(255, 248, 238, 0.22) inset;
+  --grid-dot: rgba(255, 246, 235, 0.024);
 }
 
 [data-theme="steel-light"],
@@ -1035,7 +1047,7 @@ html[data-shortcuts="hidden"] [data-shortcut] {
   --grid-dot: rgba(0, 0, 0, 0.045);
 }
 
-/* Calm hairline atmospheric canvas grid */
+/* Calm warm atmospheric ambient header wash */
 .oryn-main {
   position: relative;
   isolation: isolate;
@@ -1045,13 +1057,14 @@ html[data-shortcuts="hidden"] [data-shortcut] {
   content: "";
   position: absolute;
   inset: 0 0 auto 0;
-  height: 440px;
+  height: 400px;
   z-index: -1;
   pointer-events: none;
-  background-image:
-    radial-gradient(65% 100% at 50% 0%, color-mix(in oklab, var(--accent-primary) 5%, transparent), transparent 72%),
-    radial-gradient(var(--grid-dot) 1px, transparent 1px);
-  background-size: 100% 100%, 24px 24px;
+  background-image: radial-gradient(
+    75% 90% at 50% 0%,
+    color-mix(in oklab, var(--accent-primary) 5%, transparent),
+    transparent 74%
+  );
   mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
   -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
 }
@@ -1236,7 +1249,6 @@ html[data-motion="reduced"] *::after {
 
 .oryn-sidebar {
   background-color: var(--bg-shell);
-  border-right: 1px solid var(--border-subtle);
 }
 
 .oryn-inset {
@@ -1244,16 +1256,25 @@ html[data-motion="reduced"] *::after {
   background-color: var(--bg-canvas);
 }
 
+@media (min-width: 1024px) {
+  .oryn-inset {
+    min-height: calc(100dvh - 16px);
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
 .oryn-inset > header,
 .oryn-inset header:first-child {
   backdrop-filter: saturate(140%) blur(12px);
 }
 
-/* Flat hairline cards with restrained top sheen (single-elevation depth) */
+/* Warm tactile cards with subtle inner top-edge highlight and ambient depth */
 .oryn-shell .surface-card,
 .oryn-shell .oryn-surface {
   background-image: var(--surface-sheen);
-  box-shadow: none;
+  box-shadow: var(--shadow-sm);
 }
 
 /* ==========================================================================

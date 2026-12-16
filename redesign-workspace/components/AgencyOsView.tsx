@@ -326,10 +326,12 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
           ]}
         />
 
-        <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)] pb-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center justify-between gap-2 sm:justify-start">
-            <span className="text-xs font-medium text-[var(--text-primary)]">MRR target</span>
-            <span className="font-mono text-xs tabular-nums text-[var(--text-muted)] whitespace-nowrap shrink-0">
+            <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+              MRR target
+            </span>
+            <span className="font-mono text-xs tabular-nums text-[var(--text-primary)] whitespace-nowrap shrink-0">
               {formatCurrency(metrics.monthlyRecurringRevenue, currencyCode)} /{' '}
               {formatCurrency(mrrTarget, currencyCode)}
             </span>
@@ -346,8 +348,8 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
       </section>
 
       {/* Retainer Flow + Pipeline Distribution */}
-      <section className="grid grid-cols-1 gap-6 border-b border-[var(--border-subtle)] pb-8 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-[var(--border-subtle)]">
-        <div className="min-w-0 space-y-3 lg:col-span-7 lg:pr-6">
+      <section className="grid grid-cols-1 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y lg:grid-cols-12 lg:divide-x lg:divide-y-0 divide-[var(--border-subtle)]">
+        <div className="min-w-0 space-y-3 p-4 lg:col-span-7">
           <SectionHeader
             title="Retainer & pipeline flow"
             subtitle={`Contract yield flowing into projected monthly run-rate (${currencyMeta.code}).`}
@@ -358,7 +360,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
             }
           />
 
-          <div className="overflow-x-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2">
+          <div className="overflow-x-auto border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2">
             <svg
               viewBox="0 0 600 132"
               className="block h-[132px] w-full min-w-[480px] select-none"
@@ -528,7 +530,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
           </div>
         </div>
 
-        <div className="min-w-0 lg:col-span-5 lg:pl-6">
+        <div className="min-w-0 p-4 lg:col-span-5">
           <AgencyPipelineChart clients={clients} currencyCode={currencyCode} />
         </div>
       </section>
@@ -545,70 +547,89 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
           }
         />
 
-        <div className="grid grid-cols-3 divide-x divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
-          <div className="py-2.5 pr-4">
-            <p className="text-xs text-[var(--text-muted)]">Overdue</p>
-            <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[var(--semantic-danger)]">
-              {overdueFollowUps.length}
-            </p>
+        <div className="border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+          <div className="grid grid-cols-3 divide-x divide-[var(--border-subtle)] border-b border-[var(--border-subtle)]">
+            <div className="px-4 py-3">
+              <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                Overdue
+              </p>
+              <p className="mt-1 font-mono text-lg font-semibold leading-none tabular-nums text-[var(--semantic-danger)]">
+                {overdueFollowUps.length}
+              </p>
+            </div>
+            <div className="px-4 py-3">
+              <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                Due today
+              </p>
+              <p className="mt-1 font-mono text-lg font-semibold leading-none tabular-nums text-[var(--text-primary)]">
+                {dueTodayFollowUps.length}
+              </p>
+            </div>
+            <div className="px-4 py-3">
+              <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                Next 7 days
+              </p>
+              <p className="mt-1 font-mono text-lg font-semibold leading-none tabular-nums text-[var(--text-primary)]">
+                {upcomingFollowUps.length}
+              </p>
+            </div>
           </div>
-          <div className="px-4 py-2.5">
-            <p className="text-xs text-[var(--text-muted)]">Due today</p>
-            <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">
-              {dueTodayFollowUps.length}
-            </p>
-          </div>
-          <div className="py-2.5 pl-4">
-            <p className="text-xs text-[var(--text-muted)]">Next 7 days</p>
-            <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">
-              {upcomingFollowUps.length}
-            </p>
-          </div>
-        </div>
 
-        {followUpClients.length === 0 ? (
-          <p className="py-3 text-xs text-[var(--text-muted)]">
-            No dated client follow-ups yet. Add a next action and date to a lead.
-          </p>
-        ) : (
-          <div className="divide-y divide-[var(--border-subtle)]">
-            {followUpClients.slice(0, 6).map((client) => {
-              const overdue = client.nextActionDate < todayIso;
-              const isToday = client.nextActionDate === todayIso;
-              const queued = hasQueuedFollowUp(client);
-              return (
-                <div key={client.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <Avatar name={client.name || client.company} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-[13px] font-medium text-[var(--text-primary)]">
-                          {client.company}
-                        </p>
-                        {overdue ? (
-                          <span className="text-[11px] font-medium text-[var(--semantic-danger)]">
-                            Overdue · <span className="font-mono tabular-nums">{client.nextActionDate}</span>
-                          </span>
-                        ) : isToday ? (
-                          <span className="text-[11px] font-medium text-[var(--entity-agency)]">Due today</span>
-                        ) : (
-                          <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-                            {client.nextActionDate}
-                          </span>
-                        )}
+          {followUpClients.length === 0 ? (
+            <p className="px-4 py-4 text-xs text-[var(--text-muted)]">
+              No dated client follow-ups yet. Add a next action and date to a lead.
+            </p>
+          ) : (
+            <div className="divide-y divide-[var(--border-subtle)]">
+              {followUpClients.slice(0, 6).map((client) => {
+                const overdue = client.nextActionDate < todayIso;
+                const isToday = client.nextActionDate === todayIso;
+                const queued = hasQueuedFollowUp(client);
+                return (
+                  <div
+                    key={client.id}
+                    className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_148px] items-center gap-3 px-4 py-2.5 transition-colors hover:bg-[var(--bg-hover)]/40"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <Avatar name={client.name || client.company} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-[13px] font-medium text-[var(--text-primary)]">
+                            {client.company}
+                          </p>
+                          {overdue ? (
+                            <span className="text-[11px] font-medium text-[var(--semantic-danger)]">
+                              Overdue · <span className="font-mono tabular-nums">{client.nextActionDate}</span>
+                            </span>
+                          ) : isToday ? (
+                            <span className="text-[11px] font-medium text-[var(--entity-agency)]">Due today</span>
+                          ) : (
+                            <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                              {client.nextActionDate}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">{client.nextAction}</p>
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">{client.nextAction}</p>
+                    </div>
+                    <div className="flex items-center justify-end sm:w-[148px] shrink-0">
+                      <ActionButton
+                        size="xs"
+                        variant="secondary"
+                        disabled={queued}
+                        onClick={() => createClientFollowUp(client)}
+                        className="w-full sm:w-[136px] justify-center"
+                      >
+                        <CalendarClock className="h-3.5 w-3.5" />
+                        <span>{queued ? 'In task queue' : 'Create task'}</span>
+                      </ActionButton>
                     </div>
                   </div>
-                  <ActionButton size="sm" variant="secondary" disabled={queued} onClick={() => createClientFollowUp(client)}>
-                    <CalendarClock className="h-3.5 w-3.5" />
-                    <span>{queued ? 'In task queue' : 'Create task'}</span>
-                  </ActionButton>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                );
+              })}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Client Pipeline & CRM */}
@@ -1055,15 +1076,18 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
             description="Log client milestones or outreach sprints above to keep fulfillment on schedule."
           />
         ) : (
-          <ul className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+          <ul className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)]">
             {agencyTasks.map((t) => {
               const done = t.status === 'done';
               const linkedClient = clients.find((client) => client.id === t.clientId);
               const isEditingTask = editingTaskId === t.id;
               return (
-                <li key={t.id} className="group flex items-center justify-between gap-3 py-2.5">
+                <li
+                  key={t.id}
+                  className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 transition-colors hover:bg-[var(--bg-hover)]/40"
+                >
                   {isEditingTask ? (
-                    <div className="flex flex-1 flex-wrap items-center gap-2">
+                    <div className="col-span-2 flex flex-1 flex-wrap items-center gap-2">
                       <input
                         ref={editTaskInputRef}
                         type="text"
@@ -1138,8 +1162,8 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                           )}
                         </button>
                       </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                      <div className="flex shrink-0 items-center justify-end gap-2">
+                        <span className="w-[82px] text-right font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                           {t.dueDate}
                         </span>
                         <button

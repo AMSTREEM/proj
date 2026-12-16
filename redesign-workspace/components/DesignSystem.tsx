@@ -9,6 +9,7 @@ import {
   MoreHorizontal,
   Palette,
   Star,
+  X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { DomainType, TaskPriority, TaskStatus } from '../types/os';
@@ -25,26 +26,26 @@ import {
 type SurfaceVariant = 'default' | 'elevated' | 'floating' | 'sunken' | 'recessed';
 
 const SURFACE_VARIANT_CLASS: Record<SurfaceVariant, string> = {
-  default: 'oryn-surface bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md squircle-surface',
-  elevated: 'oryn-surface oryn-lift bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-md squircle-surface',
-  floating: 'oryn-surface bg-[var(--bg-floating)] border border-[var(--border-default)] rounded-xl squircle-panel shadow-[var(--shadow-lg)]',
-  sunken: 'bg-[var(--bg-sunken)] border border-[var(--border-subtle)] rounded-md squircle-surface',
-  recessed: 'bg-[var(--bg-sunken)] border border-[var(--border-subtle)] rounded-md squircle-surface',
+  default: 'oryn-surface bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px]',
+  elevated: 'oryn-surface oryn-lift bg-[var(--bg-elevated)] border border-[var(--border-subtle)] rounded-[6px]',
+  floating: 'oryn-surface bg-[var(--bg-floating)] border border-[var(--border-default)] rounded-[8px] shadow-[var(--shadow-lg)]',
+  sunken: 'bg-[var(--bg-sunken)] border border-[var(--border-subtle)] rounded-[6px]',
+  recessed: 'bg-[var(--bg-sunken)] border border-[var(--border-subtle)] rounded-[6px]',
 };
 
 const SURFACE_FLUSH_CLASS: Record<SurfaceVariant, string> = {
-  default: 'bg-[var(--bg-surface)] rounded-md squircle-surface',
-  elevated: 'bg-[var(--bg-surface)] rounded-md squircle-surface',
-  floating: 'bg-[var(--bg-floating)] rounded-xl squircle-panel',
-  sunken: 'bg-[var(--bg-sunken)] rounded-md squircle-surface',
-  recessed: 'bg-[var(--bg-sunken)] rounded-md squircle-surface',
+  default: 'bg-[var(--bg-surface)] rounded-[6px]',
+  elevated: 'bg-[var(--bg-surface)] rounded-[6px]',
+  floating: 'bg-[var(--bg-floating)] rounded-[8px]',
+  sunken: 'bg-[var(--bg-sunken)] rounded-[6px]',
+  recessed: 'bg-[var(--bg-sunken)] rounded-[6px]',
 };
 
 const SURFACE_PAD_CLASS = {
   none: '',
-  sm: 'p-2',
-  md: 'p-3',
-  lg: 'p-4',
+  sm: 'p-3',
+  md: 'p-5',
+  lg: 'p-6',
 } as const;
 
 interface SurfaceProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -117,7 +118,7 @@ export const ActionButton = React.forwardRef<HTMLButtonElement, ActionButtonProp
     },
     ref,
   ) => {
-    const radiusCls = pill ? 'rounded-full' : 'rounded-md squircle-control';
+    const radiusCls = pill ? 'rounded-full' : 'rounded-[4px] squircle-control';
     return (
       <motion.button
         ref={ref}
@@ -175,7 +176,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
       whileTap={{ scale: 0.96 }}
       transition={SPRINGS.press}
       className={`oryn-touch-target inline-flex shrink-0 items-center justify-center border border-transparent transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-        pill ? 'rounded-full' : 'rounded-md squircle-control'
+        pill ? 'rounded-full' : 'rounded-[4px] squircle-control'
       } ${ICON_BTN_SIZE[size]} ${
         active
           ? 'bg-[var(--bg-active)] text-[var(--text-primary)]'
@@ -224,7 +225,7 @@ export const Chip: React.FC<PillProps> = ({
   className = '',
   testId,
 }) => {
-  const radiusCls = shape === 'pill' ? 'rounded-full' : 'rounded-md squircle-control';
+  const radiusCls = shape === 'pill' ? 'rounded-full' : 'rounded-[4px] squircle-control';
   const toneCls = active
     ? 'bg-[var(--bg-active)] border-[var(--border-strong)] text-[var(--text-primary)]'
     : PILL_TONE_CLASS[tone];
@@ -292,7 +293,7 @@ export const PillSelect: React.FC<PillSelectProps> = ({
 }) => (
   <span
     className={`relative inline-flex h-7 items-center border border-[var(--border-default)] bg-transparent text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors ${
-      shape === 'pill' ? 'rounded-full' : 'rounded-md squircle-control'
+      shape === 'pill' ? 'rounded-full' : 'rounded-[4px] squircle-control'
     } ${containerClassName}`}
   >
     {leadingIcon && (
@@ -349,7 +350,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   className = '',
 }) => (
   <header
-    className={`sticky top-0 z-30 flex min-h-12 shrink-0 items-center justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 px-5 sm:px-6 lg:px-8 safe-area-top ${className}`}
+    className={`sticky top-0 z-30 flex min-h-14 shrink-0 items-center justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/88 px-5 sm:px-7 lg:px-9 lg:rounded-t-[8px] safe-area-top ${className}`}
   >
     <div className="flex min-w-0 items-center gap-1">
       {leadingSlot}
@@ -423,7 +424,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
     <div className={`oryn-section-header flex flex-wrap items-center justify-between gap-2 ${className}`}>
       <div className="min-w-0 flex items-center gap-2">
         {icon && (
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[var(--border-subtle)] text-[var(--text-muted)]">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border border-[var(--border-subtle)] text-[var(--text-muted)]">
             {icon}
           </span>
         )}
@@ -534,7 +535,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.98 }}
             transition={{ duration: 0.1 }}
-            className={`pointer-events-none absolute z-50 whitespace-nowrap rounded-md squircle-control border border-[var(--border-default)] bg-[var(--bg-floating)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] ${posCls}`}
+            className={`pointer-events-none absolute z-50 whitespace-nowrap rounded-[4px] squircle-control border border-[var(--border-default)] bg-[var(--bg-floating)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] ${posCls}`}
           >
             {content}
           </motion.span>
@@ -650,11 +651,11 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
         aria-expanded={open}
         aria-label={`Appearance theme: ${current.label}`}
         title={`Theme: ${current.label}`}
-        className="oryn-touch-target inline-flex h-7 items-center gap-1.5 px-2.5 rounded-md squircle-control border border-[var(--border-default)] bg-transparent text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] transition-colors whitespace-nowrap cursor-pointer"
+        className="oryn-touch-target inline-flex h-7 items-center gap-1.5 px-2.5 rounded-[4px] squircle-control border border-[var(--border-default)] bg-transparent text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] transition-colors whitespace-nowrap cursor-pointer"
       >
         <span
           data-theme={current.id}
-          className="h-3 w-3 rounded border border-[var(--border-strong)] bg-[var(--bg-canvas)] inline-flex items-center justify-center shrink-0"
+          className="h-3 w-3 rounded-[3px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] inline-flex items-center justify-center shrink-0"
           aria-hidden="true"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]" />
@@ -673,7 +674,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 2 }}
             transition={{ duration: 0.12 }}
-            className="absolute right-0 mt-1.5 w-60 rounded-xl squircle-panel border border-[var(--border-default)] bg-[var(--bg-floating)] p-1.5 z-50 space-y-0.5"
+            className="absolute right-0 mt-1.5 w-60 rounded-[8px] squircle-panel border border-[var(--border-default)] bg-[var(--bg-floating)] p-1.5 z-50 space-y-0.5"
           >
             <p className="px-2 py-1 ui-section-label">Theme</p>
             {THEME_PRESETS.map((preset, idx) => {
@@ -693,7 +694,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
                     onChange(preset.id);
                     closeMenu(true);
                   }}
-                  className={`w-full flex h-8 items-center justify-between gap-2 px-2 rounded-md squircle-control text-left transition-colors cursor-pointer ${
+                  className={`w-full flex h-8 items-center justify-between gap-2 px-2 rounded-[4px] squircle-control text-left transition-colors cursor-pointer ${
                     selected
                       ? 'bg-[var(--bg-active)] text-[var(--text-primary)]'
                       : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
@@ -891,7 +892,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         </div>
       ) : (
         icon && (
-          <div className="mb-2 flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] text-[var(--text-muted)]">
+          <div className="mb-2 flex h-7 w-7 items-center justify-center rounded-[4px] border border-[var(--border-subtle)] text-[var(--text-muted)]">
             {icon}
           </div>
         )
@@ -929,7 +930,7 @@ export const Keycap: React.FC<KeycapProps> = ({
   return (
     <kbd
       data-shortcut=""
-      className={`inline-flex items-center justify-center rounded border px-1 py-0.5 font-mono text-[11px] font-normal leading-none tabular-nums shrink-0 ${toneCls} ${className}`}
+      className={`inline-flex items-center justify-center rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] font-normal leading-none tracking-[0.04em] tabular-nums shrink-0 ${toneCls} ${className}`}
     >
       {rendered}
     </kbd>
@@ -1104,7 +1105,7 @@ export const IconTile: React.FC<IconTileProps> = ({
   <span
     aria-hidden="true"
     style={ENTITY_STYLE_MAP[entity]}
-    className={`inline-flex shrink-0 items-center justify-center rounded-md border ${ICON_TILE_SIZE[size]} ${
+    className={`inline-flex shrink-0 items-center justify-center rounded-[4px] border ${ICON_TILE_SIZE[size]} ${
       muted ? 'opacity-70' : 'opacity-100'
     } transition-opacity ${className}`}
   >
@@ -1137,17 +1138,17 @@ export const ViewHeader: React.FC<ViewHeaderProps> = ({
         initial={{ scale: 0.85, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 380, damping: 24 }}
-        className="inline-flex rounded-xl"
+        className="inline-flex rounded-[6px]"
       >
         <IconTile
           entity={entity}
           icon={icon}
           size="lg"
-          className="!h-11 !w-11 !rounded-xl [&_svg]:!h-5 [&_svg]:!w-5"
+          className="!h-11 !w-11 !rounded-[6px] [&_svg]:!h-5 [&_svg]:!w-5"
         />
       </motion.span>
       <div className="min-w-0">
-        <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.03em] text-[var(--text-primary)] text-balance">
+        <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] text-balance">
           {title}
         </h1>
         {subtitle && (
@@ -1186,47 +1187,75 @@ export interface HeroMetricItem {
 export const HeroMetricsRow: React.FC<{
   items: HeroMetricItem[];
   className?: string;
-}> = ({ items, className = '' }) => (
-  <div className={`oryn-stagger grid grid-cols-2 gap-3 lg:grid-cols-4 ${className}`}>
-    {items.map((item) => (
-      <div
-        key={item.label}
-        onMouseMove={trackSpotlight}
-        className="oryn-surface oryn-lift oryn-spotlight group flex min-w-0 flex-col rounded-[var(--radius-surface)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-4"
-      >
-        <p className="truncate text-[12px] font-medium text-[var(--text-muted)] leading-snug">
-          {item.label}
-        </p>
-        <div className="mt-3 flex flex-wrap items-baseline gap-2">
-          <span
-            data-num=""
-            data-testid={item.testId}
-            className="font-mono text-[30px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-[var(--text-primary)]"
+}> = ({ items, className = '' }) => {
+  const isThree = items.length === 3;
+  const gridColsCls = isThree
+    ? 'grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]'
+    : items.length === 2
+      ? 'grid-cols-2 divide-x divide-[var(--border-subtle)]'
+      : 'grid-cols-2 lg:grid-cols-4';
+
+  return (
+    <div
+      className={`oryn-stagger oryn-surface grid overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] ${gridColsCls} ${className}`}
+    >
+      {items.map((item, idx) => {
+        const fourColDividerCls =
+          !isThree && items.length > 2
+            ? [
+                idx % 2 === 0 ? 'border-r border-[var(--border-subtle)]' : '',
+                idx === 1 && items.length > 2 ? 'lg:border-r lg:border-[var(--border-subtle)]' : '',
+                idx >= 2 ? 'border-t border-[var(--border-subtle)] lg:border-t-0' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')
+            : '';
+
+        return (
+          <div
+            key={item.label}
+            onMouseMove={trackSpotlight}
+            className={`oryn-spotlight group flex min-w-0 flex-col justify-between px-5 py-4.5 transition-colors hover:bg-[var(--bg-hover)]/45 ${fourColDividerCls}`}
           >
-            {item.value}
-          </span>
-          {item.delta && (
-            <span
-              data-num=""
-              className={`font-mono text-[11px] font-medium tabular-nums ${
-                item.deltaTone === 'positive'
-                  ? 'text-[var(--chart-income)]'
-                  : item.deltaTone === 'negative'
-                    ? 'text-[var(--chart-expense)]'
-                    : 'text-[var(--text-muted)]'
-              }`}
-            >
-              {item.delta}
-            </span>
-          )}
-        </div>
-        {item.subtext && (
-          <div className="mt-1 text-[12px] text-[var(--text-muted)]">{item.subtext}</div>
-        )}
-      </div>
-    ))}
-  </div>
-);
+            <div>
+              <p className="truncate font-mono text-[10px] font-medium uppercase tracking-[0.07em] text-[var(--text-muted)] leading-none">
+                {item.label}
+              </p>
+              <div className="mt-3 flex flex-wrap items-baseline gap-2.5">
+                <span
+                  data-num=""
+                  data-testid={item.testId}
+                  className="font-mono text-[26px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-[var(--text-primary)]"
+                >
+                  {item.value}
+                </span>
+                {item.delta && (
+                  <span
+                    data-num=""
+                    className={`font-mono text-[11px] font-medium tabular-nums ${
+                      item.deltaTone === 'positive'
+                        ? 'text-[var(--chart-income)]'
+                        : item.deltaTone === 'negative'
+                          ? 'text-[var(--chart-expense)]'
+                          : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {item.delta}
+                  </span>
+                )}
+              </div>
+            </div>
+            {item.subtext && (
+              <div className="mt-2 text-[11.5px] leading-snug text-[var(--text-muted)] truncate">
+                {item.subtext}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 
 interface CollapsibleSectionProps {
   title: string;
@@ -1405,7 +1434,7 @@ export const Avatar: React.FC<{
       aria-hidden="true"
       title={name}
       style={ENTITY_STYLE_MAP[tone]}
-      className={`inline-flex shrink-0 items-center justify-center rounded-md border font-medium leading-none select-none ${
+      className={`inline-flex shrink-0 items-center justify-center rounded-[4px] border font-medium leading-none select-none ${
         size === 'md' ? 'h-7 w-7 text-[11px]' : 'h-5 w-5 text-[11px]'
       } ${className}`}
     >
@@ -1548,7 +1577,7 @@ export const DatePill: React.FC<DatePillProps> = ({
         aria-label={ariaLabel}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="inline-flex h-7 w-full items-center justify-between gap-1.5 rounded-md border border-[var(--border-default)] bg-transparent px-2 text-[12px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap cursor-pointer"
+        className="inline-flex h-7 w-full items-center justify-between gap-1.5 rounded-[4px] border border-[var(--border-default)] bg-transparent px-2 text-[12px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap cursor-pointer"
       >
         <span className="inline-flex items-center gap-1.5 min-w-0">
           <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
@@ -1621,7 +1650,7 @@ const DatePillPopover: React.FC<{
     <div
       role="dialog"
       aria-label={ariaLabel}
-      className={`absolute top-full mt-1.5 z-50 w-60 rounded-xl border border-[var(--border-default)] bg-[var(--bg-floating)] p-2.5 space-y-2 ${
+      className={`absolute top-full mt-1.5 z-50 w-60 rounded-[8px] border border-[var(--border-default)] bg-[var(--bg-floating)] p-2.5 space-y-2 ${
         align === 'right' ? 'right-0' : 'left-0'
       }`}
     >
@@ -1635,7 +1664,7 @@ const DatePillPopover: React.FC<{
             key={quick.label}
             type="button"
             onClick={() => pick(quick.iso)}
-            className={`flex-1 h-6 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
+            className={`flex-1 h-6 rounded-[4px] border text-[11px] font-medium transition-colors cursor-pointer ${
               value === quick.iso
                 ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
                 : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
@@ -1651,7 +1680,7 @@ const DatePillPopover: React.FC<{
           type="button"
           onClick={() => stepMonth(-1)}
           aria-label="Previous month"
-          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
         </button>
@@ -1662,7 +1691,7 @@ const DatePillPopover: React.FC<{
           type="button"
           onClick={() => stepMonth(1)}
           aria-label="Next month"
-          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
         >
           <ChevronRight className="h-3.5 w-3.5" />
         </button>
@@ -1683,7 +1712,7 @@ const DatePillPopover: React.FC<{
               type="button"
               onClick={() => pick(cell.iso)}
               data-num=""
-              className={`h-7 w-full rounded-md font-mono text-[11px] tabular-nums transition-colors cursor-pointer ${
+              className={`h-7 w-full rounded-[4px] font-mono text-[11px] tabular-nums transition-colors cursor-pointer ${
                 selected
                   ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)] font-semibold'
                   : isToday
@@ -1723,7 +1752,7 @@ const DatePillPopover: React.FC<{
           <button
             type="button"
             onClick={() => pick('')}
-            className="h-7 px-2 rounded-md border border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="h-7 px-2 rounded-[4px] border border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             Clear
           </button>
@@ -1836,4 +1865,100 @@ export const HabitStreakDots: React.FC<{
     ))}
   </span>
 );
+
+export interface InspectorDrawerProps {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  entity?: DomainType | string;
+  icon?: React.ReactNode;
+  headerActions?: React.ReactNode;
+  footer?: React.ReactNode;
+  children?: React.ReactNode;
+}
+
+export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
+  open,
+  onClose,
+  title,
+  subtitle,
+  entity,
+  icon,
+  headerActions,
+  footer,
+  children,
+}) => {
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const tone =
+    entity && entity in DOMAIN_ENTITY_TONE
+      ? DOMAIN_ENTITY_TONE[entity as DomainType]
+      : undefined;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-[var(--bg-backdrop)]"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="flex h-full w-full max-w-lg flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-lg)]"
+      >
+        <header className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-6 py-5">
+          <div className="flex min-w-0 items-start gap-3">
+            {icon && (
+              <span
+                style={tone ? { color: `var(--entity-${tone})` } : undefined}
+                className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] text-[var(--text-muted)]"
+              >
+                {icon}
+              </span>
+            )}
+            <div className="min-w-0">
+              <h2 className="truncate text-[15px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+                {title}
+              </h2>
+              {subtitle && (
+                <p className="mt-0.5 truncate font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                  {subtitle}
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {headerActions}
+            <IconButton size="xs" onClick={onClose} aria-label="Close inspector">
+              <X className="h-4 w-4" />
+            </IconButton>
+          </div>
+        </header>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+
+        {footer && (
+          <footer className="flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] bg-[var(--bg-sunken)]/60 px-6 py-3.5">
+            {footer}
+          </footer>
+        )}
+      </div>
+    </div>
+  );
+};
 

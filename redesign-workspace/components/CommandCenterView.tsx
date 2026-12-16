@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   CalendarClock,
-  CalendarDays,
   Check,
   CheckCircle2,
   Clock3,
@@ -51,7 +50,6 @@ import {
   PlannerOverrides,
   PlannerPeriod,
   readPlannerOverrides,
-  summarizeWeekLoad,
   writePlannerOverrides,
 } from '../utils/weeklyPlanner';
 import { DEFAULT_PREFERENCES, readPreferences, WorkspacePreferences } from '../utils/preferences';
@@ -81,7 +79,7 @@ import {
   StatusGlyph,
 } from './DesignSystem';
 import { QuickCaptureTab } from './QuickCaptureModal';
-import { WeeklyPlanner } from './WeeklyPlanner';
+import { CommandCenterSchedulePanel } from './CommandCenterSchedulePanel';
 
 interface CommandCenterViewProps {
   data: WorkspaceData;
@@ -106,7 +104,7 @@ interface CommandCenterViewProps {
   onOpenDataModal?: () => void;
 }
 
-type CanvasMode = 'overview' | 'today' | 'focus' | 'schedule';
+type CanvasMode = 'overview' | 'today' | 'focus';
 type TaskTab = 'today' | 'now' | 'quick' | 'done' | 'tomorrow' | 'overdue';
 
 interface TaskEditDraft {
@@ -483,11 +481,6 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
     [data, activePlannerDays, enabledModules, plannerOverrides],
   );
 
-  const weekLoadSummaries = useMemo(
-    () => summarizeWeekLoad(currentWeekDays, weekPlannerItems),
-    [currentWeekDays, weekPlannerItems],
-  );
-
   const selectedDayPlannerItems = useMemo(
     () => weekPlannerItems.filter((item) => item.date === selectedCalendarDate),
     [weekPlannerItems, selectedCalendarDate],
@@ -646,9 +639,6 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
       : []),
     { id: 'done' as const, label: 'Done' },
   ];
-
-  const selectedDaySummary =
-    weekLoadSummaries.find((d) => d.iso === selectedCalendarDate) ?? null;
 
   const visibleHabits = showAllHabits ? orderedHabits : orderedHabits.slice(0, 6);
 
@@ -887,7 +877,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
   }
 
   return (
-    <ClipPathStageReveal className="oryn-module oryn-module--today oryn-doc-wide w-full space-y-6">
+    <ClipPathStageReveal className="oryn-module oryn-module--today oryn-doc-wide w-full space-y-8">
       {/* Top Workspace Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
@@ -905,36 +895,28 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
               count: Math.max(0, progress.tasksTotalToday - progress.tasksCompletedToday),
             },
             { id: 'focus', label: 'Focus' },
-            { id: 'schedule', label: 'This Week' },
           ]}
         />
 
-        {canvasMode !== 'schedule' && (
-          <div className="flex items-center gap-2 text-[12px] text-[var(--text-muted)]">
-            <span data-num="" className="font-mono tabular-nums whitespace-nowrap">
-              {formattedToday}
-            </span>
-            <span className="text-[var(--text-faint)]" aria-hidden="true">
-              ·
-            </span>
-            <span data-num="" className="font-mono tabular-nums whitespace-nowrap">
-              {solarWindow.timeLabel}
-            </span>
-          </div>
-        )}
+        <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--text-muted)]">
+          <span data-num="" className="tabular-nums whitespace-nowrap">
+            {formattedToday}
+          </span>
+          <span className="text-[var(--text-faint)]" aria-hidden="true">
+            ·
+          </span>
+          <span data-num="" className="tabular-nums whitespace-nowrap">
+            {solarWindow.timeLabel}
+          </span>
+        </div>
       </div>
 
-      {/* Editorial Header + Quick-Capture Bar (hidden in full-width planner) */}
-      {canvasMode !== 'schedule' && (
-        <div className="space-y-4">
-          <header className="relative overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[var(--accent-primary)]/50"
-            />
-            <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-6">
+      {/* Editorial Header + Quick-Capture Bar */}
+      <div className="space-y-4">
+          <header className="oryn-surface relative overflow-hidden rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+            <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-7">
               <div className="min-w-0 flex-1 space-y-2.5">
-                <p className="inline-flex flex-wrap items-center gap-2 text-[12px] text-[var(--text-muted)]">
+                <p className="inline-flex flex-wrap items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.07em] text-[var(--text-muted)]">
                   <Clock3
                     className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]"
                     strokeWidth={1.6}
@@ -944,7 +926,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                   <span className="text-[var(--text-faint)]" aria-hidden="true">
                     ·
                   </span>
-                  <span data-num="" className="font-mono tabular-nums">
+                  <span data-num="" className="tabular-nums">
                     {todayIso}
                   </span>
                 </p>
@@ -1001,7 +983,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                       type="button"
                       onClick={() => handleAnimatedToggleTask(topLeadTask)}
                       title="Mark top priority complete"
-                      className="group inline-flex max-w-full items-center gap-2.5 rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-sunken)] py-1.5 pl-2.5 pr-3 text-left transition-colors hover:border-[var(--accent-primary-border)] hover:bg-[var(--accent-primary-soft)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+                      className="group inline-flex max-w-full items-center gap-2.5 rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-sunken)] py-1.5 pl-2.5 pr-3 text-left transition-colors hover:border-[var(--accent-primary-border)] hover:bg-[var(--accent-primary-soft)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
                     >
                       <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] transition-colors group-hover:border-[var(--accent-primary)] group-hover:bg-[var(--accent-primary)]">
                         <CheckCircle2
@@ -1009,7 +991,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                           strokeWidth={2.4}
                         />
                       </span>
-                      <span className="text-[12px] text-[var(--text-muted)] shrink-0">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.07em] text-[var(--text-muted)] shrink-0">
                         Next priority
                       </span>
                       <DomainDot domain={topLeadTask.domain} />
@@ -1030,7 +1012,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 )}
               </div>
 
-              {/* Single real-data completion anchor (no duplicate KPI tiles below) */}
+              {/* Single real-data completion anchor */}
               <button
                 type="button"
                 onClick={() => {
@@ -1039,10 +1021,10 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                   setTaskTab('today');
                 }}
                 title="View today's full execution queue"
-                className="flex shrink-0 items-center gap-4 self-start rounded-[var(--radius-surface)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-4 py-3 text-left transition-colors hover:border-[var(--border-strong)] cursor-pointer sm:self-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+                className="flex shrink-0 items-center gap-4 self-start rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-floating)]/70 px-5 py-3.5 text-left transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-floating)] cursor-pointer sm:self-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
               >
                 <span className="relative flex items-center justify-center">
-                  <CompletionRing percent={progress.overallPercent} size={64} strokeWidth={4.5} />
+                  <CompletionRing percent={progress.overallPercent} size={64} strokeWidth={4} />
                   <span
                     data-testid="daily-progress-percent"
                     className="absolute text-[16px] font-semibold leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums"
@@ -1051,8 +1033,10 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                   </span>
                 </span>
                 <span className="flex flex-col gap-0.5 text-[12px]">
-                  <span className="font-medium text-[var(--text-primary)]">Daily completion</span>
-                  <span data-num="" className="font-mono text-[var(--text-muted)] tabular-nums">
+                  <span className="font-mono text-[10px] font-medium uppercase tracking-[0.07em] text-[var(--text-muted)]">
+                    Daily completion
+                  </span>
+                  <span data-num="" className="font-mono text-[var(--text-primary)] tabular-nums">
                     {progress.tasksCompletedToday}/{progress.tasksTotalToday} tasks
                   </span>
                   <span data-num="" className="font-mono text-[var(--text-muted)] tabular-nums">
@@ -1062,17 +1046,17 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
               </button>
             </div>
 
-            <div className="border-t border-[var(--border-subtle)] px-5 py-2 sm:px-7">
+            <div className="px-6 pb-4 pt-1 sm:px-8">
               <MotionProgressBar
                 percent={momentum.overallPercent}
                 accent={momentum.isFullClear ? 'success' : 'accent'}
-                heightClass="h-1"
+                heightClass="h-[2px]"
                 ariaLabel="Daily completion progress"
               />
               {celebrationMessage && (
                 <p
                   role="status"
-                  className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] text-[var(--chart-income)]"
+                  className="mt-2.5 inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--semantic-success)]/30 bg-[var(--semantic-success-soft)] px-2.5 py-1 text-[12px] text-[var(--chart-income)]"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
                   <span>{celebrationMessage}</span>
@@ -1084,7 +1068,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
           {/* Quick-Capture Bar: fast inline task capture + triggers for block, note, full modal */}
           <section
             aria-label="Quick capture bar"
-            className="flex flex-col gap-2.5 rounded-[var(--radius-surface)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2.5 lg:flex-row lg:items-center"
+            className="oryn-surface flex flex-col gap-3 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5 lg:flex-row lg:items-center"
           >
             <form
               onSubmit={handleInlineAddTask}
@@ -1165,6 +1149,24 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             </div>
           </section>
         </div>
+
+      {/* Full-width weekly schedule belongs to Overview, not a separate view. */}
+      {canvasMode === 'overview' && (
+        <div className="min-w-0 w-full">
+          <CommandCenterSchedulePanel
+            data={data}
+            enabledModules={enabledModules}
+            storageScope={storageScope}
+            timeFormat={preferences.timeFormat}
+            weekStartsOn={preferences.weekStartsOn}
+            selectedDate={selectedCalendarDate}
+            onSelectDate={setSelectedCalendarDate}
+            onNavigate={onNavigate}
+            onToggleTask={onToggleTask}
+            onRescheduleTask={onRescheduleTask}
+            onAddTask={onAddTask}
+          />
+        </div>
       )}
 
       {/* Main Content Panels */}
@@ -1176,9 +1178,12 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
           className="grid grid-cols-1 items-start gap-8 xl:grid-cols-12"
         >
           {/* Primary Asymmetric Left Canvas (~66% width on desktop) */}
-          <div className="min-w-0 space-y-8 xl:col-span-8">
+          <div className="min-w-0 space-y-6 xl:col-span-8">
             {/* 1. Today's Top Priorities */}
-            <section aria-label="Today's priorities" className="space-y-3">
+            <section
+              aria-label="Today's priorities"
+              className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-4"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex items-baseline gap-2.5 min-w-0">
                   <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
@@ -1237,7 +1242,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                   }
                 />
               ) : (
-                <ul className="divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
+                <ul className="space-y-1">
                   {filteredTasks.map((task, rowIdx) => {
                     const phase = completingPhase[task.id];
                     const isDone = task.status === 'done' || Boolean(phase);
@@ -1256,7 +1261,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                               e.preventDefault();
                               saveEditTask();
                             }}
-                            className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--bg-active)] px-2.5 py-2"
+                            className="flex flex-wrap items-center gap-1.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-active)] px-2.5 py-2"
                           >
                             <input
                               ref={editTitleInputRef}
@@ -1351,8 +1356,8 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                           onDragEnd={() => {
                             setDraggingTaskId(null);
                           }}
-                          className={`oryn-row-collapse-inner group flex min-h-10 items-center justify-between gap-3 px-1.5 py-1.5 transition-colors ${
-                            matchesSolarWindow ? 'bg-[var(--bg-active)]' : 'hover:bg-[var(--bg-hover)]'
+                          className={`oryn-row-collapse-inner group flex min-h-11 items-center justify-between gap-3 rounded-[4px] px-3 -mx-3 py-2 transition-colors ${
+                            matchesSolarWindow ? 'bg-[var(--bg-active)]' : 'hover:bg-[var(--bg-hover)]/80'
                           } ${draggingTaskId === task.id ? 'opacity-45' : ''}`}
                         >
                           <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -1362,7 +1367,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                               aria-checked={isDone}
                               aria-label={`Toggle task ${task.title}`}
                               onClick={() => handleAnimatedToggleTask(task)}
-                              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md hover:bg-[var(--bg-hover)] cursor-pointer"
+                              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] hover:bg-[var(--bg-hover)] cursor-pointer"
                             >
                               <StatusGlyph status={isDone ? 'done' : task.status} />
                             </button>
@@ -1422,7 +1427,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                               onClick={() => onCycleTaskPriority(task.id)}
                               title={`Priority: ${PRIORITY_LABEL[task.priority]} (click to cycle)`}
                               aria-label={`Cycle priority, currently ${PRIORITY_LABEL[task.priority]}`}
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
                             >
                               <PriorityGlyph priority={task.priority} />
                             </button>
@@ -1450,7 +1455,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
               <section
                 ref={timelineSectionRef}
                 aria-label="Today's timeline"
-                className="space-y-3 border-t border-[var(--border-subtle)] pt-6"
+                className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
@@ -1484,7 +1489,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                     </ActionButton>
                     <button
                       type="button"
-                      onClick={() => setCanvasMode('schedule')}
+                      onClick={() => setCanvasMode('overview')}
                       className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer whitespace-nowrap"
                     >
                       <span>Open week planner</span>
@@ -1496,7 +1501,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 <CollapsiblePanel open={blockComposerOpen}>
                   <form
                     onSubmit={handleCreateTimeBlock}
-                    className="mb-3 flex flex-wrap items-center gap-2 rounded-[var(--radius-surface)] border border-[var(--border-default)] bg-[var(--bg-sunken)] px-3 py-2.5"
+                    className="mb-3 flex flex-wrap items-center gap-2 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-sunken)] px-3 py-2.5"
                   >
                     <input
                       ref={blockTitleInputRef}
@@ -1555,7 +1560,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 </CollapsiblePanel>
 
                 {timelineBands.length === 0 ? (
-                  <div className="rounded-[var(--radius-surface)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-6 text-center space-y-2">
+                  <div className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-6 text-center space-y-2">
                     <p className="text-[13px] font-medium text-[var(--text-primary)]">
                       No scheduled blocks for {formattedSelectedDate.toLowerCase()}
                     </p>
@@ -1574,7 +1579,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                       <ActionButton
                         size="xs"
                         variant="ghost"
-                        onClick={() => setCanvasMode('schedule')}
+                        onClick={() => setCanvasMode('overview')}
                       >
                         Open weekly planner
                       </ActionButton>
@@ -1599,13 +1604,13 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                           </p>
                         </div>
 
-                        <ul className="divide-y divide-[var(--border-subtle)]">
+                        <ul className="space-y-1">
                           {band.items.map((item) => {
                             const canToggle = item.canToggle && item.sourceId;
                             return (
                               <li
                                 key={item.id}
-                                className="group flex min-h-9 items-center justify-between gap-3 py-1.5"
+                                className="group flex min-h-11 items-center justify-between gap-3 rounded-[4px] px-2.5 -mx-2.5 py-2 transition-colors hover:bg-[var(--bg-hover)]/75"
                               >
                                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
                                   {canToggle ? (
@@ -1621,7 +1626,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                                           onToggleTask(item.sourceId);
                                         }
                                       }}
-                                      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[var(--border-strong)] hover:border-[var(--accent-primary)] transition-colors cursor-pointer"
+                                      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] border border-[var(--border-strong)] hover:border-[var(--accent-primary)] transition-colors cursor-pointer"
                                     >
                                       {item.completed && (
                                         <Check
@@ -1699,119 +1704,15 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             )}
           </div>
 
-          {/* Right Editorial Rail (~33% width on desktop, cleanly separated by 1px hairline) */}
+          {/* Right Editorial Rail (~33% width on desktop) */}
           <aside
-            aria-label="Week preview and active momentum"
-            className="min-w-0 space-y-7 xl:col-span-4 xl:border-l xl:border-[var(--border-subtle)] xl:pl-8"
+            aria-label="Active momentum"
+            className="min-w-0 space-y-6 xl:col-span-4"
           >
-            {/* 1. Compact 7-Day Week Preview Strip */}
-            <section aria-label="This week preview" className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-                  This week
-                </h2>
-                <div className="flex items-center gap-3 text-[12px]">
-                  <button
-                    type="button"
-                    onClick={() => setCanvasMode('schedule')}
-                    className="font-medium text-[var(--accent-primary)] hover:underline cursor-pointer whitespace-nowrap"
-                  >
-                    Weekly planner
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('calendar')}
-                    className="inline-flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
-                  >
-                    <CalendarDays className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    <span>Calendar</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-7 gap-1.5">
-                {weekLoadSummaries.map((day) => {
-                  const isSelected = selectedCalendarDate === day.iso;
-                  const isToday = day.iso === todayIso;
-                  const completionRatio =
-                    day.totalItems > 0 ? Math.round((day.completedItems / day.totalItems) * 100) : 0;
-
-                  return (
-                    <button
-                      key={day.iso}
-                      type="button"
-                      onClick={() => {
-                        setSelectedCalendarDate(day.iso);
-                        setTaskTab('today');
-                      }}
-                      title={`${day.label} ${day.dayNum} · ${day.totalItems} scheduled (${day.completedItems} done)`}
-                      className={`flex flex-col items-center justify-between gap-1.5 rounded-[var(--radius-control)] border px-1 py-2 transition-colors cursor-pointer ${
-                        isSelected
-                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--text-primary)]'
-                          : isToday
-                            ? 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--accent-primary)]'
-                            : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[var(--border-strong)]'
-                      }`}
-                    >
-                      <span className="text-[11px] leading-none">{day.label.slice(0, 1)}</span>
-                      <span
-                        data-num=""
-                        className={`font-mono text-[13px] font-semibold leading-none tabular-nums ${
-                          isSelected || isToday
-                            ? 'text-[var(--text-primary)]'
-                            : 'text-[var(--text-secondary)]'
-                        }`}
-                      >
-                        {day.dayNum}
-                      </span>
-                      <span
-                        data-num=""
-                        className="font-mono text-[10px] leading-none tabular-nums text-[var(--text-faint)]"
-                      >
-                        {day.totalItems > 0 ? `${day.totalItems}` : '·'}
-                      </span>
-                      <span className="h-0.5 w-5 overflow-hidden rounded-full bg-[var(--border-subtle)]">
-                        {day.totalItems > 0 && (
-                          <span
-                            className="block h-full bg-[var(--accent-primary)]"
-                            style={{ width: `${Math.max(18, completionRatio)}%` }}
-                          />
-                        )}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {selectedDaySummary && (
-                <p className="flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--text-muted)]">
-                  <span className="font-medium text-[var(--text-secondary)]">
-                    {selectedDaySummary.label} {selectedDaySummary.dayNum}
-                  </span>
-                  <span className="text-[var(--text-faint)]" aria-hidden="true">
-                    ·
-                  </span>
-                  <span data-num="" className="tabular-nums">
-                    {selectedDaySummary.totalItems} scheduled
-                  </span>
-                  {selectedDaySummary.committedMinutes > 0 && (
-                    <>
-                      <span className="text-[var(--text-faint)]" aria-hidden="true">
-                        ·
-                      </span>
-                      <span data-num="" className="font-mono tabular-nums">
-                        {formatCommittedDuration(selectedDaySummary.committedMinutes)}
-                      </span>
-                    </>
-                  )}
-                </p>
-              )}
-            </section>
-
             {/* 2. Active Momentum: Today's Habits + Active Projects & Goals */}
             <section
               aria-label="Active momentum"
-              className="space-y-5 border-t border-[var(--border-subtle)] pt-6"
+              className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-6"
             >
               {/* Daily Habits */}
               <div className="space-y-2.5">
@@ -1838,7 +1739,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 </div>
 
                 {orderedHabits.length === 0 ? (
-                  <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-2 rounded-[4px] border border-[var(--border-subtle)] px-3 py-2.5">
                     <span className="text-[12px] text-[var(--text-muted)]">
                       No daily habits set up.
                     </span>
@@ -1852,7 +1753,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                   </div>
                 ) : (
                   <>
-                    <ul className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+                    <ul className="space-y-1">
                       {visibleHabits.map((habit) => {
                         const checkedToday = habit.completedDates.includes(todayIso);
                         const dotDays = last7DaysIso.map((iso) => ({
@@ -1863,9 +1764,9 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                         return (
                           <li
                             key={habit.id}
-                            className="flex min-h-9 items-center justify-between gap-2 py-1.5"
+                            className="flex min-h-11 items-center justify-between gap-2 rounded-[4px] px-2.5 -mx-2.5 py-1.5 transition-colors hover:bg-[var(--bg-hover)]/75"
                           >
-                            <div className="flex min-w-0 items-center gap-2">
+                            <div className="flex min-w-0 items-center gap-2.5">
                               <TactileCheckbox
                                 checked={checkedToday}
                                 onToggle={() => onToggleHabitToday(habit.id)}
@@ -1902,7 +1803,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
               </div>
 
               {/* Active Projects & Goals */}
-              <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-5">
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-5">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
                     Active projects
@@ -1917,7 +1818,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 </div>
 
                 {activeProjects.length === 0 ? (
-                  <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-3.5 py-3">
                     <span className="text-[12px] text-[var(--text-muted)]">
                       No active projects right now.
                     </span>
@@ -1930,13 +1831,13 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                     </ActionButton>
                   </div>
                 ) : (
-                  <ul className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+                  <ul className="space-y-1">
                     {activeProjects.map(({ project, progressPercent, openTaskCount }) => (
                       <li key={project.id}>
                         <button
                           type="button"
                           onClick={() => onNavigate('projects')}
-                          className="w-full space-y-1.5 py-2.5 text-left hover:bg-[var(--bg-hover)] px-1 rounded transition-colors cursor-pointer"
+                          className="w-full space-y-1.5 rounded-[4px] px-2.5 -mx-2.5 py-2.5 text-left hover:bg-[var(--bg-hover)]/75 transition-colors cursor-pointer"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="flex min-w-0 items-center gap-2">
@@ -1987,7 +1888,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             {/* 3. Focus Sprint Timer */}
             <section
               aria-label="Focus sprint"
-              className="border-t border-[var(--border-subtle)] pt-6"
+              className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6"
             >
               <FocusPomodoroWidget
                 instanceId="overview-rail"
@@ -2039,28 +1940,6 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
         </div>
       )}
 
-      {/* Schedule Panel -> Full-Width 7-Day Weekly Planner */}
-      {canvasMode === 'schedule' && (
-        <div
-          role="tabpanel"
-          id="cc-view-panel-schedule"
-          aria-labelledby="cc-view-tab-schedule"
-        >
-          <WeeklyPlanner
-            data={data}
-            enabledModules={enabledModules}
-            storageScope={storageScope}
-            timeFormat={preferences.timeFormat}
-            onToggleTask={onToggleTask}
-            onUpdateTask={onUpdateTask}
-            onRescheduleTask={onRescheduleTask}
-            onAddTask={onAddTask}
-            onDeleteTask={onDeleteTask}
-            onNavigate={onNavigate}
-            onOpenFocusTimer={() => setCanvasMode('focus')}
-          />
-        </div>
-      )}
     </ClipPathStageReveal>
   );
 };

@@ -1,267 +1,575 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowUpRight, CalendarDays, Crosshair } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { OptionalModuleId, WorkspaceData, WorkspaceView } from '../types/os';
-import { addDaysIso, toLocalIsoDate } from '../utils/osLogic';
-import { SectionHeader } from './DesignSystem';
-import { LIFE_AREAS } from '../data/seedData';
+import { ArrowUpRight, CheckCircle2, PauseCircle } from 'lucide-react';
+import {
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ResponsiveContainer,
+  Tooltip as RechartsTooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { useReducedMotion } from 'motion/react';
+import {
+  CurrencyCode,
+  OptionalModuleId,
+  ProjectStatus,
+  WorkspaceData,
+  WorkspaceView,
+} from '../types/os';
+import {
+  calculateProjectProgress,
+  formatCurrency,
+  isModuleEnabled,
+  toLocalIsoDate,
+} from '../utils/osLogic';
+import {
+  aggregatePeriodAnalytics,
+  computeHabitPeriodAdherence,
+  computePeriodFocusTelemetry,
+  getReviewPeriodBounds,
+  HabitPeriodAdherenceRow,
+  PeriodFocusTelemetry,
+  ReviewAnalyticsBundle,
+  ReviewPeriodBounds,
+} from '../utils/reviewStudioLogic';
+import { ConsistencyHeatmap } from './VisualCharts';
 
-type Scope = 'all' | 'life' | 'student' | 'agency';
-type Range = 7 | 14 | 30 | 90;
+type DomainFilter = 'all' | 'life' | 'student' | 'agency';
+type HabitTab = 'adherence' | 'heatmap';
 
 interface PerformanceStudioProps {
   data: WorkspaceData;
+  currencyCode?: CurrencyCode;
   enabledModules: OptionalModuleId[];
+  bounds?: ReviewPeriodBounds;
+  prevBounds?: ReviewPeriodBounds;
+  analytics?: ReviewAnalyticsBundle;
+  habitAdherence?: HabitPeriodAdherenceRow[];
+  focusTelemetry?: PeriodFocusTelemetry;
+  onUpdateProjectStatus?: (projectId: string, status: ProjectStatus) => void;
   onNavigate: (view: WorkspaceView) => void;
 }
 
-const domainLabel: Record<Exclude<Scope, 'all'>, string> = {
-  life: 'Personal',
-  student: 'Academics',
-  agency: 'Agency',
-};
-
-function compactDate(iso: string) {
-  return new Date(iso + 'T12:00:00').toLocaleDateString('en', { month: 'short', day: 'numeric' });
+function signedDelta(current: number, previous: number, suffix = ''): {
+  label: string;
+  tone: 'positive' | 'negative' | 'neutral';
+} {
+  const diff = current - previous;
+  if (diff === 0) return { label: `0${suffix}`, tone: 'neutral' };
+  return {
+    label: `${diff > 0 ? '+' : ''}${diff}${suffix}`,
+    tone: diff > 0 ? 'positive' : 'negative',
+  };
 }
 
-function domainColor(domain: string) {
-  if (domain === 'student') return 'var(--domain-student)';
-  if (domain === 'agency') return 'var(--domain-agency)';
-  return 'var(--domain-life)';
-}
-
-export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({ data, enabledModules, onNavigate }) => {
-  const [range, setRange] = useState<Range>(14);
-  const [scope, setScope] = useState<Scope>('all');
-  const [selectedAreaId, setSelectedAreaId] = useState<string | null>(null);
-  const [selectedIso, setSelectedIso] = useState(toLocalIsoDate());
+export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({
+  data,
+  currencyCode = 'USD',
+  enabledModules,
+  bounds: propBounds,
+  prevBounds: propPrevBounds,
+  analytics: propAnalytics,
+  habitAdherence: propHabitAdherence,
+  focusTelemetry: propFocusTelemetry,
+  onUpdateProjectStatus,
+  onNavigate,
+}) => {
+  const reduced = Boolean(useReducedMotion());
   const todayIso = toLocalIsoDate();
+  const [domainFilter, setDomainFilter] = useState<DomainFilter>('all');
+  const [habitTab, setHabitTab] = useState<HabitTab>('adherence');
 
-  const scopedTasks = useMemo(() => data.tasks.filter((task) => {
-    if (scope !== 'all' && task.domain !== scope) return false;
-    if (task.domain === 'student' && !enabledModules.includes('academics')) return false;
-    if (task.domain === 'agency' && !enabledModules.includes('agency')) return false;
-    return true;
-  }), [data.tasks, scope, enabledModules]);
-
-  const series = useMemo(() => Array.from({ length: range }, (_, index) => {
-    const iso = addDaysIso(todayIso, index - (range - 1));
-    const due = scopedTasks.filter((task) => task.dueDate === iso);
-    const goodHabits = data.habits.filter((habit) => habit.polarity === 'good');
-    const habitLogs = goodHabits.filter((habit) => habit.completedDates.includes(iso)).length;
-    return {
-      iso,
-      label: compactDate(iso),
-      tasksDue: due.length,
-      tasksDone: due.filter((task) => task.status === 'done').length,
-      habitsLogged: habitLogs,
-    };
-  }), [range, todayIso, scopedTasks, data.habits]);
-
-  const totals = useMemo(() => {
-    const datedTasks = scopedTasks.filter((task) => task.dueDate >= series[0].iso && task.dueDate <= todayIso);
-    const completed = datedTasks.filter((task) => task.status === 'done').length;
-    const open = scopedTasks.filter((task) => task.status !== 'done').length;
-    const overdue = scopedTasks.filter((task) => task.status !== 'done' && task.dueDate < todayIso).length;
-    const logs = data.habits.reduce((sum, habit) => sum + (habit.polarity === 'good' ? habit.completedDates.filter((iso) => iso >= series[0].iso && iso <= todayIso).length : 0), 0);
-    return { completed, open, overdue, logs, datedCount: datedTasks.length };
-  }, [scopedTasks, data.habits, series, todayIso]);
-
-  const maxActivity = Math.max(1, ...series.flatMap((point) => [point.tasksDone, point.habitsLogged]));
-  const chartWidth = 760;
-  const chartHeight = 190;
-  const left = 16;
-  const right = chartWidth - 16;
-  const top = 16;
-  const bottom = chartHeight - 22;
-  const xAt = (index: number) => left + (index / Math.max(1, series.length - 1)) * (right - left);
-  const yAt = (value: number) => bottom - (value / maxActivity) * (bottom - top);
-  const taskPoints = series.map((point, index) => `${xAt(index)},${yAt(point.tasksDone)}`).join(' ');
-  const habitPoints = series.map((point, index) => `${xAt(index)},${yAt(point.habitsLogged)}`).join(' ');
-  const selected = series.find((point) => point.iso === selectedIso) ?? series[series.length - 1];
-  const statusRows = [
-    { label: 'Completed', count: scopedTasks.filter((task) => task.status === 'done').length, color: 'var(--semantic-success)' },
-    { label: 'In progress', count: scopedTasks.filter((task) => task.status === 'doing').length, color: 'var(--text-primary)' },
-    { label: 'To do', count: scopedTasks.filter((task) => task.status === 'todo').length, color: 'var(--text-muted)' },
-  ];
-  const statusTotal = Math.max(1, statusRows.reduce((sum, row) => sum + row.count, 0));
-  const domains = (['life', 'student', 'agency'] as const).filter((domain) =>
-    domain === 'life' || (domain === 'student' && enabledModules.includes('academics')) || (domain === 'agency' && enabledModules.includes('agency')),
+  const bounds = useMemo(
+    () => propBounds ?? getReviewPeriodBounds('weekly', todayIso, 'mon', todayIso),
+    [propBounds, todayIso],
   );
-  const workload = domains.map((domain) => ({
-    domain,
-    label: domainLabel[domain],
-    count: scopedTasks.filter((task) => task.domain === domain && task.status !== 'done').length,
-    color: domainColor(domain),
-  }));
-  const workloadTotal = Math.max(1, workload.reduce((sum, row) => sum + row.count, 0));
-  const areaRows = LIFE_AREAS
-    .filter((area) => scope === 'all' || area.domain === scope)
-    .filter((area) => area.domain === 'life' || (area.domain === 'student' && enabledModules.includes('academics')) || (area.domain === 'agency' && enabledModules.includes('agency')))
-    .map((area) => {
-      const openTasks = scopedTasks.filter((task) => task.areaId === area.id && task.status !== 'done');
-      const activeProjects = data.projects.filter((project) => project.areaId === area.id && project.status !== 'completed' && (scope === 'all' || project.domain === scope));
-      return { id: area.id, name: area.name, domain: area.domain, openTasks, activeProjects, load: openTasks.length + activeProjects.length };
-    })
-    .sort((a, b) => b.load - a.load || a.name.localeCompare(b.name));
-  const selectedArea = areaRows.find((area) => area.id === selectedAreaId) ?? null;
-  const maxAreaLoad = Math.max(1, ...areaRows.map((area) => area.load));
-  const activeProjects = data.projects.filter((project) => project.status !== 'completed');
-  const completedProjects = data.projects.filter((project) => project.status === 'completed');
+  const prevBounds = useMemo(
+    () =>
+      propPrevBounds ??
+      getReviewPeriodBounds(bounds.horizon, bounds.previousAnchorIso, 'mon', todayIso),
+    [propPrevBounds, bounds.horizon, bounds.previousAnchorIso, todayIso],
+  );
+
+  const scopedData = useMemo<WorkspaceData>(() => {
+    const academicsOn = isModuleEnabled(enabledModules, 'academics');
+    const agencyOn = isModuleEnabled(enabledModules, 'agency');
+    const filteredTasks = data.tasks.filter((task) => {
+      if (task.domain === 'student' && !academicsOn) return false;
+      if (task.domain === 'agency' && !agencyOn) return false;
+      if (domainFilter !== 'all' && task.domain !== domainFilter) return false;
+      return true;
+    });
+    const filteredProjects = data.projects.filter((project) => {
+      if (project.domain === 'student' && !academicsOn) return false;
+      if (project.domain === 'agency' && !agencyOn) return false;
+      if (domainFilter !== 'all' && project.domain !== domainFilter) return false;
+      return true;
+    });
+    return {
+      ...data,
+      tasks: filteredTasks,
+      projects: filteredProjects,
+    };
+  }, [data, domainFilter, enabledModules]);
+
+  const analytics = useMemo(() => {
+    if (domainFilter === 'all' && propAnalytics) return propAnalytics;
+    return aggregatePeriodAnalytics(scopedData, bounds, prevBounds, enabledModules, todayIso);
+  }, [domainFilter, propAnalytics, scopedData, bounds, prevBounds, enabledModules, todayIso]);
+
+  const habitAdherence = useMemo(
+    () =>
+      propHabitAdherence ??
+      computeHabitPeriodAdherence(data, bounds.startDate, bounds.endDate, todayIso),
+    [propHabitAdherence, data, bounds.startDate, bounds.endDate, todayIso],
+  );
+
+  const focusTelemetry = useMemo(
+    () =>
+      propFocusTelemetry ??
+      computePeriodFocusTelemetry(scopedData, bounds.startDate, bounds.endDate),
+    [propFocusTelemetry, scopedData, bounds.startDate, bounds.endDate],
+  );
+
+  const taskDelta = signedDelta(analytics.current.tasksCompleted, analytics.previous.tasksCompleted);
+  const habitDelta = signedDelta(analytics.current.habitCheckIns, analytics.previous.habitCheckIns);
+  const rateDelta =
+    analytics.current.completionRate !== null && analytics.previous.completionRate !== null
+      ? signedDelta(analytics.current.completionRate, analytics.previous.completionRate, '%')
+      : null;
+
+  const activeProjects = scopedData.projects.filter((p) => p.status === 'in_progress');
+  const completedProjects = scopedData.projects.filter((p) => p.status === 'completed');
+  const financeOn = isModuleEnabled(enabledModules, 'finance');
+  const academicsOn = isModuleEnabled(enabledModules, 'academics');
+  const agencyOn = isModuleEnabled(enabledModules, 'agency');
 
   return (
-    <section className="oryn-surface overflow-hidden rounded-[var(--radius-surface)] squircle-surface border border-[var(--border-default)] bg-[var(--bg-surface)]" aria-label="Performance intelligence">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-sunken)] text-[var(--accent-primary)]"><Crosshair className="h-4 w-4" /></span>
+    <div className="space-y-6">
+      {/* 1. PERIOD-OVER-PERIOD EXECUTION AUDIT */}
+      <section
+        aria-label="Period execution comparison"
+        className="oryn-surface overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-4">
           <div>
-            <p className="ui-section-label">Performance telemetry</p>
-            <h2 className="text-lg font-semibold tracking-tight text-[var(--text-primary)]">Execution telemetry</h2>
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+              LIVE AUDIT · {bounds.shortLabel} VS {prevBounds.shortLabel}
+            </p>
+            <h3 className="mt-0.5 text-[13px] font-semibold text-[var(--text-primary)]">
+              Execution comparison &amp; cadence curve
+            </h3>
+          </div>
+          <div className="flex items-center gap-0.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5">
+            {(
+              [
+                { id: 'all', label: 'All' },
+                { id: 'life', label: 'Personal' },
+                ...(academicsOn ? [{ id: 'student', label: 'Study' }] : []),
+                ...(agencyOn ? [{ id: 'agency', label: 'Agency' }] : []),
+              ] as Array<{ id: DomainFilter; label: string }>
+            ).map((opt) => {
+              const active = domainFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setDomainFilter(opt.id)}
+                  aria-pressed={active}
+                  className={`rounded-[3px] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[var(--bg-floating)] text-[var(--text-primary)] shadow-[var(--surface-highlight)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-sunken)] p-0.5" aria-label="Analysis period">
-            {([7, 14, 30, 90] as Range[]).map((days) => (
-              <button key={days} type="button" onClick={() => { setRange(days); setSelectedIso(todayIso); }}
-                aria-pressed={range === days}
-                className={`rounded-[calc(var(--radius-control)-2px)] px-2.5 py-1 text-[11px] font-mono transition-colors cursor-pointer ${range === days ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-default)] shadow-[var(--shadow-sm)]' : 'border border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>
-                {days}D
-              </button>
+
+        {/* Period vs Previous Comparison Strip */}
+        <div className="grid grid-cols-3 border-b border-[var(--border-subtle)] divide-x divide-[var(--border-subtle)]">
+          <div className="px-5 py-4">
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+              Tasks Done
+            </p>
+            <div className="mt-1.5 flex items-baseline gap-2">
+              <span className="font-mono text-[18px] font-semibold tabular-nums text-[var(--text-primary)]">
+                {analytics.current.tasksCompleted}
+              </span>
+              <span className="font-mono text-[11px] tabular-nums text-[var(--text-faint)]">
+                vs {analytics.previous.tasksCompleted}
+              </span>
+              <span
+                className={`font-mono text-[11px] tabular-nums ${
+                  taskDelta.tone === 'positive'
+                    ? 'text-[var(--chart-income)]'
+                    : taskDelta.tone === 'negative'
+                      ? 'text-[var(--chart-expense)]'
+                      : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {taskDelta.label}
+              </span>
+            </div>
+            <p className="mt-1 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+              {analytics.current.completionRate !== null
+                ? `${analytics.current.completionRate}% rate${rateDelta ? ` (${rateDelta.label})` : ''}`
+                : 'No dated tasks'}
+            </p>
+          </div>
+
+          <div className="px-5 py-4">
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+              Habit Logs
+            </p>
+            <div className="mt-1.5 flex items-baseline gap-2">
+              <span className="font-mono text-[18px] font-semibold tabular-nums text-[var(--text-primary)]">
+                {analytics.current.habitCheckIns}
+              </span>
+              <span className="font-mono text-[11px] tabular-nums text-[var(--text-faint)]">
+                vs {analytics.previous.habitCheckIns}
+              </span>
+              <span
+                className={`font-mono text-[11px] tabular-nums ${
+                  habitDelta.tone === 'positive'
+                    ? 'text-[var(--chart-income)]'
+                    : habitDelta.tone === 'negative'
+                      ? 'text-[var(--chart-expense)]'
+                      : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {habitDelta.label}
+              </span>
+            </div>
+            <p className="mt-1 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+              {analytics.current.habitAdherenceRate !== null
+                ? `${analytics.current.habitAdherenceRate}% adherence`
+                : 'No active habits'}
+            </p>
+          </div>
+
+          <div className="px-5 py-4">
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+              {financeOn ? 'Period Cash Net' : 'Vault & Training'}
+            </p>
+            <div className="mt-1.5 flex items-baseline gap-2">
+              <span className="font-mono text-[18px] font-semibold tabular-nums text-[var(--text-primary)]">
+                {financeOn
+                  ? formatCurrency(analytics.current.financeNet, currencyCode, {
+                      compact: true,
+                      signed: true,
+                    })
+                  : analytics.current.vaultEntriesCreated}
+              </span>
+            </div>
+            <p className="mt-1 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+              {financeOn
+                ? `In ${formatCurrency(analytics.current.financeIncome, currencyCode, { compact: true })} · Out ${formatCurrency(analytics.current.financeExpense, currencyCode, { compact: true })}`
+                : `${focusTelemetry.gymSessionsCount} gym · ${analytics.current.vaultEntriesCreated} notes`}
+            </p>
+          </div>
+        </div>
+
+        {/* Warm Obsidian Composed Comparison Chart */}
+        <div className="px-5 py-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] text-[var(--text-muted)]">
+              Period execution rhythm ({bounds.horizon})
+            </span>
+            <div className="flex items-center gap-3 text-[10px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-[2px] bg-[var(--accent-primary)]" /> Tasks done
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-0.5 w-3 rounded-full bg-[var(--entity-student)]" /> Habit logs
+              </span>
+            </div>
+          </div>
+
+          <div className="h-[184px] w-full min-w-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart
+                data={analytics.activitySeries}
+                margin={{ top: 8, right: 6, left: -18, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="var(--border-subtle)" />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'var(--font-mono)' }}
+                  axisLine={false}
+                  tickLine={false}
+                  interval="preserveStartEnd"
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'var(--font-mono)' }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <RechartsTooltip
+                  cursor={{ fill: 'var(--bg-hover)' }}
+                  content={({ active, payload }) => {
+                    if (!active || !payload?.length) return null;
+                    const pt = payload[0].payload as {
+                      label: string;
+                      tasksCompleted: number;
+                      habitsLogged: number;
+                    };
+                    return (
+                      <div className="rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-floating)] px-3 py-2 font-mono text-[11px] tabular-nums text-[var(--text-primary)] shadow-[var(--shadow-md)]">
+                        <p className="text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                          {pt.label}
+                        </p>
+                        <p className="mt-1 text-[var(--accent-primary)]">Tasks done: {pt.tasksCompleted}</p>
+                        <p className="text-[var(--entity-student)]">Habit logs: {pt.habitsLogged}</p>
+                      </div>
+                    );
+                  }}
+                />
+                <Bar
+                  dataKey="tasksCompleted"
+                  fill="var(--accent-primary)"
+                  fillOpacity={0.85}
+                  radius={[3, 3, 0, 0]}
+                  maxBarSize={18}
+                  isAnimationActive={!reduced}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="habitsLogged"
+                  stroke="var(--entity-student)"
+                  strokeWidth={1.75}
+                  dot={{ r: 2, fill: 'var(--bg-surface)', stroke: 'var(--entity-student)', strokeWidth: 1.5 }}
+                  activeDot={{ r: 3.5, fill: 'var(--entity-student)' }}
+                  isAnimationActive={!reduced}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+
+          <p className="mt-3 border-t border-[var(--border-subtle)] pt-2.5 text-[11px] text-[var(--text-faint)]">
+            Counts derive strictly from recorded tasks by due date and logged habit events — zero estimated hours.
+          </p>
+        </div>
+      </section>
+
+      {/* 2. HABIT CONSISTENCY MATRIX */}
+      <section
+        aria-label="Habit consistency audit"
+        className="oryn-surface overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-4">
+          <div>
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+              DISCIPLINE LEDGER
+            </p>
+            <h3 className="mt-0.5 text-[13px] font-semibold text-[var(--text-primary)]">
+              Habit consistency matrix
+            </h3>
+          </div>
+          <div className="flex items-center gap-0.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5">
+            <button
+              type="button"
+              onClick={() => setHabitTab('adherence')}
+              aria-pressed={habitTab === 'adherence'}
+              className={`rounded-[3px] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] transition-colors cursor-pointer ${
+                habitTab === 'adherence'
+                  ? 'bg-[var(--bg-floating)] text-[var(--text-primary)] shadow-[var(--surface-highlight)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              Period Breakdown
+            </button>
+            <button
+              type="button"
+              onClick={() => setHabitTab('heatmap')}
+              aria-pressed={habitTab === 'heatmap'}
+              className={`rounded-[3px] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] transition-colors cursor-pointer ${
+                habitTab === 'heatmap'
+                  ? 'bg-[var(--bg-floating)] text-[var(--text-primary)] shadow-[var(--surface-highlight)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              28D Matrix
+            </button>
+          </div>
+        </div>
+
+        {habitTab === 'heatmap' ? (
+          <div className="p-5">
+            <ConsistencyHeatmap habits={data.habits} tasks={data.tasks} />
+          </div>
+        ) : habitAdherence.length === 0 ? (
+          <div className="px-5 py-6 flex items-center justify-between gap-3">
+            <p className="text-[12px] text-[var(--text-muted)]">
+              No active habits tracked yet. Add daily protocols to audit consistency.
+            </p>
+            <button
+              type="button"
+              onClick={() => onNavigate('habits')}
+              className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border-default)] px-3 py-1.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0 transition-colors"
+            >
+              Open Habits <ArrowUpRight className="h-3 w-3" />
+            </button>
+          </div>
+        ) : (
+          <div className="p-2 space-y-1">
+            {habitAdherence.map((row) => (
+              <div
+                key={row.id}
+                className="grid min-h-11 grid-cols-[minmax(0,1fr)_96px_76px] items-center gap-3 rounded-[4px] px-3 py-2 text-[12px] transition-colors hover:bg-[var(--bg-hover)]/75"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-[var(--text-primary)]">{row.title}</p>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--text-faint)]">
+                    {row.category}
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <div className="h-[2px] w-full overflow-hidden bg-[var(--bg-sunken)]">
+                    <div
+                      className="h-full bg-[var(--accent-primary)] transition-all"
+                      style={{ width: `${row.adherencePct ?? 0}%` }}
+                    />
+                  </div>
+                </div>
+                <div className="text-right font-mono text-[11px] tabular-nums">
+                  <span className="text-[var(--text-primary)]">
+                    {row.adherencePct !== null ? `${row.adherencePct}%` : '—'}
+                  </span>
+                  <span className="ml-1.5 text-[var(--text-faint)]">
+                    {row.completedCount}/{row.expectedCount}
+                  </span>
+                </div>
+              </div>
             ))}
           </div>
-          <select value={scope} onChange={(event) => setScope(event.target.value as Scope)} aria-label="Filter task records by domain; habit logs remain workspace-wide because the current habit model has no domain link"
-            className="ui-input rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] text-[var(--text-primary)]">
-            <option value="all">All domains</option>
-            <option value="life">Personal</option>
-            {enabledModules.includes('academics') && <option value="student">Academics</option>}
-            {enabledModules.includes('agency') && <option value="agency">Agency</option>}
-          </select>
-        </div>
-      </div>
+        )}
+      </section>
 
-      <div className="grid grid-cols-2 divide-x divide-y divide-[var(--border-subtle)] sm:grid-cols-4 sm:divide-y-0">
-        <div className="px-4 py-3">
-          <p className="ui-section-label">Due in period · now done</p>
-          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">{totals.completed}</p>
-          <p className="mt-1 text-[11px] text-[var(--text-muted)]">{totals.datedCount} scheduled records</p>
+      {/* 3. PROJECT HEALTH PULSE */}
+      <section
+        aria-label="Project health pulse"
+        className="oryn-surface overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-4">
+          <div>
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+              PROJECT HEALTH PULSE
+            </p>
+            <h3 className="mt-0.5 text-[13px] font-semibold text-[var(--text-primary)]">
+              Active milestones &amp; stalled goals
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('projects')}
+            className="inline-flex items-center gap-1 text-[11px] font-mono text-[var(--accent-primary)] hover:underline cursor-pointer"
+          >
+            Projects &amp; Goals <ArrowUpRight className="h-3 w-3" />
+          </button>
         </div>
-        <div className="px-4 py-3">
-          <p className="ui-section-label">Open workload</p>
-          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">{totals.open}</p>
-          <p className="mt-1 text-[11px] text-[var(--text-muted)]">{totals.overdue} overdue</p>
-        </div>
-        <div className="px-4 py-3">
-          <p className="ui-section-label">Habit check-offs</p>
-          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">{totals.logs}</p>
-          <p className="mt-1 text-[11px] text-[var(--text-muted)]">Recorded events · {range} days</p>
-        </div>
-        <div className="px-4 py-3">
-          <p className="ui-section-label">Project portfolio</p>
-          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">{activeProjects.length}</p>
-          <p className="mt-1 text-[11px] text-[var(--text-muted)]">{completedProjects.length} marked complete</p>
-        </div>
-      </div>
 
-      <div className="grid grid-cols-1 border-t border-[var(--border-subtle)] xl:grid-cols-[minmax(0,1.7fr)_minmax(260px,0.8fr)]">
-        <div className="min-w-0 border-b border-[var(--border-subtle)] p-4 xl:border-b-0 xl:border-r">
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <SectionHeader title="Scheduled workload · current status" subtitle="Tasks grouped by due date and current status; habit events grouped by log date" />
-            </div>
-            <div className="flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
-              <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-xs bg-[var(--domain-student)]" /> Tasks due · done now</span>
-              <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-xs bg-[var(--accent-primary)]" /> Habit logs · all domains</span>
-            </div>
+        <div className="grid grid-cols-4 border-b border-[var(--border-subtle)] divide-x divide-[var(--border-subtle)] text-[11px]">
+          <div className="px-4 py-3">
+            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-faint)]">Active</p>
+            <p className="mt-1 font-mono text-[15px] font-semibold tabular-nums text-[var(--text-primary)]">
+              {activeProjects.length}
+            </p>
           </div>
-          <div className="relative h-[220px] w-full">
-            <svg viewBox={`0 0 ${chartWidth} ${chartHeight}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" role="img" aria-label="Tasks grouped by due date and current done status, and habit check-offs recorded on each date">
-              {[0, 0.33, 0.66, 1].map((fraction) => {
-                const y = top + (bottom - top) * fraction;
-                return <g key={fraction}><line x1={left} x2={right} y1={y} y2={y} stroke="var(--border-subtle)" strokeDasharray="3 5" /><text x="0" y={y - 3} fill="var(--text-muted)" fontSize="11" className="font-mono">{Math.round(maxActivity * (1 - fraction))}</text></g>;
-              })}
-              <polyline points={taskPoints} fill="none" stroke="var(--entity-student)" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
-              <polyline points={habitPoints} fill="none" stroke="var(--accent-primary)" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
-              {series.map((point, index) => <g key={point.iso} opacity={point.iso === selected.iso ? 1 : 0.65}>
-                <circle cx={xAt(index)} cy={yAt(point.tasksDone)} r={point.iso === selected.iso ? 4 : 2.5} fill="var(--entity-student)" stroke="var(--bg-surface)" strokeWidth="1.5" />
-                <circle cx={xAt(index)} cy={yAt(point.habitsLogged)} r={point.iso === selected.iso ? 4 : 2.5} fill="var(--accent-primary)" stroke="var(--bg-surface)" strokeWidth="1.5" />
-              </g>)}
-            </svg>
-            <div className="absolute inset-0 flex">
-              {series.map((point) => <button key={point.iso} type="button" onClick={() => setSelectedIso(point.iso)} aria-label={`Inspect ${point.iso}: ${point.tasksDone} tasks due and currently marked done, ${point.habitsLogged} habit check-offs`}
-                title={`${point.iso} · ${point.tasksDone} tasks · ${point.habitsLogged} habit check-offs`}
-                className={`h-full flex-1 border-x border-transparent transition-colors hover:bg-[var(--bg-hover)] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--border-strong)] ${selected.iso === point.iso ? 'bg-[var(--bg-elevated)]/70' : ''}`} />)}
-            </div>
+          <div className="px-4 py-3">
+            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-faint)]">Done</p>
+            <p className="mt-1 font-mono text-[15px] font-semibold tabular-nums text-[var(--text-primary)]">
+              {completedProjects.length}
+            </p>
           </div>
-          <div className="mt-1 flex justify-between font-mono text-[11px] text-[var(--text-muted)]">
-            <span>{series[0]?.label}</span><span>{series[Math.floor(series.length / 2)]?.label}</span><span>{series[series.length - 1]?.label}</span>
+          <div className="px-4 py-3">
+            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-faint)]">Stalled</p>
+            <p
+              className={`mt-1 font-mono text-[15px] font-semibold tabular-nums ${
+                analytics.stalledProjects.length > 0
+                  ? 'text-[var(--chart-expense)]'
+                  : 'text-[var(--text-primary)]'
+              }`}
+            >
+              {analytics.stalledProjects.length}
+            </p>
           </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-3 py-2 text-[11px]">
-            <span className="font-mono text-[var(--text-primary)]">{selected.label} ({selected.iso})</span>
-            <span className="flex items-center gap-3 font-mono tabular-nums text-[var(--text-secondary)]">
-              <span>{selected.tasksDone}/{selected.tasksDue} tasks done</span>
-              <span>·</span>
-              <span>{selected.habitsLogged} habit logs</span>
+          <div className="px-4 py-3">
+            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-faint)]">Avg Prog</p>
+            <p className="mt-1 font-mono text-[15px] font-semibold tabular-nums text-[var(--text-primary)]">
+              {analytics.avgGoalProgress !== null ? `${analytics.avgGoalProgress}%` : '—'}
+            </p>
+          </div>
+        </div>
+
+        {analytics.stalledProjects.length > 0 ? (
+          <div className="p-2 space-y-1">
+            {analytics.stalledProjects.slice(0, 5).map((project) => {
+              const progress = calculateProjectProgress(project, data.tasks);
+              return (
+                <div
+                  key={project.id}
+                  className="group flex min-h-11 items-center justify-between gap-3 rounded-[4px] px-3 py-2 text-[12px] transition-colors hover:bg-[var(--bg-hover)]/75"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium text-[var(--text-primary)]">
+                      {project.title}
+                    </p>
+                    <p className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                      {project.status === 'on_hold' ? 'Paused' : `Overdue (${project.dueDate})`}
+                      {progress !== null ? ` · ${progress}%` : ''}
+                    </p>
+                  </div>
+                  {onUpdateProjectStatus && (
+                    <div className="flex items-center gap-1.5 shrink-0 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                      <button
+                        type="button"
+                        onClick={() => onUpdateProjectStatus(project.id, 'completed')}
+                        className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-sunken)] px-2 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                      >
+                        <CheckCircle2 className="h-3 w-3" /> Complete
+                      </button>
+                      {project.status !== 'on_hold' && (
+                        <button
+                          type="button"
+                          onClick={() => onUpdateProjectStatus(project.id, 'on_hold')}
+                          className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-sunken)] px-2 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                        >
+                          <PauseCircle className="h-3 w-3" /> Pause
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="px-5 py-4 flex items-center justify-between gap-2 text-[12px] text-[var(--text-muted)]">
+            <span>
+              {scopedData.projects.length === 0
+                ? 'No active projects recorded.'
+                : 'All active projects are on schedule.'}
             </span>
+            {academicsOn && analytics.activeGpa !== null && (
+              <span className="font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
+                GPA {analytics.activeGpa.toFixed(2)}
+              </span>
+            )}
+            {agencyOn && analytics.activeMrr > 0 && (
+              <span className="font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
+                MRR {formatCurrency(analytics.activeMrr, currencyCode, { compact: true })}
+              </span>
+            )}
           </div>
-        </div>
-
-        <div className="space-y-5 p-4">
-          <div className="space-y-2.5">
-            <SectionHeader title="Task state distribution" subtitle="Current records across this workspace" />
-            <div className="flex h-2 w-full overflow-hidden bg-[var(--bg-sunken)]">
-              {statusRows.map((row) => <motion.div key={row.label} initial={false} animate={{ width: `${(row.count / statusTotal) * 100}%` }} transition={{ duration: 0.35 }} style={{ backgroundColor: row.color }} title={`${row.label}: ${row.count}`} />)}
-            </div>
-            {statusRows.map((row) => <div key={row.label} className="flex items-center justify-between text-[11px]"><span className="flex items-center gap-2 text-[var(--text-secondary)]"><i className="h-2 w-2" style={{ backgroundColor: row.color }} />{row.label}</span><span className="font-mono tabular-nums text-[var(--text-primary)]">{row.count}</span></div>)}
-          </div>
-          <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4">
-            <SectionHeader title="Open workload by domain" subtitle="Unfinished tasks only" />
-            {workload.map((row) => <div key={row.domain} className="space-y-1">
-              <div className="flex justify-between text-[11px]"><span className="text-[var(--text-secondary)]">{row.label}</span><span className="font-mono text-[var(--text-primary)]">{row.count}</span></div>
-              <div className="h-1 overflow-hidden bg-[var(--bg-sunken)]"><motion.div initial={false} animate={{ width: `${(row.count / workloadTotal) * 100}%` }} transition={{ duration: 0.35 }} className="h-full" style={{ backgroundColor: row.color }} /></div>
-            </div>)}
-            {workload.every((row) => row.count === 0) && <p className="text-[11px] text-[var(--text-muted)]">No open workload in the selected domains.</p>}
-          </div>
-          <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4">
-            <SectionHeader title="Active work by life area" subtitle="Open tasks + active projects · select an area to inspect its records" />
-            <div className="space-y-2">
-              {areaRows.map((area) => (
-                <button key={area.id} type="button" onClick={() => setSelectedAreaId(selectedAreaId === area.id ? null : area.id)} aria-pressed={selectedAreaId === area.id}
-                  className={`w-full space-y-1.5 border-b border-[var(--border-subtle)] pb-2 text-left last:border-0 ${selectedAreaId === area.id ? 'bg-[var(--bg-elevated)] px-2 py-1.5' : 'hover:bg-[var(--bg-hover)]'}`}>
-                  <span className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="truncate text-[var(--text-secondary)]">{area.name}</span>
-                    <span className="shrink-0 font-mono tabular-nums text-[var(--text-primary)]">{area.load}</span>
-                  </span>
-                  <span className="block h-1 w-full overflow-hidden bg-[var(--bg-sunken)]">
-                    <motion.span initial={false} animate={{ width: `${(area.load / maxAreaLoad) * 100}%` }} transition={{ duration: 0.32 }} className="block h-full" style={{ backgroundColor: domainColor(area.domain) }} />
-                  </span>
-                  <span className="flex justify-between text-[11px] text-[var(--text-muted)]"><span>{area.openTasks.length} open tasks</span><span>{area.activeProjects.length} active projects</span></span>
-                </button>
-              ))}
-            </div>
-            <AnimatePresence mode="wait">
-              {selectedArea && (
-                <motion.div key={selectedArea.id} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3 }} className="border border-[var(--border-default)] bg-[var(--bg-sunken)] p-2.5">
-                  <div className="mb-2 flex items-center justify-between gap-2"><p className="truncate text-[11px] font-semibold text-[var(--text-primary)]">{selectedArea.name}</p><button type="button" onClick={() => setSelectedAreaId(null)} aria-label="Close area detail" className="font-mono text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]">Close</button></div>
-                  {selectedArea.openTasks.slice(0, 4).map((task) => <p key={task.id} className="truncate py-0.5 text-[11px] text-[var(--text-secondary)]">○ {task.title}</p>)}
-                  {selectedArea.activeProjects.slice(0, 3).map((project) => <p key={project.id} className="truncate py-0.5 text-[11px] text-[var(--text-secondary)]">◇ {project.title}</p>)}
-                  {selectedArea.load === 0 && <p className="text-[11px] text-[var(--text-muted)]">No open tasks or active projects are linked to this area.</p>}
-                  <button type="button" onClick={() => onNavigate('projects')} className="mt-2 inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[var(--text-primary)] hover:underline">Open project workspace <ArrowUpRight className="h-3 w-3" /></button>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-          <div className="border-t border-[var(--border-subtle)] pt-3">
-            <div className="flex items-center justify-between gap-2"><span className="text-[11px] text-[var(--text-muted)]">Portfolio completion</span><span className="font-mono text-xs tabular-nums text-[var(--text-primary)]">{data.projects.length === 0 ? '—' : Math.round((completedProjects.length / data.projects.length) * 100) + '%'}</span></div>
-            <div className="mt-1.5 h-1 overflow-hidden bg-[var(--bg-sunken)]"><motion.div initial={false} animate={{ width: `${data.projects.length ? (completedProjects.length / data.projects.length) * 100 : 0}%` }} transition={{ duration: 0.4 }} className="h-full bg-[var(--text-primary)]" /></div>
-            <button type="button" onClick={() => onNavigate('projects')} className="mt-2 inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[var(--text-primary)] hover:underline">Inspect projects <ArrowUpRight className="h-3 w-3" /></button>
-          </div>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--border-subtle)] bg-[var(--bg-sunken)]/45 px-4 py-2 text-[11px] text-[var(--text-muted)]">
-        <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" /> {range}-day observation window</span>
-        <span>•</span><span>Task status is current, not a completion timestamp; task rows are grouped by due date. Habit counts use their recorded event dates.</span>
-      </div>
-    </section>
+        )}
+      </section>
+    </div>
   );
 };

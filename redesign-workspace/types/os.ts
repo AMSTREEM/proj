@@ -31,6 +31,8 @@ export type DomainType = 'life' | 'student' | 'agency';
 export type TaskStatus = 'todo' | 'doing' | 'done';
 export type TaskPriority = 'now' | 'high' | 'normal' | 'quick';
 
+export type ScheduleItemType = 'task' | 'event' | 'appointment' | 'focus';
+
 export interface TaskItem {
   id: string;
   title: string;
@@ -43,6 +45,14 @@ export interface TaskItem {
   courseId?: string;
   clientId?: string;
   isExam: boolean;
+  /** Distinguishes tasks, calendar events, appointments, and focus blocks. */
+  itemType?: ScheduleItemType;
+  /** Optional 24h start time in HH:MM format for timed schedule slots. */
+  startTime?: string;
+  /** Optional planned duration in minutes (5..720). */
+  durationMinutes?: number;
+  /** Optional location, agenda, or context notes for scheduled items. */
+  notes?: string;
 }
 
 export type HabitPolarity = 'good' | 'bad';
@@ -162,6 +172,43 @@ export interface LifeArea {
   subfolders: string[];
 }
 
+export type ReviewHorizon = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'annual';
+export type ReviewStatus = 'in_progress' | 'completed';
+
+export interface ReviewLifeAreaScores {
+  personal_dev?: number;
+  studies?: number;
+  agency?: number;
+  finance?: number;
+  health?: number;
+  relationships?: number;
+}
+
+export interface ReviewRecord {
+  id: string;
+  horizon: ReviewHorizon;
+  periodKey: string;
+  periodLabel: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  status: ReviewStatus;
+  stepDoneIds: string[];
+  energyRating?: number; // 1..5
+  focusRating?: number; // 1..5
+  alignmentRating?: number; // 1..5
+  areaScores?: ReviewLifeAreaScores;
+  wins: string[];
+  lessons: string[];
+  obstacles: string[];
+  decisions: string[];
+  nextPriorities: string[];
+  reflectionSummary: string;
+  habitNotes?: string;
+  projectNotes?: string;
+  aiObservation?: string;
+  updatedDate: string; // YYYY-MM-DD
+}
+
 export type OptionalModuleId = 'academics' | 'agency' | 'finance';
 
 export interface WorkspaceData {
@@ -180,6 +227,7 @@ export interface WorkspaceData {
   clients: AgencyClient[];
   finance: FinanceEntry[];
   vault: VaultEntry[];
+  reviews?: ReviewRecord[];
 }
 
 export type SyncStatus = 'idle' | 'hydrating' | 'revalidating' | 'saving' | 'error';

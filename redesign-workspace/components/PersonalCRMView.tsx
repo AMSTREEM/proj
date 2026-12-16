@@ -293,22 +293,97 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
           </div>
         </div>
 
-        {visible.length === 0 ? (
+        {contacts.length === 0 ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)]">
+            <div className="lg:col-span-5 p-6 flex flex-col justify-between gap-4">
+              <EmptyState
+                artwork="contacts"
+                title="Start with one meaningful connection"
+                description="Add a person and preserve the shared context, contact details, and explicit follow-up reminders you would otherwise have to remember."
+                className="border-t-0 py-2"
+              />
+              <div className="border-t border-[var(--border-subtle)] pt-3 text-[11px] text-[var(--text-muted)] space-y-1">
+                <p className="font-medium uppercase tracking-[0.08em] text-[10px] text-[var(--text-faint)]">
+                  Explicit records only
+                </p>
+                <p>Follow-up tasks and interaction dates update strictly when you trigger them.</p>
+              </div>
+            </div>
+            <form onSubmit={save} className="lg:col-span-7 p-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2 flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
+                <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">
+                  Quick add first contact
+                </h3>
+                <span className="text-[11px] font-mono text-[var(--text-faint)]">Required: Name</span>
+              </div>
+              <label className="text-[12px] text-[var(--text-secondary)]">
+                Name *
+                <input
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="ui-input mt-1 h-8 w-full px-2.5 text-[13px]"
+                  placeholder="Full name"
+                />
+              </label>
+              <label className="text-[12px] text-[var(--text-secondary)]">
+                Organization
+                <input
+                  value={organization}
+                  onChange={(e) => setOrganization(e.target.value)}
+                  className="ui-input mt-1 h-8 w-full px-2.5 text-[13px]"
+                  placeholder="Company, school, community..."
+                />
+              </label>
+              <label className="text-[12px] text-[var(--text-secondary)]">
+                Role / relationship
+                <input
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  className="ui-input mt-1 h-8 w-full px-2.5 text-[13px]"
+                  placeholder="Friend, mentor, colleague..."
+                />
+              </label>
+              <div className="flex flex-col gap-1 text-[12px] text-[var(--text-secondary)]">
+                <span>Follow-up date</span>
+                <DatePill
+                  value={followUp}
+                  onChange={setFollowUp}
+                  ariaLabel="Quick-add follow-up date"
+                  placeholder="Optional"
+                  allowClear
+                />
+              </div>
+              <label className="text-[12px] text-[var(--text-secondary)] sm:col-span-2">
+                Relationship context
+                <textarea
+                  value={context}
+                  onChange={(e) => setContext(e.target.value)}
+                  rows={2}
+                  className="ui-input mt-1 w-full px-2.5 py-1.5 text-[13px]"
+                  placeholder="How you met, shared interests, or what matters to remember..."
+                />
+              </label>
+              <div className="sm:col-span-2 flex justify-end pt-1">
+                <ActionButton type="submit" variant="primary" size="sm">
+                  <Plus className="h-3.5 w-3.5" /> Add first person
+                </ActionButton>
+              </div>
+            </form>
+          </div>
+        ) : visible.length === 0 ? (
           <EmptyState
             artwork="contacts"
-            title={
-              contacts.length
-                ? 'No matching people'
-                : 'Start with one meaningful connection'
-            }
-            description={
-              contacts.length
-                ? 'Try another name, organization or tag.'
-                : 'Add a person and preserve the context you would otherwise have to remember.'
+            title="No matching people"
+            description="Try another name, organization or tag."
+            action={
+              <ActionButton size="xs" variant="secondary" onClick={() => setSearch('')}>
+                Clear search
+              </ActionButton>
             }
           />
         ) : (
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)] border-t border-[var(--border-subtle)] divide-y xl:divide-y-0 xl:divide-x divide-[var(--border-subtle)]">
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.25fr)_minmax(280px,0.75fr)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y xl:divide-y-0 xl:divide-x divide-[var(--border-subtle)]">
             <div className="divide-y divide-[var(--border-subtle)]">
               {visible.map((contact) => {
                 const isDue = Boolean(
@@ -316,57 +391,87 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
                 );
                 const isSelected = selectedId === contact.id;
                 return (
-                  <button
+                  <div
                     key={contact.id}
-                    type="button"
                     onClick={() => setSelectedId(contact.id)}
-                    className={`w-full text-left px-3 py-3 transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'bg-[var(--bg-active)]'
-                        : 'hover:bg-[var(--bg-hover)]'
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedId(contact.id);
+                      }
+                    }}
+                    className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left transition-colors cursor-pointer ${
+                      isSelected ? 'bg-[var(--bg-active)]' : 'hover:bg-[var(--bg-hover)]/45'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <Avatar name={contact.title} size="sm" className="mt-0.5" />
-                        <div className="min-w-0">
-                          <p className="font-medium text-[13px] truncate text-[var(--text-primary)]">
-                            {contact.title}
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <Avatar name={contact.title} size="sm" className="mt-0.5" />
+                      <div className="min-w-0">
+                        <p className="font-medium text-[13px] truncate text-[var(--text-primary)]">
+                          {contact.title}
+                        </p>
+                        <p className="text-[12px] text-[var(--text-muted)] mt-0.5 truncate">
+                          {[contact.contactRole, contact.contactOrganization]
+                            .filter(Boolean)
+                            .join(' · ') || 'Relationship details not yet added'}
+                        </p>
+                        {(contact.contactTags ?? []).length > 0 && (
+                          <p className="mt-1 truncate text-[11px] text-[var(--text-faint)]">
+                            {(contact.contactTags ?? []).slice(0, 4).join(' · ')}
                           </p>
-                          <p className="text-[12px] text-[var(--text-muted)] mt-0.5 truncate">
-                            {[contact.contactRole, contact.contactOrganization]
-                              .filter(Boolean)
-                              .join(' · ') || 'Relationship details not yet added'}
-                          </p>
-                          {(contact.contactTags ?? []).length > 0 && (
-                            <p className="mt-1 truncate text-[11px] text-[var(--text-faint)]">
-                              {(contact.contactTags ?? []).slice(0, 4).join(' · ')}
-                            </p>
-                          )}
-                        </div>
+                        )}
                       </div>
-                      {contact.contactFollowUpDate ? (
-                        isDue ? (
-                          <span className="shrink-0 text-[12px] font-medium text-[var(--semantic-warning)]">
-                            Due
-                          </span>
-                        ) : (
-                          <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-                            {contact.contactFollowUpDate}
-                          </span>
-                        )
-                      ) : (
-                        <span className="shrink-0 text-[11px] text-[var(--text-faint)]">
-                          No follow-up
-                        </span>
-                      )}
                     </div>
-                  </button>
+
+                    <div className="flex shrink-0 items-center justify-end gap-3">
+                      <span className="w-20 text-right font-mono text-[11px] tabular-nums">
+                        {contact.contactFollowUpDate ? (
+                          isDue ? (
+                            <span className="font-medium text-[var(--semantic-warning)]">Due</span>
+                          ) : (
+                            <span className="text-[var(--text-muted)]">
+                              {contact.contactFollowUpDate}
+                            </span>
+                          )
+                        ) : (
+                          <span className="text-[var(--text-faint)]">—</span>
+                        )}
+                      </span>
+                      <div
+                        className="w-[118px] flex justify-end"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {contact.contactFollowUpDate ? (
+                          <ActionButton
+                            size="xs"
+                            variant="secondary"
+                            onClick={() => createFollowUp(contact)}
+                            className="w-full justify-center"
+                          >
+                            <CalendarPlus className="h-3 w-3" /> Create task
+                          </ActionButton>
+                        ) : (
+                          <ActionButton
+                            size="xs"
+                            variant="ghost"
+                            onClick={() =>
+                              onUpdateContact(contact.id, { contactLastContacted: today })
+                            }
+                            className="w-full justify-center border border-[var(--border-subtle)]"
+                          >
+                            Log today
+                          </ActionButton>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 );
               })}
             </div>
 
-            <div className="py-4 xl:pl-6 min-h-64">
+            <div className="p-5 min-h-64">
               {selected ? (
                 <>
                   <div className="flex items-start justify-between gap-3">

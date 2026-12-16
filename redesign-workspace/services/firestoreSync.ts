@@ -23,6 +23,10 @@ import {
   CurrencyCode,
   HabitItem,
   ProjectOrGoal,
+  ReviewHorizon,
+  ReviewLifeAreaScores,
+  ReviewRecord,
+  ReviewStatus,
   StudentCourse,
   TaskItem,
   VaultEntry,
@@ -336,6 +340,88 @@ function buildVaultPayload(uid: string, item: VaultEntry, isCreate: boolean) {
   return base;
 }
 
+const VALID_REVIEW_HORIZONS: ReviewHorizon[] = ['daily', 'weekly', 'monthly', 'quarterly', 'annual'];
+const VALID_AREA_SCORE_KEYS: Array<keyof ReviewLifeAreaScores> = [
+  'personal_dev',
+  'studies',
+  'agency',
+  'finance',
+  'health',
+  'relationships',
+];
+
+function sanitizeReviewStringList(items: string[] | undefined, maxItems: number, maxLen: number): string[] {
+  if (!Array.isArray(items)) return [];
+  return items
+    .slice(0, maxItems)
+    .map((entry) => sanitizeText(String(entry ?? ''), maxLen))
+    .filter(Boolean);
+}
+
+function sanitizeReviewAreaScores(scores?: ReviewLifeAreaScores): ReviewLifeAreaScores | undefined {
+  if (!scores || typeof scores !== 'object') return undefined;
+  const cleaned: ReviewLifeAreaScores = {};
+  let hasAny = false;
+  for (const key of VALID_AREA_SCORE_KEYS) {
+    const val = scores[key];
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      cleaned[key] = clampNumber(Math.round(val), 1, 10);
+      hasAny = true;
+    }
+  }
+  return hasAny ? cleaned : undefined;
+}
+
+function buildReviewPayload(uid: string, item: ReviewRecord, isCreate: boolean) {
+  const horizon: ReviewHorizon = VALID_REVIEW_HORIZONS.includes(item.horizon)
+    ? item.horizon
+    : 'weekly';
+  const status: ReviewStatus = item.status === 'completed' ? 'completed' : 'in_progress';
+  const base: Record<string, unknown> = {
+    ownerId: uid,
+    horizon,
+    periodKey: sanitizeText(item.periodKey, 32) || 'W_unknown',
+    periodLabel: sanitizeText(item.periodLabel, 120) || 'Review',
+    startDate: sanitizeText(item.startDate, 32),
+    endDate: sanitizeText(item.endDate, 32),
+    status,
+    stepDoneIds: sanitizeReviewStringList(item.stepDoneIds, 20, 64),
+    wins: sanitizeReviewStringList(item.wins, 15, 240),
+    lessons: sanitizeReviewStringList(item.lessons, 15, 240),
+    obstacles: sanitizeReviewStringList(item.obstacles, 15, 240),
+    decisions: sanitizeReviewStringList(item.decisions, 15, 240),
+    nextPriorities: sanitizeReviewStringList(item.nextPriorities, 15, 240),
+    reflectionSummary: sanitizeMultilineText(item.reflectionSummary ?? '', 2000),
+    updatedDate: sanitizeText(item.updatedDate ?? '', 32),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (typeof item.energyRating === 'number' && Number.isFinite(item.energyRating)) {
+    base.energyRating = clampNumber(Math.round(item.energyRating), 1, 5);
+  }
+  if (typeof item.focusRating === 'number' && Number.isFinite(item.focusRating)) {
+    base.focusRating = clampNumber(Math.round(item.focusRating), 1, 5);
+  }
+  if (typeof item.alignmentRating === 'number' && Number.isFinite(item.alignmentRating)) {
+    base.alignmentRating = clampNumber(Math.round(item.alignmentRating), 1, 5);
+  }
+  const cleanAreaScores = sanitizeReviewAreaScores(item.areaScores);
+  if (cleanAreaScores) {
+    base.areaScores = cleanAreaScores;
+  }
+  if (item.habitNotes !== undefined) {
+    base.habitNotes = sanitizeMultilineText(item.habitNotes, 800);
+  }
+  if (item.projectNotes !== undefined) {
+    base.projectNotes = sanitizeMultilineText(item.projectNotes, 800);
+  }
+  if (item.aiObservation !== undefined) {
+    base.aiObservation = sanitizeMultilineText(item.aiObservation, 2000);
+  }
+  if (isCreate) base.createdAt = serverTimestamp();
+  return base;
+}
+
 export async function loadOrInitializeUserWorkspace(
   user: User,
   localFallback: WorkspaceData,
@@ -401,6 +487,10 @@ export async function loadOrInitializeUserWorkspace(
       for (const item of localFallback.vault.slice(0, 20)) {
         batch.set(doc(db, 'users', uid, 'vault', item.id), buildVaultPayload(uid, item, true));
       }
+      for (const item of (localFallback.reviews ?? []).slice(0, 20)) {
+        const safeId = ensureValidFirestoreId('rev', item.id, `${item.horizon}|${item.periodKey}`);
+        batch.set(doc(db, 'users', uid, 'reviews', safeId), buildReviewPayload(uid, item, true));
+      }
       await batch.commit();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `users/${uid}/seed`);
@@ -431,7 +521,7 @@ export async function loadOrInitializeUserWorkspace(
     }
   }
 
-  const [tasks, habits, projects, courses, clients, finance, vault] = await Promise.all([
+  const [tasks, habits, projects, courses, clients, finance, vault, reviews] = await Promise.all([
     readSub<TaskItem>('tasks', (id, d) => ({
       id,
       title: String(d.title ?? ''),
@@ -532,6 +622,34 @@ export async function loadOrInitializeUserWorkspace(
       ...(d.contactFollowUpDate ? { contactFollowUpDate: String(d.contactFollowUpDate) } : {}),
       ...(Array.isArray(d.contactTags) ? { contactTags: d.contactTags as string[] } : {}),
     })),
+    readSub<ReviewRecord>('reviews', (id, d) => ({
+      id,
+      horizon: VALID_REVIEW_HORIZONS.includes(d.horizon as ReviewHorizon)
+        ? (d.horizon as ReviewHorizon)
+        : 'weekly',
+      periodKey: String(d.periodKey ?? ''),
+      periodLabel: String(d.periodLabel ?? ''),
+      startDate: String(d.startDate ?? ''),
+      endDate: String(d.endDate ?? ''),
+      status: d.status === 'completed' ? 'completed' : 'in_progress',
+      stepDoneIds: Array.isArray(d.stepDoneIds) ? (d.stepDoneIds as string[]) : [],
+      ...(typeof d.energyRating === 'number' ? { energyRating: d.energyRating } : {}),
+      ...(typeof d.focusRating === 'number' ? { focusRating: d.focusRating } : {}),
+      ...(typeof d.alignmentRating === 'number' ? { alignmentRating: d.alignmentRating } : {}),
+      ...(d.areaScores && typeof d.areaScores === 'object'
+        ? { areaScores: d.areaScores as ReviewLifeAreaScores }
+        : {}),
+      wins: Array.isArray(d.wins) ? (d.wins as string[]) : [],
+      lessons: Array.isArray(d.lessons) ? (d.lessons as string[]) : [],
+      obstacles: Array.isArray(d.obstacles) ? (d.obstacles as string[]) : [],
+      decisions: Array.isArray(d.decisions) ? (d.decisions as string[]) : [],
+      nextPriorities: Array.isArray(d.nextPriorities) ? (d.nextPriorities as string[]) : [],
+      reflectionSummary: String(d.reflectionSummary ?? ''),
+      ...(typeof d.habitNotes === 'string' ? { habitNotes: d.habitNotes } : {}),
+      ...(typeof d.projectNotes === 'string' ? { projectNotes: d.projectNotes } : {}),
+      ...(typeof d.aiObservation === 'string' ? { aiObservation: d.aiObservation } : {}),
+      updatedDate: String(d.updatedDate ?? ''),
+    })),
   ]);
 
   return {
@@ -552,6 +670,7 @@ export async function loadOrInitializeUserWorkspace(
     clients,
     finance,
     vault,
+    reviews,
   };
 }
 
@@ -906,6 +1025,43 @@ export async function upsertVaultRemote(
   );
 }
 
+export async function upsertReviewRemote(
+  uid: string,
+  item: ReviewRecord,
+  isCreate: boolean,
+  idempotencyKey?: string,
+): Promise<void> {
+  const safeId = ensureValidFirestoreId('rev', item.id, `${item.horizon}|${item.periodKey}`);
+  const path = `users/${uid}/reviews/${safeId}`;
+  const key = idempotencyKey ?? buildIdempotencyKey([uid, isCreate ? 'create' : 'update', path, item]);
+  return writeIdempotency.run(
+    key,
+    async () => {
+      try {
+        if (isCreate) {
+          await setDoc(doc(db, 'users', uid, 'reviews', safeId), buildReviewPayload(uid, item, true));
+        } else {
+          const payload = buildReviewPayload(uid, item, false);
+          delete payload.ownerId;
+          try {
+            await updateDoc(doc(db, 'users', uid, 'reviews', safeId), payload);
+          } catch (updateErr) {
+            const msg = updateErr instanceof Error ? updateErr.message.toLowerCase() : '';
+            if (msg.includes('not-found') || msg.includes('no document to update')) {
+              await setDoc(doc(db, 'users', uid, 'reviews', safeId), buildReviewPayload(uid, item, true));
+            } else {
+              throw updateErr;
+            }
+          }
+        }
+      } catch (error) {
+        handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+      }
+    },
+    { resourceKey: path },
+  );
+}
+
 export async function replaceWorkspaceRemote(
   uid: string,
   nextData: WorkspaceData,
@@ -917,7 +1073,7 @@ export async function replaceWorkspaceRemote(
     key,
     async () => {
       try {
-        const subNames = ['tasks', 'habits', 'projects', 'courses', 'clients', 'finance', 'vault'] as const;
+        const subNames = ['tasks', 'habits', 'projects', 'courses', 'clients', 'finance', 'vault', 'reviews'] as const;
         const desiredIds = new Map<string, Set<string>>();
         const upsertOperations: Array<(batch: WriteBatch) => void> = [];
 
@@ -945,6 +1101,7 @@ export async function replaceWorkspaceRemote(
         registerCollection('clients', nextData.clients.slice(0, 40), (item) => buildClientPayload(uid, item, true));
         registerCollection('finance', nextData.finance.slice(0, 80), (item) => buildFinancePayload(uid, item, true));
         registerCollection('vault', nextData.vault.slice(0, 80), (item) => buildVaultPayload(uid, item, true));
+        registerCollection('reviews', (nextData.reviews ?? []).slice(0, 60), (item) => buildReviewPayload(uid, item, true));
 
         // Upsert the replacement data first. Existing records are not deleted until all new writes succeed.
         for (let index = 0; index < upsertOperations.length; index += 400) {

@@ -20,77 +20,77 @@
   --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-display: var(--font-sans);
 
-  --bg-shell: #08090B;
-  --bg-canvas: #0D0E11;
-  --bg-surface: #111317;
-  --bg-floating: #16181D;
-  --bg-elevated: #16181D;
-  --bg-sunken: #0A0B0E;
-  --bg-recessed: #0A0B0E;
-  --bg-hover: rgba(255, 255, 255, 0.045);
-  --bg-active: #1B1E24;
-  --bg-backdrop: rgba(3, 4, 6, 0.62);
+  --bg-shell: #0E0D0C;
+  --bg-canvas: #151412;
+  --bg-surface: #1C1A17;
+  --bg-floating: #24211D;
+  --bg-elevated: #24211D;
+  --bg-sunken: #12110F;
+  --bg-recessed: #12110F;
+  --bg-hover: #24211D;
+  --bg-active: #2B2722;
+  --bg-backdrop: rgba(8, 7, 6, 0.72);
 
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-default: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  --border-subtle: rgba(255, 248, 238, 0.06);
+  --border-default: rgba(255, 248, 238, 0.09);
+  --border-strong: rgba(255, 248, 238, 0.16);
 
-  --text-primary: #F2F3F5;
-  --text-secondary: #B4B8C0;
-  --text-muted: #8B909A;
-  --text-faint: #5C616B;
+  --text-primary: #F4F1EA;
+  --text-secondary: #C8C1B6;
+  --text-muted: #9A9389;
+  --text-faint: #6D675F;
 
-  --accent-primary: #4C8DFF;
-  --accent-primary-hover: #6A9FFF;
-  --accent-primary-soft: rgba(76, 141, 255, 0.13);
-  --text-on-accent: #FFFFFF;
+  --accent-primary: #C89B6E;
+  --accent-primary-hover: #D6AE84;
+  --accent-primary-soft: rgba(200, 155, 110, 0.11);
+  --text-on-accent: #14100C;
 
-  --semantic-success: #4ade80;
-  --semantic-success-soft: rgba(74, 222, 128, 0.12);
-  --semantic-warning: #facc15;
-  --semantic-warning-soft: rgba(250, 204, 21, 0.12);
-  --semantic-danger: #f87171;
-  --semantic-danger-soft: rgba(248, 113, 113, 0.12);
+  --semantic-success: #6B9E7E;
+  --semantic-success-soft: rgba(107, 158, 126, 0.10);
+  --semantic-warning: #C89B6E;
+  --semantic-warning-soft: rgba(200, 155, 110, 0.11);
+  --semantic-danger: #B86B5E;
+  --semantic-danger-soft: rgba(184, 107, 94, 0.11);
 
-  --domain-life: #9A8CF2;
-  --domain-student: #5DA9F0;
-  --domain-agency: #4FC38A;
-  --domain-finance: #E0A94F;
+  --domain-life: #8E7CA6;
+  --domain-student: #6E85A3;
+  --domain-agency: #6B9E7E;
+  --domain-finance: #C89B6E;
 
-  --entity-life: #9A8CF2;
-  --entity-life-soft: rgba(154, 140, 242, 0.12);
-  --entity-life-border: rgba(154, 140, 242, 0.25);
-  --entity-student: #5DA9F0;
-  --entity-student-soft: rgba(93, 169, 240, 0.12);
-  --entity-student-border: rgba(93, 169, 240, 0.25);
-  --entity-agency: #4FC38A;
-  --entity-agency-soft: rgba(79, 195, 138, 0.12);
-  --entity-agency-border: rgba(79, 195, 138, 0.25);
-  --entity-finance: #E0A94F;
-  --entity-finance-soft: rgba(224, 169, 79, 0.12);
-  --entity-finance-border: rgba(224, 169, 79, 0.25);
-  --entity-health: #E5736B;
-  --entity-health-soft: rgba(229, 115, 107, 0.12);
-  --entity-health-border: rgba(229, 115, 107, 0.25);
-  --entity-vault: #8A8F98;
-  --entity-vault-soft: rgba(138, 143, 152, 0.12);
-  --entity-vault-border: rgba(138, 143, 152, 0.25);
+  --entity-life: #8E7CA6;
+  --entity-life-soft: rgba(142, 124, 166, 0.11);
+  --entity-life-border: rgba(142, 124, 166, 0.24);
+  --entity-student: #6E85A3;
+  --entity-student-soft: rgba(110, 133, 163, 0.11);
+  --entity-student-border: rgba(110, 133, 163, 0.24);
+  --entity-agency: #6B9E7E;
+  --entity-agency-soft: rgba(107, 158, 126, 0.10);
+  --entity-agency-border: rgba(107, 158, 126, 0.22);
+  --entity-finance: #C89B6E;
+  --entity-finance-soft: rgba(200, 155, 110, 0.11);
+  --entity-finance-border: rgba(200, 155, 110, 0.24);
+  --entity-health: #B86B5E;
+  --entity-health-soft: rgba(184, 107, 94, 0.11);
+  --entity-health-border: rgba(184, 107, 94, 0.24);
+  --entity-vault: #9A9389;
+  --entity-vault-soft: rgba(154, 147, 137, 0.11);
+  --entity-vault-border: rgba(154, 147, 137, 0.22);
   --entity-accent: var(--accent-primary);
   --entity-accent-soft: var(--accent-primary-soft);
-  --entity-accent-border: rgba(76, 141, 255, 0.28);
+  --entity-accent-border: rgba(200, 155, 110, 0.28);
 
-  --chart-income: #3FB27F;
-  --chart-expense: #E5736B;
+  --chart-income: #6B9E7E;
+  --chart-expense: #B86B5E;
 
-  --radius-control: 8px;
-  --radius-surface: 12px;
-  --radius-panel: 16px;
+  --radius-control: 4px;
+  --radius-surface: 6px;
+  --radius-panel: 8px;
   --radius-pill: 999px;
 
-  --space-row-y: 6px;
-  --space-section-y: 16px;
-  --space-panel-pad: 12px;
-  --space-control-gap: 6px;
+  --space-row-y: 8px;
+  --space-section-y: 24px;
+  --space-panel-pad: 20px;
+  --space-control-gap: 8px;
 }
 
 /* Flat Light (steel-light) */
@@ -315,9 +315,9 @@ html[data-font-preset="technical"] :is(h1, h2, h3) {
 }
 
 html[data-radius-mode="crisp"] {
-  --radius-control: 8px;
-  --radius-surface: 12px;
-  --radius-panel: 16px;
+  --radius-control: 4px;
+  --radius-surface: 6px;
+  --radius-panel: 8px;
 }
 
 html[data-radius-mode="sharp"] {
@@ -400,7 +400,7 @@ html[data-shortcuts="hidden"] [data-shortcut] {
     font-family: var(--font-sans);
     color: var(--text-primary);
     text-wrap: balance;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
   }
 
   table,
@@ -499,9 +499,11 @@ html[data-shortcuts="hidden"] [data-shortcut] {
     height: 30px;
     padding: 0 8px;
     text-align: left;
-    font-family: var(--font-sans);
-    font-size: 11px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
     font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
     color: var(--text-muted);
     background-color: var(--bg-canvas);
     border-bottom: 1px solid var(--border-subtle);
@@ -858,9 +860,9 @@ html[data-shortcuts="hidden"] [data-shortcut] {
    ========================================================================== */
 
 :root {
-  --radius-control: 8px;
-  --radius-surface: 12px;
-  --radius-panel: 16px;
+  --radius-control: 4px;
+  --radius-surface: 6px;
+  --radius-panel: 8px;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --surface-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 42%);
   --accent-glow: 0 0 0 1px color-mix(in oklab, var(--accent-primary) 45%, transparent),
@@ -1086,8 +1088,8 @@ html[data-motion="reduced"] *::after {
   .oryn-inset {
     margin: 8px 8px 8px 0;
     min-height: calc(100dvh - 16px);
-    border: 1px solid var(--border-default);
-    border-radius: 16px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
     background-color: var(--bg-canvas);
     box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, var(--shadow-md);
     overflow: clip;

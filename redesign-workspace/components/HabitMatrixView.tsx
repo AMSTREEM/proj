@@ -479,142 +479,170 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-8 border-t border-[var(--border-subtle)] pt-2 md:grid-cols-2">
-            <div className="divide-y divide-[var(--border-subtle)]">
-              {goodHabits.length === 0 ? (
-                <p className="py-4 text-[12px] text-[var(--text-muted)]">No build habits yet.</p>
-              ) : (
-                goodHabits.map((habit) => {
+          <div className="border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2 text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+              <span>Build / Reinforce</span>
+              <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+                {todayGood}/{goodHabits.length} today
+              </span>
+            </div>
+            {goodHabits.length === 0 ? (
+              <p className="px-4 py-4 text-[12px] text-[var(--text-muted)]">No build habits yet.</p>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2">
+                {goodHabits.map((habit, idx) => {
                   const done = habit.completedDates.includes(todayIso);
                   const isMissed = (habit.missedDates ?? []).includes(todayIso);
                   const streak = computeHabitStreak(habit.completedDates, todayIso);
                   const isScheduledToday = habit.scheduleDays?.includes(
                     new Date(todayIso + 'T12:00:00').getDay(),
                   );
+                  const isLastRowDesktop =
+                    goodHabits.length % 2 === 0
+                      ? idx >= goodHabits.length - 2
+                      : idx >= goodHabits.length - 1;
                   return (
                     <div
                       key={habit.id}
-                      className="flex items-center gap-2.5 py-2.5 px-2 -mx-2 rounded-md transition-colors hover:bg-[var(--bg-hover)]/50"
+                      className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 transition-colors hover:bg-[var(--bg-hover)]/45 ${
+                        idx % 2 === 0 ? 'lg:border-r lg:border-[var(--border-subtle)]' : ''
+                      } ${
+                        idx < goodHabits.length - 1 ? 'border-b border-[var(--border-subtle)]' : ''
+                      } ${isLastRowDesktop ? 'lg:border-b-0' : ''}`}
                     >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setHabitOutcome(habit, todayIso, done ? 'unknown' : 'completed')
-                        }
-                        aria-pressed={done}
-                        aria-label={
-                          done ? 'Completed ' + habit.title : 'Mark ' + habit.title + ' completed'
-                        }
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition-colors cursor-pointer ${
-                          done
-                            ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--text-on-accent)]'
-                            : 'border-[var(--border-strong)] bg-transparent text-transparent hover:border-[var(--accent-primary)]'
-                        }`}
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedHabitId(habit.id)}
-                        className="min-w-0 flex-1 text-left cursor-pointer"
-                      >
-                        <span className="block truncate text-[13px] font-medium text-[var(--text-primary)]">
-                          {habit.title}
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setHabitOutcome(habit, todayIso, done ? 'unknown' : 'completed')
+                          }
+                          aria-pressed={done}
+                          aria-label={
+                            done ? 'Completed ' + habit.title : 'Mark ' + habit.title + ' completed'
+                          }
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition-colors cursor-pointer ${
+                            done
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--text-on-accent)]'
+                              : 'border-[var(--border-strong)] bg-transparent text-transparent hover:border-[var(--accent-primary)]'
+                          }`}
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedHabitId(habit.id)}
+                          className="min-w-0 flex-1 text-left cursor-pointer"
+                        >
+                          <span className="block truncate text-[13px] font-medium text-[var(--text-primary)]">
+                            {habit.title}
+                          </span>
+                          <span className="mt-0.5 block truncate text-[11px] text-[var(--text-muted)]">
+                            {habit.category} ·{' '}
+                            <span className="font-mono tabular-nums">{habit.targetDaysPerMonth}×/mo</span>{' '}
+                            · {done ? 'Completed' : isMissed ? 'Marked missed' : isScheduledToday ? 'Scheduled' : 'Off-schedule'}
+                          </span>
+                        </button>
+                      </div>
+                      <div className="flex shrink-0 items-center justify-end gap-2.5">
+                        <HabitStreakDots
+                          className="hidden sm:inline-flex"
+                          days={last7Days.map((iso) => ({
+                            iso,
+                            done: habit.completedDates.includes(iso),
+                            isToday: iso === todayIso,
+                          }))}
+                        />
+                        <span className="flex w-11 shrink-0 items-center justify-end gap-1 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                          <Flame className="h-3 w-3" />
+                          {streak}d
                         </span>
-                        <span className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
-                          {habit.category} ·{' '}
-                          <span className="font-mono tabular-nums">{habit.targetDaysPerMonth}×/mo</span>{' '}
-                          · {done ? 'Completed' : isMissed ? 'Marked missed' : isScheduledToday ? 'Scheduled' : 'Off-schedule'}
-                        </span>
-                      </button>
-                      <HabitStreakDots
-                        className="hidden sm:inline-flex"
-                        days={last7Days.map((iso) => ({
-                          iso,
-                          done: habit.completedDates.includes(iso),
-                          isToday: iso === todayIso,
-                        }))}
-                      />
-                      <span className="flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums text-[var(--text-muted)] w-10 justify-end">
-                        <Flame className="h-3 w-3" />
-                        {streak}d
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setHabitOutcome(habit, todayIso, isMissed ? 'unknown' : 'missed')
-                        }
-                        aria-pressed={isMissed}
-                        aria-label={'Mark ' + habit.title + ' missed'}
-                        title="Explicitly mark as missed"
-                        className={`h-6 rounded-md border px-2 text-[11px] font-medium transition-colors cursor-pointer ${
-                          isMissed
-                            ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)] text-[var(--text-on-accent)]'
-                            : 'border-[var(--border-default)] text-[var(--text-muted)] hover:border-[var(--chart-expense)] hover:text-[var(--chart-expense)]'
-                        }`}
-                      >
-                        Missed
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setHabitOutcome(habit, todayIso, isMissed ? 'unknown' : 'missed')
+                          }
+                          aria-pressed={isMissed}
+                          aria-label={'Mark ' + habit.title + ' missed'}
+                          title="Explicitly mark as missed"
+                          className={`h-6 w-[58px] rounded-md border px-2 text-[11px] font-medium transition-colors cursor-pointer ${
+                            isMissed
+                              ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)] text-[var(--text-on-accent)]'
+                              : 'border-[var(--border-default)] text-[var(--text-muted)] hover:border-[var(--chart-expense)] hover:text-[var(--chart-expense)]'
+                          }`}
+                        >
+                          Missed
+                        </button>
+                      </div>
                     </div>
                   );
-                })
-              )}
-            </div>
+                })}
+              </div>
+            )}
 
-            <div className="divide-y divide-[var(--border-subtle)] md:border-l md:border-[var(--border-subtle)] md:pl-8">
+            <div className="border-t border-[var(--border-subtle)]">
+              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2 text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                <span>Reduce / Avoid</span>
+                <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+                  {todaySlips} {todaySlips === 1 ? 'slip' : 'slips'} today
+                </span>
+              </div>
               {badHabits.length === 0 ? (
-                <p className="py-4 text-[12px] text-[var(--text-muted)]">
-                  No reduce / avoid habits yet.
+                <p className="px-4 py-3 text-[12px] text-[var(--text-muted)]">
+                  No reduce / avoid habits tracked.
                 </p>
               ) : (
-                badHabits.map((habit) => {
-                  const logged = habit.completedDates.includes(todayIso);
-                  const last = [...habit.completedDates]
-                    .filter((iso) => iso <= todayIso)
-                    .sort()
-                    .slice(-1)[0];
-                  const clear = last ? daysBetween(last, todayIso) : null;
-                  return (
-                    <div
-                      key={habit.id}
-                      className="flex items-center gap-2.5 py-2.5 px-2 -mx-2 rounded-md transition-colors hover:bg-[var(--bg-hover)]/50"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onToggleHabitDate(habit.id, todayIso)}
-                        aria-pressed={logged}
-                        aria-label={
-                          logged
-                            ? 'Remove slip record for ' + habit.title
-                            : 'Record slip for ' + habit.title
-                        }
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border text-[12px] transition-colors cursor-pointer ${
-                          logged
-                            ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)] text-[var(--text-on-accent)]'
-                            : 'border-[var(--border-strong)] bg-transparent text-[var(--text-muted)] hover:border-[var(--chart-expense)]'
-                        }`}
+                <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)]">
+                  {badHabits.map((habit) => {
+                    const logged = habit.completedDates.includes(todayIso);
+                    const last = [...habit.completedDates]
+                      .filter((iso) => iso <= todayIso)
+                      .sort()
+                      .slice(-1)[0];
+                    const clear = last ? daysBetween(last, todayIso) : null;
+                    return (
+                      <div
+                        key={habit.id}
+                        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 transition-colors hover:bg-[var(--bg-hover)]/45"
                       >
-                        {logged ? '!' : '·'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedHabitId(habit.id)}
-                        className="min-w-0 flex-1 text-left cursor-pointer"
-                      >
-                        <span className="block truncate text-[13px] font-medium text-[var(--text-primary)]">
-                          {habit.title}
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => onToggleHabitDate(habit.id, todayIso)}
+                            aria-pressed={logged}
+                            aria-label={
+                              logged
+                                ? 'Remove slip record for ' + habit.title
+                                : 'Record slip for ' + habit.title
+                            }
+                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border text-[12px] transition-colors cursor-pointer ${
+                              logged
+                                ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)] text-[var(--text-on-accent)]'
+                                : 'border-[var(--border-strong)] bg-transparent text-[var(--text-muted)] hover:border-[var(--chart-expense)]'
+                            }`}
+                          >
+                            {logged ? '!' : '·'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedHabitId(habit.id)}
+                            className="min-w-0 flex-1 text-left cursor-pointer"
+                          >
+                            <span className="block truncate text-[13px] font-medium text-[var(--text-primary)]">
+                              {habit.title}
+                            </span>
+                            <span className="mt-0.5 block truncate text-[11px] text-[var(--text-muted)]">
+                              {habit.category} ·{' '}
+                              {logged ? 'Slip recorded today' : 'No slip recorded today'}
+                            </span>
+                          </button>
+                        </div>
+                        <span className="w-20 shrink-0 text-right font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                          {clear === null ? '—' : `${clear}d clear`}
                         </span>
-                        <span className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
-                          {habit.category} ·{' '}
-                          {logged ? 'Slip recorded today' : 'No slip recorded today'}
-                        </span>
-                      </button>
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-                        {clear === null ? '—' : `${clear}d clear`}
-                      </span>
-                    </div>
-                  );
-                })
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
           </div>
@@ -991,8 +1019,8 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
       </section>
 
       {/* Activity Signal */}
-      <section className="grid grid-cols-1 gap-8 border-t border-[var(--border-subtle)] pt-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(240px,0.75fr)]">
-        <div className="min-w-0 space-y-3">
+      <section className="grid grid-cols-1 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y xl:divide-y-0 xl:divide-x divide-[var(--border-subtle)] xl:grid-cols-[minmax(0,1.65fr)_minmax(260px,0.75fr)]">
+        <div className="min-w-0 space-y-3 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
@@ -1089,7 +1117,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
           </div>
         </div>
 
-        <div className="space-y-3 xl:border-l xl:border-[var(--border-subtle)] xl:pl-8">
+        <div className="space-y-3 p-4">
           <div>
             <p className="text-[11px] font-medium text-[var(--text-muted)]">Selected day</p>
             <h3 className="mt-0.5 text-[14px] font-semibold text-[var(--text-primary)]">
@@ -1137,8 +1165,8 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
       </section>
 
       {/* Weekly consistency & Behavioural signals */}
-      <div className="grid grid-cols-1 gap-8 border-t border-[var(--border-subtle)] pt-6 lg:grid-cols-2">
-        <section className="space-y-3">
+      <div className="grid grid-cols-1 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] lg:grid-cols-2">
+        <section className="space-y-3 p-4">
           <div className="flex items-baseline justify-between gap-2">
             <div>
               <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
@@ -1188,7 +1216,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
           )}
         </section>
 
-        <section className="space-y-3 lg:border-l lg:border-[var(--border-subtle)] lg:pl-8">
+        <section className="space-y-3 p-4">
           <div className="flex items-baseline justify-between gap-2">
             <div>
               <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
@@ -1288,9 +1316,9 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.14 }}
-            className="grid grid-cols-1 gap-8 border-t border-[var(--border-subtle)] pt-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(240px,0.75fr)]"
+            className="grid grid-cols-1 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] lg:grid-cols-[minmax(0,1.25fr)_minmax(260px,0.75fr)]"
           >
-            <div className="space-y-4">
+            <div className="space-y-4 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
                   <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
@@ -1358,7 +1386,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
               </div>
             </div>
 
-            <div className="space-y-3 lg:border-l lg:border-[var(--border-subtle)] lg:pl-8">
+            <div className="space-y-3 p-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
                   Recent records

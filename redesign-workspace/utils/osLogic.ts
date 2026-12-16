@@ -7,6 +7,7 @@ import {
   HabitItem,
   OptionalModuleId,
   ProjectOrGoal,
+  ReviewRecord,
   SmartCaptureDefaults,
   StudentCourse,
   TaskItem,
@@ -536,6 +537,7 @@ export function createBlankWorkspaceData(options?: {
     clients: [],
     finance: [],
     vault: [],
+    reviews: [],
   };
 }
 
@@ -580,6 +582,7 @@ export function validateImportedWorkspace(raw: unknown): WorkspaceData | null {
     clients: candidate.clients as AgencyClient[],
     finance: candidate.finance as FinanceEntry[],
     vault: candidate.vault as VaultEntry[],
+    ...(Array.isArray(candidate.reviews) ? { reviews: candidate.reviews as ReviewRecord[] } : {}),
   };
 }
 

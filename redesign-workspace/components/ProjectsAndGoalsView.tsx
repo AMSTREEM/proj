@@ -212,14 +212,11 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
             Core focus across Agency, Academics, and Personal Discipline
           </p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 border-t border-b border-[var(--border-subtle)] divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)]">
+        <div className="grid grid-cols-1 md:grid-cols-3 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)]">
           {VISION_BOARD_CARDS.map((card, index) => (
-            <div
-              key={card.id}
-              className={`py-3.5 space-y-1 ${index > 0 ? 'md:pl-5' : ''} ${index < VISION_BOARD_CARDS.length - 1 ? 'md:pr-5' : ''}`}
-            >
-              <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                <span>{card.subtitle}</span>
+            <div key={card.id} className="px-4 py-3.5 space-y-1.5">
+              <div className="flex items-center justify-between text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                <span className="truncate">{card.subtitle}</span>
                 <span className="font-mono tabular-nums text-[var(--text-faint)]">
                   0{index + 1}
                 </span>
@@ -240,16 +237,13 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
           </h2>
           <p className="text-[12px] text-[var(--text-muted)]">Milestone pacing from Q1 through Q4</p>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-b border-[var(--border-subtle)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
-          {quarters.map((q, idx) => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+          {quarters.map((q) => {
             const qItems = projects.filter((p) => p.quarter === q);
             return (
-              <div
-                key={q}
-                className={`py-3.5 space-y-2.5 ${idx > 0 ? 'sm:pl-4' : ''} ${idx < quarters.length - 1 ? 'sm:pr-4' : ''}`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[12px] font-semibold tabular-nums text-[var(--text-primary)]">
+              <div key={q} className="px-4 py-3.5 space-y-2.5">
+                <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] tabular-nums text-[var(--text-primary)]">
                     {q} {currentYear}
                   </span>
                   <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
@@ -466,7 +460,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
             description="Create a new project or goal above to map out your milestones."
           />
         ) : (
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
             {visible.map((proj) => {
               const pct = calculateProjectProgress(proj, tasks);
               const stepIds = getProjectActionStepIds(proj);
@@ -595,7 +589,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               return (
                 <article
                   key={proj.id}
-                  className="flex flex-col justify-between rounded-[var(--radius-surface)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3 group hover:border-[var(--border-default)] transition-colors"
+                  className="flex h-full flex-col justify-between border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3 group hover:border-[var(--border-default)] transition-colors"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5 min-w-0">
@@ -676,7 +670,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="pl-6 space-y-2 border-t border-[var(--border-subtle)] pt-3">
+                  <div className="mt-auto space-y-2 border-t border-[var(--border-subtle)] pt-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
                       <span>
                         <span className="font-mono tabular-nums text-[var(--text-secondary)]">

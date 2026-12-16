@@ -77,7 +77,7 @@ export function SegmentedControl<T extends string>({
       role={isTablist ? 'tablist' : 'radiogroup'}
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
-      className={`inline-flex max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5 ${
+      className={`inline-flex max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5 ${
         fullWidth ? 'w-full' : ''
       } ${className}`}
     >
@@ -99,7 +99,7 @@ export function SegmentedControl<T extends string>({
             whileTap={{ scale: 0.985 }}
             transition={SPRINGS.press}
             onClick={() => onChange(opt.id)}
-            className={`relative inline-flex h-7 shrink-0 items-center justify-center rounded-[calc(var(--radius-control)-2px)] px-2.5 text-[12.5px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            className={`relative inline-flex h-7 shrink-0 items-center justify-center rounded-[4px] px-2.5 text-[12.5px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
               fullWidth ? 'flex-1' : ''
             } ${
               active
@@ -112,7 +112,7 @@ export function SegmentedControl<T extends string>({
                 layoutId={layoutId}
                 transition={SPRINGS.toggle}
                 aria-hidden="true"
-                className="absolute inset-0 rounded-[calc(var(--radius-control)-2px)] bg-[var(--bg-elevated)] border border-[var(--border-default)] shadow-[var(--shadow-sm)]"
+                className="absolute inset-0 rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-default)] shadow-[var(--shadow-sm)]"
               />
             )}
             <span className="relative z-10 inline-flex items-center gap-1.5">
@@ -151,10 +151,10 @@ export const TactileCheckbox: React.FC<TactileCheckboxProps> = ({
       onClick={onToggle}
       whileTap={{ scale: 0.94 }}
       transition={SPRINGS.press}
-      className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md cursor-pointer"
+      className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] cursor-pointer"
     >
       <span
-        className={`flex h-4 w-4 items-center justify-center rounded border transition-colors ${
+        className={`flex h-4 w-4 items-center justify-center rounded-[3px] border transition-colors ${
           checked
             ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--text-on-accent)]'
             : 'border-[var(--border-strong)] bg-transparent hover:border-[var(--text-muted)]'
@@ -251,7 +251,7 @@ const PROGRESS_FILL_CLASS: Record<NonNullable<MotionProgressBarProps['accent']>,
 export const MotionProgressBar: React.FC<MotionProgressBarProps> = ({
   percent,
   accent = 'accent',
-  heightClass = 'h-0.5',
+  heightClass = 'h-[2px]',
   title,
   ariaLabel = 'Progress',
 }) => {
@@ -773,8 +773,8 @@ export const SwipeToDismissSheet: React.FC<SwipeToDismissSheetProps> = ({
           }}
           className={
             isSheet
-              ? `pointer-events-auto w-full rounded-t-xl rounded-b-none sm:rounded-xl squircle-panel border border-[var(--border-default)] bg-[var(--bg-floating)] overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[84dvh] safe-area-bottom safe-area-x ${className}`
-              : `pointer-events-auto flex h-full w-full flex-col rounded-none sm:rounded-l-xl border-l border-[var(--border-default)] bg-[var(--bg-floating)] safe-area-top safe-area-bottom safe-area-right ${className}`
+              ? `pointer-events-auto w-full rounded-t-[8px] rounded-b-none sm:rounded-[8px] squircle-panel border border-[var(--border-default)] bg-[var(--bg-floating)] overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[84dvh] safe-area-bottom safe-area-x ${className}`
+              : `pointer-events-auto flex h-full w-full flex-col rounded-none sm:rounded-l-[8px] border-l border-[var(--border-default)] bg-[var(--bg-floating)] safe-area-top safe-area-bottom safe-area-right ${className}`
           }
         >
           {isSheet && (

@@ -1,6 +1,6 @@
 import { GoogleGenAI, Type } from '@google/genai'
 import { NextRequest, NextResponse } from 'next/server'
-import firebaseConfig from '@/lib/oryn/firebase-config.json'
+import { firebaseApiKey } from '@/lib/oryn/firebase'
 
 interface ChatHistoryItem {
   role: string
@@ -26,7 +26,7 @@ async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFirebaseU
   const apiKey =
     process.env.FIREBASE_API_KEY ||
     process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
-    firebaseConfig.apiKey
+    firebaseApiKey
   if (!apiKey) return null
 
   const res = await fetch(
