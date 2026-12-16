@@ -1841,15 +1841,16 @@ function WorkspaceShell({
           from { opacity: 0; transform: translate3d(0, 10px, 0); filter: blur(2px); }
           to { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
         }
-        .oryn-module > :nth-child(1) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 20ms both; }
-        .oryn-module > :nth-child(2) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 75ms both; }
-        .oryn-module > :nth-child(3) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 130ms both; }
-        .oryn-module > :nth-child(4) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 185ms both; }
-        .oryn-module > :nth-child(5) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 240ms both; }
-        .oryn-module > :nth-child(6) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 295ms both; }
-        .oryn-module > :nth-child(n+7) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 350ms both; }
+        .oryn-module > :nth-child(1) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 20ms backwards; }
+        .oryn-module > :nth-child(2) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 75ms backwards; }
+        .oryn-module > :nth-child(3) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 130ms backwards; }
+        .oryn-module > :nth-child(4) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 185ms backwards; }
+        .oryn-module > :nth-child(5) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 240ms backwards; }
+        .oryn-module > :nth-child(6) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 295ms backwards; }
+        .oryn-module > :nth-child(n+7) { animation: oryn-widget-enter 460ms cubic-bezier(.16,1,.3,1) 350ms backwards; }
         .oryn-module button:not(:disabled), .oryn-module [role="button"] { transition: transform 160ms cubic-bezier(.16,1,.3,1), border-color 160ms ease, background-color 160ms ease; }
         .oryn-module button:not(:disabled):active, .oryn-module [role="button"]:active { transform: scale(.985); }
+        [data-motion="reduced"] .oryn-module > * { animation: none !important; }
         @media (prefers-reduced-motion: reduce) {
           .oryn-module > * { animation: none !important; }
           .oryn-module button:not(:disabled):active, .oryn-module [role="button"]:active { transform: none; }
