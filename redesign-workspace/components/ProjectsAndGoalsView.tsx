@@ -68,7 +68,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   const [areaFilter, setAreaFilter] = useState('all');
   const [attentionOnly, setAttentionOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<'due' | 'recent' | 'title'>('due');
-  const [projMode, setProjMode] = useState<'goals' | 'diagram' | 'board'>('goals');
+  const [viewMode, setViewMode] = useState<'goals' | 'diagram' | 'board'>('goals');
   const [workflowView, setWorkflowView] = useState<'matrix' | 'kanban'>('kanban');
   const [draggingProjectId, setDraggingProjectId] = useState<string | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -207,13 +207,15 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
         ]}
       />
 
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
-        <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Workspace exploration</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+        <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Workspace mode</h2>
         <SegmentedControl<'goals' | 'diagram' | 'board'>
           layoutId="projects-mode-switch"
           ariaLabel="Projects workspace mode"
-          value={projMode}
-          onChange={setProjMode}
+          controlsPanels
+          panelIdPrefix="projects-view"
+          value={viewMode}
+          onChange={setViewMode}
           options={[
             { id: 'goals', label: 'Goals & Milestones' },
             { id: 'diagram', label: 'Dependency Map' },
@@ -222,38 +224,490 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
         />
       </div>
 
-      <div key={projMode} className="oryn-motion-enter p-5 sm:p-6 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-6">
-        {projMode === 'goals' ? (
-          <div className="space-y-6">
-            {/* Strategic Pillars */}
-            <section aria-label="Strategic Pillars" className="space-y-2.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                  {currentYear} strategic pillars
-                </h2>
-                <p className="text-[12px] text-[var(--text-muted)]">
-                  Core focus across Agency, Academics, and Personal Discipline
-                </p>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 border border-[var(--border-subtle)] bg-[var(--bg-canvas)] divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)]">
-                {VISION_BOARD_CARDS.map((card, index) => (
-                  <div key={card.id} className="px-4 py-3.5 space-y-1.5">
-                    <div className="flex items-center justify-between text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
-                      <span className="truncate">{card.subtitle}</span>
-                      <span className="font-mono tabular-nums text-[var(--text-faint)]">
-                        0{index + 1}
-                      </span>
-                    </div>
-                    <h3 className="text-[14px] font-medium text-[var(--text-primary)] leading-snug">
-                      {card.title}
-                    </h3>
+      <CollapsiblePanel open={showCreateForm}>
+        <form
+          onSubmit={handleCreate}
+          className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 grid grid-cols-1 md:grid-cols-12 gap-2.5"
+        >
+          <input
+            ref={projectTitleInputRef}
+            type="text"
+            aria-label="Project or goal title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g., Launch Agency Portfolio & Outbound System"
+            className="ui-input h-8 md:col-span-4 px-2.5 text-[13px]"
+          />
+          <PillSelect
+            aria-label="Project kind"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as ProjectKind)}
+            containerClassName="h-8 md:col-span-2 w-full"
+            options={[
+              { value: 'project', label: 'Project' },
+              { value: 'goal', label: 'Goal' },
+              { value: 'milestone', label: 'Milestone' },
+            ]}
+          />
+          <PillSelect
+            aria-label="Project quarter"
+            value={quarter}
+            onChange={(e) => setQuarter(e.target.value as ProjectQuarter)}
+            containerClassName="h-8 md:col-span-2 w-full"
+            options={[
+              { value: 'Q1', label: `Q1 ${currentYear}` },
+              { value: 'Q2', label: `Q2 ${currentYear}` },
+              { value: 'Q3', label: `Q3 ${currentYear}` },
+              { value: 'Q4', label: `Q4 ${currentYear}` },
+            ]}
+          />
+          <div className="md:col-span-2 flex items-center">
+            <DatePill
+              value={dueDate}
+              onChange={setDueDate}
+              ariaLabel="Project due date"
+              className="w-full"
+            />
+          </div>
+          <PillSelect
+            aria-label="Project life area"
+            value={areaId}
+            onChange={(e) => {
+              const id = e.target.value;
+              setAreaId(id);
+              setDomain(
+                id === 'studies' ? 'student' : id === 'business_agency' ? 'agency' : 'life',
+              );
+            }}
+            containerClassName="h-8 md:col-span-2 w-full"
+            options={LIFE_AREAS.map((a) => ({ value: a.id, label: a.name }))}
+          />
+          <input
+            type="text"
+            aria-label="Why this matters"
+            value={purpose}
+            onChange={(e) => setPurpose(e.target.value)}
+            placeholder="Why does this matter? (optional)"
+            className="ui-input h-8 md:col-span-6 px-2.5 text-[12px]"
+          />
+          <input
+            type="text"
+            aria-label="Definition of success"
+            value={successCriteria}
+            onChange={(e) => setSuccessCriteria(e.target.value)}
+            placeholder="What will success look like? (optional)"
+            className="ui-input h-8 md:col-span-6 px-2.5 text-[12px]"
+          />
+          <input
+            type="text"
+            aria-label="First actionable step"
+            value={firstStep}
+            onChange={(e) => setFirstStep(e.target.value)}
+            placeholder="First actionable step (optional)"
+            className="ui-input h-8 md:col-span-10 px-2.5 text-[12px]"
+          />
+          <ActionButton type="submit" variant="primary" size="md" className="md:col-span-2">
+            <Plus className="h-3.5 w-3.5" />
+            <span>Create</span>
+          </ActionButton>
+          {errorMsg && (
+            <p role="alert" className="md:col-span-12 text-[12px] text-[var(--semantic-danger)]">
+              {errorMsg}
+            </p>
+          )}
+        </form>
+      </CollapsiblePanel>
+
+      <div
+        key={viewMode}
+        role="tabpanel"
+        id={`projects-view-panel-${viewMode}`}
+        aria-labelledby={`projects-view-tab-${viewMode}`}
+        className="oryn-view-enter p-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-7"
+      >
+        {viewMode === 'goals' ? (
+          <div className="space-y-7">
+            {/* Active Projects & Actionable Steps */}
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-baseline gap-2">
+                  <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                    Goals, projects &amp; milestones
+                  </h2>
+                  <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+                    {visible.length}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
+                    <input
+                      type="search"
+                      aria-label="Search projects and goals"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search..."
+                      className="ui-input h-7 w-36 sm:w-44 pl-8 pr-2.5 text-[12px]"
+                    />
                   </div>
-                ))}
+                  <SegmentedControl<'all' | ProjectKind>
+                    layoutId="proj-kind-filter"
+                    ariaLabel="Filter projects by kind"
+                    value={filterKind}
+                    onChange={setFilterKind}
+                    options={[
+                      { id: 'all', label: 'All' },
+                      { id: 'project', label: 'Projects' },
+                      { id: 'goal', label: 'Goals' },
+                      { id: 'milestone', label: 'Milestones' },
+                    ]}
+                  />
+                  <PillSelect
+                    aria-label="Filter by status"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value as 'all' | ProjectStatus)}
+                    options={[
+                      { value: 'all', label: 'All statuses' },
+                      { value: 'in_progress', label: 'In progress' },
+                      { value: 'not_started', label: 'Not started' },
+                      { value: 'on_hold', label: 'On hold' },
+                      { value: 'completed', label: 'Completed' },
+                    ]}
+                  />
+                  <PillSelect
+                    aria-label="Filter by life area"
+                    value={areaFilter}
+                    onChange={(e) => setAreaFilter(e.target.value)}
+                    options={[
+                      { value: 'all', label: 'All areas' },
+                      ...LIFE_AREAS.map((a) => ({ value: a.id, label: a.name })),
+                    ]}
+                  />
+                  <button
+                    type="button"
+                    aria-pressed={attentionOnly}
+                    onClick={() => setAttentionOnly((value) => !value)}
+                    className={`inline-flex h-7 items-center rounded-md border px-2.5 text-[12px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      attentionOnly
+                        ? 'border-[var(--border-strong)] bg-[var(--bg-active)] text-[var(--text-primary)]'
+                        : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    Needs attention
+                  </button>
+                  <PillSelect
+                    aria-label="Sort goals and projects"
+                    value={sortOrder}
+                    onChange={(e) => setSortOrder(e.target.value as 'due' | 'recent' | 'title')}
+                    options={[
+                      { value: 'due', label: 'Nearest due date' },
+                      { value: 'recent', label: 'Furthest due date' },
+                      { value: 'title', label: 'Title A–Z' },
+                    ]}
+                  />
+                </div>
               </div>
+
+              {visible.length === 0 ? (
+                <EmptyState
+                  artwork="projects"
+                  title="No matching goals or projects"
+                  description="Create a new project or goal above to map out your milestones."
+                />
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                  {visible.map((proj) => {
+                    const pct = calculateProjectProgress(proj, tasks);
+                    const stepIds = getProjectActionStepIds(proj);
+                    const completedSteps = stepIds.filter((id) =>
+                      proj.completedActionStepIds?.includes(id),
+                    ).length;
+                    const linkedTasks = tasks.filter((task) => task.projectId === proj.id);
+                    const isEditing = editingProjectId === proj.id;
+
+                    if (isEditing) {
+                      return (
+                        <div
+                          key={proj.id}
+                          className="rounded-[var(--radius-surface)] border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-5"
+                        >
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              if (!editTitle.trim()) return;
+                              const nextSteps = editStepsText
+                                .split('\n')
+                                .map((step) => step.trim())
+                                .filter(Boolean)
+                                .slice(0, 15);
+                              const remainingSteps = [...proj.actionSteps];
+                              const remainingIds = getProjectActionStepIds(proj);
+                              const nextStepIds = nextSteps.map((step) => {
+                                const existingIndex = remainingSteps.indexOf(step);
+                                if (existingIndex < 0) return makeSafeId('step');
+                                remainingSteps.splice(existingIndex, 1);
+                                return remainingIds.splice(existingIndex, 1)[0];
+                              });
+                              onUpdateProject(proj.id, {
+                                title: editTitle.trim(),
+                                purpose: editPurpose.trim() || undefined,
+                                successCriteria: editSuccessCriteria.trim() || undefined,
+                                quarter: editQuarter,
+                                dueDate: editDueDate || proj.dueDate,
+                                actionSteps: nextSteps,
+                                actionStepIds: nextStepIds,
+                                completedActionStepIds: (proj.completedActionStepIds ?? []).filter((id) =>
+                                  nextStepIds.includes(id),
+                                ),
+                              });
+                              setEditingProjectId(null);
+                            }}
+                            className="space-y-3"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <input
+                                ref={editProjectTitleInputRef}
+                                type="text"
+                                aria-label="Edit project title"
+                                value={editTitle}
+                                onChange={(e) => setEditTitle(e.target.value)}
+                                className="ui-input h-8 flex-1 px-2.5 text-[13px] font-medium"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setEditingProjectId(null)}
+                                aria-label="Cancel project edit"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                              >
+                                <X className="h-4 w-4" />
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <input
+                                type="text"
+                                aria-label="Edit why this matters"
+                                value={editPurpose}
+                                onChange={(e) => setEditPurpose(e.target.value)}
+                                placeholder="Why this matters"
+                                className="ui-input h-8 px-2.5 text-[12px]"
+                              />
+                              <input
+                                type="text"
+                                aria-label="Edit definition of success"
+                                value={editSuccessCriteria}
+                                onChange={(e) => setEditSuccessCriteria(e.target.value)}
+                                placeholder="Definition of success"
+                                className="ui-input h-8 px-2.5 text-[12px]"
+                              />
+                              <PillSelect
+                                aria-label="Edit project quarter"
+                                value={editQuarter}
+                                onChange={(e) => setEditQuarter(e.target.value as ProjectQuarter)}
+                                containerClassName="h-8 w-full"
+                                options={[
+                                  { value: 'Q1', label: `Q1 ${currentYear}` },
+                                  { value: 'Q2', label: `Q2 ${currentYear}` },
+                                  { value: 'Q3', label: `Q3 ${currentYear}` },
+                                  { value: 'Q4', label: `Q4 ${currentYear}` },
+                                ]}
+                              />
+                              <div className="flex items-center">
+                                <DatePill
+                                  value={editDueDate}
+                                  onChange={setEditDueDate}
+                                  ariaLabel="Edit target due date"
+                                />
+                              </div>
+                            </div>
+                            <div>
+                              <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">
+                                Action steps (one per line)
+                              </label>
+                              <textarea
+                                rows={3}
+                                aria-label="Edit action steps"
+                                value={editStepsText}
+                                onChange={(e) => setEditStepsText(e.target.value)}
+                                className="ui-input w-full px-2.5 py-1.5 text-[12px]"
+                              />
+                            </div>
+                            <div className="flex justify-end">
+                              <ActionButton type="submit" variant="primary" size="sm">
+                                Save Goal
+                              </ActionButton>
+                            </div>
+                          </form>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <article
+                        key={proj.id}
+                        className="flex h-full flex-col justify-between rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5 space-y-3 group hover:border-[var(--border-default)] transition-colors"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <StatusGlyph status={mapProjectStatusToGlyph(proj.status)} className="mt-0.5" />
+                            <div className="min-w-0 space-y-1">
+                              <h3 className="text-[14px] font-semibold text-[var(--text-primary)] leading-snug">
+                                {proj.title}
+                              </h3>
+                              <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
+                                <DomainDot domain={proj.domain} />
+                                <span className="capitalize">{proj.kind}</span>
+                                <span>·</span>
+                                <span className="font-mono tabular-nums">{proj.quarter}</span>
+                                <span>·</span>
+                                <span>
+                                  {LIFE_AREAS.find((a) => a.id === proj.areaId)?.name ?? proj.areaId}
+                                </span>
+                                <span>·</span>
+                                <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                                  <CalendarClock className="h-3 w-3" />
+                                  {proj.dueDate}
+                                </span>
+                              </p>
+                              {proj.purpose && (
+                                <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                                  {proj.purpose}
+                                </p>
+                              )}
+                              {proj.successCriteria && (
+                                <p className="text-[12px] text-[var(--text-muted)]">
+                                  <span className="font-medium text-[var(--text-secondary)]">
+                                    Success:
+                                  </span>{' '}
+                                  {proj.successCriteria}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1.5 pl-6 sm:pl-0">
+                            <PillSelect
+                              aria-label={`Status for ${proj.title}`}
+                              value={proj.status}
+                              onChange={(e) =>
+                                onUpdateProjectStatus(proj.id, e.target.value as ProjectStatus)
+                              }
+                              options={[
+                                { value: 'not_started', label: 'Not started' },
+                                { value: 'in_progress', label: 'In progress' },
+                                { value: 'on_hold', label: 'On hold' },
+                                { value: 'completed', label: 'Completed' },
+                              ]}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingProjectId(proj.id);
+                                setEditTitle(proj.title);
+                                setEditPurpose(proj.purpose ?? '');
+                                setEditSuccessCriteria(proj.successCriteria ?? '');
+                                setEditQuarter(proj.quarter);
+                                setEditDueDate(proj.dueDate);
+                                setEditStepsText(proj.actionSteps.join('\n'));
+                              }}
+                              aria-label={`Edit project ${proj.title}`}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteProject(proj.id)}
+                              aria-label={`Delete project ${proj.title}`}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--semantic-danger)] transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="mt-auto space-y-2 border-t border-[var(--border-subtle)] pt-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+                            <span>
+                              <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+                                {completedSteps}/{stepIds.length}
+                              </span>{' '}
+                              action steps ·{' '}
+                              <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+                                {linkedTasks.filter((task) => task.status === 'done').length}/
+                                {linkedTasks.length}
+                              </span>{' '}
+                              linked tasks complete
+                            </span>
+                            <span className="font-mono text-[12px] font-semibold tabular-nums text-[var(--text-primary)]">
+                              {pct === null ? '—' : `${pct}%`}
+                            </span>
+                          </div>
+                          {pct !== null && <MotionProgressBar percent={pct} accent="neutral" />}
+
+                          {proj.actionSteps.length > 0 && (
+                            <ul className="space-y-0.5 pt-1 text-[12px] text-[var(--text-secondary)]">
+                              {proj.actionSteps.map((step, i) => {
+                                const stepId = stepIds[i];
+                                const isDone = proj.completedActionStepIds?.includes(stepId) ?? false;
+                                return (
+                                  <li key={stepId} className="flex items-center gap-2 py-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onUpdateProject(proj.id, {
+                                          actionStepIds: stepIds,
+                                          completedActionStepIds: isDone
+                                            ? (proj.completedActionStepIds ?? []).filter(
+                                                (id) => id !== stepId,
+                                              )
+                                            : [...(proj.completedActionStepIds ?? []), stepId],
+                                        })
+                                      }
+                                      aria-pressed={isDone}
+                                      aria-label={`${isDone ? 'Reopen' : 'Complete'} action step: ${step}`}
+                                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-hover)] cursor-pointer ${
+                                        isDone
+                                          ? 'text-[var(--accent-primary)]'
+                                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                                      }`}
+                                    >
+                                      {isDone ? (
+                                        <CheckCircle2 className="h-3.5 w-3.5" />
+                                      ) : (
+                                        <CircleDashed className="h-3.5 w-3.5" />
+                                      )}
+                                    </button>
+                                    <span
+                                      className={`font-mono text-[11px] tabular-nums ${
+                                        isDone
+                                          ? 'text-[var(--accent-primary)]'
+                                          : 'text-[var(--text-faint)]'
+                                      }`}
+                                    >
+                                      {String(i + 1).padStart(2, '0')}
+                                    </span>
+                                    <span
+                                      className={
+                                        isDone ? 'text-[var(--text-muted)] line-through' : ''
+                                      }
+                                    >
+                                      {step}
+                                    </span>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
             </section>
 
             {/* Quarterly Roadmap */}
-            <section className="space-y-2.5">
+            <section className="space-y-3 border-t border-[var(--border-subtle)] pt-6">
               <div className="flex items-baseline justify-between gap-2">
                 <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
                   {currentYear} quarterly roadmap
@@ -300,8 +754,35 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                 })}
               </div>
             </section>
+
+            {/* Strategic Pillars */}
+            <section aria-label="Strategic Pillars" className="space-y-3 border-t border-[var(--border-subtle)] pt-6">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                  {currentYear} strategic pillars
+                </h2>
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  Core focus across Agency, Academics, and Personal Discipline
+                </p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 border border-[var(--border-subtle)] bg-[var(--bg-canvas)] divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)]">
+                {VISION_BOARD_CARDS.map((card, index) => (
+                  <div key={card.id} className="px-4 py-3.5 space-y-1.5">
+                    <div className="flex items-center justify-between text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                      <span className="truncate">{card.subtitle}</span>
+                      <span className="font-mono tabular-nums text-[var(--text-faint)]">
+                        0{index + 1}
+                      </span>
+                    </div>
+                    <h3 className="text-[14px] font-medium text-[var(--text-primary)] leading-snug">
+                      {card.title}
+                    </h3>
+                  </div>
+                ))}
+              </div>
+            </section>
           </div>
-        ) : projMode === 'diagram' ? (
+        ) : viewMode === 'diagram' ? (
           <div className="space-y-4">
             <div>
               <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Goal dependency &amp; trajectory graph</h2>
@@ -313,6 +794,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               todayIso={todayIso}
               onUpdateProjectStatus={onUpdateProjectStatus}
               onEditProject={(proj) => {
+                setViewMode('goals');
                 setEditingProjectId(proj.id);
                 setEditTitle(proj.title);
                 setEditPurpose(proj.purpose ?? '');
@@ -352,7 +834,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                     return urgent === quadrant.urgent && important === quadrant.important;
                   });
                   return (
-                    <div key={quadrant.title} className="min-h-[142px] space-y-2 bg-[var(--bg-canvas)] p-3.5">
+                    <div key={quadrant.title} className="min-h-[142px] space-y-2 bg-[var(--bg-canvas)] p-4">
                       <div className="flex items-baseline justify-between gap-2">
                         <h3 className="text-[12px] font-semibold text-[var(--text-primary)]">{quadrant.title}</h3>
                         <span className="font-mono text-[10px] text-[var(--text-muted)]">{quadrant.detail} · {items.length}</span>
@@ -360,7 +842,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                       {items.length ? items.map((project) => (
                         <div key={project.id} className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
                           <div className="min-w-0"><p className="truncate text-[12px] text-[var(--text-primary)]">{project.title}</p><p className="font-mono text-[10px] text-[var(--text-muted)]">{project.dueDate} · {project.status.replace('_', ' ')}</p></div>
-                          <button type="button" onClick={() => onUpdateProjectStatus(project.id, project.status === 'completed' ? 'in_progress' : 'completed')} className="shrink-0 text-[10px] text-[var(--accent-primary)] hover:underline">{project.status === 'completed' ? 'Reopen' : 'Complete'}</button>
+                          <button type="button" onClick={() => onUpdateProjectStatus(project.id, project.status === 'completed' ? 'in_progress' : 'completed')} className="shrink-0 text-[10px] text-[var(--accent-primary)] hover:underline cursor-pointer">{project.status === 'completed' ? 'Reopen' : 'Complete'}</button>
                         </div>
                       )) : <p className="pt-2 text-[11px] text-[var(--text-faint)]">No projects in this quadrant.</p>}
                     </div>
@@ -378,7 +860,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                 ] as const).map((lane) => {
                   const items = projects.filter((project) => project.kind === 'milestone' && project.status === lane.id);
                   return (
-                    <div key={lane.id} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (draggingProjectId) onUpdateProjectStatus(draggingProjectId, lane.id); setDraggingProjectId(null); }} className={`min-h-[160px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] transition-colors ${draggingProjectId ? "border-dashed border-[var(--accent-primary)]/50" : ""}`}>
+                    <div key={lane.id} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (draggingProjectId) onUpdateProjectStatus(draggingProjectId, lane.id); setDraggingProjectId(null); }} className={`min-h-[160px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] transition-colors ${draggingProjectId ? 'border-dashed border-[var(--accent-primary)]/50' : ''}`}>
                       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-2.5"><h3 className="text-[11px] font-semibold text-[var(--text-primary)]">{lane.label}</h3><span className="font-mono text-[10px] text-[var(--text-muted)]">{items.length}</span></div>
                       <div className="space-y-2 p-2.5">
                         {items.length ? items.map((project) => {
@@ -387,7 +869,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                           return <motion.article layout key={project.id} draggable onDragStart={() => setDraggingProjectId(project.id)} onDragEnd={() => setDraggingProjectId(null)} whileHover={{ y: -2, borderColor: 'var(--border-strong)' }} whileTap={{ scale: 0.985 }} transition={{ layout: { type: 'spring', stiffness: 420, damping: 34 }, duration: 0.18 }} className="space-y-2 border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5">
                             <p className="text-[12px] font-medium text-[var(--text-primary)]">{project.title}</p>
                             <div className="flex items-center gap-2"><div className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--border-subtle)]"><div className="h-full rounded-full bg-[var(--accent-primary)] transition-[width] duration-300" style={{ width: pct + '%' }} /></div><span className="font-mono text-[10px] text-[var(--text-muted)]">{pct}%</span></div>
-                            <button type="button" onClick={() => onUpdateProjectStatus(project.id, nextStatus)} className="text-[10px] font-medium text-[var(--accent-primary)] hover:underline">{lane.id === 'completed' ? 'Reopen milestone' : lane.id === 'on_hold' ? 'Resume' : 'Advance stage →'}</button>
+                            <button type="button" onClick={() => onUpdateProjectStatus(project.id, nextStatus)} className="text-[10px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer">{lane.id === 'completed' ? 'Reopen milestone' : lane.id === 'on_hold' ? 'Resume' : 'Advance stage →'}</button>
                           </motion.article>;
                         }) : <p className="py-3 text-[11px] text-[var(--text-faint)]">No milestones here.</p>}
                       </div>
@@ -400,479 +882,6 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
           </div>
         )}
       </div>
-
-      {/* Active Projects & Actionable Steps */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-baseline gap-2">
-            <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-              Projects &amp; actionable steps
-            </h2>
-            <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
-              {visible.length}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
-              <input
-                type="search"
-                aria-label="Search projects and goals"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search..."
-                className="ui-input h-7 w-36 sm:w-44 pl-8 pr-2.5 text-[12px]"
-              />
-            </div>
-            <SegmentedControl<'all' | ProjectKind>
-              layoutId="proj-kind-filter"
-              ariaLabel="Filter projects by kind"
-              value={filterKind}
-              onChange={setFilterKind}
-              options={[
-                { id: 'all', label: 'All' },
-                { id: 'project', label: 'Projects' },
-                { id: 'goal', label: 'Goals' },
-                { id: 'milestone', label: 'Milestones' },
-              ]}
-            />
-            <PillSelect
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as 'all' | ProjectStatus)}
-              options={[
-                { value: 'all', label: 'All statuses' },
-                { value: 'in_progress', label: 'In progress' },
-                { value: 'not_started', label: 'Not started' },
-                { value: 'on_hold', label: 'On hold' },
-                { value: 'completed', label: 'Completed' },
-              ]}
-            />
-            <PillSelect
-              aria-label="Filter by life area"
-              value={areaFilter}
-              onChange={(e) => setAreaFilter(e.target.value)}
-              options={[
-                { value: 'all', label: 'All areas' },
-                ...LIFE_AREAS.map((a) => ({ value: a.id, label: a.name })),
-              ]}
-            />
-            <button
-              type="button"
-              aria-pressed={attentionOnly}
-              onClick={() => setAttentionOnly((value) => !value)}
-              className={`inline-flex h-7 items-center rounded-md border px-2.5 text-[12px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                attentionOnly
-                  ? 'border-[var(--border-strong)] bg-[var(--bg-active)] text-[var(--text-primary)]'
-                  : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              Needs attention
-            </button>
-            <PillSelect
-              aria-label="Sort goals and projects"
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as 'due' | 'recent' | 'title')}
-              options={[
-                { value: 'due', label: 'Nearest due date' },
-                { value: 'recent', label: 'Furthest due date' },
-                { value: 'title', label: 'Title A–Z' },
-              ]}
-            />
-          </div>
-        </div>
-
-        <CollapsiblePanel open={showCreateForm}>
-          <form
-            onSubmit={handleCreate}
-            className="py-4 border-t border-b border-[var(--border-subtle)] grid grid-cols-1 md:grid-cols-12 gap-2.5"
-          >
-            <input
-              ref={projectTitleInputRef}
-              type="text"
-              aria-label="Project or goal title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Launch Agency Portfolio & Outbound System"
-              className="ui-input h-8 md:col-span-4 px-2.5 text-[13px]"
-            />
-            <PillSelect
-              aria-label="Project kind"
-              value={kind}
-              onChange={(e) => setKind(e.target.value as ProjectKind)}
-              containerClassName="h-8 md:col-span-2 w-full"
-              options={[
-                { value: 'project', label: 'Project' },
-                { value: 'goal', label: 'Goal' },
-                { value: 'milestone', label: 'Milestone' },
-              ]}
-            />
-            <PillSelect
-              aria-label="Project quarter"
-              value={quarter}
-              onChange={(e) => setQuarter(e.target.value as ProjectQuarter)}
-              containerClassName="h-8 md:col-span-2 w-full"
-              options={[
-                { value: 'Q1', label: `Q1 ${currentYear}` },
-                { value: 'Q2', label: `Q2 ${currentYear}` },
-                { value: 'Q3', label: `Q3 ${currentYear}` },
-                { value: 'Q4', label: `Q4 ${currentYear}` },
-              ]}
-            />
-            <div className="md:col-span-2 flex items-center">
-              <DatePill
-                value={dueDate}
-                onChange={setDueDate}
-                ariaLabel="Project due date"
-                className="w-full"
-              />
-            </div>
-            <PillSelect
-              aria-label="Project life area"
-              value={areaId}
-              onChange={(e) => {
-                const id = e.target.value;
-                setAreaId(id);
-                setDomain(
-                  id === 'studies' ? 'student' : id === 'business_agency' ? 'agency' : 'life',
-                );
-              }}
-              containerClassName="h-8 md:col-span-2 w-full"
-              options={LIFE_AREAS.map((a) => ({ value: a.id, label: a.name }))}
-            />
-            <input
-              type="text"
-              aria-label="Why this matters"
-              value={purpose}
-              onChange={(e) => setPurpose(e.target.value)}
-              placeholder="Why does this matter? (optional)"
-              className="ui-input h-8 md:col-span-6 px-2.5 text-[12px]"
-            />
-            <input
-              type="text"
-              aria-label="Definition of success"
-              value={successCriteria}
-              onChange={(e) => setSuccessCriteria(e.target.value)}
-              placeholder="What will success look like? (optional)"
-              className="ui-input h-8 md:col-span-6 px-2.5 text-[12px]"
-            />
-            <input
-              type="text"
-              aria-label="First actionable step"
-              value={firstStep}
-              onChange={(e) => setFirstStep(e.target.value)}
-              placeholder="First actionable step (optional)"
-              className="ui-input h-8 md:col-span-10 px-2.5 text-[12px]"
-            />
-            <ActionButton type="submit" variant="primary" size="md" className="md:col-span-2">
-              <Plus className="h-3.5 w-3.5" />
-              <span>Create</span>
-            </ActionButton>
-            {errorMsg && (
-              <p role="alert" className="md:col-span-12 text-[12px] text-[var(--semantic-danger)]">
-                {errorMsg}
-              </p>
-            )}
-          </form>
-        </CollapsiblePanel>
-
-        {visible.length === 0 ? (
-          <EmptyState
-            artwork="projects"
-            title="No matching goals or projects"
-            description="Create a new project or goal above to map out your milestones."
-          />
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-            {visible.map((proj) => {
-              const pct = calculateProjectProgress(proj, tasks);
-              const stepIds = getProjectActionStepIds(proj);
-              const completedSteps = stepIds.filter((id) =>
-                proj.completedActionStepIds?.includes(id),
-              ).length;
-              const linkedTasks = tasks.filter((task) => task.projectId === proj.id);
-              const isEditing = editingProjectId === proj.id;
-
-              if (isEditing) {
-                return (
-                  <div
-                    key={proj.id}
-                    className="rounded-[var(--radius-surface)] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4"
-                  >
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (!editTitle.trim()) return;
-                        const nextSteps = editStepsText
-                          .split('\n')
-                          .map((step) => step.trim())
-                          .filter(Boolean)
-                          .slice(0, 15);
-                        const remainingSteps = [...proj.actionSteps];
-                        const remainingIds = getProjectActionStepIds(proj);
-                        const nextStepIds = nextSteps.map((step) => {
-                          const existingIndex = remainingSteps.indexOf(step);
-                          if (existingIndex < 0) return makeSafeId('step');
-                          remainingSteps.splice(existingIndex, 1);
-                          return remainingIds.splice(existingIndex, 1)[0];
-                        });
-                        onUpdateProject(proj.id, {
-                          title: editTitle.trim(),
-                          purpose: editPurpose.trim() || undefined,
-                          successCriteria: editSuccessCriteria.trim() || undefined,
-                          quarter: editQuarter,
-                          dueDate: editDueDate || proj.dueDate,
-                          actionSteps: nextSteps,
-                          actionStepIds: nextStepIds,
-                          completedActionStepIds: (proj.completedActionStepIds ?? []).filter((id) =>
-                            nextStepIds.includes(id),
-                          ),
-                        });
-                        setEditingProjectId(null);
-                      }}
-                      className="space-y-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <input
-                          ref={editProjectTitleInputRef}
-                          type="text"
-                          aria-label="Edit project title"
-                          value={editTitle}
-                          onChange={(e) => setEditTitle(e.target.value)}
-                          className="ui-input h-8 flex-1 px-2.5 text-[13px] font-medium"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setEditingProjectId(null)}
-                          aria-label="Cancel project edit"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <input
-                          type="text"
-                          aria-label="Edit why this matters"
-                          value={editPurpose}
-                          onChange={(e) => setEditPurpose(e.target.value)}
-                          placeholder="Why this matters"
-                          className="ui-input h-8 px-2.5 text-[12px]"
-                        />
-                        <input
-                          type="text"
-                          aria-label="Edit definition of success"
-                          value={editSuccessCriteria}
-                          onChange={(e) => setEditSuccessCriteria(e.target.value)}
-                          placeholder="Definition of success"
-                          className="ui-input h-8 px-2.5 text-[12px]"
-                        />
-                        <PillSelect
-                          aria-label="Edit project quarter"
-                          value={editQuarter}
-                          onChange={(e) => setEditQuarter(e.target.value as ProjectQuarter)}
-                          containerClassName="h-8 w-full"
-                          options={[
-                            { value: 'Q1', label: `Q1 ${currentYear}` },
-                            { value: 'Q2', label: `Q2 ${currentYear}` },
-                            { value: 'Q3', label: `Q3 ${currentYear}` },
-                            { value: 'Q4', label: `Q4 ${currentYear}` },
-                          ]}
-                        />
-                        <div className="flex items-center">
-                          <DatePill
-                            value={editDueDate}
-                            onChange={setEditDueDate}
-                            ariaLabel="Edit target due date"
-                          />
-                        </div>
-                      </div>
-                      <div>
-                        <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">
-                          Action steps (one per line)
-                        </label>
-                        <textarea
-                          rows={3}
-                          aria-label="Edit action steps"
-                          value={editStepsText}
-                          onChange={(e) => setEditStepsText(e.target.value)}
-                          className="ui-input w-full px-2.5 py-1.5 text-[12px]"
-                        />
-                      </div>
-                      <div className="flex justify-end">
-                        <ActionButton type="submit" variant="primary" size="sm">
-                          Save Goal
-                        </ActionButton>
-                      </div>
-                    </form>
-                  </div>
-                );
-              }
-
-              return (
-                <article
-                  key={proj.id}
-                  className="flex h-full flex-col justify-between border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3 group hover:border-[var(--border-default)] transition-colors"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <StatusGlyph status={mapProjectStatusToGlyph(proj.status)} className="mt-0.5" />
-                      <div className="min-w-0 space-y-1">
-                        <h3 className="text-[14px] font-semibold text-[var(--text-primary)] leading-snug">
-                          {proj.title}
-                        </h3>
-                        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
-                          <DomainDot domain={proj.domain} />
-                          <span className="capitalize">{proj.kind}</span>
-                          <span>·</span>
-                          <span className="font-mono tabular-nums">{proj.quarter}</span>
-                          <span>·</span>
-                          <span>
-                            {LIFE_AREAS.find((a) => a.id === proj.areaId)?.name ?? proj.areaId}
-                          </span>
-                          <span>·</span>
-                          <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-                            <CalendarClock className="h-3 w-3" />
-                            {proj.dueDate}
-                          </span>
-                        </p>
-                        {proj.purpose && (
-                          <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
-                            {proj.purpose}
-                          </p>
-                        )}
-                        {proj.successCriteria && (
-                          <p className="text-[12px] text-[var(--text-muted)]">
-                            <span className="font-medium text-[var(--text-secondary)]">
-                              Success:
-                            </span>{' '}
-                            {proj.successCriteria}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1.5 pl-6 sm:pl-0">
-                      <PillSelect
-                        aria-label={`Status for ${proj.title}`}
-                        value={proj.status}
-                        onChange={(e) =>
-                          onUpdateProjectStatus(proj.id, e.target.value as ProjectStatus)
-                        }
-                        options={[
-                          { value: 'not_started', label: 'Not started' },
-                          { value: 'in_progress', label: 'In progress' },
-                          { value: 'on_hold', label: 'On hold' },
-                          { value: 'completed', label: 'Completed' },
-                        ]}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingProjectId(proj.id);
-                          setEditTitle(proj.title);
-                          setEditPurpose(proj.purpose ?? '');
-                          setEditSuccessCriteria(proj.successCriteria ?? '');
-                          setEditQuarter(proj.quarter);
-                          setEditDueDate(proj.dueDate);
-                          setEditStepsText(proj.actionSteps.join('\n'));
-                        }}
-                        aria-label={`Edit project ${proj.title}`}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteProject(proj.id)}
-                        aria-label={`Delete project ${proj.title}`}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--semantic-danger)] transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="mt-auto space-y-2 border-t border-[var(--border-subtle)] pt-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
-                      <span>
-                        <span className="font-mono tabular-nums text-[var(--text-secondary)]">
-                          {completedSteps}/{stepIds.length}
-                        </span>{' '}
-                        action steps ·{' '}
-                        <span className="font-mono tabular-nums text-[var(--text-secondary)]">
-                          {linkedTasks.filter((task) => task.status === 'done').length}/
-                          {linkedTasks.length}
-                        </span>{' '}
-                        linked tasks complete
-                      </span>
-                      <span className="font-mono text-[12px] font-semibold tabular-nums text-[var(--text-primary)]">
-                        {pct === null ? '—' : `${pct}%`}
-                      </span>
-                    </div>
-                    {pct !== null && <MotionProgressBar percent={pct} accent="neutral" />}
-
-                    {proj.actionSteps.length > 0 && (
-                      <ul className="space-y-0.5 pt-1 text-[12px] text-[var(--text-secondary)]">
-                        {proj.actionSteps.map((step, i) => {
-                          const stepId = stepIds[i];
-                          const isDone = proj.completedActionStepIds?.includes(stepId) ?? false;
-                          return (
-                            <li key={stepId} className="flex items-center gap-2 py-0.5">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onUpdateProject(proj.id, {
-                                    actionStepIds: stepIds,
-                                    completedActionStepIds: isDone
-                                      ? (proj.completedActionStepIds ?? []).filter(
-                                          (id) => id !== stepId,
-                                        )
-                                      : [...(proj.completedActionStepIds ?? []), stepId],
-                                  })
-                                }
-                                aria-pressed={isDone}
-                                aria-label={`${isDone ? 'Reopen' : 'Complete'} action step: ${step}`}
-                                className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-hover)] cursor-pointer ${
-                                  isDone
-                                    ? 'text-[var(--accent-primary)]'
-                                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                                }`}
-                              >
-                                {isDone ? (
-                                  <CheckCircle2 className="h-3.5 w-3.5" />
-                                ) : (
-                                  <CircleDashed className="h-3.5 w-3.5" />
-                                )}
-                              </button>
-                              <span
-                                className={`font-mono text-[11px] tabular-nums ${
-                                  isDone
-                                    ? 'text-[var(--accent-primary)]'
-                                    : 'text-[var(--text-faint)]'
-                                }`}
-                              >
-                                {String(i + 1).padStart(2, '0')}
-                              </span>
-                              <span
-                                className={
-                                  isDone ? 'text-[var(--text-muted)] line-through' : ''
-                                }
-                              >
-                                {step}
-                              </span>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
     </div>
   );
 };

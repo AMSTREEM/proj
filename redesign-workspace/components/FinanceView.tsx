@@ -11,7 +11,7 @@ import {
   toLocalIsoDate,
 } from '../utils/osLogic';
 import { EASE_SETTLE } from '../utils/motionConfig';
-import { CollapsiblePanel } from './MotionPrimitives';
+import { CollapsiblePanel, SegmentedControl } from './MotionPrimitives';
 import { FinanceAreaChart, FinanceSparkFlowDiagram } from './VisualCharts';
 import {
   ActionButton,
@@ -461,24 +461,33 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         />
       </section>
 
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
         <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Finance architecture</h2>
-        <PillSelect
-          aria-label="Finance view mode"
+        <SegmentedControl<'ledger' | 'visuals'>
+          layoutId="finance-mode-switch"
+          ariaLabel="Finance view mode"
+          controlsPanels
+          panelIdPrefix="finance-view"
           value={financeTab}
-          onChange={(event) => setFinanceTab(event.target.value as 'ledger' | 'visuals')}
+          onChange={setFinanceTab}
           options={[
-            { value: 'ledger', label: 'Ledger & Budgets' },
-            { value: 'visuals', label: 'Cashflow Visuals' },
+            { id: 'ledger', label: 'Ledger & Budgets' },
+            { id: 'visuals', label: 'Cashflow Visuals' },
           ]}
         />
       </div>
 
-      <div key={financeTab} className="oryn-motion-enter p-5 sm:p-6 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-6">
+      <div
+        key={financeTab}
+        id={`finance-view-panel-${financeTab}`}
+        role="tabpanel"
+        aria-labelledby={`finance-view-tab-${financeTab}`}
+        className="oryn-view-enter p-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-6"
+      >
         {financeTab === 'visuals' ? (
           <section className="space-y-6">
             <FinanceSparkFlowDiagram entries={entries} currencyCode={currencyCode} />
-            <div className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5 sm:p-6">
+            <div className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5">
               <FinanceAreaChart
                 currentBalance={summary.totalBalance}
                 monthlyIncome={summary.monthlyIncome}
@@ -488,7 +497,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               />
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5 sm:p-6">
+              <div className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5">
                 <DonutChart
                   title="Current expenses"
                   totalLabel={formatCurrency(summary.monthlyExpense, currencyCode, { compact: true })}
@@ -497,7 +506,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   currencyCode={currencyCode}
                 />
               </div>
-              <div className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5 sm:p-6">
+              <div className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5">
                 <DonutChart
                   title="Current income"
                   totalLabel={formatCurrency(summary.monthlyIncome, currencyCode, { compact: true })}
@@ -558,9 +567,6 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 return <div key={name} className="grid grid-cols-[minmax(90px,150px)_1fr_auto] items-center gap-3"><span className="truncate text-[12px] text-[var(--text-secondary)]">{name}</span><div className="relative h-2 overflow-hidden rounded-full bg-[var(--bg-sunken)]"><div className="h-full rounded-full bg-[var(--chart-expense)] transition-[width] duration-500" style={{ width: pct + '%' }} /><span className="absolute inset-y-0 left-[80%] border-l border-dashed border-[var(--semantic-danger)]/70" title="80% of recorded monthly expense share" /></div><span className="w-24 text-right font-mono text-[11px] tabular-nums text-[var(--text-muted)]">{formatCurrency(amount, currencyCode)} · {Math.round(pct)}%</span></div>;
               })}</div> : <p className="text-[12px] text-[var(--text-muted)]">Record expenses to see category allocation.</p>}
             </section>
-          </div>
-        )}
-      </div>
 
       {/* Transactions & Subscriptions */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -879,6 +885,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             )}
           </div>
         </section>
+      </div>
+          </div>
+        )}
       </div>
     </div>
   );

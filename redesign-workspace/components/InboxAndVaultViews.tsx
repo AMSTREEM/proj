@@ -311,7 +311,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
   onToggleFavorite,
   onDeleteVault,
 }) => {
-  const [viewMode, setViewMode] = useState<VaultViewMode>('list');
+  const [vaultMode, setVaultMode] = useState<VaultViewMode>('list');
   const [filter, setFilter] = useState<VaultFilter>('all');
   const [scope, setScope] = useState<VaultScope>('active');
   const [search, setSearch] = useState('');
@@ -408,7 +408,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
   const archivedCount = knowledgeEntries.filter((entry) => entry.status === 'archived').length;
 
   return (
-    <div className="oryn-module oryn-module--vault oryn-doc-wide space-y-6 pb-12">
+    <div className="oryn-module oryn-module--vault oryn-doc-wide space-y-7 pb-12">
       <ViewHeader
         entity="vault"
         icon={<BookMarked className="h-5 w-5" strokeWidth={1.6} />}
@@ -525,11 +525,13 @@ export const VaultView: React.FC<VaultViewProps> = ({
           <SegmentedControl<VaultViewMode>
             layoutId="vault-view-mode"
             ariaLabel="Knowledge vault view mode"
-            value={viewMode}
-            onChange={setViewMode}
+            controlsPanels
+            panelIdPrefix="vault-view"
+            value={vaultMode}
+            onChange={setVaultMode}
             options={[
               { id: 'list', label: 'List' },
-              { id: 'graph', label: 'Graph' },
+              { id: 'graph', label: 'Constellation Graph' },
             ]}
           />
           <span className="text-[11px] text-[var(--text-muted)] pl-1">
@@ -621,15 +623,21 @@ export const VaultView: React.FC<VaultViewProps> = ({
         </div>
       </CollapsiblePanel>
 
-      <div key={viewMode} className="oryn-motion-enter p-5 sm:p-6 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-6">
-        {viewMode === 'graph' ? (
+      <div
+        key={vaultMode}
+        role="tabpanel"
+        id={`vault-view-panel-${vaultMode}`}
+        aria-labelledby={`vault-view-tab-${vaultMode}`}
+        className="oryn-view-enter p-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-6"
+      >
+        {vaultMode === 'graph' ? (
           <KnowledgeConstellationMap
             entries={filtered}
             projects={projects}
             onToggleFavorite={onToggleFavorite}
             onUpdateVault={onUpdateVault}
             onStartEdit={(entry) => {
-              setViewMode('list');
+              setVaultMode('list');
               setEditingId(entry.id);
               setEditTitle(entry.title);
               setEditTopic(entry.topic);

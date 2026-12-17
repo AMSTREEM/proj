@@ -103,6 +103,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
     () => computeCourseRingSegments(courses, gpaScale),
     [courses, gpaScale],
   );
+  const [activeSubView, setActiveSubView] = useState<'courses' | 'trajectory'>('courses');
   const [hoveredCourseId, setHoveredCourseId] = useState<string | null>(null);
   const [targetGradeByCourse, setTargetGradeByCourse] = useState<Record<string, number>>({});
   const [assignmentSearch, setAssignmentSearch] = useState('');
@@ -300,6 +301,58 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
         }
       />
 
+      <CollapsiblePanel open={showCourseForm}>
+        <form
+          onSubmit={handleCreateCourse}
+          className="grid grid-cols-1 gap-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:grid-cols-6"
+        >
+          <input
+            ref={newCourseInputRef}
+            type="text"
+            aria-label="Course code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="Code (CS 402)"
+            className="ui-input px-2.5 py-1.5 text-xs"
+          />
+          <input
+            type="text"
+            aria-label="Course title"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Course name"
+            className="ui-input px-2.5 py-1.5 text-xs sm:col-span-2"
+          />
+          <input
+            type="number"
+            step="0.5"
+            aria-label="Course credits"
+            value={credits}
+            onChange={(e) => setCredits(e.target.value)}
+            placeholder="Credits"
+            className="ui-input px-2.5 py-1.5 font-mono text-xs tabular-nums"
+          />
+          <input
+            type="number"
+            step="0.1"
+            aria-label="Course grade points"
+            value={gradePoints}
+            onChange={(e) => setGradePoints(e.target.value)}
+            placeholder="Grade (4.0)"
+            className="ui-input px-2.5 py-1.5 font-mono text-xs tabular-nums"
+          />
+          <ActionButton type="submit" variant="primary" size="sm">
+            <Plus className="h-3.5 w-3.5" />
+            <span>Save</span>
+          </ActionButton>
+          {courseErr && (
+            <p role="alert" className="text-xs text-[var(--semantic-danger)] sm:col-span-6">
+              {courseErr}
+            </p>
+          )}
+        </form>
+      </CollapsiblePanel>
+
       <HeroMetricsRow
         items={[
           {
@@ -326,362 +379,302 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
         ]}
       />
 
-      <AcademicTrajectoryChart
-        courses={courses}
-        tasks={tasks}
-        gpaScale={gpaScale}
-        hoveredCourseId={hoveredCourseId}
-        onHoverCourse={setHoveredCourseId}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+        <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Academic workspace</h2>
+        <SegmentedControl<'courses' | 'trajectory'>
+          layoutId="academics-subview-switch"
+          ariaLabel="Academics view mode"
+          controlsPanels
+          panelIdPrefix="academics-view"
+          value={activeSubView}
+          onChange={setActiveSubView}
+          options={[
+            { id: 'courses', label: 'Courses & Tasks' },
+            { id: 'trajectory', label: 'GPA Trajectory' },
+          ]}
+        />
+      </div>
 
-      <section className="space-y-3 border-y border-[var(--border-subtle)] py-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2"><div><h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Course grade simulator</h2><p className="text-[11px] text-[var(--text-muted)]">Credit-weighted projection using recorded course credits and grades. Assignment-level weights are not stored in the current coursework model.</p></div><span className="font-mono text-[12px] font-semibold tabular-nums text-[var(--text-primary)]">Projected GPA {courses.length ? (courses.reduce((sum, course) => sum + (targetGradeByCourse[course.id] ?? course.gradePoints) * course.credits, 0) / Math.max(1, courses.reduce((sum, course) => sum + course.credits, 0))).toFixed(2) : '—'}</span></div>
-        {courses.length ? <div className="space-y-2">{courses.map((course) => {
-          const target = targetGradeByCourse[course.id] ?? course.gradePoints;
-          const maxGrade = gpaScale === '4.0' ? 4 : 5;
-          const creditTotal = courses.reduce((sum, item) => sum + item.credits, 0);
-          const creditShare = creditTotal > 0 ? (course.credits / creditTotal) * 100 : 0;
-          const courseAssignments = assignments.filter((task) => task.courseId === course.id);
-          return <div key={course.id} className="grid grid-cols-1 gap-2 border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:grid-cols-[minmax(0,1fr)_150px_130px] sm:items-center">
-            <div className="min-w-0"><div className="flex items-center justify-between gap-2"><p className="truncate text-[12px] font-medium text-[var(--text-primary)]">{course.code} · {course.name}</p><span className="font-mono text-[10px] text-[var(--text-muted)]">{courseAssignments.length} assignments</span></div><div className="mt-2 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-sunken)]"><div className="h-full rounded-full bg-[var(--entity-student)] transition-[width] duration-300" style={{ width: creditShare + '%' }} /></div><span className="w-16 text-right font-mono text-[10px] text-[var(--text-muted)]">{course.credits} cr · {Math.round(creditShare)}%</span></div></div>
-            <label className="space-y-1 text-[10px] text-[var(--text-muted)]">Target grade · {target.toFixed(1)}<input type="range" min="0" max={maxGrade} step="0.1" value={target} onChange={(event) => setTargetGradeByCourse((current) => ({ ...current, [course.id]: Number(event.target.value) }))} className="block w-full accent-[var(--accent-primary)]" /></label>
-            <div className="flex items-center justify-between gap-2"><span className="font-mono text-[10px] text-[var(--text-muted)]">Current {course.gradePoints.toFixed(1)}</span><button type="button" disabled={Math.abs(target - course.gradePoints) < 0.001} onClick={() => { const letter = GRADE_OPTIONS_4.find((grade) => grade.points === target)?.letter.split(' ')[0] ?? target.toFixed(1); onUpdateCourseGrade(course.id, target, letter); }} className="rounded border border-[var(--border-subtle)] px-2 py-1 text-[10px] text-[var(--accent-primary)] transition-colors hover:border-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-40">Apply</button></div>
-          </div>;
-        })}</div> : <p className="text-[12px] text-[var(--text-muted)]">Add courses to model credit-weighted grade scenarios.</p>}
-      </section>
+      <div
+        key={activeSubView}
+        id={`academics-view-panel-${activeSubView}`}
+        role="tabpanel"
+        aria-labelledby={`academics-view-tab-${activeSubView}`}
+        className="oryn-view-enter p-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-7"
+      >
+        {activeSubView === 'trajectory' ? (
+          <div className="space-y-6">
+            <AcademicTrajectoryChart
+              courses={courses}
+              tasks={tasks}
+              gpaScale={gpaScale}
+              hoveredCourseId={hoveredCourseId}
+              onHoverCourse={setHoveredCourseId}
+            />
 
-      {/* Top 3-Column Academic Suite */}
-      <section className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] border-b border-[var(--border-subtle)] pb-8 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-        {/* Concentric Credit & GPA Ring */}
-        <div className="flex flex-col justify-between gap-4 pb-6 lg:col-span-4 lg:pb-0 lg:pr-6">
-          <div>
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">Credit &amp; GPA ring</h2>
-            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              {gpa.standingLabel} · <span className="font-mono tabular-nums">{gpa.totalCredits}</span> credits
-            </p>
-          </div>
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              {/* Concentric Credit & GPA Ring */}
+              <section className="flex flex-col justify-between gap-4 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5 lg:col-span-5">
+                <div>
+                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">Credit &amp; GPA ring</h2>
+                  <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                    {gpa.standingLabel} · <span className="font-mono tabular-nums">{gpa.totalCredits}</span> credits
+                  </p>
+                </div>
 
-          <div className="flex flex-col items-center gap-4 sm:flex-row">
-            <div className="relative flex h-32 w-32 shrink-0 items-center justify-center">
-              <svg
-                viewBox="0 0 120 120"
-                className="h-32 w-32"
-                aria-label="Interactive concentric credit weight and GPA ring"
-              >
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="36"
-                  fill="none"
-                  stroke="var(--border-subtle)"
-                  strokeWidth="3.5"
-                />
-                <motion.circle
-                  cx="60"
-                  cy="60"
-                  r="36"
-                  fill="none"
-                  stroke="var(--entity-student)"
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                  strokeDasharray={innerCircumference}
-                  initial={{ strokeDashoffset: innerCircumference }}
-                  animate={{ strokeDashoffset: targetDashOffset }}
-                  transition={DRAW_TRANSITION}
-                  transform="rotate(-90 60 60)"
-                />
-
-                {ringSegments.length === 0 ? (
-                  <circle
-                    cx="60"
-                    cy="60"
-                    r="50"
-                    fill="none"
-                    stroke="var(--border-subtle)"
-                    strokeWidth="6"
-                  />
-                ) : (
-                  ringSegments.map((seg, idx) => {
-                    const gap = ringSegments.length > 1 ? 3 : 0;
-                    const path = describeArc(
-                      60,
-                      60,
-                      50,
-                      seg.startAngleDeg + gap / 2,
-                      Math.max(seg.startAngleDeg + gap, seg.endAngleDeg - gap / 2),
-                    );
-                    const isHovered = hoveredCourseId === seg.course.id;
-                    const dimmed = hoveredCourseId !== null && !isHovered;
-                    const color = SEGMENT_COLORS[idx % SEGMENT_COLORS.length];
-                    return (
-                      <path
-                        key={seg.course.id}
-                        d={path}
+                <div className="flex flex-col items-center gap-4 sm:flex-row">
+                  <div className="relative flex h-32 w-32 shrink-0 items-center justify-center">
+                    <svg
+                      viewBox="0 0 120 120"
+                      className="h-32 w-32"
+                      aria-label="Interactive concentric credit weight and GPA ring"
+                    >
+                      <circle
+                        cx="60"
+                        cy="60"
+                        r="36"
                         fill="none"
-                        stroke={isHovered ? 'var(--text-primary)' : color}
-                        strokeOpacity={dimmed ? 0.3 : 0.9}
-                        strokeWidth={isHovered ? 8.5 : 6.5}
-                        strokeLinecap="round"
-                        onMouseEnter={() => setHoveredCourseId(seg.course.id)}
-                        onMouseLeave={() => setHoveredCourseId(null)}
-                        className="cursor-pointer transition-all duration-150"
+                        stroke="var(--border-subtle)"
+                        strokeWidth="3.5"
                       />
-                    );
-                  })
-                )}
-              </svg>
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span
-                  data-testid="student-gpa-value"
-                  className="font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]"
-                >
-                  {gpa.gpa.toFixed(2)}
-                </span>
-                <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-                  {normalizedGpaPercent}%
-                </span>
-              </div>
-            </div>
+                      <motion.circle
+                        cx="60"
+                        cy="60"
+                        r="36"
+                        fill="none"
+                        stroke="var(--entity-student)"
+                        strokeWidth="3.5"
+                        strokeLinecap="round"
+                        strokeDasharray={innerCircumference}
+                        initial={{ strokeDashoffset: innerCircumference }}
+                        animate={{ strokeDashoffset: targetDashOffset }}
+                        transition={DRAW_TRANSITION}
+                        transform="rotate(-90 60 60)"
+                      />
 
-            <div className="w-full min-w-0 flex-1 space-y-1.5">
-              {activeSegment ? (
-                <div className="space-y-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] p-2.5">
-                  <div className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-[2px] bg-[var(--entity-student)]" aria-hidden="true" />
-                    <p className="font-mono text-[11px] font-semibold text-[var(--text-primary)]">
-                      {activeSegment.course.code}
+                      {ringSegments.length === 0 ? (
+                        <circle
+                          cx="60"
+                          cy="60"
+                          r="50"
+                          fill="none"
+                          stroke="var(--border-subtle)"
+                          strokeWidth="6"
+                        />
+                      ) : (
+                        ringSegments.map((seg, idx) => {
+                          const gap = ringSegments.length > 1 ? 3 : 0;
+                          const path = describeArc(
+                            60,
+                            60,
+                            50,
+                            seg.startAngleDeg + gap / 2,
+                            Math.max(seg.startAngleDeg + gap, seg.endAngleDeg - gap / 2),
+                          );
+                          const isHovered = hoveredCourseId === seg.course.id;
+                          const dimmed = hoveredCourseId !== null && !isHovered;
+                          const color = SEGMENT_COLORS[idx % SEGMENT_COLORS.length];
+                          return (
+                            <path
+                              key={seg.course.id}
+                              d={path}
+                              fill="none"
+                              stroke={isHovered ? 'var(--text-primary)' : color}
+                              strokeOpacity={dimmed ? 0.3 : 0.9}
+                              strokeWidth={isHovered ? 8.5 : 6.5}
+                              strokeLinecap="round"
+                              onMouseEnter={() => setHoveredCourseId(seg.course.id)}
+                              onMouseLeave={() => setHoveredCourseId(null)}
+                              className="cursor-pointer transition-all duration-150"
+                            />
+                          );
+                        })
+                      )}
+                    </svg>
+                    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                      <span
+                        data-testid="student-gpa-value"
+                        className="font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]"
+                      >
+                        {gpa.gpa.toFixed(2)}
+                      </span>
+                      <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                        {normalizedGpaPercent}%
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="w-full min-w-0 flex-1 space-y-1.5">
+                    {activeSegment ? (
+                      <div className="space-y-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] p-2.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="h-2 w-2 rounded-[2px] bg-[var(--entity-student)]" aria-hidden="true" />
+                          <p className="font-mono text-[11px] font-semibold text-[var(--text-primary)]">
+                            {activeSegment.course.code}
+                          </p>
+                        </div>
+                        <p className="truncate text-xs font-medium text-[var(--text-primary)]">
+                          {activeSegment.course.name}
+                        </p>
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          <span className="font-mono tabular-nums">{activeSegment.course.credits}</span> cr (
+                          <span className="font-mono tabular-nums">{activeSegment.creditSharePct}%</span>) · +
+                          <span className="font-mono tabular-nums">{activeSegment.gpaContribution}</span> pts
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-1">
+                        {ringSegments.slice(0, 4).map((seg, idx) => (
+                          <div
+                            key={seg.course.id}
+                            onMouseEnter={() => setHoveredCourseId(seg.course.id)}
+                            onMouseLeave={() => setHoveredCourseId(null)}
+                            className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-1 text-xs transition-colors hover:bg-[var(--bg-hover)]"
+                          >
+                            <span className="flex items-center gap-2 truncate font-mono text-[11px] text-[var(--text-secondary)]">
+                              <span
+                                className="h-2 w-2 shrink-0 rounded-[2px]"
+                                style={{ backgroundColor: SEGMENT_COLORS[idx % SEGMENT_COLORS.length] }}
+                              />
+                              {seg.course.code}
+                            </span>
+                            <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                              {seg.creditSharePct}% · {seg.course.letterGrade}
+                            </span>
+                          </div>
+                        ))}
+                        {ringSegments.length === 0 && (
+                          <p className="text-xs text-[var(--text-muted)]">Add courses to map credits.</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-3">
+                  <div className="text-xs text-[var(--text-secondary)]">
+                    <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
+                      {studyStreak}d
+                    </span>{' '}
+                    study continuity
+                  </div>
+                  <ActionButton variant="secondary" size="xs" onClick={onIncrementStudyStreak}>
+                    +1 day
+                  </ActionButton>
+                </div>
+              </section>
+
+              {/* Course Grade Simulator */}
+              <section className="space-y-3 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5 lg:col-span-7">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Course grade simulator</h2>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Credit-weighted projection using recorded course credits and grades. Assignment-level weights are not stored in the current coursework model.
                     </p>
                   </div>
-                  <p className="truncate text-xs font-medium text-[var(--text-primary)]">
-                    {activeSegment.course.name}
-                  </p>
-                  <p className="text-[11px] text-[var(--text-secondary)]">
-                    <span className="font-mono tabular-nums">{activeSegment.course.credits}</span> cr (
-                    <span className="font-mono tabular-nums">{activeSegment.creditSharePct}%</span>) · +
-                    <span className="font-mono tabular-nums">{activeSegment.gpaContribution}</span> pts
-                  </p>
+                  <span className="font-mono text-[12px] font-semibold tabular-nums text-[var(--text-primary)]">
+                    Projected GPA{' '}
+                    {courses.length
+                      ? (
+                          courses.reduce(
+                            (sum, course) =>
+                              sum + (targetGradeByCourse[course.id] ?? course.gradePoints) * course.credits,
+                            0,
+                          ) / Math.max(1, courses.reduce((sum, course) => sum + course.credits, 0))
+                        ).toFixed(2)
+                      : '—'}
+                  </span>
                 </div>
-              ) : (
-                <div className="space-y-1">
-                  {ringSegments.slice(0, 4).map((seg, idx) => (
-                    <div
-                      key={seg.course.id}
-                      onMouseEnter={() => setHoveredCourseId(seg.course.id)}
-                      onMouseLeave={() => setHoveredCourseId(null)}
-                      className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-1 text-xs transition-colors hover:bg-[var(--bg-hover)]"
-                    >
-                      <span className="flex items-center gap-2 truncate font-mono text-[11px] text-[var(--text-secondary)]">
-                        <span
-                          className="h-2 w-2 shrink-0 rounded-[2px]"
-                          style={{ backgroundColor: SEGMENT_COLORS[idx % SEGMENT_COLORS.length] }}
-                        />
-                        {seg.course.code}
-                      </span>
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-                        {seg.creditSharePct}% · {seg.course.letterGrade}
-                      </span>
-                    </div>
-                  ))}
-                  {ringSegments.length === 0 && (
-                    <p className="text-xs text-[var(--text-muted)]">Add courses below to map credits.</p>
-                  )}
-                </div>
-              )}
+                {courses.length ? (
+                  <div className="space-y-2">
+                    {courses.map((course) => {
+                      const target = targetGradeByCourse[course.id] ?? course.gradePoints;
+                      const maxGrade = gpaScale === '4.0' ? 4 : 5;
+                      const creditTotal = courses.reduce((sum, item) => sum + item.credits, 0);
+                      const creditShare = creditTotal > 0 ? (course.credits / creditTotal) * 100 : 0;
+                      const courseAssignments = assignments.filter((task) => task.courseId === course.id);
+                      return (
+                        <div
+                          key={course.id}
+                          className="grid grid-cols-1 gap-2 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:grid-cols-[minmax(0,1fr)_150px_130px] sm:items-center"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="truncate text-[12px] font-medium text-[var(--text-primary)]">
+                                {course.code} · {course.name}
+                              </p>
+                              <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                                {courseAssignments.length} assignments
+                              </span>
+                            </div>
+                            <div className="mt-2 flex items-center gap-2">
+                              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-sunken)]">
+                                <div
+                                  className="h-full rounded-full bg-[var(--entity-student)] transition-[width] duration-300"
+                                  style={{ width: creditShare + '%' }}
+                                />
+                              </div>
+                              <span className="w-16 text-right font-mono text-[10px] text-[var(--text-muted)]">
+                                {course.credits} cr · {Math.round(creditShare)}%
+                              </span>
+                            </div>
+                          </div>
+                          <label className="space-y-1 text-[10px] text-[var(--text-muted)]">
+                            Target grade · {target.toFixed(1)}
+                            <input
+                              type="range"
+                              min="0"
+                              max={maxGrade}
+                              step="0.1"
+                              value={target}
+                              onChange={(event) =>
+                                setTargetGradeByCourse((current) => ({
+                                  ...current,
+                                  [course.id]: Number(event.target.value),
+                                }))
+                              }
+                              className="block w-full accent-[var(--accent-primary)]"
+                            />
+                          </label>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                              Current {course.gradePoints.toFixed(1)}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={Math.abs(target - course.gradePoints) < 0.001}
+                              onClick={() => {
+                                const letter =
+                                  GRADE_OPTIONS_4.find((grade) => grade.points === target)?.letter.split(' ')[0] ??
+                                  target.toFixed(1);
+                                onUpdateCourseGrade(course.id, target, letter);
+                              }}
+                              className="rounded border border-[var(--border-subtle)] px-2 py-1 text-[10px] text-[var(--accent-primary)] transition-colors hover:border-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              Apply
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-[12px] text-[var(--text-muted)]">
+                    Add courses to model credit-weighted grade scenarios.
+                  </p>
+                )}
+              </section>
             </div>
           </div>
-
-          <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-3">
-            <div className="text-xs text-[var(--text-secondary)]">
-              <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
-                {studyStreak}d
-              </span>{' '}
-              study continuity
-            </div>
-            <ActionButton variant="secondary" size="xs" onClick={onIncrementStudyStreak}>
-              +1 day
-            </ActionButton>
-          </div>
-        </div>
-
-        {/* Study Focus Timer */}
-        <div className="py-6 lg:col-span-4 lg:px-6 lg:py-0">
-          <FocusPomodoroWidget
-            instanceId="student"
-            showSolarArc={false}
-            focusMinutes={preferences.focusMinutes}
-            shortBreakMinutes={preferences.shortBreakMinutes}
-            longBreakMinutes={preferences.longBreakMinutes}
-            autoAdvanceBreaks={preferences.autoAdvanceBreaks}
-            defaultAmbient={preferences.defaultAmbient}
-            focusChimeEnabled={preferences.focusChimeEnabled}
-            browserAlertsEnabled={preferences.browserAlertsEnabled}
-            timeFormat={preferences.timeFormat}
-          />
-        </div>
-
-        {/* Upcoming Exams */}
-        <div className="space-y-3 pt-6 lg:col-span-4 lg:pl-6 lg:pt-0">
-          <SectionHeader title="Upcoming exams" subtitle="Assessments requiring targeted prep." />
-          {exams.length === 0 ? (
-            <EmptyState
-              artwork="academics"
-              icon={<BookOpen className="h-4 w-4" />}
-              title="No upcoming exams logged"
-              description="Flag any deliverable as an exam below to track it here."
-            />
-          ) : (
-            <ul className="divide-y divide-[var(--border-subtle)]">
-              {exams.map((exam) => {
-                const course = courses.find((c) => c.id === exam.courseId);
-                const done = exam.status === 'done';
-                return (
-                  <li key={exam.id} className="flex items-center justify-between gap-2 py-2.5">
-                    <div className="min-w-0">
-                      <p
-                        className={`truncate text-xs font-medium ${
-                          done ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
-                        }`}
-                      >
-                        {exam.title}
-                      </p>
-                      <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-                        {course ? `${course.code} · ` : ''}
-                        {exam.dueDate}
-                      </p>
-                    </div>
-                    <ActionButton size="xs" variant="secondary" onClick={() => onToggleTask(exam.id)}>
-                      {done ? 'Done' : 'Pending'}
-                    </ActionButton>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      </section>
-
-      {/* Next Deadlines + Attention Required */}
-      <section className="grid grid-cols-1 gap-6 border-b border-[var(--border-subtle)] pb-8 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.72fr)] lg:gap-0 lg:divide-x lg:divide-[var(--border-subtle)]">
-        <div className="min-w-0 lg:pr-6">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">Next deadlines</h2>
-            <span className="text-xs text-[var(--text-muted)]">Earliest first</span>
-          </div>
-          {upcomingStudentTasks.length === 0 ? (
-            <p className="border-t border-[var(--border-subtle)] py-4 text-xs text-[var(--text-muted)]">
-              No open academic deadlines. Add coursework when it is assigned.
-            </p>
-          ) : (
-            <ul className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
-              {upcomingStudentTasks.map((task) => {
-                const course = courses.find((item) => item.id === task.courseId);
-                const overdue = task.dueDate < todayIso;
-                return (
-                  <li key={task.id} className="flex items-center justify-between gap-3 py-2.5">
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-medium text-[var(--text-primary)]">{task.title}</p>
-                      <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                        {course ? <span className="font-mono">{course.code}</span> : 'Unassigned course'} ·{' '}
-                        {task.isExam ? 'Exam' : 'Coursework'} ·{' '}
-                        {task.status === 'doing' ? 'In progress' : 'To do'}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 text-[11px] ${
-                        overdue ? 'font-medium text-[var(--semantic-danger)]' : 'text-[var(--text-secondary)]'
-                      }`}
-                    >
-                      {overdue ? 'Overdue · ' : ''}
-                      <span className="font-mono tabular-nums">{task.dueDate}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-
-        <div className="lg:pl-6">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">Attention required</h2>
-          {overdueStudentTasks.length === 0 ? (
-            <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
-              No overdue academic work is recorded. Keep due dates current to make this signal useful.
-            </p>
-          ) : (
-            <>
-              <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[var(--semantic-danger)]">
-                {overdueStudentTasks.length}{' '}
-                <span className="font-sans text-xs font-normal text-[var(--text-secondary)]">
-                  overdue item{overdueStudentTasks.length === 1 ? '' : 's'}
-                </span>
-              </p>
-              <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
-                Review these deadlines and either complete the work or update its due date. ORYN does not
-                silently reschedule academic commitments.
-              </p>
-            </>
-          )}
-        </div>
-      </section>
-
+        ) : (
+          <div className="space-y-7">
       {/* Enrolled Courses Table */}
       <section className="space-y-4 border-b border-[var(--border-subtle)] pb-8">
         <SectionHeader
           title="Enrolled courses"
           subtitle="Track course details, credit weight and recorded grade impact."
         />
-
-        <CollapsiblePanel open={showCourseForm}>
-          <form
-            onSubmit={handleCreateCourse}
-            className="grid grid-cols-1 gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:grid-cols-6"
-          >
-            <input
-              ref={newCourseInputRef}
-              type="text"
-              aria-label="Course code"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="Code (CS 402)"
-              className="ui-input px-2.5 py-1.5 text-xs"
-            />
-            <input
-              type="text"
-              aria-label="Course title"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Course name"
-              className="ui-input px-2.5 py-1.5 text-xs sm:col-span-2"
-            />
-            <input
-              type="number"
-              step="0.5"
-              aria-label="Course credits"
-              value={credits}
-              onChange={(e) => setCredits(e.target.value)}
-              placeholder="Credits"
-              className="ui-input px-2.5 py-1.5 font-mono text-xs tabular-nums"
-            />
-            <input
-              type="number"
-              step="0.1"
-              aria-label="Course grade points"
-              value={gradePoints}
-              onChange={(e) => setGradePoints(e.target.value)}
-              placeholder="Grade (4.0)"
-              className="ui-input px-2.5 py-1.5 font-mono text-xs tabular-nums"
-            />
-            <ActionButton type="submit" variant="primary" size="sm">
-              <Plus className="h-3.5 w-3.5" />
-              <span>Save</span>
-            </ActionButton>
-            {courseErr && (
-              <p role="alert" className="text-xs text-[var(--semantic-danger)] sm:col-span-6">
-                {courseErr}
-              </p>
-            )}
-          </form>
-        </CollapsiblePanel>
 
         {courses.length === 0 ? (
           <EmptyState
@@ -1070,6 +1063,130 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
           </ul>
         )}
       </section>
+
+      {/* Next Deadlines + Attention Required */}
+      <section className="grid grid-cols-1 gap-6 border-t border-[var(--border-subtle)] pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.72fr)] lg:gap-0 lg:divide-x lg:divide-[var(--border-subtle)]">
+        <div className="min-w-0 lg:pr-6">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">Next deadlines</h2>
+            <span className="text-xs text-[var(--text-muted)]">Earliest first</span>
+          </div>
+          {upcomingStudentTasks.length === 0 ? (
+            <p className="border-t border-[var(--border-subtle)] py-4 text-xs text-[var(--text-muted)]">
+              No open academic deadlines. Add coursework when it is assigned.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+              {upcomingStudentTasks.map((task) => {
+                const course = courses.find((item) => item.id === task.courseId);
+                const overdue = task.dueDate < todayIso;
+                return (
+                  <li key={task.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-medium text-[var(--text-primary)]">{task.title}</p>
+                      <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                        {course ? <span className="font-mono">{course.code}</span> : 'Unassigned course'} ·{' '}
+                        {task.isExam ? 'Exam' : 'Coursework'} ·{' '}
+                        {task.status === 'doing' ? 'In progress' : 'To do'}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 text-[11px] ${
+                        overdue ? 'font-medium text-[var(--semantic-danger)]' : 'text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {overdue ? 'Overdue · ' : ''}
+                      <span className="font-mono tabular-nums">{task.dueDate}</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        <div className="lg:pl-6">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">Attention required</h2>
+          {overdueStudentTasks.length === 0 ? (
+            <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
+              No overdue academic work is recorded. Keep due dates current to make this signal useful.
+            </p>
+          ) : (
+            <>
+              <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[var(--semantic-danger)]">
+                {overdueStudentTasks.length}{' '}
+                <span className="font-sans text-xs font-normal text-[var(--text-secondary)]">
+                  overdue item{overdueStudentTasks.length === 1 ? '' : 's'}
+                </span>
+              </p>
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                Review these deadlines and either complete the work or update its due date. ORYN does not
+                silently reschedule academic commitments.
+              </p>
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* Study Focus Timer & Upcoming Exams */}
+      <section className="grid grid-cols-1 gap-6 border-t border-[var(--border-subtle)] pt-6 lg:grid-cols-12">
+        <div className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5 lg:col-span-6">
+          <FocusPomodoroWidget
+            instanceId="student"
+            showSolarArc={false}
+            focusMinutes={preferences.focusMinutes}
+            shortBreakMinutes={preferences.shortBreakMinutes}
+            longBreakMinutes={preferences.longBreakMinutes}
+            autoAdvanceBreaks={preferences.autoAdvanceBreaks}
+            defaultAmbient={preferences.defaultAmbient}
+            focusChimeEnabled={preferences.focusChimeEnabled}
+            browserAlertsEnabled={preferences.browserAlertsEnabled}
+            timeFormat={preferences.timeFormat}
+          />
+        </div>
+
+        <div className="space-y-3 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5 lg:col-span-6">
+          <SectionHeader title="Upcoming exams" subtitle="Assessments requiring targeted prep." />
+          {exams.length === 0 ? (
+            <EmptyState
+              artwork="academics"
+              icon={<BookOpen className="h-4 w-4" />}
+              title="No upcoming exams logged"
+              description="Flag any deliverable as an exam above to track it here."
+            />
+          ) : (
+            <ul className="divide-y divide-[var(--border-subtle)]">
+              {exams.map((exam) => {
+                const course = courses.find((c) => c.id === exam.courseId);
+                const done = exam.status === 'done';
+                return (
+                  <li key={exam.id} className="flex items-center justify-between gap-2 py-2.5">
+                    <div className="min-w-0">
+                      <p
+                        className={`truncate text-xs font-medium ${
+                          done ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {exam.title}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                        {course ? `${course.code} · ` : ''}
+                        {exam.dueDate}
+                      </p>
+                    </div>
+                    <ActionButton size="xs" variant="secondary" onClick={() => onToggleTask(exam.id)}>
+                      {done ? 'Done' : 'Pending'}
+                    </ActionButton>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </section>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

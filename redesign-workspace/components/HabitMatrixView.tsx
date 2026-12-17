@@ -31,7 +31,8 @@ import {
   PillSelect,
   ViewHeader,
 } from './DesignSystem';
-import { LivePulseDot } from './MotionPrimitives';
+import { SPRINGS } from '../utils/motionConfig';
+import { LivePulseDot, SegmentedControl } from './MotionPrimitives';
 import { HabitConsistencyWaveform } from './VisualCharts';
 
 type Range = 7 | 14 | 30 | 60 | 90;
@@ -398,32 +399,405 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
         ]}
       />
 
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
         <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Habit architecture</h2>
-        <PillSelect
-          aria-label="Habit view mode"
+        <SegmentedControl<'matrix' | 'analytics'>
+          layoutId="habit-mode-switch"
+          ariaLabel="Habit view mode"
+          controlsPanels
+          panelIdPrefix="habit-view"
           value={habitTab}
-          onChange={(event) => setHabitTab(event.target.value as 'matrix' | 'analytics')}
+          onChange={setHabitTab}
           options={[
-            { value: 'matrix', label: 'Matrix' },
-            { value: 'analytics', label: 'Rhythm Analytics' },
+            { id: 'matrix', label: 'Matrix' },
+            { id: 'analytics', label: 'Rhythm Analytics' },
           ]}
         />
       </div>
 
-      <div key={habitTab} className="oryn-motion-enter p-5 sm:p-6 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-6">
+      <div
+        key={habitTab}
+        id={`habit-view-panel-${habitTab}`}
+        role="tabpanel"
+        aria-labelledby={`habit-view-tab-${habitTab}`}
+        className="oryn-view-enter p-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-7"
+      >
         {habitTab === 'analytics' ? (
           <div className="space-y-6">
-            <div>
-              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">30-day consistency waveform</h2>
-              <p className="text-[11px] text-[var(--text-muted)]">Rhythm momentum across daily check-offs and slip records.</p>
+            {/* Activity Signal */}
+            <section className="grid grid-cols-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] divide-y xl:divide-y-0 xl:divide-x divide-[var(--border-subtle)] xl:grid-cols-[minmax(0,1.65fr)_minmax(260px,0.75fr)]">
+              <div className="min-w-0 space-y-3 p-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                      30-day consistency waveform
+                    </h2>
+                    <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+                      Completion momentum and streak rhythm. Hover or click any day to inspect records.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex rounded-md border border-[var(--border-default)] p-0.5">
+                      {([7, 14, 30, 60, 90] as Range[]).map((daysCount) => (
+                        <button
+                          key={daysCount}
+                          type="button"
+                          onClick={() => {
+                            setRange(daysCount);
+                            setSelectedDate(todayIso);
+                          }}
+                          aria-pressed={range === daysCount}
+                          className={`h-6 rounded px-2 font-mono text-[11px] tabular-nums transition-colors cursor-pointer ${
+                            range === daysCount
+                              ? 'bg-[var(--bg-active)] text-[var(--text-primary)] font-medium'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {daysCount}d
+                        </button>
+                      ))}
+                    </div>
+                    <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                      {dateLabel(days[0])} — {dateLabel(todayIso)}
+                    </span>
+                  </div>
+                </div>
+                <HabitConsistencyWaveform
+                  habits={habits}
+                  selectedDate={selectedDate}
+                  onSelectDate={setSelectedDate}
+                  daysCount={range}
+                />
+              </div>
+
+              <div className="space-y-3 p-5">
+                <div>
+                  <p className="text-[11px] font-medium text-[var(--text-muted)]">Selected day</p>
+                  <h3 className="mt-0.5 text-[14px] font-semibold text-[var(--text-primary)]">
+                    {dateLabel(selectedDate, {
+                      weekday: 'long',
+                      month: 'long',
+                      day: 'numeric',
+                      year: 'numeric',
+                    })}
+                  </h3>
+                  <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+                    <span className="font-mono tabular-nums text-[var(--accent-primary)]">
+                      {selectedActivity?.good ?? 0}
+                    </span>{' '}
+                    positive ·{' '}
+                    <span className="font-mono tabular-nums text-[var(--chart-expense)]">
+                      {selectedActivity?.slips ?? 0}
+                    </span>{' '}
+                    slips
+                  </p>
+                </div>
+                <div className="border-t border-[var(--border-subtle)] pt-3 space-y-1.5">
+                  {selectedDayGood.length === 0 && selectedDaySlips.length === 0 ? (
+                    <p className="text-[12px] text-[var(--text-muted)]">
+                      No habit events recorded for this date.
+                    </p>
+                  ) : (
+                    <>
+                      {selectedDayGood.map((habit) => (
+                        <p key={habit.id} className="truncate text-[12px] text-[var(--text-secondary)]">
+                          <span className="mr-1.5 text-[var(--accent-primary)]">✓</span>
+                          {habit.title}
+                        </p>
+                      ))}
+                      {selectedDaySlips.map((habit) => (
+                        <p key={habit.id} className="truncate text-[12px] text-[var(--text-secondary)]">
+                          <span className="mr-1.5 text-[var(--chart-expense)]">!</span>
+                          {habit.title}
+                        </p>
+                      ))}
+                    </>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* Weekly consistency & Behavioural signals */}
+            <div className="grid grid-cols-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] lg:grid-cols-2">
+              <section className="space-y-3 p-5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <div>
+                    <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                      This week’s consistency
+                    </h2>
+                    <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+                      Explicit outcomes on scheduled build sessions only.
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <span className="font-mono text-[18px] font-semibold tabular-nums text-[var(--text-primary)]">
+                      {weeklyInsight.completionRate === null ? '—' : `${weeklyInsight.completionRate}%`}
+                    </span>
+                  </div>
+                </div>
+                {weeklyInsight.scheduled === 0 ? (
+                  <p className="text-[12px] text-[var(--text-muted)]">
+                    Set a weekly schedule on a build habit to begin tracking planned sessions.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <div className="grid min-w-[360px] grid-cols-7 gap-2 border-t border-b border-[var(--border-subtle)] py-3 sm:min-w-0">
+                      {weeklyInsight.byDay.map((day) => (
+                        <div key={day.day} className="text-center">
+                          <p className="text-[11px] text-[var(--text-muted)]">{day.day}</p>
+                          <div className="mx-auto mt-2 flex h-12 max-w-7 flex-col justify-end overflow-hidden rounded bg-[var(--bg-sunken)]">
+                            <div
+                              className="w-full bg-[var(--accent-primary)]"
+                              style={{
+                                height: `${day.scheduled ? (day.completed / day.scheduled) * 100 : 0}%`,
+                              }}
+                            />
+                            <div
+                              className="w-full bg-[var(--chart-expense)]"
+                              style={{
+                                height: `${day.scheduled ? (day.missed / day.scheduled) * 100 : 0}%`,
+                              }}
+                            />
+                          </div>
+                          <p className="mt-1.5 font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
+                            {day.completed}/{day.scheduled}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              <section className="space-y-3 p-5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <div>
+                    <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                      What your patterns are showing
+                    </h2>
+                    <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+                      Rolling 28-day scheduled build habits.
+                    </p>
+                  </div>
+                  <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                    {behaviorInsights.records.length}
+                  </span>
+                </div>
+                {behaviorInsights.records.length === 0 ? (
+                  <p className="text-[12px] text-[var(--text-muted)]">
+                    Configure a weekly schedule on a build habit to start seeing behavioural patterns.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-4 border-t border-b border-[var(--border-subtle)] py-3 text-[12px]">
+                      <div className="min-w-0">
+                        <p className="text-[11px] text-[var(--text-muted)]">Most consistent</p>
+                        <p className="mt-0.5 truncate font-medium text-[var(--text-primary)]">
+                          {behaviorInsights.mostConsistent?.title ?? '—'}
+                        </p>
+                        {behaviorInsights.mostConsistent && (
+                          <p className="font-mono text-[11px] tabular-nums text-[var(--accent-primary)]">
+                            {behaviorInsights.mostConsistent.completionRate}%
+                          </p>
+                        )}
+                      </div>
+                      <div className="min-w-0 border-l border-[var(--border-subtle)] pl-4">
+                        <p className="text-[11px] text-[var(--text-muted)]">Needs attention</p>
+                        <p className="mt-0.5 truncate font-medium text-[var(--text-primary)]">
+                          {behaviorInsights.needsAttention?.title ?? '—'}
+                        </p>
+                        {behaviorInsights.needsAttention && (
+                          <p className="font-mono text-[11px] tabular-nums text-[var(--chart-expense)]">
+                            {behaviorInsights.needsAttention.completionRate}%
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="oryn-table w-full min-w-[300px]">
+                        <thead>
+                          <tr>
+                            <th>Habit</th>
+                            <th className="text-right">Rate</th>
+                            <th className="text-right">Trend</th>
+                            <th className="text-right">Unknown</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {behaviorInsights.records.map((record) => (
+                            <tr key={record.habitId}>
+                              <td className="font-medium text-[var(--text-primary)] max-w-[160px] truncate">
+                                {record.title}
+                              </td>
+                              <td className="text-right font-mono tabular-nums text-[var(--text-primary)]">
+                                {record.completionRate === null ? '—' : `${record.completionRate}%`}
+                              </td>
+                              <td
+                                className={`text-right font-mono tabular-nums ${
+                                  record.trendDelta === null
+                                    ? 'text-[var(--text-muted)]'
+                                    : record.trendDelta > 0
+                                      ? 'text-[var(--chart-income)]'
+                                      : record.trendDelta < 0
+                                        ? 'text-[var(--chart-expense)]'
+                                        : 'text-[var(--text-muted)]'
+                                }`}
+                              >
+                                {record.trendDelta === null
+                                  ? '—'
+                                  : `${record.trendDelta > 0 ? '+' : ''}${record.trendDelta}`}
+                              </td>
+                              <td className="text-right font-mono tabular-nums text-[var(--text-muted)]">
+                                {record.unknown}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </section>
             </div>
-            <HabitConsistencyWaveform
-              habits={habits}
-              selectedDate={selectedDate}
-              onSelectDate={setSelectedDate}
-              daysCount={range}
-            />
+
+            {/* Selected Habit Profile */}
+            <AnimatePresence mode="wait">
+              {selectedHabit && (
+                <motion.section
+                  key={selectedHabit.id}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.14 }}
+                  className="grid grid-cols-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] lg:grid-cols-[minmax(0,1.25fr)_minmax(260px,0.75fr)]"
+                >
+                  <div className="space-y-4 p-5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div>
+                        <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
+                          {selectedHabit.title}
+                        </h2>
+                        <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+                          {selectedHabit.category} ·{' '}
+                          {selectedHabit.polarity === 'good' ? 'Build / reinforce' : 'Reduce / avoid'}
+                        </p>
+                      </div>
+                      <span className="text-[11px] text-[var(--text-muted)]">
+                        <span className="font-mono tabular-nums">{range}</span>-day window
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 border-t border-b border-[var(--border-subtle)] divide-x divide-[var(--border-subtle)] py-3">
+                      <div className="pr-3">
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          {selectedHabit.polarity === 'good' ? 'Check-offs' : 'Slip records'}
+                        </p>
+                        <p className="mt-1 font-mono text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
+                          {selectedRangeLogs}
+                        </p>
+                      </div>
+                      <div className="px-3">
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          {selectedHabit.polarity === 'good' ? 'Current streak' : 'Days since slip'}
+                        </p>
+                        <p className="mt-1 font-mono text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
+                          {selectedHabit.polarity === 'good'
+                            ? `${currentStreak}d`
+                            : daysSinceSlip === null
+                              ? '—'
+                              : `${daysSinceSlip}d`}
+                        </p>
+                      </div>
+                      <div className="pl-3">
+                        <p className="text-[11px] text-[var(--text-muted)]">This month</p>
+                        <p className="mt-1 font-mono text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
+                          {currentMonthLogs}
+                          <span className="text-[12px] font-normal text-[var(--text-muted)]">
+                            /{selectedHabit.targetDaysPerMonth}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-[12px] text-[var(--text-muted)]">
+                        <span>Monthly target pace (scaled to window)</span>
+                        <span className="font-mono tabular-nums text-[var(--text-primary)]">
+                          {selectedRangeLogs}/{target}
+                        </span>
+                      </div>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-sunken)]">
+                        <motion.div
+                          initial={false}
+                          animate={{ width: `${targetPace}%` }}
+                          transition={{ duration: 0.3 }}
+                          className={`h-full rounded-full ${
+                            selectedHabit.polarity === 'good'
+                              ? 'bg-[var(--accent-primary)]'
+                              : 'bg-[var(--chart-expense)]'
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 p-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                        Recent records
+                      </h3>
+                      <ActionButton
+                        size="xs"
+                        variant={selectedHabit.completedDates.includes(todayIso) ? 'secondary' : 'primary'}
+                        onClick={() => toggleLog(selectedHabit, todayIso)}
+                      >
+                        {selectedHabit.completedDates.includes(todayIso)
+                          ? 'Remove today'
+                          : selectedHabit.polarity === 'good'
+                            ? 'Log today'
+                            : 'Log slip'}
+                      </ActionButton>
+                    </div>
+                    <div className="max-h-48 overflow-y-auto divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+                      {[...selectedHabit.completedDates]
+                        .filter((iso) => iso <= todayIso)
+                        .sort()
+                        .reverse()
+                        .slice(0, 10)
+                        .map((iso) => (
+                          <button
+                            key={iso}
+                            type="button"
+                            onClick={() => setSelectedDate(iso)}
+                            className="flex w-full items-center justify-between py-2 text-left text-[12px] hover:bg-[var(--bg-hover)]/40 cursor-pointer"
+                          >
+                            <span className="font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
+                              {dateLabel(iso, {
+                                weekday: 'short',
+                                month: 'short',
+                                day: 'numeric',
+                                year: 'numeric',
+                              })}
+                            </span>
+                            <span
+                              className={
+                                selectedHabit.polarity === 'good'
+                                  ? 'text-[var(--accent-primary)]'
+                                  : 'text-[var(--chart-expense)]'
+                              }
+                            >
+                              {selectedHabit.polarity === 'good' ? 'Completed' : 'Slip logged'}
+                            </span>
+                          </button>
+                        ))}
+                      {selectedHabit.completedDates.length === 0 && (
+                        <p className="py-5 text-[12px] text-[var(--text-muted)]">
+                          No records yet. Use the matrix to record the first event.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </motion.section>
+              )}
+            </AnimatePresence>
           </div>
         ) : (
           <div className="space-y-8">
@@ -534,8 +908,12 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                       } ${isLastRowDesktop ? 'lg:border-b-0' : ''}`}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <button
+                        <motion.button
                           type="button"
+                          initial={false}
+                          whileTap={{ scale: 0.82 }}
+                          whileHover={{ scale: 1.05 }}
+                          transition={SPRINGS.toggle}
                           onClick={() =>
                             setHabitOutcome(habit, todayIso, done ? 'unknown' : 'completed')
                           }
@@ -543,14 +921,21 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                           aria-label={
                             done ? 'Completed ' + habit.title : 'Mark ' + habit.title + ' completed'
                           }
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition-colors cursor-pointer ${
+                          className={`oryn-check-pop flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition-colors cursor-pointer ${
                             done
                               ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--text-on-accent)]'
                               : 'border-[var(--border-strong)] bg-transparent text-transparent hover:border-[var(--accent-primary)]'
                           }`}
                         >
-                          <Check className="h-3.5 w-3.5" />
-                        </button>
+                          <motion.span
+                            initial={false}
+                            animate={{ scale: done ? 1 : 0.45, opacity: done ? 1 : 0 }}
+                            transition={SPRINGS.toggle}
+                            className="inline-flex items-center justify-center"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </motion.span>
+                        </motion.button>
                         <button
                           type="button"
                           onClick={() => setSelectedHabitId(habit.id)}
@@ -609,15 +994,20 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                           const count = dayActivity?.good ?? 0;
                           const peak = Math.max(0, ...activity.map((point) => point.good));
                           return (
-                            <button
+                            <motion.button
                               key={iso}
                               type="button"
+                              initial={false}
+                              whileTap={{ scale: 0.72 }}
+                              whileHover={{ scale: 1.25 }}
+                              animate={{ scale: completed ? 1.04 : 1 }}
+                              transition={SPRINGS.toggle}
                               onClick={() => { setSelectedDate(iso); setHabitOutcome(habit, iso, completed ? 'unknown' : 'completed'); }}
                               onMouseEnter={() => setSelectedDate(iso)}
                               aria-pressed={completed}
                               aria-label={`${habit.title}, ${iso}, ${completed ? 'completed' : missed ? 'missed' : 'not logged'}`}
                               title={`${weekday} · ${iso} · ${completed ? 'Completed' : missed ? 'Missed' : 'Not logged'}${count === peak && peak > 0 ? ' · strongest day' : count === Math.min(...activity.map((point) => point.good)) ? ' · weakest day' : ''}`}
-                              className={`h-3 min-w-0 rounded-[2px] border transition-all duration-150 hover:scale-125 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)] ${completed ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]' : missed ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)]/70' : selectedDate === iso && count === peak && peak > 0 ? 'border-[var(--chart-income)] bg-[var(--chart-income)]/10' : selectedDate === iso && count === Math.min(...activity.map((point) => point.good)) ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)]' : 'border-[var(--border-subtle)] bg-[var(--bg-sunken)] hover:border-[var(--accent-primary)]'}`}
+                              className={`h-3 min-w-0 rounded-[2px] border transition-colors duration-150 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)] cursor-pointer ${completed ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]' : missed ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)]/70' : selectedDate === iso && count === peak && peak > 0 ? 'border-[var(--chart-income)] bg-[var(--chart-income)]/10' : selectedDate === iso && count === Math.min(...activity.map((point) => point.good)) ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)]' : 'border-[var(--border-subtle)] bg-[var(--bg-sunken)] hover:border-[var(--accent-primary)]'}`}
                             />
                           );
                         })}
@@ -654,8 +1044,12 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                         className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 transition-colors hover:bg-[var(--bg-hover)]/45"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <button
+                          <motion.button
                             type="button"
+                            initial={false}
+                            whileTap={{ scale: 0.82 }}
+                            whileHover={{ scale: 1.05 }}
+                            transition={SPRINGS.toggle}
                             onClick={() => onToggleHabitDate(habit.id, todayIso)}
                             aria-pressed={logged}
                             aria-label={
@@ -663,14 +1057,21 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                                 ? 'Remove slip record for ' + habit.title
                                 : 'Record slip for ' + habit.title
                             }
-                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border text-[12px] transition-colors cursor-pointer ${
+                            className={`oryn-check-pop flex h-7 w-7 shrink-0 items-center justify-center rounded-md border text-[12px] transition-colors cursor-pointer ${
                               logged
                                 ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)] text-[var(--text-on-accent)]'
                                 : 'border-[var(--border-strong)] bg-transparent text-[var(--text-muted)] hover:border-[var(--chart-expense)]'
                             }`}
                           >
-                            {logged ? '!' : '·'}
-                          </button>
+                            <motion.span
+                              key={logged ? 'slip' : 'clear'}
+                              initial={{ scale: 0.55, opacity: 0 }}
+                              animate={{ scale: 1, opacity: 1 }}
+                              transition={SPRINGS.toggle}
+                            >
+                              {logged ? '!' : '·'}
+                            </motion.span>
+                          </motion.button>
                           <button
                             type="button"
                             onClick={() => setSelectedHabitId(habit.id)}
@@ -696,7 +1097,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                             const count = dayPoint?.slips ?? 0;
                             const peak = Math.max(0, ...activity.map((point) => point.slips));
                             const lowest = Math.min(...activity.map((point) => point.slips));
-                            return <button key={iso} type="button" onClick={() => { setSelectedDate(iso); onToggleHabitDate(habit.id, iso); }} onMouseEnter={() => setSelectedDate(iso)} aria-pressed={slipped} aria-label={`${habit.title}, ${iso}, ${slipped ? 'slip recorded' : 'no slip recorded'}`} title={`${weekday} · ${iso} · ${slipped ? 'Slip recorded' : 'No slip'}${count === peak && peak > 0 ? ' · highest slip day' : count === lowest ? ' · lowest slip day' : ''}`} className={`h-3 min-w-0 rounded-[2px] border transition-all duration-150 hover:scale-125 ${slipped ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)]' : selectedDate === iso && count === peak && peak > 0 ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)]/10' : selectedDate === iso && count === lowest ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)]' : 'border-[var(--border-subtle)] bg-[var(--bg-sunken)] hover:border-[var(--chart-expense)]'}`} />;
+                            return <motion.button key={iso} type="button" initial={false} whileTap={{ scale: 0.72 }} whileHover={{ scale: 1.25 }} animate={{ scale: slipped ? 1.04 : 1 }} transition={SPRINGS.toggle} onClick={() => { setSelectedDate(iso); onToggleHabitDate(habit.id, iso); }} onMouseEnter={() => setSelectedDate(iso)} aria-pressed={slipped} aria-label={`${habit.title}, ${iso}, ${slipped ? 'slip recorded' : 'no slip recorded'}`} title={`${weekday} · ${iso} · ${slipped ? 'Slip recorded' : 'No slip'}${count === peak && peak > 0 ? ' · highest slip day' : count === lowest ? ' · lowest slip day' : ''}`} className={`h-3 min-w-0 rounded-[2px] border transition-colors duration-150 cursor-pointer ${slipped ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)]' : selectedDate === iso && count === peak && peak > 0 ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)]/10' : selectedDate === iso && count === lowest ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)]' : 'border-[var(--border-subtle)] bg-[var(--bg-sunken)] hover:border-[var(--chart-expense)]'}`} />;
                           })}
                         </div>
                       </div>
@@ -1014,7 +1415,11 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                           <motion.button
                             type="button"
                             disabled={future}
-                            whileTap={future ? undefined : { scale: 0.85 }}
+                            initial={false}
+                            whileTap={future ? undefined : { scale: 0.78 }}
+                            whileHover={future ? undefined : { scale: 1.08 }}
+                            animate={{ scale: logged || missed ? 1.03 : 1 }}
+                            transition={SPRINGS.toggle}
                             onClick={() => {
                               setSelectedDate(iso);
                               setSelectedHabitId(habit.id);
@@ -1028,7 +1433,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                             aria-label={`${habit.title}: ${logged ? (habit.polarity === 'good' ? 'completed' : 'slip recorded') : missed ? 'explicitly missed' : 'no record'} on ${iso}`}
                             aria-pressed={logged || missed}
                             title={`${dateLabel(iso)} · ${logged ? (habit.polarity === 'good' ? 'Completed' : 'Slip recorded') : missed ? 'Explicitly missed' : 'No record'}`}
-                            className={`mx-auto flex h-6 w-6 items-center justify-center rounded border transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-25 ${
+                            className={`oryn-check-pop mx-auto flex h-6 w-6 items-center justify-center rounded border transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-25 ${
                               logged
                                 ? habit.polarity === 'good'
                                   ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--text-on-accent)]'
@@ -1040,11 +1445,20 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                                     : 'border-[var(--border-default)] bg-transparent hover:border-[var(--border-strong)]'
                             }`}
                           >
-                            {(logged || missed) && (
-                              <span className="text-[11px] leading-none">
-                                {missed ? '×' : habit.polarity === 'good' ? '✓' : '!'}
-                              </span>
-                            )}
+                            <AnimatePresence initial={false} mode="popLayout">
+                              {(logged || missed) && (
+                                <motion.span
+                                  key={missed ? 'missed' : 'logged'}
+                                  initial={{ scale: 0.35, opacity: 0 }}
+                                  animate={{ scale: 1, opacity: 1 }}
+                                  exit={{ scale: 0.35, opacity: 0 }}
+                                  transition={SPRINGS.toggle}
+                                  className="text-[11px] leading-none"
+                                >
+                                  {missed ? '×' : habit.polarity === 'good' ? '✓' : '!'}
+                                </motion.span>
+                              )}
+                            </AnimatePresence>
                           </motion.button>
                         </td>
                       );
@@ -1077,359 +1491,6 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
           <span>Future dates are locked</span>
         </div>
       </section>
-
-      {/* Activity Signal */}
-      <section className="grid grid-cols-1 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y xl:divide-y-0 xl:divide-x divide-[var(--border-subtle)] xl:grid-cols-[minmax(0,1.65fr)_minmax(260px,0.75fr)]">
-        <div className="min-w-0 space-y-2.5 p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                Habit consistency waveform
-              </h2>
-              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                Completion momentum and streak rhythm. Hover or click any day to inspect records.
-              </p>
-            </div>
-            <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-              {dateLabel(days[0])} — {dateLabel(todayIso)}
-            </span>
-          </div>
-          <HabitConsistencyWaveform
-            habits={habits}
-            selectedDate={selectedDate}
-            onSelectDate={setSelectedDate}
-            daysCount={range}
-          />
-        </div>
-
-        <div className="space-y-3 p-4">
-          <div>
-            <p className="text-[11px] font-medium text-[var(--text-muted)]">Selected day</p>
-            <h3 className="mt-0.5 text-[14px] font-semibold text-[var(--text-primary)]">
-              {dateLabel(selectedDate, {
-                weekday: 'long',
-                month: 'long',
-                day: 'numeric',
-                year: 'numeric',
-              })}
-            </h3>
-            <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-              <span className="font-mono tabular-nums text-[var(--accent-primary)]">
-                {selectedActivity?.good ?? 0}
-              </span>{' '}
-              positive ·{' '}
-              <span className="font-mono tabular-nums text-[var(--chart-expense)]">
-                {selectedActivity?.slips ?? 0}
-              </span>{' '}
-              slips
-            </p>
-          </div>
-          <div className="border-t border-[var(--border-subtle)] pt-3 space-y-1.5">
-            {selectedDayGood.length === 0 && selectedDaySlips.length === 0 ? (
-              <p className="text-[12px] text-[var(--text-muted)]">
-                No habit events recorded for this date.
-              </p>
-            ) : (
-              <>
-                {selectedDayGood.map((habit) => (
-                  <p key={habit.id} className="truncate text-[12px] text-[var(--text-secondary)]">
-                    <span className="mr-1.5 text-[var(--accent-primary)]">✓</span>
-                    {habit.title}
-                  </p>
-                ))}
-                {selectedDaySlips.map((habit) => (
-                  <p key={habit.id} className="truncate text-[12px] text-[var(--text-secondary)]">
-                    <span className="mr-1.5 text-[var(--chart-expense)]">!</span>
-                    {habit.title}
-                  </p>
-                ))}
-              </>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Weekly consistency & Behavioural signals */}
-      <div className="grid grid-cols-1 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] lg:grid-cols-2">
-        <section className="space-y-3 p-4">
-          <div className="flex items-baseline justify-between gap-2">
-            <div>
-              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                This week’s consistency
-              </h2>
-              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                Explicit outcomes on scheduled build sessions only.
-              </p>
-            </div>
-            <div className="text-right">
-              <span className="font-mono text-[18px] font-semibold tabular-nums text-[var(--text-primary)]">
-                {weeklyInsight.completionRate === null ? '—' : `${weeklyInsight.completionRate}%`}
-              </span>
-            </div>
-          </div>
-          {weeklyInsight.scheduled === 0 ? (
-            <p className="text-[12px] text-[var(--text-muted)]">
-              Set a weekly schedule on a build habit to begin tracking planned sessions.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <div className="grid min-w-[360px] grid-cols-7 gap-2 border-t border-b border-[var(--border-subtle)] py-3 sm:min-w-0">
-                {weeklyInsight.byDay.map((day) => (
-                  <div key={day.day} className="text-center">
-                    <p className="text-[11px] text-[var(--text-muted)]">{day.day}</p>
-                    <div className="mx-auto mt-2 flex h-12 max-w-7 flex-col justify-end overflow-hidden rounded bg-[var(--bg-sunken)]">
-                      <div
-                        className="w-full bg-[var(--accent-primary)]"
-                        style={{
-                          height: `${day.scheduled ? (day.completed / day.scheduled) * 100 : 0}%`,
-                        }}
-                      />
-                      <div
-                        className="w-full bg-[var(--chart-expense)]"
-                        style={{
-                          height: `${day.scheduled ? (day.missed / day.scheduled) * 100 : 0}%`,
-                        }}
-                      />
-                    </div>
-                    <p className="mt-1.5 font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
-                      {day.completed}/{day.scheduled}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
-
-        <section className="space-y-3 p-4">
-          <div className="flex items-baseline justify-between gap-2">
-            <div>
-              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                What your patterns are showing
-              </h2>
-              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                Rolling 28-day scheduled build habits.
-              </p>
-            </div>
-            <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-              {behaviorInsights.records.length}
-            </span>
-          </div>
-          {behaviorInsights.records.length === 0 ? (
-            <p className="text-[12px] text-[var(--text-muted)]">
-              Configure a weekly schedule on a build habit to start seeing behavioural patterns.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-4 border-t border-b border-[var(--border-subtle)] py-3 text-[12px]">
-                <div className="min-w-0">
-                  <p className="text-[11px] text-[var(--text-muted)]">Most consistent</p>
-                  <p className="mt-0.5 truncate font-medium text-[var(--text-primary)]">
-                    {behaviorInsights.mostConsistent?.title ?? '—'}
-                  </p>
-                  {behaviorInsights.mostConsistent && (
-                    <p className="font-mono text-[11px] tabular-nums text-[var(--accent-primary)]">
-                      {behaviorInsights.mostConsistent.completionRate}%
-                    </p>
-                  )}
-                </div>
-                <div className="min-w-0 border-l border-[var(--border-subtle)] pl-4">
-                  <p className="text-[11px] text-[var(--text-muted)]">Needs attention</p>
-                  <p className="mt-0.5 truncate font-medium text-[var(--text-primary)]">
-                    {behaviorInsights.needsAttention?.title ?? '—'}
-                  </p>
-                  {behaviorInsights.needsAttention && (
-                    <p className="font-mono text-[11px] tabular-nums text-[var(--chart-expense)]">
-                      {behaviorInsights.needsAttention.completionRate}%
-                    </p>
-                  )}
-                </div>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="oryn-table w-full min-w-[300px]">
-                  <thead>
-                    <tr>
-                      <th>Habit</th>
-                      <th className="text-right">Rate</th>
-                      <th className="text-right">Trend</th>
-                      <th className="text-right">Unknown</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {behaviorInsights.records.map((record) => (
-                      <tr key={record.habitId}>
-                        <td className="font-medium text-[var(--text-primary)] max-w-[160px] truncate">
-                          {record.title}
-                        </td>
-                        <td className="text-right font-mono tabular-nums text-[var(--text-primary)]">
-                          {record.completionRate === null ? '—' : `${record.completionRate}%`}
-                        </td>
-                        <td
-                          className={`text-right font-mono tabular-nums ${
-                            record.trendDelta === null
-                              ? 'text-[var(--text-muted)]'
-                              : record.trendDelta > 0
-                                ? 'text-[var(--chart-income)]'
-                                : record.trendDelta < 0
-                                  ? 'text-[var(--chart-expense)]'
-                                  : 'text-[var(--text-muted)]'
-                          }`}
-                        >
-                          {record.trendDelta === null
-                            ? '—'
-                            : `${record.trendDelta > 0 ? '+' : ''}${record.trendDelta}`}
-                        </td>
-                        <td className="text-right font-mono tabular-nums text-[var(--text-muted)]">
-                          {record.unknown}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </section>
-      </div>
-
-      {/* Selected Habit Profile */}
-      <AnimatePresence mode="wait">
-        {selectedHabit && (
-          <motion.section
-            key={selectedHabit.id}
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.14 }}
-            className="grid grid-cols-1 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] lg:grid-cols-[minmax(0,1.25fr)_minmax(260px,0.75fr)]"
-          >
-            <div className="space-y-4 p-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
-                    {selectedHabit.title}
-                  </h2>
-                  <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                    {selectedHabit.category} ·{' '}
-                    {selectedHabit.polarity === 'good' ? 'Build / reinforce' : 'Reduce / avoid'}
-                  </p>
-                </div>
-                <span className="text-[11px] text-[var(--text-muted)]">
-                  <span className="font-mono tabular-nums">{range}</span>-day window
-                </span>
-              </div>
-              <div className="grid grid-cols-3 border-t border-b border-[var(--border-subtle)] divide-x divide-[var(--border-subtle)] py-3">
-                <div className="pr-3">
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    {selectedHabit.polarity === 'good' ? 'Check-offs' : 'Slip records'}
-                  </p>
-                  <p className="mt-1 font-mono text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
-                    {selectedRangeLogs}
-                  </p>
-                </div>
-                <div className="px-3">
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    {selectedHabit.polarity === 'good' ? 'Current streak' : 'Days since slip'}
-                  </p>
-                  <p className="mt-1 font-mono text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
-                    {selectedHabit.polarity === 'good'
-                      ? `${currentStreak}d`
-                      : daysSinceSlip === null
-                        ? '—'
-                        : `${daysSinceSlip}d`}
-                  </p>
-                </div>
-                <div className="pl-3">
-                  <p className="text-[11px] text-[var(--text-muted)]">This month</p>
-                  <p className="mt-1 font-mono text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
-                    {currentMonthLogs}
-                    <span className="text-[12px] font-normal text-[var(--text-muted)]">
-                      /{selectedHabit.targetDaysPerMonth}
-                    </span>
-                  </p>
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-[12px] text-[var(--text-muted)]">
-                  <span>Monthly target pace (scaled to window)</span>
-                  <span className="font-mono tabular-nums text-[var(--text-primary)]">
-                    {selectedRangeLogs}/{target}
-                  </span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-sunken)]">
-                  <motion.div
-                    initial={false}
-                    animate={{ width: `${targetPace}%` }}
-                    transition={{ duration: 0.3 }}
-                    className={`h-full rounded-full ${
-                      selectedHabit.polarity === 'good'
-                        ? 'bg-[var(--accent-primary)]'
-                        : 'bg-[var(--chart-expense)]'
-                    }`}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-3 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                  Recent records
-                </h3>
-                <ActionButton
-                  size="xs"
-                  variant={selectedHabit.completedDates.includes(todayIso) ? 'secondary' : 'primary'}
-                  onClick={() => toggleLog(selectedHabit, todayIso)}
-                >
-                  {selectedHabit.completedDates.includes(todayIso)
-                    ? 'Remove today'
-                    : selectedHabit.polarity === 'good'
-                      ? 'Log today'
-                      : 'Log slip'}
-                </ActionButton>
-              </div>
-              <div className="max-h-48 overflow-y-auto divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
-                {[...selectedHabit.completedDates]
-                  .filter((iso) => iso <= todayIso)
-                  .sort()
-                  .reverse()
-                  .slice(0, 10)
-                  .map((iso) => (
-                    <button
-                      key={iso}
-                      type="button"
-                      onClick={() => setSelectedDate(iso)}
-                      className="flex w-full items-center justify-between py-2 text-left text-[12px] hover:bg-[var(--bg-hover)]/40 cursor-pointer"
-                    >
-                      <span className="font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
-                        {dateLabel(iso, {
-                          weekday: 'short',
-                          month: 'short',
-                          day: 'numeric',
-                          year: 'numeric',
-                        })}
-                      </span>
-                      <span
-                        className={
-                          selectedHabit.polarity === 'good'
-                            ? 'text-[var(--accent-primary)]'
-                            : 'text-[var(--chart-expense)]'
-                        }
-                      >
-                        {selectedHabit.polarity === 'good' ? 'Completed' : 'Slip logged'}
-                      </span>
-                    </button>
-                  ))}
-                {selectedHabit.completedDates.length === 0 && (
-                  <p className="py-5 text-[12px] text-[var(--text-muted)]">
-                    No records yet. Use the matrix above to record the first event.
-                  </p>
-                )}
-              </div>
-            </div>
-          </motion.section>
-        )}
-      </AnimatePresence>
           </div>
         )}
       </div>
