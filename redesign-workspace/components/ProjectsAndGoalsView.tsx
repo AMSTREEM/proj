@@ -882,14 +882,8 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
 
       <AnimatePresence>
         {selectedConstellationNode && (() => {
-          const matchedProject =
-            selectedConstellationNode.projectId
-              ? projects.find((p) => p.id === selectedConstellationNode.projectId) ?? null
-              : null;
-          const matchedTask =
-            selectedConstellationNode.taskId
-              ? tasks.find((t) => t.id === selectedConstellationNode.taskId) ?? null
-              : null;
+          const matchedProject = selectedConstellationNode.projectRef ?? null;
+          const matchedTask = selectedConstellationNode.taskRef ?? null;
           const projStepIds = matchedProject ? getProjectActionStepIds(matchedProject) : [];
           const projLinkedTasks = matchedProject
             ? tasks.filter((t) => t.projectId === matchedProject.id)
