@@ -400,14 +400,13 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
 
       <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
         <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Habit architecture</h2>
-        <SegmentedControl<'matrix' | 'analytics'>
-          layoutId="habit-tab-switch"
-          ariaLabel="Habit view mode"
+        <PillSelect
+          aria-label="Habit view mode"
           value={habitTab}
-          onChange={setHabitTab}
+          onChange={(event) => setHabitTab(event.target.value as 'matrix' | 'analytics')}
           options={[
-            { id: 'matrix', label: 'Matrix' },
-            { id: 'analytics', label: 'Rhythm Analytics' },
+            { value: 'matrix', label: 'Matrix' },
+            { value: 'analytics', label: 'Rhythm Analytics' },
           ]}
         />
       </div>
@@ -419,9 +418,12 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
               <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">30-day consistency waveform</h2>
               <p className="text-[11px] text-[var(--text-muted)]">Rhythm momentum across daily check-offs and slip records.</p>
             </div>
-            {habits.slice(0, 3).map((habit) => (
-              <HabitConsistencyWaveform key={habit.id} habit={habit} />
-            ))}
+            <HabitConsistencyWaveform
+              habits={habits}
+              selectedDate={selectedDate}
+              onSelectDate={setSelectedDate}
+              daysCount={range}
+            />
           </div>
         ) : (
           <div className="space-y-8">
