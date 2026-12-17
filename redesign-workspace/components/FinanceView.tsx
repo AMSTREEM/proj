@@ -463,14 +463,13 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
       <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
         <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Finance architecture</h2>
-        <SegmentedControl<'ledger' | 'visuals'>
-          layoutId="finance-tab-switch"
-          ariaLabel="Finance view mode"
+        <PillSelect
+          aria-label="Finance view mode"
           value={financeTab}
-          onChange={setFinanceTab}
+          onChange={(event) => setFinanceTab(event.target.value as 'ledger' | 'visuals')}
           options={[
-            { id: 'ledger', label: 'Ledger & Budgets' },
-            { id: 'visuals', label: 'Cashflow Visuals' },
+            { value: 'ledger', label: 'Ledger & Budgets' },
+            { value: 'visuals', label: 'Cashflow Visuals' },
           ]}
         />
       </div>
