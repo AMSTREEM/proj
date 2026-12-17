@@ -45,8 +45,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signUp = useCallback(async (name: string, email: string, password: string) => {
     const credential = await createUserWithEmailAndPassword(auth, email.trim(), password)
-    if (name.trim()) await updateProfile(credential.user, { displayName: name.trim() })
-    await sendEmailVerification(credential.user)
+    const profileUpdate = name.trim()
+      ? updateProfile(credential.user, { displayName: name.trim() })
+      : Promise.resolve()
+    // These two Firebase requests are independent; run them together rather than
+    // making signup wait for two sequential network round trips.
+    await Promise.all([profileUpdate, sendEmailVerification(credential.user)])
     setUser(
       auth.currentUser
         ? Object.assign(Object.create(Object.getPrototypeOf(auth.currentUser)), auth.currentUser)
