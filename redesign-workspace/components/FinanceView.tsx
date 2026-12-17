@@ -13,6 +13,7 @@ import {
 import { EASE_SETTLE } from '../utils/motionConfig';
 import { CollapsiblePanel, SegmentedControl } from './MotionPrimitives';
 import { FinanceAreaChart, FinanceSparkFlowDiagram } from './VisualCharts';
+import { CashflowEnergyStream } from './ConstellationVisuals';
 import {
   ActionButton,
   DatePill,
@@ -482,12 +483,23 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         id={`finance-view-panel-${financeTab}`}
         role="tabpanel"
         aria-labelledby={`finance-view-tab-${financeTab}`}
-        className="oryn-view-enter p-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-6"
+        className={`oryn-view-enter space-y-6 ${
+          financeTab === 'visuals'
+            ? 'py-1'
+            : 'p-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px]'
+        }`}
       >
         {financeTab === 'visuals' ? (
           <section className="space-y-6">
+            <CashflowEnergyStream
+              totalBalance={summary.totalBalance}
+              monthlyIncome={summary.monthlyIncome}
+              monthlyExpense={summary.monthlyExpense}
+              expenseByCategory={summary.expenseByCategory}
+              formatAmount={(val, opts) => formatCurrency(val, currencyCode, opts)}
+            />
             <FinanceSparkFlowDiagram entries={entries} currencyCode={currencyCode} />
-            <div className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5">
+            <div className="rounded-[8px] border border-[var(--border-subtle)]/70 bg-[var(--bg-surface)]/55 p-5">
               <FinanceAreaChart
                 currentBalance={summary.totalBalance}
                 monthlyIncome={summary.monthlyIncome}
@@ -497,7 +509,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               />
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5">
+              <div className="rounded-[8px] border border-[var(--border-subtle)]/70 bg-[var(--bg-surface)]/55 p-5">
                 <DonutChart
                   title="Current expenses"
                   totalLabel={formatCurrency(summary.monthlyExpense, currencyCode, { compact: true })}
@@ -506,7 +518,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   currencyCode={currencyCode}
                 />
               </div>
-              <div className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5">
+              <div className="rounded-[8px] border border-[var(--border-subtle)]/70 bg-[var(--bg-surface)]/55 p-5">
                 <DonutChart
                   title="Current income"
                   totalLabel={formatCurrency(summary.monthlyIncome, currencyCode, { compact: true })}

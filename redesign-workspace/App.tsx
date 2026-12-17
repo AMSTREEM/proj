@@ -126,6 +126,7 @@ const CalendarView = lazy(() => import('./components/CalendarView').then((m) => 
 import { WeeklyResetView } from './components/WeeklyResetView';
 import { SettingsView } from './components/SettingsView';
 import { AssistantPanel } from './components/AssistantPanel';
+import { AmbientConstellationCanvas } from './components/AmbientConstellationCanvas';
 
 const StudentOsView = lazy(() =>
   import('./components/StudentOsView').then((m) => ({ default: m.StudentOsView })),
@@ -1881,7 +1882,8 @@ function WorkspaceShell({
           favoriteViews={favoriteViews}
         />
 
-        <div className="oryn-inset flex-1 flex flex-col min-w-0">
+        <div className="oryn-inset relative flex-1 flex flex-col min-w-0">
+          <AmbientConstellationCanvas className="z-0" />
           <PageHeader
             rootLabel="Workspace"
             onRootClick={() => navigateWithTransition('command')}
@@ -1953,7 +1955,7 @@ function WorkspaceShell({
             </div>
           )}
 
-          <main className="oryn-main flex-1 px-5 sm:px-7 lg:px-9 pt-6 pb-24 lg:py-8 w-full">
+          <main className="oryn-main relative z-[1] flex-1 px-5 sm:px-7 lg:px-9 pt-6 pb-24 lg:py-8 w-full">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 className="oryn-page-frame oryn-view-frame w-full"

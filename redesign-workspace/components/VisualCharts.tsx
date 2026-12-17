@@ -2741,7 +2741,7 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
   return (
     <section
       aria-label="Knowledge constellation map"
-      className="oryn-surface rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-4 space-y-3"
+      className="space-y-4"
     >
       <SingleRowDiagramHeader
         title={
@@ -2846,14 +2846,14 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           <DiagramPanelReveal
             revealKey={`${edgeFilter}:${favoritesOnly}`}
-            className="lg:col-span-8 h-[250px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] overflow-hidden p-4"
+            className="lg:col-span-8 h-[284px] rounded-[8px] border border-[var(--border-subtle)]/70 bg-[radial-gradient(ellipse_at_center,rgba(200,155,110,0.06)_0%,rgba(21,20,18,0.52)_64%,transparent_100%)] overflow-hidden p-4"
           >
             <svg
               viewBox={`0 0 ${model.width} ${model.height}`}
-              className="w-full h-[218px] block select-none"
+              className="w-full h-[252px] block select-none overflow-visible"
               role="img"
               aria-label="Knowledge constellation relationship graph"
             >
@@ -2926,19 +2926,37 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
                         : 0.14
                       : 0.65;
 
+                  const isAnimatedFlow =
+                    edge.edgeType === 'topic' || edge.edgeType === 'project';
+
                   return (
-                    <line
+                    <g
                       key={edge.id}
-                      x1={p1.x}
-                      y1={p1.y}
-                      x2={p2.x}
-                      y2={p2.y}
-                      stroke={isHighlighted ? 'var(--accent-primary)' : stroke}
-                      strokeWidth={isHighlighted ? 1.25 : 1}
-                      strokeDasharray={edge.edgeType === 'topic' ? '3 3' : undefined}
-                      opacity={isDimmed ? 0.1 : isHighlighted ? 0.95 : baseOpacity}
-                      style={{ transition: 'opacity 180ms ease-out, stroke 180ms ease-out' }}
-                    />
+                      style={{
+                        opacity: isDimmed ? 0.1 : isHighlighted ? 0.95 : baseOpacity,
+                        transition: 'opacity 180ms ease-out',
+                      }}
+                    >
+                      <line
+                        x1={p1.x}
+                        y1={p1.y}
+                        x2={p2.x}
+                        y2={p2.y}
+                        stroke={isHighlighted ? 'var(--accent-primary)' : stroke}
+                        strokeWidth={isHighlighted ? 1.35 : 0.95}
+                      />
+                      {isAnimatedFlow && (
+                        <line
+                          x1={p1.x}
+                          y1={p1.y}
+                          x2={p2.x}
+                          y2={p2.y}
+                          stroke={isHighlighted ? 'var(--accent-primary)' : stroke}
+                          strokeWidth={1.15}
+                          className="oryn-filament-flow"
+                        />
+                      )}
+                    </g>
                   );
                 })}
 
@@ -2966,10 +2984,18 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
                       <circle
                         cx={hub.x}
                         cy={hub.y}
-                        r={10}
-                        fill="var(--bg-elevated)"
+                        r={18}
+                        fill={domColor}
+                        fillOpacity={isHighlighted ? 0.18 : 0.08}
+                        className="oryn-orb-breathe"
+                      />
+                      <circle
+                        cx={hub.x}
+                        cy={hub.y}
+                        r={10.5}
+                        fill="var(--bg-canvas)"
                         stroke={domColor}
-                        strokeWidth={isHighlighted ? 1.5 : 1}
+                        strokeWidth={isHighlighted ? 1.6 : 1.15}
                       />
                       <text
                         x={hub.x}
@@ -3048,7 +3074,7 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
                 })}
 
                 {/* Vault Note Nodes */}
-                {model.nodes.map((node) => {
+                {model.nodes.map((node, nodeIdx) => {
                   const isSelected = selectedNoteId === node.entryId;
                   const isHighlighted = highlightedIds ? highlightedIds.has(node.id) : false;
                   const isDimmed = highlightedIds !== null && !isHighlighted;
@@ -3062,10 +3088,11 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
                       role="button"
                       tabIndex={0}
                       aria-label={`${node.title}, ${node.topic}`}
-                      className="cursor-pointer focus:outline-none"
+                      className="cursor-pointer focus:outline-none oryn-node-drift"
                       style={{
                         opacity: isDimmed ? 0.18 : 1,
                         transition: 'opacity 180ms ease-out',
+                        animationDelay: `${(nodeIdx % 7) * 0.7}s`,
                       }}
                       onMouseEnter={() => setHoveredId(node.id)}
                       onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
@@ -3081,15 +3108,14 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
                         }
                       }}
                     >
-                      {(isSelected || node.favorite) && (
+                      {(isSelected || node.favorite || isHighlighted) && (
                         <circle
                           cx={node.x}
                           cy={node.y}
-                          r={node.radius + 2.5}
-                          fill="none"
-                          stroke={isSelected ? 'var(--accent-primary)' : domColor}
-                          strokeWidth={1}
-                          opacity={0.75}
+                          r={node.radius + 5}
+                          fill={isSelected ? 'var(--accent-primary)' : domColor}
+                          fillOpacity={isSelected ? 0.24 : 0.14}
+                          className="oryn-orb-breathe"
                         />
                       )}
                       <circle
@@ -3097,8 +3123,8 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
                         cy={node.y}
                         r={node.radius}
                         fill={isSelected ? 'var(--accent-primary)' : domColor}
-                        stroke="var(--bg-surface)"
-                        strokeWidth={1}
+                        stroke="var(--bg-canvas)"
+                        strokeWidth={1.1}
                       />
                       {showLabel && (
                         <text
@@ -3122,7 +3148,7 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
           {/* Click-to-Inspect Note Preview Drawer */}
           <aside
             aria-label="Selected note preview"
-            className="lg:col-span-4 lg:h-[240px] overflow-y-auto rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 sm:p-[18px]"
+            className="lg:col-span-4 lg:h-[284px] overflow-y-auto rounded-[8px] border border-[var(--border-subtle)]/70 bg-[var(--bg-surface)]/75 p-5"
           >
             <DiagramPanelReveal revealKey={selectedEntry?.id ?? 'empty'} className="space-y-2.5">
               {selectedEntry ? (
@@ -4334,7 +4360,7 @@ export const FinanceSparkFlowDiagram: React.FC<{
   return (
     <section
       aria-label="Cashflow velocity and runway spark-flow diagram"
-      className="oryn-surface flex h-[185px] flex-col justify-between overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3"
+      className="flex h-[192px] flex-col justify-between overflow-hidden rounded-[8px] border border-[var(--border-subtle)]/70 bg-[radial-gradient(ellipse_at_center,rgba(200,155,110,0.04)_0%,rgba(21,20,18,0.52)_70%,transparent_100%)] px-4 py-3.5"
     >
       <SingleRowDiagramHeader
         title={
@@ -4458,16 +4484,24 @@ export const FinanceSparkFlowDiagram: React.FC<{
                   x2={xAt(activeIdx)}
                   y1={padT}
                   y2={padT + plotH}
-                  stroke="var(--text-primary)"
-                  strokeOpacity={0.4}
+                  stroke="var(--accent-primary)"
+                  strokeOpacity={0.35}
                   strokeWidth={1}
                 />
                 <circle
                   cx={xAt(activeIdx)}
                   cy={zeroY - (activePoint.cumulativeNet / maxCumAbs) * (plotH * 0.42)}
-                  r={3.2}
-                  fill="var(--bg-surface)"
-                  stroke="var(--text-primary)"
+                  r={7}
+                  fill="var(--accent-primary)"
+                  fillOpacity={0.2}
+                  className="oryn-orb-breathe"
+                />
+                <circle
+                  cx={xAt(activeIdx)}
+                  cy={zeroY - (activePoint.cumulativeNet / maxCumAbs) * (plotH * 0.42)}
+                  r={3.4}
+                  fill="var(--bg-canvas)"
+                  stroke="var(--accent-primary)"
                   strokeWidth={1.6}
                 />
               </g>
@@ -4602,7 +4636,7 @@ export const AgencyDealFunnelDiagram: React.FC<{
   }, [hoveredId, activeStageFilter, model.stages]);
 
   const width = 680;
-  const height = 104;
+  const height = 112;
   const maxRaw = Math.max(1, ...model.stages.map((s) => s.rawValue), ...model.stages.map((s) => s.count));
   const stageColors: Record<string, string> = {
     lead: 'var(--text-secondary)',
@@ -4611,36 +4645,21 @@ export const AgencyDealFunnelDiagram: React.FC<{
     completed: 'var(--chart-income)',
   };
 
-  // Compute trapezoid node geometry for 4 sequential funnel stages
-  const slotW = 128;
-  const gapW = 46;
-  const startX = 12;
-  const midY = 54;
+  // Compute orbital stage node geometry for 4 sequential pipeline orbs
+  const midY = 56;
+  const orbPositions = [92, 256, 422, 588];
 
-  const nodeShapes = model.stages.map((st, idx) => {
-    const x = startX + idx * (slotW + gapW);
-    const valRatio = st.rawValue > 0 ? st.rawValue / maxRaw : st.count / Math.max(1, model.totalDeals);
-    const leftH = st.count === 0 ? 22 : Math.round(30 + Math.min(1, valRatio) * 44);
-    const nextSt = model.stages[idx + 1];
-    const nextRatio = nextSt
-      ? nextSt.rawValue > 0
-        ? nextSt.rawValue / maxRaw
-        : nextSt.count / Math.max(1, model.totalDeals)
-      : valRatio * 0.85;
-    const rightH =
-      nextSt && nextSt.count === 0
-        ? Math.max(20, leftH * 0.68)
-        : Math.round(Math.max(22, Math.min(leftH, 28 + nextRatio * 42)));
-
+  const orbNodes = model.stages.map((st, idx) => {
+    const cx = orbPositions[idx] ?? 92 + idx * 165;
+    const valRatio =
+      st.rawValue > 0 ? st.rawValue / maxRaw : st.count / Math.max(1, model.totalDeals);
+    const radius = st.count === 0 ? 18 : Math.round(21 + Math.min(1, valRatio) * 11);
     return {
       st,
       idx,
-      x,
-      rightX: x + slotW,
-      yTL: midY - leftH / 2,
-      yBL: midY + leftH / 2,
-      yTR: midY - rightH / 2,
-      yBR: midY + rightH / 2,
+      cx,
+      cy: midY,
+      radius,
       color: stageColors[st.id] ?? 'var(--text-secondary)',
     };
   });
@@ -4648,12 +4667,12 @@ export const AgencyDealFunnelDiagram: React.FC<{
   return (
     <section
       aria-label="Agency deal pipeline funnel and weighted value flow diagram"
-      className="oryn-surface flex h-[175px] flex-col justify-between overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3"
+      className="flex h-[196px] flex-col justify-between overflow-hidden rounded-[8px] border border-[var(--border-subtle)]/70 bg-[radial-gradient(ellipse_at_center,rgba(200,155,110,0.05)_0%,rgba(21,20,18,0.52)_70%,transparent_100%)] px-4 py-3.5"
     >
       <SingleRowDiagramHeader
         title={
           <span className="text-[12px] font-semibold text-[var(--text-primary)]">
-            Deal pipeline funnel
+            Deal pipeline constellation
           </span>
         }
         leftSlot={
@@ -4681,7 +4700,7 @@ export const AgencyDealFunnelDiagram: React.FC<{
 
       {model.totalDeals === 0 ? (
         <div className="flex flex-1 items-center justify-center text-[12px] text-[var(--text-muted)]">
-          Add leads or active clients below to visualize funnel stage conversion &amp; weighted value.
+          Add leads or active clients below to visualize orbital stage conversion &amp; weighted value.
         </div>
       ) : (
         <DiagramPanelReveal
@@ -4690,46 +4709,68 @@ export const AgencyDealFunnelDiagram: React.FC<{
         >
           <svg
             viewBox={`0 0 ${width} ${height}`}
-            className="h-full w-full min-w-[480px] select-none block"
+            className="h-full w-full min-w-[480px] select-none block overflow-visible"
             role="img"
-            aria-label="Deal pipeline funnel across Lead, Proposal, Active, and Closed stages"
+            aria-label="Deal pipeline orbital stages across Lead, Proposal, Active, and Closed stages"
           >
-            {nodeShapes.map((node, idx) => {
-              const next = nodeShapes[idx + 1];
+            {orbNodes.map((node, idx) => {
+              const next = orbNodes[idx + 1];
               const isSelected =
                 activeStageFilter === node.st.filterStage ||
                 (node.st.id === 'proposal' &&
                   (activeStageFilter === 'discovery' || activeStageFilter === 'proposal'));
               const isHovered = hoveredId === node.st.id || isSelected;
-              const trapPath = `M ${node.x} ${node.yTL} L ${node.rightX} ${node.yTR} L ${node.rightX} ${node.yBR} L ${node.x} ${node.yBL} Z`;
+              const pctOfTotal =
+                model.totalDeals > 0 ? Math.min(1, node.st.count / model.totalDeals) : 0;
+              const arcR = node.radius + 3.5;
+              const arcCirc = 2 * Math.PI * arcR;
 
               return (
                 <g key={node.st.id}>
-                  {/* Inter-stage conversion ribbon */}
-                  {next && (
-                    <g>
-                      <path
-                        d={`M ${node.rightX} ${node.yTR} C ${node.rightX + 20} ${node.yTR}, ${next.x - 20} ${next.yTL}, ${next.x} ${next.yTL} L ${next.x} ${next.yBL} C ${next.x - 20} ${next.yBL}, ${node.rightX + 20} ${node.yBR}, ${node.rightX} ${node.yBR} Z`}
-                        fill="var(--border-default)"
-                        fillOpacity={0.22}
-                      />
-                      <text
-                        x={node.rightX + gapW / 2}
-                        y={midY + 3.5}
-                        textAnchor="middle"
-                        fontSize="10.5"
-                        fontWeight={600}
-                        className="font-mono tabular-nums"
-                        fill="var(--text-secondary)"
-                      >
-                        {next.st.conversionFromPrevPct === null
-                          ? '—'
-                          : `${next.st.conversionFromPrevPct}%`}
-                      </text>
-                    </g>
-                  )}
+                  {/* Flowing weighted-value energy stream to next stage */}
+                  {next && (() => {
+                    const startX = node.cx + node.radius + 4;
+                    const endX = next.cx - next.radius - 4;
+                    const midX = (startX + endX) / 2;
+                    const streamCurve = `M ${startX} ${node.cy} C ${midX} ${node.cy - 14}, ${midX} ${next.cy + 14}, ${endX} ${next.cy}`;
+                    const hasFlow = node.st.count > 0 || next.st.count > 0;
+                    return (
+                      <g>
+                        <path
+                          d={streamCurve}
+                          fill="none"
+                          stroke={node.color}
+                          strokeOpacity={hasFlow ? 0.25 : 0.12}
+                          strokeWidth={hasFlow ? 3 : 1.2}
+                        />
+                        {hasFlow && (
+                          <path
+                            d={streamCurve}
+                            fill="none"
+                            stroke={next.color}
+                            strokeOpacity={0.85}
+                            strokeWidth={1.6}
+                            className="oryn-filament-flow"
+                          />
+                        )}
+                        <text
+                          x={midX}
+                          y={node.cy - 12}
+                          textAnchor="middle"
+                          fontSize="10"
+                          fontWeight={600}
+                          className="font-mono tabular-nums"
+                          fill="var(--text-muted)"
+                        >
+                          {next.st.conversionFromPrevPct === null
+                            ? '—'
+                            : `${next.st.conversionFromPrevPct}%`}
+                        </text>
+                      </g>
+                    );
+                  })()}
 
-                  {/* Clickable Stage Funnel Node */}
+                  {/* Clickable Orbital Stage Node */}
                   <g
                     role="button"
                     tabIndex={0}
@@ -4749,34 +4790,60 @@ export const AgencyDealFunnelDiagram: React.FC<{
                       }
                     }}
                   >
-                    <path
-                      d={trapPath}
-                      fill={node.color}
-                      fillOpacity={node.st.count === 0 ? 0.08 : isHovered ? 0.24 : 0.14}
+                    <circle cx={node.cx} cy={node.cy} r={node.radius + 12} fill="transparent" />
+                    {(node.st.count > 0 || isHovered) && (
+                      <circle
+                        cx={node.cx}
+                        cy={node.cy}
+                        r={node.radius + 10}
+                        fill={node.color}
+                        fillOpacity={isHovered ? 0.22 : 0.1}
+                        className="oryn-orb-breathe"
+                      />
+                    )}
+                    {pctOfTotal > 0 && (
+                      <circle
+                        cx={node.cx}
+                        cy={node.cy}
+                        r={arcR}
+                        fill="none"
+                        stroke={node.color}
+                        strokeOpacity={0.85}
+                        strokeWidth={1.6}
+                        strokeDasharray={`${pctOfTotal * arcCirc} ${arcCirc}`}
+                        transform={`rotate(-90 ${node.cx} ${node.cy})`}
+                      />
+                    )}
+                    <circle
+                      cx={node.cx}
+                      cy={node.cy}
+                      r={node.radius}
+                      fill="var(--bg-canvas)"
                       stroke={isHovered ? node.color : 'var(--border-default)'}
-                      strokeWidth={isHovered ? 1.5 : 1}
-                      style={{ transition: 'fill-opacity 180ms ease-out, stroke 180ms ease-out' }}
+                      strokeWidth={isHovered ? 1.8 : 1.2}
+                      style={{ transition: 'stroke 180ms ease-out' }}
                     />
                     <text
-                      x={node.x + 8}
-                      y={14}
-                      fontSize="10.5"
-                      fontWeight={600}
-                      className="font-mono uppercase tracking-[0.05em]"
-                      fill={isHovered ? 'var(--text-primary)' : 'var(--text-muted)'}
-                    >
-                      {node.st.label} ({node.st.count})
-                    </text>
-                    <text
-                      x={node.x + slotW / 2}
-                      y={midY + 4}
+                      x={node.cx}
+                      y={node.cy + 4}
                       textAnchor="middle"
-                      fontSize="12"
+                      fontSize="11.5"
                       fontWeight={600}
                       className="font-mono tabular-nums"
                       fill={node.st.count > 0 ? 'var(--text-primary)' : 'var(--text-faint)'}
                     >
                       {formatCurrency(node.st.rawValue, currencyCode, { compact: true })}
+                    </text>
+                    <text
+                      x={node.cx}
+                      y={node.cy + node.radius + 16}
+                      textAnchor="middle"
+                      fontSize="10"
+                      fontWeight={600}
+                      className="font-mono uppercase tracking-[0.05em]"
+                      fill={isHovered ? 'var(--text-primary)' : 'var(--text-muted)'}
+                    >
+                      {node.st.label} ({node.st.count})
                     </text>
                   </g>
                 </g>

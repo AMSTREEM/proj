@@ -2419,3 +2419,294 @@ function deterministicHashPct(str: string): number {
   return Math.abs(h) % 100;
 }
 
+// ============================================================================
+// 12. LIVE ORBITAL FOCUS CORE MODEL (COMMAND CENTER)
+// ============================================================================
+
+export interface OrbitalSatelliteNode {
+  id: string;
+  taskId: string;
+  title: string;
+  domain: DomainType;
+  priority: TaskItem['priority'];
+  done: boolean;
+  ring: 'inner' | 'outer';
+  orbitRadius: number;
+  angleDeg: number;
+  x: number;
+  y: number;
+  task: TaskItem;
+}
+
+export interface OrbitalFocusCoreModel {
+  cx: number;
+  cy: number;
+  overallPercent: number;
+  tasksDoneToday: number;
+  tasksTotalToday: number;
+  habitsDoneToday: number;
+  habitsTotal: number;
+  satellites: OrbitalSatelliteNode[];
+}
+
+export function buildOrbitalFocusCoreModel(options: {
+  tasks: TaskItem[];
+  habits: HabitItem[];
+  todayIso: string;
+}): OrbitalFocusCoreModel {
+  const { tasks, habits, todayIso } = options;
+  const cx = 132;
+  const cy = 108;
+
+  const todayTasks = tasks.filter((t) => t.dueDate === todayIso);
+  const tasksTotalToday = todayTasks.length;
+  const tasksDoneToday = todayTasks.filter((t) => t.status === 'done').length;
+
+  const goodHabits = habits.filter((h) => h.polarity === 'good');
+  const habitsTotal = goodHabits.length;
+  const habitsDoneToday = goodHabits.filter((h) => h.completedDates.includes(todayIso)).length;
+
+  const totalSignals = tasksTotalToday + habitsTotal;
+  const completedSignals = tasksDoneToday + habitsDoneToday;
+  const overallPercent =
+    totalSignals > 0 ? Math.round((completedSignals / totalSignals) * 100) : 0;
+
+  const prioWeight: Record<TaskItem['priority'], number> = {
+    now: 0,
+    high: 1,
+    normal: 2,
+    quick: 3,
+  };
+
+  // Prioritize today's tasks, plus urgent open 'now' tasks if today has fewer than 7 items
+  const seen = new Set<string>();
+  const pool: TaskItem[] = [];
+  for (const t of [...todayTasks].sort((a, b) => {
+    if ((a.status === 'done') !== (b.status === 'done')) return a.status === 'done' ? 1 : -1;
+    return prioWeight[a.priority] - prioWeight[b.priority];
+  })) {
+    if (pool.length >= 7) break;
+    seen.add(t.id);
+    pool.push(t);
+  }
+  if (pool.length < 6) {
+    for (const t of tasks
+      .filter((item) => item.status !== 'done' && (item.priority === 'now' || item.priority === 'high'))
+      .sort((a, b) => prioWeight[a.priority] - prioWeight[b.priority])) {
+      if (pool.length >= 7) break;
+      if (seen.has(t.id)) continue;
+      seen.add(t.id);
+      pool.push(t);
+    }
+  }
+
+  const innerItems = pool.filter(
+    (t) => t.status !== 'done' && (t.priority === 'now' || t.priority === 'high'),
+  );
+  const outerItems = pool.filter((t) => !innerItems.includes(t));
+
+  const placeRing = (
+    items: TaskItem[],
+    ring: 'inner' | 'outer',
+    radius: number,
+    phaseOffsetDeg: number,
+  ): OrbitalSatelliteNode[] => {
+    const count = items.length;
+    if (count === 0) return [];
+    return items.map((task, idx) => {
+      const angleDeg = phaseOffsetDeg + (idx / count) * 360;
+      const rad = (angleDeg * Math.PI) / 180;
+      return {
+        id: `sat:${task.id}`,
+        taskId: task.id,
+        title: task.title,
+        domain: task.domain,
+        priority: task.priority,
+        done: task.status === 'done',
+        ring,
+        orbitRadius: radius,
+        angleDeg,
+        x: Number((cx + radius * Math.cos(rad)).toFixed(1)),
+        y: Number((cy + radius * Math.sin(rad)).toFixed(1)),
+        task,
+      };
+    });
+  };
+
+  const satellites = [
+    ...placeRing(innerItems.slice(0, 4), 'inner', 64, -55),
+    ...placeRing([...innerItems.slice(4), ...outerItems].slice(0, 5), 'outer', 92, 18),
+  ];
+
+  return {
+    cx,
+    cy,
+    overallPercent,
+    tasksDoneToday,
+    tasksTotalToday,
+    habitsDoneToday,
+    habitsTotal,
+    satellites,
+  };
+}
+
+// ============================================================================
+// 13. SPATIAL GOAL CONSTELLATION MODEL (PROJECTS & GOALS)
+// ============================================================================
+
+export interface GoalConstellationOrbNode extends DependencyGraphNode {
+  orbX: number;
+  orbY: number;
+  orbRadius: number;
+}
+
+export interface GoalConstellationFilament {
+  id: string;
+  sourceId: string;
+  targetId: string;
+  domain: DomainType;
+  completed: boolean;
+  pathD: string;
+}
+
+export interface GoalConstellationModel {
+  width: number;
+  height: number;
+  cx: number;
+  cy: number;
+  nodes: GoalConstellationOrbNode[];
+  edges: GoalConstellationFilament[];
+  connectedByNodeId: Record<string, string[]>;
+  goalCount: number;
+  milestoneCount: number;
+  taskCount: number;
+}
+
+export function buildGoalConstellationLayout(options: {
+  projects: ProjectOrGoal[];
+  tasks: TaskItem[];
+  todayIso: string;
+  domainFilter?: DomainType | 'all';
+}): GoalConstellationModel {
+  const base = buildGoalDependencyGraph(options);
+  const width = 860;
+  const height = 340;
+  const cx = width / 2;
+  const cy = height / 2;
+
+  const goals = base.nodes.filter((n) => n.kind === 'goal');
+  const milestones = base.nodes.filter((n) => n.kind === 'milestone');
+  const taskNodes = base.nodes.filter((n) => n.kind === 'task');
+
+  const coords = new Map<string, { x: number; y: number; r: number }>();
+
+  // Place primary Goals in the inner luminous core ring
+  const goalRadius = goals.length <= 1 ? 0 : goals.length === 2 ? 78 : 82;
+  goals.forEach((g, idx) => {
+    const angle =
+      goals.length === 1
+        ? -Math.PI / 2
+        : -Math.PI / 2 + (idx / goals.length) * Math.PI * 2;
+    const gx = cx + goalRadius * Math.cos(angle);
+    const gy = cy + goalRadius * Math.sin(angle);
+    coords.set(g.id, { x: gx, y: gy, r: 17 });
+  });
+
+  // Reverse parent lookup from base edges
+  const parentsOf = new Map<string, string[]>();
+  for (const edge of base.edges) {
+    parentsOf.set(edge.targetId, [...(parentsOf.get(edge.targetId) ?? []), edge.sourceId]);
+  }
+
+  // Place Milestones orbiting smoothly around their parent Goal (or evenly around mid-ring)
+  const siblingCounters = new Map<string, number>();
+  milestones.forEach((ms, idx) => {
+    const parentId = parentsOf.get(ms.id)?.[0];
+    const parentPos = parentId ? coords.get(parentId) : undefined;
+    if (parentPos && goals.length > 0) {
+      const sibIndex = siblingCounters.get(parentId!) ?? 0;
+      siblingCounters.set(parentId!, sibIndex + 1);
+      const baseAngle =
+        goals.length === 1
+          ? -Math.PI * 0.85 + sibIndex * 0.65
+          : Math.atan2(parentPos.y - cy, parentPos.x - cx) + (sibIndex - 0.5) * 0.55;
+      const dist = goals.length === 1 ? 112 + (sibIndex % 2) * 20 : 84 + (sibIndex % 2) * 18;
+      const mx = clampNumber(parentPos.x + dist * Math.cos(baseAngle), 70, width - 70);
+      const my = clampNumber(parentPos.y + dist * Math.sin(baseAngle), 44, height - 44);
+      coords.set(ms.id, { x: mx, y: my, r: 10.5 });
+    } else {
+      const angle = -Math.PI / 2 + (idx / Math.max(1, milestones.length)) * Math.PI * 2;
+      const mx = clampNumber(cx + 128 * Math.cos(angle), 70, width - 70);
+      const my = clampNumber(cy + 98 * Math.sin(angle), 44, height - 44);
+      coords.set(ms.id, { x: mx, y: my, r: 10.5 });
+    }
+  });
+
+  // Place Tasks as outer star-nodes radiating from their parent Milestone or Goal
+  taskNodes.forEach((t, idx) => {
+    const parentId = parentsOf.get(t.id)?.[0];
+    const parentPos = parentId ? coords.get(parentId) : undefined;
+    if (parentPos) {
+      const sibIndex = siblingCounters.get(parentId!) ?? 0;
+      siblingCounters.set(parentId!, sibIndex + 1);
+      const outAngle =
+        Math.atan2(parentPos.y - cy, parentPos.x - cx) + ((sibIndex % 3) - 1) * 0.42;
+      const dist = 54 + (sibIndex % 2) * 14;
+      const tx = clampNumber(parentPos.x + dist * Math.cos(outAngle), 56, width - 56);
+      const ty = clampNumber(parentPos.y + dist * Math.sin(outAngle), 34, height - 34);
+      coords.set(t.id, { x: tx, y: ty, r: 5.5 });
+    } else {
+      const angle = -Math.PI / 2 + (idx / Math.max(1, taskNodes.length)) * Math.PI * 2;
+      const tx = clampNumber(cx + 230 * Math.cos(angle), 56, width - 56);
+      const ty = clampNumber(cy + 132 * Math.sin(angle), 34, height - 34);
+      coords.set(t.id, { x: tx, y: ty, r: 5.5 });
+    }
+  });
+
+  const nodes: GoalConstellationOrbNode[] = base.nodes.map((node) => {
+    const pos = coords.get(node.id) ?? { x: cx, y: cy, r: 8 };
+    return {
+      ...node,
+      orbX: Number(pos.x.toFixed(1)),
+      orbY: Number(pos.y.toFixed(1)),
+      orbRadius: pos.r,
+    };
+  });
+
+  const edges: GoalConstellationFilament[] = base.edges
+    .map((edge) => {
+      const s = coords.get(edge.sourceId);
+      const t = coords.get(edge.targetId);
+      if (!s || !t) return null;
+      const mx = (s.x + t.x) / 2;
+      const my = (s.y + t.y) / 2;
+      // Subtle perpendicular curve offset for organic constellation filament look
+      const dx = t.x - s.x;
+      const dy = t.y - s.y;
+      const len = Math.max(1, Math.hypot(dx, dy));
+      const curve = Math.min(18, len * 0.14);
+      const cpx = mx - (dy / len) * curve;
+      const cpy = my + (dx / len) * curve;
+      const pathD = `M ${s.x.toFixed(1)} ${s.y.toFixed(1)} Q ${cpx.toFixed(1)} ${cpy.toFixed(1)} ${t.x.toFixed(1)} ${t.y.toFixed(1)}`;
+      return {
+        ...edge,
+        pathD,
+      };
+    })
+    .filter((e): e is GoalConstellationFilament => Boolean(e));
+
+  return {
+    width,
+    height,
+    cx,
+    cy,
+    nodes,
+    edges,
+    connectedByNodeId: base.connectedByNodeId,
+    goalCount: base.goalCount,
+    milestoneCount: base.milestoneCount,
+    taskCount: base.taskCount,
+  };
+}
+
+

@@ -6,10 +6,12 @@ import {
   buildDailyCapacityRibbonModel,
   buildExecutionRadarModel,
   buildFinanceSparkFlowModel,
+  buildGoalConstellationLayout,
   buildGoalDependencyGraph,
   buildGymVolumeBalanceModel,
   buildHabitWaveformModel,
   buildKnowledgeConstellationModel,
+  buildOrbitalFocusCoreModel,
   buildRelationshipPulseModel,
   buildTaskFlowSankeyModel,
 } from './visualDiagrams';
@@ -704,5 +706,105 @@ test('visualDiagrams: buildRelationshipPulseModel classifies overdue, due soon, 
   assert.equal(pulse.unscheduledCount, 1);
   assert.equal(pulse.healthPct, 67);
 });
+
+test('visualDiagrams: buildOrbitalFocusCoreModel computes completion percentage and orbital priority satellites', () => {
+  const todayIso = '2026-05-14';
+  const tasks: TaskItem[] = [
+    {
+      id: 't1',
+      title: 'Ship release build',
+      domain: 'agency',
+      priority: 'now',
+      status: 'done',
+      dueDate: todayIso,
+      areaId: 'business_agency',
+      isExam: false,
+    },
+    {
+      id: 't2',
+      title: 'Review client proposal',
+      domain: 'agency',
+      priority: 'high',
+      status: 'todo',
+      dueDate: todayIso,
+      areaId: 'business_agency',
+      isExam: false,
+    },
+  ];
+  const habits: HabitItem[] = [
+    {
+      id: 'h1',
+      title: 'Morning workout',
+      category: 'Fitness',
+      polarity: 'good',
+      targetDaysPerMonth: 24,
+      completedDates: [todayIso],
+    },
+  ];
+
+  const core = buildOrbitalFocusCoreModel({ tasks, habits, todayIso });
+  assert.equal(core.tasksDoneToday, 1);
+  assert.equal(core.tasksTotalToday, 2);
+  assert.equal(core.habitsDoneToday, 1);
+  assert.equal(core.habitsTotal, 1);
+  assert.equal(core.overallPercent, 67);
+  assert.equal(core.satellites.length, 2);
+  assert.equal(core.satellites.find((s) => s.taskId === 't2')?.ring, 'inner');
+  assert.equal(core.satellites.find((s) => s.taskId === 't1')?.done, true);
+});
+
+test('visualDiagrams: buildGoalConstellationLayout places goals, milestones, and curved filaments', () => {
+  const projects: ProjectOrGoal[] = [
+    {
+      id: 'g1',
+      kind: 'goal',
+      title: 'Launch Studio OS',
+      domain: 'agency',
+      areaId: 'business_agency',
+      quarter: 'Q2',
+      status: 'in_progress',
+      actionSteps: ['Ship MVP'],
+      dueDate: '2026-06-30',
+    },
+    {
+      id: 'm1',
+      kind: 'milestone',
+      title: 'Design System Polish',
+      domain: 'agency',
+      areaId: 'business_agency',
+      quarter: 'Q2',
+      status: 'in_progress',
+      actionSteps: ['Complete constellations'],
+      dueDate: '2026-06-15',
+    },
+  ];
+  const tasks: TaskItem[] = [
+    {
+      id: 't1',
+      title: 'Wire orbital core',
+      domain: 'agency',
+      areaId: 'business_agency',
+      projectId: 'm1',
+      priority: 'now',
+      status: 'doing',
+      dueDate: '2026-05-15',
+      isExam: false,
+    },
+  ];
+
+  const layout = buildGoalConstellationLayout({
+    projects,
+    tasks,
+    todayIso: '2026-05-14',
+    domainFilter: 'all',
+  });
+  assert.equal(layout.goalCount, 1);
+  assert.equal(layout.milestoneCount, 1);
+  assert.equal(layout.taskCount, 1);
+  assert.equal(layout.edges.length, 2);
+  assert.ok(layout.edges.every((e) => e.pathD.startsWith('M ') && e.pathD.includes(' Q ')));
+  assert.ok(layout.nodes.every((n) => n.orbX > 0 && n.orbY > 0 && n.orbRadius > 0));
+});
+
 
 

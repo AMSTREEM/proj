@@ -438,7 +438,11 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
         id={`agency-view-panel-${activeSubView}`}
         role="tabpanel"
         aria-labelledby={`agency-view-tab-${activeSubView}`}
-        className="oryn-view-enter p-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-7"
+        className={`oryn-view-enter space-y-7 ${
+          activeSubView === 'analytics'
+            ? 'py-1'
+            : 'p-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px]'
+        }`}
       >
         {activeSubView === 'analytics' ? (
           <div className="space-y-6">
@@ -451,8 +455,8 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
             />
 
             {/* Retainer Flow + Pipeline Distribution */}
-            <section className="grid grid-cols-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] divide-y lg:grid-cols-12 lg:divide-x lg:divide-y-0 divide-[var(--border-subtle)]">
-        <div className="min-w-0 space-y-3 p-4 lg:col-span-7">
+            <section className="grid grid-cols-1 rounded-[8px] border border-[var(--border-subtle)]/70 bg-[var(--bg-surface)]/55 divide-y lg:grid-cols-12 lg:divide-x lg:divide-y-0 divide-[var(--border-subtle)]/70">
+        <div className="min-w-0 space-y-3 p-5 lg:col-span-7">
           <SectionHeader
             title="Retainer & pipeline flow"
             subtitle={`Contract yield flowing into projected monthly run-rate (${currencyMeta.code}).`}
@@ -463,77 +467,85 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
             }
           />
 
-          <div className="overflow-x-auto border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2">
+          <div className="overflow-x-auto no-scrollbar py-2">
             <svg
               viewBox="0 0 600 132"
-              className="block h-[132px] w-full min-w-[480px] select-none"
+              className="block h-[132px] w-full min-w-[480px] select-none overflow-visible"
               role="img"
               aria-label="Retainer and pipeline run-rate flow diagram"
             >
               <path
-                d="M 164 38 C 224 38, 232 66, 282 66"
+                d="M 118 38 C 190 38, 224 66, 294 66"
                 fill="none"
                 stroke="var(--entity-agency)"
-                strokeOpacity="0.3"
-                strokeWidth="1.5"
+                strokeOpacity="0.25"
+                strokeWidth="2.4"
               />
               <path
-                d="M 164 38 C 224 38, 232 66, 282 66"
+                d="M 118 38 C 190 38, 224 66, 294 66"
                 fill="none"
                 stroke="var(--entity-agency)"
-                strokeWidth="1.5"
-                strokeDasharray="6 6"
-                className="animate-conduit-flow"
+                strokeWidth="1.6"
+                className="oryn-filament-flow"
               />
               <path
-                d="M 164 94 C 224 94, 232 66, 282 66"
+                d="M 118 96 C 190 96, 224 66, 294 66"
                 fill="none"
                 stroke="var(--border-strong)"
-                strokeWidth="1.5"
-                strokeDasharray="3 3"
+                strokeOpacity="0.35"
+                strokeWidth="1.8"
               />
               <path
-                d="M 398 66 L 444 66"
+                d="M 118 96 C 190 96, 224 66, 294 66"
                 fill="none"
-                stroke="var(--text-primary)"
-                strokeOpacity="0.28"
-                strokeWidth="1.5"
+                stroke="var(--text-secondary)"
+                strokeWidth="1.3"
+                className="oryn-filament-flow"
               />
               <path
-                d="M 398 66 L 444 66"
+                d="M 380 66 L 474 66"
                 fill="none"
                 stroke="var(--text-primary)"
-                strokeWidth="1.5"
-                strokeDasharray="5 5"
-                className="animate-conduit-flow"
+                strokeOpacity="0.24"
+                strokeWidth="2.4"
+              />
+              <path
+                d="M 380 66 L 474 66"
+                fill="none"
+                stroke="var(--accent-primary)"
+                strokeWidth="1.6"
+                className="oryn-filament-flow"
               />
 
-              <circle cx="226" cy="52" r="2.5" fill="var(--entity-agency)" />
-              <circle cx="226" cy="80" r="2.2" fill="var(--text-muted)" />
-              <circle cx="421" cy="66" r="2.5" fill="var(--text-primary)" />
-
-              {/* Left Node 1: Active Retainers */}
+              {/* Left Orb 1: Active Retainers */}
               <g
                 onClick={() => setStageFilter(stageFilter === 'active' ? 'all' : 'active')}
                 className="cursor-pointer"
               >
-                <rect
-                  x="10"
-                  y="14"
-                  width="154"
-                  height="48"
-                  rx="6"
-                  fill="var(--bg-surface)"
-                  stroke={stageFilter === 'active' ? 'var(--entity-agency)' : 'var(--border-default)'}
-                  strokeWidth={stageFilter === 'active' ? '1.5' : '1'}
+                <circle
+                  cx="84"
+                  cy="38"
+                  r="34"
+                  fill="var(--entity-agency)"
+                  fillOpacity="0.1"
+                  className="oryn-orb-breathe"
                 />
-                <text x="20" y="33" fontSize="11" fontWeight="500" fill="var(--text-muted)">
-                  Active MRR ({metrics.activeRetainers})
+                <circle
+                  cx="84"
+                  cy="38"
+                  r="26"
+                  fill="var(--bg-canvas)"
+                  stroke={stageFilter === 'active' ? 'var(--entity-agency)' : 'var(--border-default)'}
+                  strokeWidth={stageFilter === 'active' ? '1.8' : '1.2'}
+                />
+                <text x="84" y="34" textAnchor="middle" fontSize="9.5" fill="var(--text-muted)">
+                  MRR ({metrics.activeRetainers})
                 </text>
                 <text
-                  x="20"
-                  y="51"
-                  fontSize="13"
+                  x="84"
+                  y="48"
+                  textAnchor="middle"
+                  fontSize="11.5"
                   fontWeight="600"
                   className="font-mono tabular-nums"
                   fill="var(--text-primary)"
@@ -542,28 +554,27 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                 </text>
               </g>
 
-              {/* Left Node 2: Weighted Pipeline */}
+              {/* Left Orb 2: Weighted Pipeline */}
               <g
                 onClick={() => setStageFilter(stageFilter === 'proposal' ? 'all' : 'proposal')}
                 className="cursor-pointer"
               >
-                <rect
-                  x="10"
-                  y="70"
-                  width="154"
-                  height="48"
-                  rx="6"
-                  fill="var(--bg-surface)"
+                <circle
+                  cx="84"
+                  cy="96"
+                  r="26"
+                  fill="var(--bg-canvas)"
                   stroke={stageFilter === 'proposal' ? 'var(--text-primary)' : 'var(--border-default)'}
-                  strokeWidth={stageFilter === 'proposal' ? '1.5' : '1'}
+                  strokeWidth={stageFilter === 'proposal' ? '1.8' : '1.2'}
                 />
-                <text x="20" y="89" fontSize="11" fontWeight="500" fill="var(--text-muted)">
-                  Weighted funnel
+                <text x="84" y="92" textAnchor="middle" fontSize="9.5" fill="var(--text-muted)">
+                  Funnel
                 </text>
                 <text
-                  x="20"
-                  y="107"
-                  fontSize="13"
+                  x="84"
+                  y="106"
+                  textAnchor="middle"
+                  fontSize="11.5"
                   fontWeight="600"
                   className="font-mono tabular-nums"
                   fill="var(--text-secondary)"
@@ -572,30 +583,36 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                 </text>
               </g>
 
-              {/* Center Node: Run Rate */}
-              <rect
-                x="282"
-                y="41"
-                width="116"
-                height="50"
-                rx="6"
-                fill="var(--bg-surface)"
+              {/* Center Orb: Run Rate */}
+              <circle
+                cx="337"
+                cy="66"
+                r="42"
+                fill="var(--accent-primary)"
+                fillOpacity="0.1"
+                className="oryn-orb-breathe"
+              />
+              <circle
+                cx="337"
+                cy="66"
+                r="34"
+                fill="var(--bg-canvas)"
                 stroke="var(--border-strong)"
-                strokeWidth="1.2"
+                strokeWidth="1.4"
               />
               <text
-                x="340"
-                y="61"
+                x="337"
+                y="62"
                 textAnchor="middle"
-                fontSize="11"
+                fontSize="10"
                 fontWeight="500"
-                fill="var(--text-secondary)"
+                fill="var(--text-muted)"
               >
                 Run rate
               </text>
               <text
-                x="340"
-                y="79"
+                x="337"
+                y="77"
                 textAnchor="middle"
                 fontSize="12"
                 fontWeight="600"
@@ -605,24 +622,38 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                 {mrrProgressPct}% goal
               </text>
 
-              {/* Right Node: Projected Balance */}
-              <rect
-                x="444"
-                y="36"
-                width="146"
-                height="60"
-                rx="6"
-                fill="var(--bg-surface)"
-                stroke="var(--border-strong)"
-                strokeWidth="1"
+              {/* Right Orb: Projected Monthly Balance */}
+              <circle
+                cx="516"
+                cy="66"
+                r="44"
+                fill="var(--chart-income)"
+                fillOpacity="0.1"
+                className="oryn-orb-breathe"
               />
-              <text x="456" y="57" fontSize="11" fontWeight="500" fill="var(--text-muted)">
-                Projected / mo
+              <circle
+                cx="516"
+                cy="66"
+                r="36"
+                fill="var(--bg-canvas)"
+                stroke="var(--entity-agency)"
+                strokeWidth="1.5"
+              />
+              <text
+                x="516"
+                y="61"
+                textAnchor="middle"
+                fontSize="10"
+                fontWeight="500"
+                fill="var(--text-muted)"
+              >
+                Projected/mo
               </text>
               <text
-                x="456"
-                y="79"
-                fontSize="14"
+                x="516"
+                y="78"
+                textAnchor="middle"
+                fontSize="12.5"
                 fontWeight="600"
                 className="font-mono tabular-nums"
                 fill="var(--text-primary)"

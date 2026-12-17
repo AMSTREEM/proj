@@ -26,7 +26,12 @@ import {
   makeSafeId,
   toLocalIsoDate,
 } from '../utils/osLogic';
-import { CollapsiblePanel, MotionProgressBar, SegmentedControl } from './MotionPrimitives';
+import {
+  CollapsiblePanel,
+  MotionProgressBar,
+  SegmentedControl,
+  SwipeToDismissSheet,
+} from './MotionPrimitives';
 import {
   ActionButton,
   DatePill,
@@ -37,7 +42,8 @@ import {
   StatusGlyph,
   ViewHeader,
 } from './DesignSystem';
-import { GoalDependencyDiagram } from './VisualCharts';
+import { DependencyGraphNode } from '../utils/visualDiagrams';
+import { GoalConstellationCanvas } from './ConstellationVisuals';
 
 interface ProjectsAndGoalsViewProps {
   projects: ProjectOrGoal[];
@@ -68,7 +74,9 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
   const [areaFilter, setAreaFilter] = useState('all');
   const [attentionOnly, setAttentionOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<'due' | 'recent' | 'title'>('due');
-  const [viewMode, setViewMode] = useState<'goals' | 'diagram' | 'board'>('goals');
+  const [viewMode, setViewMode] = useState<'goals' | 'diagram' | 'board'>('diagram');
+  const [selectedConstellationNode, setSelectedConstellationNode] =
+    useState<DependencyGraphNode | null>(null);
   const [workflowView, setWorkflowView] = useState<'matrix' | 'kanban'>('kanban');
   const [draggingProjectId, setDraggingProjectId] = useState<string | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -217,8 +225,8 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
           value={viewMode}
           onChange={setViewMode}
           options={[
+            { id: 'diagram', label: 'Goal Constellation' },
             { id: 'goals', label: 'Goals & Milestones' },
-            { id: 'diagram', label: 'Dependency Map' },
             { id: 'board', label: 'Matrix & Board' },
           ]}
         />
@@ -323,7 +331,11 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
         role="tabpanel"
         id={`projects-view-panel-${viewMode}`}
         aria-labelledby={`projects-view-tab-${viewMode}`}
-        className="oryn-view-enter p-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-7"
+        className={`oryn-view-enter space-y-7 ${
+          viewMode === 'diagram'
+            ? 'py-2'
+            : 'p-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px]'
+        }`}
       >
         {viewMode === 'goals' ? (
           <div className="space-y-7">
@@ -783,28 +795,13 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
             </section>
           </div>
         ) : viewMode === 'diagram' ? (
-          <div className="space-y-4">
-            <div>
-              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Goal dependency &amp; trajectory graph</h2>
-              <p className="text-[11px] text-[var(--text-muted)]">Live relationships linking goals to quarterly milestones and active tasks.</p>
-            </div>
-            <GoalDependencyDiagram
-              projects={projects}
-              tasks={tasks}
-              todayIso={todayIso}
-              onUpdateProjectStatus={onUpdateProjectStatus}
-              onEditProject={(proj) => {
-                setViewMode('goals');
-                setEditingProjectId(proj.id);
-                setEditTitle(proj.title);
-                setEditPurpose(proj.purpose ?? '');
-                setEditSuccessCriteria(proj.successCriteria ?? '');
-                setEditQuarter(proj.quarter);
-                setEditDueDate(proj.dueDate);
-                setEditStepsText(proj.actionSteps.join('\n'));
-              }}
-            />
-          </div>
+          <GoalConstellationCanvas
+            projects={projects}
+            tasks={tasks}
+            todayIso={todayIso}
+            selectedNodeId={selectedConstellationNode?.id ?? null}
+            onSelectNode={setSelectedConstellationNode}
+          />
         ) : (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -882,6 +879,283 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
           </div>
         )}
       </div>
+
+      <AnimatePresence>
+        {selectedConstellationNode && (() => {
+          const matchedProject =
+            selectedConstellationNode.projectId
+              ? projects.find((p) => p.id === selectedConstellationNode.projectId) ?? null
+              : null;
+          const matchedTask =
+            selectedConstellationNode.taskId
+              ? tasks.find((t) => t.id === selectedConstellationNode.taskId) ?? null
+              : null;
+          const projStepIds = matchedProject ? getProjectActionStepIds(matchedProject) : [];
+          const projLinkedTasks = matchedProject
+            ? tasks.filter((t) => t.projectId === matchedProject.id)
+            : [];
+
+          return (
+            <SwipeToDismissSheet
+              key={selectedConstellationNode.id}
+              variant="drawer"
+              ariaLabel={`Inspect ${selectedConstellationNode.title}`}
+              onDismiss={() => setSelectedConstellationNode(null)}
+              wrapperClassName="relative z-10 h-full w-full max-w-md flex justify-end pointer-events-none"
+            >
+              <div className="flex h-full flex-col justify-between overflow-y-auto p-6 space-y-6">
+                <div className="space-y-5">
+                  <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                        <DomainDot domain={selectedConstellationNode.domain} />
+                        <span>{selectedConstellationNode.kind}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{selectedConstellationNode.statusLabel}</span>
+                      </div>
+                      <h3 className="text-[18px] font-semibold leading-snug text-[var(--text-primary)]">
+                        {selectedConstellationNode.title}
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedConstellationNode(null)}
+                      aria-label="Close detail drawer"
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  {matchedProject && (
+                    <div className="space-y-5">
+                      <div className="grid grid-cols-2 gap-3 text-[12px]">
+                        <div className="space-y-0.5">
+                          <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                            Quarter
+                          </span>
+                          <span className="font-mono text-[13px] text-[var(--text-primary)]">
+                            {matchedProject.quarter} {currentYear}
+                          </span>
+                        </div>
+                        <div className="space-y-0.5">
+                          <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                            Target date
+                          </span>
+                          <span className="font-mono text-[13px] text-[var(--text-primary)] tabular-nums">
+                            {matchedProject.dueDate}
+                          </span>
+                        </div>
+                      </div>
+
+                      {selectedConstellationNode.progressPct !== null && (
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between text-[11.5px]">
+                            <span className="text-[var(--text-muted)]">Completion energy</span>
+                            <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                              {selectedConstellationNode.progressPct}%
+                            </span>
+                          </div>
+                          <MotionProgressBar
+                            percent={selectedConstellationNode.progressPct}
+                            accent={matchedProject.status === 'completed' ? 'success' : 'accent'}
+                          />
+                        </div>
+                      )}
+
+                      {matchedProject.purpose && (
+                        <div className="space-y-1">
+                          <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                            Purpose
+                          </span>
+                          <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                            {matchedProject.purpose}
+                          </p>
+                        </div>
+                      )}
+
+                      {matchedProject.successCriteria && (
+                        <div className="space-y-1">
+                          <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                            Success criteria
+                          </span>
+                          <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                            {matchedProject.successCriteria}
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="space-y-2">
+                        <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                          Status
+                        </span>
+                        <PillSelect
+                          aria-label={`Update status for ${matchedProject.title}`}
+                          value={matchedProject.status}
+                          onChange={(e) =>
+                            onUpdateProjectStatus(matchedProject.id, e.target.value as ProjectStatus)
+                          }
+                          containerClassName="h-8 w-full"
+                          options={[
+                            { value: 'not_started', label: 'Not started' },
+                            { value: 'in_progress', label: 'In progress' },
+                            { value: 'on_hold', label: 'On hold' },
+                            { value: 'completed', label: 'Completed' },
+                          ]}
+                        />
+                      </div>
+
+                      {matchedProject.actionSteps.length > 0 && (
+                        <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+                          <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                            Action steps ({matchedProject.completedActionStepIds?.length ?? 0}/
+                            {projStepIds.length})
+                          </span>
+                          <ul className="space-y-1.5">
+                            {matchedProject.actionSteps.map((step, i) => {
+                              const stepId = projStepIds[i];
+                              const isDone =
+                                matchedProject.completedActionStepIds?.includes(stepId) ?? false;
+                              return (
+                                <li key={stepId} className="flex items-start gap-2 text-[12.5px]">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onUpdateProject(matchedProject.id, {
+                                        actionStepIds: projStepIds,
+                                        completedActionStepIds: isDone
+                                          ? (matchedProject.completedActionStepIds ?? []).filter(
+                                              (id) => id !== stepId,
+                                            )
+                                          : [
+                                              ...(matchedProject.completedActionStepIds ?? []),
+                                              stepId,
+                                            ],
+                                      })
+                                    }
+                                    className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded cursor-pointer ${
+                                      isDone
+                                        ? 'text-[var(--accent-primary)]'
+                                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                                    }`}
+                                    aria-label={`${isDone ? 'Reopen' : 'Complete'} ${step}`}
+                                  >
+                                    {isDone ? (
+                                      <CheckCircle2 className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <CircleDashed className="h-3.5 w-3.5" />
+                                    )}
+                                  </button>
+                                  <span
+                                    className={
+                                      isDone
+                                        ? 'text-[var(--text-muted)] line-through'
+                                        : 'text-[var(--text-primary)]'
+                                    }
+                                  >
+                                    {step}
+                                  </span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      )}
+
+                      {projLinkedTasks.length > 0 && (
+                        <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+                          <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                            Linked tasks ({projLinkedTasks.filter((t) => t.status === 'done').length}/
+                            {projLinkedTasks.length})
+                          </span>
+                          <ul className="space-y-1.5 text-[12.5px]">
+                            {projLinkedTasks.slice(0, 8).map((task) => (
+                              <li key={task.id} className="flex items-center justify-between gap-2">
+                                <span
+                                  className={`truncate ${
+                                    task.status === 'done'
+                                      ? 'text-[var(--text-muted)] line-through'
+                                      : 'text-[var(--text-secondary)]'
+                                  }`}
+                                >
+                                  {task.title}
+                                </span>
+                                <span className="font-mono text-[10.5px] text-[var(--text-faint)] shrink-0">
+                                  {task.dueDate}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {matchedTask && (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-3 text-[12px]">
+                        <div className="space-y-0.5">
+                          <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                            Priority
+                          </span>
+                          <span className="capitalize text-[13px] text-[var(--text-primary)]">
+                            {matchedTask.priority}
+                          </span>
+                        </div>
+                        <div className="space-y-0.5">
+                          <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                            Due date
+                          </span>
+                          <span className="font-mono text-[13px] text-[var(--text-primary)] tabular-nums">
+                            {matchedTask.dueDate}
+                          </span>
+                        </div>
+                      </div>
+                      {matchedTask.notes && (
+                        <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                          {matchedTask.notes}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+                  {matchedProject ? (
+                    <ActionButton
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedConstellationNode(null);
+                        setViewMode('goals');
+                        setEditingProjectId(matchedProject.id);
+                        setEditTitle(matchedProject.title);
+                        setEditPurpose(matchedProject.purpose ?? '');
+                        setEditSuccessCriteria(matchedProject.successCriteria ?? '');
+                        setEditQuarter(matchedProject.quarter);
+                        setEditDueDate(matchedProject.dueDate);
+                        setEditStepsText(matchedProject.actionSteps.join('\n'));
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span>Edit in workspace</span>
+                    </ActionButton>
+                  ) : (
+                    <span />
+                  )}
+                  <ActionButton
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedConstellationNode(null)}
+                  >
+                    Close
+                  </ActionButton>
+                </div>
+              </div>
+            </SwipeToDismissSheet>
+          );
+        })()}
+      </AnimatePresence>
     </div>
   );
 };

@@ -61,7 +61,6 @@ import {
   ClipPathStageReveal,
   CollapsiblePanel,
   MotionProgressBar,
-  RollingNumber,
   SegmentedControl,
   SwipeToDismissSheet,
   TactileCheckbox,
@@ -84,6 +83,7 @@ import {
 import { QuickCaptureTab } from './QuickCaptureModal';
 import { CommandCenterSchedulePanel } from './CommandCenterSchedulePanel';
 import { DailyCapacityTimelineRibbon } from './VisualCharts';
+import { LiveOrbitalFocusCore } from './ConstellationVisuals';
 
 interface CommandCenterViewProps {
   data: WorkspaceData;
@@ -981,38 +981,19 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
           )}
         </div>
 
-        {/* Single real-data completion anchor */}
-        <button
-          type="button"
-          onClick={() => {
+        {/* Live Orbital Focus Core */}
+        <LiveOrbitalFocusCore
+          tasks={data.tasks}
+          habits={data.habits}
+          todayIso={todayIso}
+          onToggleTask={handleAnimatedToggleTask}
+          onOpenTodayQueue={() => {
             setSelectedCalendarDate(todayIso);
             setCanvasMode('today');
             setTaskTab('today');
           }}
-          title="View today's full execution queue"
-          className="flex shrink-0 items-center gap-4 self-start rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-floating)]/70 px-5 py-3.5 text-left transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-floating)] cursor-pointer sm:self-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
-        >
-          <span className="relative flex items-center justify-center">
-            <CompletionRing percent={progress.overallPercent} size={64} strokeWidth={4} />
-            <span
-              data-testid="daily-progress-percent"
-              className="absolute text-[16px] font-semibold leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums"
-            >
-              <RollingNumber value={progress.overallPercent} suffix="%" />
-            </span>
-          </span>
-          <span className="flex flex-col gap-0.5 text-[12px]">
-            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.07em] text-[var(--text-muted)]">
-              Daily completion
-            </span>
-            <span data-num="" className="font-mono text-[var(--text-primary)] tabular-nums">
-              {progress.tasksCompletedToday}/{progress.tasksTotalToday} tasks
-            </span>
-            <span data-num="" className="font-mono text-[var(--text-muted)] tabular-nums">
-              {progress.habitsCompletedToday}/{progress.habitsTotal} habits
-            </span>
-          </span>
-        </button>
+          onStartFocusSprint={() => setCanvasMode('focus')}
+        />
       </div>
 
       <div className="px-6 pb-4 pt-1 sm:px-8">

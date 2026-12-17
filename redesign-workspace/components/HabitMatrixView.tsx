@@ -34,6 +34,7 @@ import {
 import { SPRINGS } from '../utils/motionConfig';
 import { LivePulseDot, SegmentedControl } from './MotionPrimitives';
 import { HabitConsistencyWaveform } from './VisualCharts';
+import { HabitStreakConstellation } from './ConstellationVisuals';
 
 type Range = 7 | 14 | 30 | 60 | 90;
 type PolarityFilter = 'all' | HabitPolarity;
@@ -876,15 +877,15 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
             </div>
           </div>
         ) : (
-          <div className="border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2 text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
+          <div className="rounded-[8px] border border-[var(--border-subtle)]/70 bg-[var(--bg-surface)]/55">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)]/70 px-5 py-2.5 text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
               <span>Build / Reinforce</span>
               <span className="font-mono tabular-nums text-[var(--text-secondary)]">
                 {todayGood}/{goodHabits.length} today
               </span>
             </div>
             {goodHabits.length === 0 ? (
-              <p className="px-4 py-4 text-[12px] text-[var(--text-muted)]">No build habits yet.</p>
+              <p className="px-5 py-4 text-[12px] text-[var(--text-muted)]">No build habits yet.</p>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2">
                 {goodHabits.map((habit, idx) => {
@@ -985,33 +986,43 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                           Missed
                         </button>
                       </div>
-                      <div className="col-span-2 grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1 pt-1 sm:grid-cols-[repeat(30,minmax(0,1fr))]">
-                        {days.slice(-30).map((iso) => {
+                      <HabitStreakConstellation
+                        habitId={habit.id}
+                        habitTitle={habit.title}
+                        polarity="good"
+                        selectedDate={selectedDate}
+                        days={days.slice(-30).map((iso) => {
                           const completed = habit.completedDates.includes(iso);
                           const missed = (habit.missedDates ?? []).includes(iso);
-                          const weekday = new Date(iso + 'T12:00:00').toLocaleDateString('en', { weekday: 'short' });
+                          const weekday = new Date(iso + 'T12:00:00').toLocaleDateString('en', {
+                            weekday: 'short',
+                          });
                           const dayActivity = activity.find((point) => point.iso === iso);
                           const count = dayActivity?.good ?? 0;
                           const peak = Math.max(0, ...activity.map((point) => point.good));
-                          return (
-                            <motion.button
-                              key={iso}
-                              type="button"
-                              initial={false}
-                              whileTap={{ scale: 0.72 }}
-                              whileHover={{ scale: 1.25 }}
-                              animate={{ scale: completed ? 1.04 : 1 }}
-                              transition={SPRINGS.toggle}
-                              onClick={() => { setSelectedDate(iso); setHabitOutcome(habit, iso, completed ? 'unknown' : 'completed'); }}
-                              onMouseEnter={() => setSelectedDate(iso)}
-                              aria-pressed={completed}
-                              aria-label={`${habit.title}, ${iso}, ${completed ? 'completed' : missed ? 'missed' : 'not logged'}`}
-                              title={`${weekday} · ${iso} · ${completed ? 'Completed' : missed ? 'Missed' : 'Not logged'}${count === peak && peak > 0 ? ' · strongest day' : count === Math.min(...activity.map((point) => point.good)) ? ' · weakest day' : ''}`}
-                              className={`h-3 min-w-0 rounded-[2px] border transition-colors duration-150 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)] cursor-pointer ${completed ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]' : missed ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)]/70' : selectedDate === iso && count === peak && peak > 0 ? 'border-[var(--chart-income)] bg-[var(--chart-income)]/10' : selectedDate === iso && count === Math.min(...activity.map((point) => point.good)) ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)]' : 'border-[var(--border-subtle)] bg-[var(--bg-sunken)] hover:border-[var(--accent-primary)]'}`}
-                            />
-                          );
+                          const lowest = Math.min(...activity.map((point) => point.good));
+                          return {
+                            iso,
+                            completed,
+                            missed,
+                            tooltip: `${weekday} · ${iso} · ${
+                              completed ? 'Completed' : missed ? 'Missed' : 'Not logged'
+                            }${
+                              count === peak && peak > 0
+                                ? ' · strongest day'
+                                : count === lowest
+                                  ? ' · weakest day'
+                                  : ''
+                            }`,
+                          };
                         })}
-                      </div>
+                        onToggleDay={(iso) => {
+                          const completed = habit.completedDates.includes(iso);
+                          setSelectedDate(iso);
+                          setHabitOutcome(habit, iso, completed ? 'unknown' : 'completed');
+                        }}
+                        onHoverDay={setSelectedDate}
+                      />
                     </div>
                   );
                 })}
@@ -1089,17 +1100,41 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                         <span className="w-20 shrink-0 text-right font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                           {clear === null ? '—' : `${clear}d clear`}
                         </span>
-                        <div className="col-span-2 grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1 pt-1 sm:grid-cols-[repeat(30,minmax(0,1fr))]">
-                          {days.slice(-30).map((iso) => {
+                        <HabitStreakConstellation
+                          habitId={habit.id}
+                          habitTitle={habit.title}
+                          polarity="bad"
+                          selectedDate={selectedDate}
+                          days={days.slice(-30).map((iso) => {
                             const slipped = habit.completedDates.includes(iso);
-                            const weekday = new Date(iso + 'T12:00:00').toLocaleDateString('en', { weekday: 'short' });
+                            const weekday = new Date(iso + 'T12:00:00').toLocaleDateString('en', {
+                              weekday: 'short',
+                            });
                             const dayPoint = activity.find((point) => point.iso === iso);
                             const count = dayPoint?.slips ?? 0;
                             const peak = Math.max(0, ...activity.map((point) => point.slips));
                             const lowest = Math.min(...activity.map((point) => point.slips));
-                            return <motion.button key={iso} type="button" initial={false} whileTap={{ scale: 0.72 }} whileHover={{ scale: 1.25 }} animate={{ scale: slipped ? 1.04 : 1 }} transition={SPRINGS.toggle} onClick={() => { setSelectedDate(iso); onToggleHabitDate(habit.id, iso); }} onMouseEnter={() => setSelectedDate(iso)} aria-pressed={slipped} aria-label={`${habit.title}, ${iso}, ${slipped ? 'slip recorded' : 'no slip recorded'}`} title={`${weekday} · ${iso} · ${slipped ? 'Slip recorded' : 'No slip'}${count === peak && peak > 0 ? ' · highest slip day' : count === lowest ? ' · lowest slip day' : ''}`} className={`h-3 min-w-0 rounded-[2px] border transition-colors duration-150 cursor-pointer ${slipped ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)]' : selectedDate === iso && count === peak && peak > 0 ? 'border-[var(--chart-expense)] bg-[var(--chart-expense)]/10' : selectedDate === iso && count === lowest ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)]' : 'border-[var(--border-subtle)] bg-[var(--bg-sunken)] hover:border-[var(--chart-expense)]'}`} />;
+                            return {
+                              iso,
+                              completed: slipped,
+                              missed: false,
+                              tooltip: `${weekday} · ${iso} · ${
+                                slipped ? 'Slip recorded' : 'No slip'
+                              }${
+                                count === peak && peak > 0
+                                  ? ' · highest slip day'
+                                  : count === lowest
+                                    ? ' · lowest slip day'
+                                    : ''
+                              }`,
+                            };
                           })}
-                        </div>
+                          onToggleDay={(iso) => {
+                            setSelectedDate(iso);
+                            onToggleHabitDate(habit.id, iso);
+                          }}
+                          onHoverDay={setSelectedDate}
+                        />
                       </div>
                     );
                   })}

@@ -311,7 +311,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
   onToggleFavorite,
   onDeleteVault,
 }) => {
-  const [vaultMode, setVaultMode] = useState<VaultViewMode>('list');
+  const [vaultMode, setVaultMode] = useState<VaultViewMode>('graph');
   const [filter, setFilter] = useState<VaultFilter>('all');
   const [scope, setScope] = useState<VaultScope>('active');
   const [search, setSearch] = useState('');
@@ -530,8 +530,8 @@ export const VaultView: React.FC<VaultViewProps> = ({
             value={vaultMode}
             onChange={setVaultMode}
             options={[
+              { id: 'graph', label: 'Star-Map' },
               { id: 'list', label: 'List' },
-              { id: 'graph', label: 'Constellation Graph' },
             ]}
           />
           <span className="text-[11px] text-[var(--text-muted)] pl-1">
@@ -628,7 +628,11 @@ export const VaultView: React.FC<VaultViewProps> = ({
         role="tabpanel"
         id={`vault-view-panel-${vaultMode}`}
         aria-labelledby={`vault-view-tab-${vaultMode}`}
-        className="oryn-view-enter p-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-6"
+        className={`oryn-view-enter space-y-6 ${
+          vaultMode === 'graph'
+            ? 'py-1'
+            : 'p-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px]'
+        }`}
       >
         {vaultMode === 'graph' ? (
           <KnowledgeConstellationMap
