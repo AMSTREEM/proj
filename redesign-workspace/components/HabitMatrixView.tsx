@@ -1427,6 +1427,8 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
             </div>
           </motion.section>
         )}
+          </div>
+        )}
       </div>
     </div>
   );
