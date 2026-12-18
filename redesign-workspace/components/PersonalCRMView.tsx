@@ -1,14 +1,13 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
-import { CalendarPlus, Mail, Phone, Plus, Search, Trash2, Users, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarPlus, Plus, Search, Trash2, Users, X } from 'lucide-react';
 import { TaskItem, VaultEntry } from '../types/os';
 import { makeSafeId, toLocalIsoDate } from '../utils/osLogic';
 import {
   ElasticTetherSvg,
   EnergyFilament,
   FloatingHudDrawer,
-  SupernovaBurstSvg,
   useNBodyPhysics,
   useReducedMotionFlag,
 } from './SpatialPhysicsEngine';
@@ -79,7 +78,14 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
   const [showForm, setShowForm] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const [supernova, setSupernova] = useState<{ x: number; y: number; key: number } | null>(null);
+  useEffect(() => {
+    if (!showForm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowForm(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showForm]);
 
   // Drag-inward to log touchpoint today
   const [draggingContact, setDraggingContact] = useState<{
@@ -263,15 +269,12 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
   };
 
   const triggerTouchpointBurst = (stageX = CENTER, stageY = CENTER) => {
-    setSupernova({ x: stageX, y: stageY, key: Date.now() });
-    window.setTimeout(() => setSupernova(null), 750);
     const rect = stageRef.current?.getBoundingClientRect();
     if (rect) {
       dispatchCanvasRipple({
         x: rect.left + (stageX / STAGE_SIZE) * rect.width,
         y: rect.top + (stageY / STAGE_SIZE) * rect.height,
         tone: 'sage',
-        burst: true,
       });
     }
   };
@@ -326,14 +329,14 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
       {/* Top Spatial HUD */}
       <header className="flex flex-wrap items-start justify-between gap-4 px-2 pt-2 pr-36 sm:pr-44">
         <div>
-          <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-[#6B9E7E]">
+          <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-[var(--semantic-success)]">
             <Users className="h-3.5 w-3.5" />
             <span>Relationship Gravity</span>
           </div>
-          <h1 className="mt-1 text-[26px] font-light tracking-[-0.025em] text-[#F4F1EA]">
+          <h1 className="mt-1 text-[26px] font-light tracking-[-0.02em] text-[var(--text-primary)]">
             Personal CRM
           </h1>
-          <p className="mt-1 text-[13px] text-[#9A9389]">
+          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
             {contacts.length} people · {dueCount} follow-ups due · {upcomingCount} scheduled · Drag
             any orb to center to log today
           </p>
@@ -341,21 +344,21 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="oryn-dock-glass flex items-center gap-2 rounded-full px-3.5 py-1.5">
-            <Search className="h-3.5 w-3.5 text-[#9A9389]" />
+            <Search className="h-3.5 w-3.5 text-[var(--text-muted)]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter orbit..."
               aria-label="Filter contacts"
-              className="w-32 sm:w-44 bg-transparent text-[12px] text-[#F4F1EA] placeholder:text-[#9A9389] focus:outline-none"
+              className="w-32 sm:w-44 bg-transparent text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
             />
           </div>
 
           <button
             type="button"
             onClick={() => setShowForm((v) => !v)}
-            className="oryn-dock-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] text-[#F4F1EA] hover:bg-white/[0.08] cursor-pointer"
+            className="oryn-dock-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
           >
             {showForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
             <span>{showForm ? 'Close' : 'Add Person'}</span>
@@ -367,7 +370,7 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
       {showForm && (
         <form
           onSubmit={handleCreateContact}
-          className="oryn-dock-glass oryn-view-enter mx-auto mt-4 w-full max-w-[740px] rounded-[14px] p-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+          className="oryn-dock-glass oryn-view-enter mx-auto mt-4 w-full max-w-[740px] rounded-[14px] p-5 grid grid-cols-1 sm:grid-cols-3 gap-2.5"
         >
           <input
             required
@@ -375,65 +378,66 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Full name *"
-            className="rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-2 text-[12.5px] text-[#F4F1EA] placeholder:text-[#9A9389]"
+            autoFocus
+            className="ui-input rounded-[8px] px-3 py-2 text-[12.5px]"
           />
           <input
             type="text"
             value={organization}
             onChange={(e) => setOrganization(e.target.value)}
             placeholder="Organization"
-            className="rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-2 text-[12.5px] text-[#F4F1EA] placeholder:text-[#9A9389]"
+            className="ui-input rounded-[8px] px-3 py-2 text-[12.5px]"
           />
           <input
             type="text"
             value={role}
             onChange={(e) => setRole(e.target.value)}
             placeholder="Role / relationship"
-            className="rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-2 text-[12.5px] text-[#F4F1EA] placeholder:text-[#9A9389]"
+            className="ui-input rounded-[8px] px-3 py-2 text-[12.5px]"
           />
           <input
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Email"
-            className="rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-2 text-[12.5px] text-[#F4F1EA] placeholder:text-[#9A9389]"
+            className="ui-input rounded-[8px] px-3 py-2 text-[12.5px]"
           />
           <input
             type="text"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="Phone"
-            className="rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-2 text-[12.5px] text-[#F4F1EA] placeholder:text-[#9A9389]"
+            className="ui-input rounded-[8px] px-3 py-2 text-[12.5px]"
           />
           <input
             type="text"
             value={tags}
             onChange={(e) => setTags(e.target.value)}
             placeholder="Tags (comma separated)"
-            className="rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-2 text-[12.5px] text-[#F4F1EA] placeholder:text-[#9A9389]"
+            className="ui-input rounded-[8px] px-3 py-2 text-[12.5px]"
           />
-          <label className="text-[11px] text-[#9A9389]">
+          <label className="text-[11px] text-[var(--text-muted)]">
             Last contacted
             <input
               type="date"
               value={lastContacted}
               onChange={(e) => setLastContacted(e.target.value)}
-              className="mt-1 w-full rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-2.5 py-1.5 font-mono text-[11.5px] text-[#F4F1EA]"
+              className="ui-input mt-1 w-full rounded-[8px] px-2.5 py-1.5 font-mono text-[11.5px] tabular-nums"
             />
           </label>
-          <label className="text-[11px] text-[#9A9389]">
+          <label className="text-[11px] text-[var(--text-muted)]">
             Follow-up date
             <input
               type="date"
               value={followUp}
               onChange={(e) => setFollowUp(e.target.value)}
-              className="mt-1 w-full rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-2.5 py-1.5 font-mono text-[11.5px] text-[#F4F1EA]"
+              className="ui-input mt-1 w-full rounded-[8px] px-2.5 py-1.5 font-mono text-[11.5px] tabular-nums"
             />
           </label>
           <div className="flex items-end">
             <button
               type="submit"
-              className="w-full rounded-[8px] bg-[#6B9E7E] py-2 text-[12px] font-medium text-[#0E0D0C] hover:brightness-110 cursor-pointer"
+              className="w-full rounded-[8px] bg-[var(--semantic-success)] py-2 text-[12px] font-medium text-[var(--accent-contrast)] hover:opacity-90 cursor-pointer"
             >
               Add to Orbit
             </button>
@@ -443,7 +447,7 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
             value={context}
             onChange={(e) => setContext(e.target.value)}
             placeholder="Shared context, how you met, or what matters to them..."
-            className="sm:col-span-3 rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-2 text-[12.5px] text-[#F4F1EA] placeholder:text-[#9A9389]"
+            className="ui-input sm:col-span-3 rounded-[8px] px-3 py-2 text-[12.5px]"
           />
         </form>
       )}
@@ -460,9 +464,9 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
           >
             <defs>
               <radialGradient id="crm-core-glow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="rgba(107, 158, 126, 0.25)" />
-                <stop offset="70%" stopColor="rgba(200, 155, 110, 0.08)" />
-                <stop offset="100%" stopColor="rgba(7, 7, 9, 0)" />
+                <stop offset="0%" stopColor="rgba(107, 158, 126, 0.16)" />
+                <stop offset="70%" stopColor="rgba(200, 155, 110, 0.06)" />
+                <stop offset="100%" stopColor="rgba(200, 155, 110, 0)" stopOpacity={0} />
               </radialGradient>
             </defs>
 
@@ -476,17 +480,17 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
                   r={ring.radius}
                   fill="none"
                   stroke={ring.color}
-                  strokeOpacity={0.22}
-                  strokeDasharray={ring.tier === 'drift' ? '4 6' : undefined}
+                  strokeOpacity={0.24}
+                  strokeWidth={1}
                 />
                 <text
                   x={CENTER}
                   y={CENTER - ring.radius - 6}
                   textAnchor="middle"
                   fill={ring.color}
-                  fillOpacity={0.75}
+                  fillOpacity={0.82}
                   fontSize="9"
-                  fontFamily="monospace"
+                  fontFamily="var(--font-mono)"
                   letterSpacing="0.12em"
                 >
                   {ring.label.toUpperCase()}
@@ -561,30 +565,20 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
                 maxDist={260}
               />
             )}
-
-            {/* 30-Particle Supernova Burst on touchpoint log */}
-            {supernova && !reducedMotion && (
-              <SupernovaBurstSvg
-                key={supernova.key}
-                x={supernova.x}
-                y={supernova.y}
-                tone="sage"
-              />
-            )}
           </svg>
 
           {/* Central Personal Core Drop Target */}
           <div
             className={`relative z-10 flex h-24 w-24 flex-col items-center justify-center rounded-full border transition-all duration-300 text-center pointer-events-none ${
               isHoveringCore
-                ? 'scale-115 border-[#6B9E7E] bg-[#6B9E7E]/25 shadow-[0_0_36px_rgba(107,158,126,0.5)]'
-                : 'border-white/15 bg-[#121110]/90 shadow-[0_0_24px_rgba(107,158,126,0.2)]'
+                ? 'scale-115 border-[var(--semantic-success)] bg-[var(--semantic-success)]/20 shadow-[0_0_28px_rgba(107,158,126,0.4)]'
+                : 'border-[var(--border-strong)] bg-[var(--bg-floating)]/95 shadow-[0_0_18px_rgba(107,158,126,0.16)]'
             }`}
           >
-            <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[#6B9E7E]">
+            <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--semantic-success)]">
               {isHoveringCore ? 'Release' : 'Core'}
             </span>
-            <span className="mt-0.5 text-[11px] text-[#F4F1EA]">
+            <span className="mt-0.5 text-[11px] text-[var(--text-primary)] tabular-nums">
               {isHoveringCore ? 'Log Today' : `${contacts.length} people`}
             </span>
           </div>
@@ -625,25 +619,25 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
               >
                 <div
                   style={{
-                    borderColor: isSelected ? '#F4F1EA' : `${node.ring.color}CC`,
+                    borderColor: isSelected ? 'var(--text-primary)' : `${node.ring.color}CC`,
                     boxShadow: isSelected
-                      ? `0 0 28px ${node.ring.color}99`
-                      : `0 0 16px ${node.ring.color}44`,
+                      ? `0 0 24px ${node.ring.color}66`
+                      : `0 0 14px ${node.ring.color}30`,
                   }}
-                  className={`relative flex h-11 w-11 items-center justify-center rounded-full border bg-[#141210]/95 text-[11.5px] font-medium text-[#F4F1EA] transition-transform duration-200 group-hover:scale-115 ${
-                    node.isDue ? 'ring-2 ring-[#D4726A]/50' : ''
+                  className={`relative flex h-11 w-11 items-center justify-center rounded-full border bg-[var(--bg-floating)]/95 text-[11.5px] font-medium text-[var(--text-primary)] transition-transform duration-200 group-hover:scale-115 ${
+                    node.isDue ? 'ring-2 ring-[var(--semantic-danger)]/50' : ''
                   }`}
                 >
                   {getInitials(node.contact.title) || '?'}
                   {node.isDue && (
-                    <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[#D4726A]" />
+                    <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[var(--semantic-danger)]" />
                   )}
                 </div>
-                <span className="mt-1 max-w-[104px] truncate rounded bg-[#070709]/85 px-1.5 py-0.5 text-[10.5px] text-[#F4F1EA]">
+                <span className="mt-1 max-w-[104px] truncate rounded bg-[var(--bg-floating)]/90 border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10.5px] text-[var(--text-primary)]">
                   {node.contact.title}
                 </span>
                 {node.contact.contactFollowUpDate && (
-                  <span className="font-mono text-[9px] text-[#9A9389]">
+                  <span className="font-mono text-[9px] text-[var(--text-muted)] tabular-nums">
                     {node.isDue ? 'Due ' : ''}
                     {node.contact.contactFollowUpDate.slice(5)}
                   </span>
@@ -654,7 +648,7 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
 
           {filteredContacts.length === 0 && (
             <div className="absolute bottom-8 z-20 text-center">
-              <p className="text-[13px] text-[#9A9389]">
+              <p className="text-[13px] text-[var(--text-muted)]">
                 {contacts.length === 0
                   ? 'No people in orbit yet. Add someone you want to stay close to.'
                   : 'No contacts match that filter.'}
@@ -679,29 +673,85 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
       >
         {selected && (
           <div className="space-y-4">
-            {selected.body && (
-              <p className="text-[12.5px] leading-relaxed text-[#9A9389] whitespace-pre-wrap">
-                {selected.body}
-              </p>
-            )}
-
             <div className="space-y-2 text-[12px]">
-              {selected.contactEmail && (
-                <p className="flex items-center gap-2 text-[#F4F1EA]">
-                  <Mail className="h-3.5 w-3.5 text-[#9A9389] shrink-0" />
-                  <span className="break-all">{selected.contactEmail}</span>
-                </p>
-              )}
-              {selected.contactPhone && (
-                <p className="flex items-center gap-2 font-mono text-[#F4F1EA]">
-                  <Phone className="h-3.5 w-3.5 text-[#9A9389] shrink-0" />
-                  <span>{selected.contactPhone}</span>
-                </p>
-              )}
+              <label className="block text-[var(--text-muted)]">
+                Name
+                <input
+                  type="text"
+                  value={selected.title}
+                  onChange={(e) =>
+                    onUpdateContact(selected.id, { title: e.target.value })
+                  }
+                  className="ui-input mt-1 w-full rounded-[6px] px-2.5 py-1.5 text-[12.5px]"
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-[var(--text-muted)]">
+                  Organization
+                  <input
+                    type="text"
+                    value={selected.contactOrganization ?? ''}
+                    onChange={(e) =>
+                      onUpdateContact(selected.id, { contactOrganization: e.target.value })
+                    }
+                    className="ui-input mt-1 w-full rounded-[6px] px-2 py-1 text-[11.5px]"
+                  />
+                </label>
+                <label className="text-[var(--text-muted)]">
+                  Role
+                  <input
+                    type="text"
+                    value={selected.contactRole ?? ''}
+                    onChange={(e) =>
+                      onUpdateContact(selected.id, { contactRole: e.target.value })
+                    }
+                    className="ui-input mt-1 w-full rounded-[6px] px-2 py-1 text-[11.5px]"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-[var(--text-muted)]">
+                  Email
+                  <input
+                    type="email"
+                    value={selected.contactEmail ?? ''}
+                    onChange={(e) =>
+                      onUpdateContact(selected.id, { contactEmail: e.target.value })
+                    }
+                    className="ui-input mt-1 w-full rounded-[6px] px-2 py-1 text-[11.5px]"
+                  />
+                </label>
+                <label className="text-[var(--text-muted)]">
+                  Phone
+                  <input
+                    type="text"
+                    value={selected.contactPhone ?? ''}
+                    onChange={(e) =>
+                      onUpdateContact(selected.id, { contactPhone: e.target.value })
+                    }
+                    className="ui-input mt-1 w-full rounded-[6px] px-2 py-1 font-mono text-[11.5px]"
+                  />
+                </label>
+              </div>
+
+              <label className="block text-[var(--text-muted)]">
+                Context &amp; Notes
+                <textarea
+                  rows={3}
+                  value={selected.body}
+                  onChange={(e) =>
+                    onUpdateContact(selected.id, { body: e.target.value })
+                  }
+                  placeholder="How you met, shared context, or notes..."
+                  className="ui-input mt-1 w-full rounded-[6px] p-2 text-[12px] resize-y"
+                />
+              </label>
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-[11.5px]">
-              <label className="text-[#9A9389]">
+              <label className="text-[var(--text-muted)]">
                 Last interaction
                 <input
                   type="date"
@@ -709,10 +759,10 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
                   onChange={(e) =>
                     onUpdateContact(selected.id, { contactLastContacted: e.target.value })
                   }
-                  className="mt-1 w-full rounded-[6px] border border-white/10 bg-[#0E0D0C]/80 px-2 py-1 font-mono text-[11px] text-[#F4F1EA]"
+                  className="ui-input mt-1 w-full rounded-[6px] px-2 py-1 font-mono text-[11px] tabular-nums"
                 />
               </label>
-              <label className="text-[#9A9389]">
+              <label className="text-[var(--text-muted)]">
                 Follow-up date
                 <input
                   type="date"
@@ -720,7 +770,7 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
                   onChange={(e) =>
                     onUpdateContact(selected.id, { contactFollowUpDate: e.target.value })
                   }
-                  className="mt-1 w-full rounded-[6px] border border-white/10 bg-[#0E0D0C]/80 px-2 py-1 font-mono text-[11px] text-[#F4F1EA]"
+                  className="ui-input mt-1 w-full rounded-[6px] px-2 py-1 font-mono text-[11px] tabular-nums"
                 />
               </label>
             </div>
@@ -730,7 +780,7 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
                 {selected.contactTags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[10.5px] text-[#9A9389]"
+                    className="rounded-full bg-[var(--bg-hover)] border border-[var(--border-subtle)] px-2.5 py-0.5 text-[10.5px] text-[var(--text-secondary)]"
                   >
                     {tag}
                   </span>
@@ -738,14 +788,14 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
               </div>
             )}
 
-            <div className="flex flex-wrap gap-2 pt-2 border-t border-white/[0.08]">
+            <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--border-subtle)]">
               <button
                 type="button"
                 onClick={() => {
                   onUpdateContact(selected.id, { contactLastContacted: today });
                   triggerTouchpointBurst(CENTER, CENTER);
                 }}
-                className="flex-1 rounded-[8px] bg-[#6B9E7E] px-3 py-1.5 text-[12px] font-medium text-[#0E0D0C] hover:brightness-110 cursor-pointer"
+                className="flex-1 rounded-[8px] bg-[var(--semantic-success)] px-3 py-1.5 text-[12px] font-medium text-[var(--accent-contrast)] hover:opacity-90 cursor-pointer"
               >
                 Log Touchpoint Today
               </button>
@@ -754,7 +804,7 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
                 <button
                   type="button"
                   onClick={() => createFollowUpTask(selected)}
-                  className="inline-flex items-center gap-1.5 rounded-[8px] bg-white/[0.08] px-3 py-1.5 text-[12px] text-[#F4F1EA] hover:bg-white/[0.14] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-[8px] bg-[var(--bg-hover)] border border-[var(--border-default)] px-3 py-1.5 text-[12px] text-[var(--text-primary)] hover:bg-[var(--bg-active)] cursor-pointer"
                 >
                   <CalendarPlus className="h-3.5 w-3.5" /> Task
                 </button>
@@ -768,7 +818,7 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
                   onDeleteContact(selected.id);
                   setSelectedId(null);
                 }}
-                className="inline-flex items-center gap-1 text-[11.5px] text-[#D4726A] hover:brightness-125 cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11.5px] text-[var(--semantic-danger)] hover:opacity-80 cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Remove person
               </button>

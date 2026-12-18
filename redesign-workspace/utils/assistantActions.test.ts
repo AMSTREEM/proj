@@ -50,7 +50,7 @@ test('executeAssistantActionBatch creates CSC2201 assignment immediately with sm
     ],
     {
       todayIso: '2026-12-11',
-      activeThemeVariant: 'steel-light',
+      activeThemeVariant: 'warm-alabaster',
       onSelectThemeVariant: () => {},
     },
   );
@@ -83,7 +83,7 @@ test('executeAssistantActionBatch chains multiple actions sequentially and handl
     createdDate: '2026-12-11',
   });
 
-  let selectedTheme = 'steel-light';
+  let selectedTheme = 'warm-alabaster';
   let navigatedTo = 'command';
   const updatedPrefPatch: Record<string, unknown> = {};
 
@@ -102,7 +102,7 @@ test('executeAssistantActionBatch chains multiple actions sequentially and handl
       { type: 'increment_study_streak', payload: { amount: 2 } },
       { type: 'toggle_reset_step', payload: { stepId: 'reset_inbox', done: true } },
       { type: 'set_currency', payload: { currencyCode: 'EUR' } },
-      { type: 'set_theme', payload: { themeVariant: 'nocturne' } },
+      { type: 'set_theme', payload: { themeVariant: 'nordic-slate' } },
       { type: 'toggle_module', payload: { moduleId: 'agency', enabled: false } },
       { type: 'navigate', payload: { view: 'student' } },
       { type: 'update_preferences', payload: { patch: { aiResponseStyle: 'tactical' } } },
@@ -111,7 +111,7 @@ test('executeAssistantActionBatch chains multiple actions sequentially and handl
 
   const outcome = executeAssistantActionBatch(base, actions, {
     todayIso: '2026-12-11',
-    activeThemeVariant: 'steel-light',
+    activeThemeVariant: 'warm-alabaster',
     onSelectThemeVariant: (variant) => {
       selectedTheme = variant;
     },
@@ -141,7 +141,7 @@ test('executeAssistantActionBatch chains multiple actions sequentially and handl
   assert.equal(outcome.nextData.gpaScale, '5.0_ph');
   assert.equal(outcome.nextData.studyStreak, 2);
   assert.deepEqual(outcome.nextData.weeklyResetDoneIds, ['reset_inbox']);
-  assert.equal(selectedTheme, 'rose-dark');
+  assert.equal(selectedTheme, 'nordic-slate');
   assert.equal(navigatedTo, 'student');
   assert.equal(outcome.nextData.enabledModules?.includes('agency'), false);
   assert.equal(updatedPrefPatch.aiResponseStyle, 'tactical');

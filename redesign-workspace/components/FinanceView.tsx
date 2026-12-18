@@ -104,6 +104,15 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     [entries, selectedEntryId],
   );
 
+  useEffect(() => {
+    if (!logOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLogOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [logOpen]);
+
   // 60fps Particle Cashflow River streaming luminous micro-particles along cubic Bezier currents
   useEffect(() => {
     const canvas = riverCanvasRef.current;
@@ -228,7 +237,6 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       x: window.innerWidth / 2,
       y: window.innerHeight / 2,
       tone: resolvedTx === 'income' ? 'sage' : 'amber',
-      burst: true,
     });
   };
 
@@ -237,8 +245,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       {/* Whisper Header */}
       <header className="flex flex-wrap items-center justify-between gap-3 pt-1 mb-6">
         <div>
-          <h1 className="text-[16px] font-medium tracking-[-0.015em] text-[var(--text-primary)]">
-            Bi-Directional Cashflow Energy River
+          <h1 className="text-[16px] font-medium tracking-[-0.02em] text-[var(--text-primary)]">
+            Cashflow Energy River
           </h1>
           <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
             Inflow {formatCurrency(summary.monthlyIncome, currencyCode)} · Outflow{' '}
@@ -316,7 +324,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                     <path
                       d={`M ${sx} ${y} C ${sx + 140} ${y}, ${CORE_X - 150} ${CORE_Y}, ${CORE_X - 54} ${CORE_Y}`}
                       fill="none"
-                      stroke="#6B9E7E"
+                      stroke="var(--semantic-success)"
                       strokeOpacity={isSelected ? 0.85 : 0.36}
                       strokeWidth={strokeW}
                       className={reducedMotion ? '' : 'oryn-filament-flow'}
@@ -325,16 +333,16 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                       cx={sx}
                       cy={y}
                       r={radius}
-                      fill="#121714"
-                      stroke={isSelected ? '#F4F1EA' : '#6B9E7E'}
+                      fill="var(--bg-floating)"
+                      stroke={isSelected ? 'var(--text-primary)' : 'var(--semantic-success)'}
                       strokeWidth={isSelected ? 2 : 1.4}
-                      style={{ filter: 'drop-shadow(0 0 14px rgba(107, 158, 126, 0.35))' }}
+                      style={{ filter: 'drop-shadow(0 0 10px rgba(107, 158, 126, 0.25))' }}
                     />
                     <text
                       x={sx}
                       y={y - 2}
                       textAnchor="middle"
-                      fill="#F4F1EA"
+                      fill="var(--text-primary)"
                       fontSize="10.5"
                       fontFamily="var(--font-sans)"
                     >
@@ -344,7 +352,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                       x={sx}
                       y={y + 12}
                       textAnchor="middle"
-                      fill="#6B9E7E"
+                      fill="var(--semantic-success)"
                       fontSize="9.5"
                       fontFamily="var(--font-mono)"
                     >
@@ -375,7 +383,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                     <path
                       d={`M ${CORE_X + 54} ${CORE_Y} C ${CORE_X + 150} ${CORE_Y}, ${ex - 140} ${y}, ${ex} ${y}`}
                       fill="none"
-                      stroke="#C89B6E"
+                      stroke="var(--accent-primary)"
                       strokeOpacity={isSelected ? 0.85 : 0.34}
                       strokeWidth={strokeW}
                       className={reducedMotion ? '' : 'oryn-filament-flow'}
@@ -384,16 +392,16 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                       cx={ex}
                       cy={y}
                       r={radius}
-                      fill="#181411"
-                      stroke={isSelected ? '#F4F1EA' : '#C89B6E'}
+                      fill="var(--bg-floating)"
+                      stroke={isSelected ? 'var(--text-primary)' : 'var(--accent-primary)'}
                       strokeWidth={isSelected ? 2 : 1.4}
-                      style={{ filter: 'drop-shadow(0 0 14px rgba(200, 155, 110, 0.32))' }}
+                      style={{ filter: 'drop-shadow(0 0 10px rgba(200, 155, 110, 0.25))' }}
                     />
                     <text
                       x={ex}
                       y={y - 2}
                       textAnchor="middle"
-                      fill="#F4F1EA"
+                      fill="var(--text-primary)"
                       fontSize="10.5"
                       fontFamily="var(--font-sans)"
                     >
@@ -403,7 +411,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                       x={ex}
                       y={y + 12}
                       textAnchor="middle"
-                      fill="#C89B6E"
+                      fill="var(--accent-primary)"
                       fontSize="9.5"
                       fontFamily="var(--font-mono)"
                     >
@@ -418,22 +426,21 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 <circle
                   r={66}
                   fill="none"
-                  stroke="rgba(200, 155, 110, 0.16)"
-                  strokeDasharray="3 7"
-                  className={reducedMotion ? '' : 'oryn-orbit-spin'}
+                  stroke="var(--border-default)"
+                  strokeWidth={1}
                 />
                 <circle
                   r={54}
-                  fill="#141210"
-                  stroke="#C89B6E"
+                  fill="var(--bg-floating)"
+                  stroke="var(--accent-primary)"
                   strokeWidth={1.6}
-                  style={{ filter: 'drop-shadow(0 0 28px rgba(200, 155, 110, 0.25))' }}
+                  style={{ filter: 'drop-shadow(0 0 20px rgba(200, 155, 110, 0.18))' }}
                   className={reducedMotion ? '' : 'oryn-orb-breathe'}
                 />
                 <text
                   y={-12}
                   textAnchor="middle"
-                  fill="#9A9389"
+                  fill="var(--text-muted)"
                   fontSize="9.5"
                   fontFamily="var(--font-mono)"
                 >
@@ -442,7 +449,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 <text
                   y={8}
                   textAnchor="middle"
-                  fill="#F4F1EA"
+                  fill="var(--text-primary)"
                   fontSize="14.5"
                   fontWeight="600"
                   fontFamily="var(--font-mono)"
@@ -452,7 +459,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 <text
                   y={24}
                   textAnchor="middle"
-                  fill={summary.monthlyNet >= 0 ? '#6B9E7E' : '#B86B5E'}
+                  fill={summary.monthlyNet >= 0 ? 'var(--semantic-success)' : 'var(--semantic-danger)'}
                   fontSize="9.5"
                   fontFamily="var(--font-mono)"
                 >
@@ -478,11 +485,11 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   className="oryn-dock-glass rounded-full px-3 py-1.5 flex items-center gap-2 text-[11.5px] hover:-translate-y-0.5 transition-transform cursor-pointer"
                 >
                   {isIncome ? (
-                    <ArrowDownLeft className="h-3 w-3 text-[#6B9E7E]" />
+                    <ArrowDownLeft className="h-3 w-3 text-[var(--semantic-success)]" />
                   ) : isBal ? (
-                    <span className="h-2 w-2 rounded-full bg-[#6E85A3]" />
+                    <span className="h-2 w-2 rounded-full bg-[var(--entity-student)]" />
                   ) : (
-                    <ArrowUpRight className="h-3 w-3 text-[#B86B5E]" />
+                    <ArrowUpRight className="h-3 w-3 text-[var(--semantic-danger)]" />
                   )}
                   <span className="text-[var(--text-primary)] max-w-[140px] truncate">
                     {entry.title}
@@ -490,9 +497,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   <span
                     className={`font-mono text-[10.5px] tabular-nums ${
                       isIncome
-                        ? 'text-[#6B9E7E]'
+                        ? 'text-[var(--semantic-success)]'
                         : isBal
-                          ? 'text-[#6E85A3]'
+                          ? 'text-[var(--entity-student)]'
                           : 'text-[var(--text-muted)]'
                     }`}
                   >
@@ -509,7 +516,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       {logOpen && (
         <form
           onSubmit={handleCreate}
-          className="oryn-dock-glass oryn-view-enter fixed top-20 right-6 z-30 w-[310px] rounded-[10px] p-4 space-y-3"
+          className="oryn-dock-glass oryn-view-enter fixed top-20 right-6 z-30 w-[310px] rounded-[10px] p-5 space-y-3"
         >
           <div className="flex items-center justify-between">
             <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-primary)]">
@@ -551,7 +558,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   onClick={() => setTxType(tt)}
                   className={`h-7 rounded-[4px] text-[11px] capitalize cursor-pointer ${
                     txType === tt
-                      ? 'bg-white/10 text-[var(--text-primary)] border border-[var(--border-strong)]'
+                      ? 'bg-[var(--bg-hover)] text-[var(--text-primary)] border border-[var(--border-strong)]'
                       : 'text-[var(--text-muted)]'
                   }`}
                 >
@@ -606,7 +613,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
           <button
             type="submit"
-            className="w-full h-8 rounded-[5px] bg-[var(--accent-primary)] text-[#11100E] text-[12px] font-semibold cursor-pointer"
+            className="w-full h-8 rounded-[5px] bg-[var(--accent-primary)] text-[var(--accent-contrast)] text-[12px] font-semibold cursor-pointer"
           >
             Record Stream
           </button>
@@ -627,20 +634,48 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           <div className="space-y-3">
             <div className="space-y-1">
               <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)]">
-                Amount ({currencyCode})
+                Label
               </label>
               <input
-                type="number"
-                step="any"
-                value={selectedEntry.amount}
-                onChange={(e) => {
-                  const val = Number(e.target.value);
-                  if (Number.isFinite(val) && val >= 0) {
-                    onUpdateFinance(selectedEntry.id, { amount: val });
-                  }
-                }}
+                type="text"
+                value={selectedEntry.title}
+                onChange={(e) =>
+                  onUpdateFinance(selectedEntry.id, { title: e.target.value })
+                }
                 className="ui-input w-full h-8 px-2.5 text-[12.5px]"
               />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                  Amount ({currencyCode})
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  value={selectedEntry.amount}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    if (Number.isFinite(val) && val >= 0) {
+                      onUpdateFinance(selectedEntry.id, { amount: val });
+                    }
+                  }}
+                  className="ui-input w-full h-8 px-2.5 text-[12.5px] font-mono tabular-nums"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                  Date
+                </label>
+                <input
+                  type="date"
+                  value={selectedEntry.date}
+                  onChange={(e) =>
+                    onUpdateFinance(selectedEntry.id, { date: e.target.value })
+                  }
+                  className="ui-input w-full h-8 px-2 text-[11.5px] font-mono tabular-nums"
+                />
+              </div>
             </div>
             <div className="space-y-1">
               <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)]">
@@ -674,7 +709,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             {categoryEntries.map((item) => (
               <div
                 key={item.id}
-                className="flex items-center justify-between gap-2 rounded-[6px] px-2.5 py-2 hover:bg-white/[0.04]"
+                className="flex items-center justify-between gap-2 rounded-[6px] px-2.5 py-2 hover:bg-[var(--bg-hover)]"
               >
                 <button
                   type="button"

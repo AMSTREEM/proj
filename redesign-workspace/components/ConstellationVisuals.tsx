@@ -116,8 +116,7 @@ export const LiveOrbitalFocusCore: React.FC<LiveOrbitalFocusCoreProps> = ({
               fill="none"
               stroke="var(--border-default)"
               strokeWidth={0.85}
-              strokeDasharray="3 6"
-              opacity={0.55}
+              opacity={0.42}
             />
           </g>
           <g
@@ -131,8 +130,7 @@ export const LiveOrbitalFocusCore: React.FC<LiveOrbitalFocusCoreProps> = ({
               fill="none"
               stroke="var(--border-subtle)"
               strokeWidth={0.85}
-              strokeDasharray="2 7"
-              opacity={0.5}
+              opacity={0.35}
             />
           </g>
 
@@ -513,7 +511,7 @@ export const GoalConstellationCanvas: React.FC<GoalConstellationCanvasProps> = (
           </p>
         </div>
       ) : viewMode === 'constellation' ? (
-        <div className="relative min-h-[340px] w-full overflow-x-auto no-scrollbar rounded-[8px] border border-[var(--border-subtle)] bg-[radial-gradient(ellipse_at_center,rgba(200,155,110,0.06)_0%,rgba(21,20,18,0.45)_62%,transparent_100%)] p-3">
+        <div className="relative min-h-[340px] w-full overflow-x-auto no-scrollbar rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-3">
           <svg
             viewBox={`0 0 ${model.width} ${model.height}`}
             className="block h-[330px] w-full min-w-[640px] select-none"
@@ -535,7 +533,6 @@ export const GoalConstellationCanvas: React.FC<GoalConstellationCanvasProps> = (
               fill="none"
               stroke="var(--border-subtle)"
               strokeWidth={0.8}
-              strokeDasharray="3 6"
               opacity={0.45}
             />
             <circle
@@ -545,8 +542,7 @@ export const GoalConstellationCanvas: React.FC<GoalConstellationCanvasProps> = (
               fill="none"
               stroke="var(--border-subtle)"
               strokeWidth={0.8}
-              strokeDasharray="2 7"
-              opacity={0.32}
+              opacity={0.3}
             />
 
             {/* Flowing Energy Filaments */}
@@ -837,9 +833,8 @@ export const HabitStreakConstellation: React.FC<HabitStreakConstellationProps> =
                 x2={next.x}
                 y2={next.y}
                 stroke={streakActive ? activeColor : 'var(--border-subtle)'}
-                strokeOpacity={streakActive ? 0.65 : 0.35}
+                strokeOpacity={streakActive ? 0.65 : 0.25}
                 strokeWidth={streakActive ? 1.5 : 0.75}
-                strokeDasharray={streakActive ? undefined : '2 3'}
               />
               {streakActive && (
                 <line
@@ -995,7 +990,7 @@ export const CashflowEnergyStream: React.FC<CashflowEnergyStreamProps> = ({
         </span>
       </div>
 
-      <div className="overflow-x-auto no-scrollbar rounded-[8px] border border-[var(--border-subtle)]/70 bg-[radial-gradient(ellipse_at_center,rgba(200,155,110,0.06)_0%,rgba(21,20,18,0.48)_68%,transparent_100%)] p-3">
+      <div className="overflow-x-auto no-scrollbar rounded-[8px] border border-[var(--border-subtle)]/70 bg-[var(--bg-sunken)] p-3">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="block h-[142px] w-full min-w-[520px] select-none overflow-visible"
@@ -1147,7 +1142,7 @@ export const CashflowEnergyStream: React.FC<CashflowEnergyStreamProps> = ({
             r={44}
             fill="none"
             stroke="var(--border-default)"
-            strokeDasharray="3 5"
+            strokeOpacity={0.7}
             strokeWidth={0.9}
           />
           <circle

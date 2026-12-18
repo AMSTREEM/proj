@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Check,
   GitBranch,
@@ -19,6 +19,7 @@ import {
   ProjectQuarter,
   ProjectStatus,
   TaskItem,
+  TaskPriority,
 } from '../types/os';
 import { makeSafeId, toLocalIsoDate } from '../utils/osLogic';
 import { isReducedMotionActive } from '../utils/motionConfig';
@@ -195,6 +196,18 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
     [tasks, selectedNodeId],
   );
 
+  useEffect(() => {
+    if (!selectedNodeId && !spawnOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (selectedNodeId) setSelectedNodeId(null);
+        else if (spawnOpen) setSpawnOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedNodeId, spawnOpen]);
+
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (panning) {
       setPan({
@@ -247,7 +260,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
         const currentTask = tasks.find((t) => t.id === draggingTask.taskId);
         if (dropRingId && currentTask && currentTask.projectId !== dropRingId) {
           onUpdateTask(draggingTask.taskId, { projectId: dropRingId });
-          dispatchCanvasRipple({ x: e.clientX, y: e.clientY, tone: 'amber', burst: true });
+          dispatchCanvasRipple({ x: e.clientX, y: e.clientY, tone: 'amber' });
         } else if (!dropRingId && currentTask?.projectId) {
           onUpdateTask(draggingTask.taskId, { projectId: '' });
           dispatchCanvasRipple({ x: e.clientX, y: e.clientY, tone: 'ivory' });
@@ -266,7 +279,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
       );
       if (targetId) {
         setCustomTethers((prev) => toggleCustomTether(prev, forgingTether.fromId, targetId));
-        dispatchCanvasRipple({ x: e.clientX, y: e.clientY, tone: 'sage', burst: true });
+        dispatchCanvasRipple({ x: e.clientX, y: e.clientY, tone: 'sage' });
       }
       setForgingTether(null);
     }
@@ -358,7 +371,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                     cy={rRing + 6}
                     r={rRing}
                     fill="none"
-                    stroke="rgba(255,248,238,0.08)"
+                    stroke="var(--border-default)"
                     strokeWidth={2}
                   />
                   <circle
@@ -379,10 +392,10 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                   style={{
                     width: sun.radius * 2,
                     height: sun.radius * 2,
-                    borderColor: isSelected || isTarget ? '#F4F1EA' : `${sun.accentHex}AA`,
-                    boxShadow: `0 0 ${isHovered || isSelected ? 42 : 26}px ${sun.accentHex}55, inset 0 0 18px ${sun.accentHex}33`,
+                    borderColor: isSelected || isTarget ? 'var(--text-primary)' : `${sun.accentHex}AA`,
+                    boxShadow: `0 0 ${isHovered || isSelected ? 36 : 22}px ${sun.accentHex}44, inset 0 0 16px ${sun.accentHex}24`,
                   }}
-                  className={`rounded-full border bg-[#191612]/95 flex flex-col items-center justify-center transition-transform duration-200 group-hover:scale-105 ${
+                  className={`rounded-full border bg-[var(--bg-elevated)]/95 flex flex-col items-center justify-center transition-transform duration-200 group-hover:scale-105 ${
                     reducedMotion ? '' : 'oryn-orb-breathe'
                   }`}
                 >
@@ -400,13 +413,13 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                   title="Drag to link dependency"
                   aria-label={`Forge dependency from ${sun.title}`}
                   onPointerDown={(e) => startTether(sun, e)}
-                  className="opacity-0 group-hover:opacity-100 absolute -right-2 top-1/2 -translate-y-1/2 h-4 w-4 rounded-full border border-[var(--accent-primary)] bg-[#141210] flex items-center justify-center transition-opacity cursor-crosshair"
+                  className="opacity-0 group-hover:opacity-100 absolute -right-2 top-1/2 -translate-y-1/2 h-4 w-4 rounded-full border border-[var(--accent-primary)] bg-[var(--bg-floating)] flex items-center justify-center transition-opacity cursor-crosshair"
                 >
                   <GitBranch className="h-2.5 w-2.5 text-[var(--accent-primary)]" />
                 </button>
               </div>
 
-              <span className="mt-2.5 max-w-[156px] truncate rounded-[4px] bg-[#070709]/80 px-2 py-0.5 text-[11.5px] font-medium text-[var(--text-primary)]">
+              <span className="mt-2.5 max-w-[156px] truncate rounded-[4px] bg-[var(--bg-floating)]/90 border border-[var(--border-subtle)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--text-primary)]">
                 {sun.title}
               </span>
             </div>
@@ -447,10 +460,10 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                   style={{
                     width: ring.orbitRadius * 2,
                     height: ring.orbitRadius * 2,
-                    borderColor: isDropHot ? '#C89B6E' : `${ring.accentHex}33`,
-                    backgroundColor: isDropHot ? 'rgba(200, 155, 110, 0.12)' : 'transparent',
+                    borderColor: isDropHot ? 'var(--accent-primary)' : `${ring.accentHex}38`,
+                    backgroundColor: isDropHot ? 'var(--accent-primary-soft)' : 'transparent',
                   }}
-                  className={`pointer-events-none absolute rounded-full border border-dashed transition-all duration-200 ${
+                  className={`pointer-events-none absolute rounded-full border transition-all duration-200 ${
                     isDropHot ? 'scale-110' : ''
                   }`}
                 />
@@ -460,10 +473,10 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                     width: ring.radius * 2,
                     height: ring.radius * 2,
                     borderColor:
-                      isDropHot || isSelected || isTarget ? '#F4F1EA' : `${ring.accentHex}AA`,
-                    boxShadow: `0 0 22px ${ring.accentHex}38`,
+                      isDropHot || isSelected || isTarget ? 'var(--text-primary)' : `${ring.accentHex}AA`,
+                    boxShadow: `0 0 20px ${ring.accentHex}33`,
                   }}
-                  className="rounded-full border bg-[#141210]/95 flex flex-col items-center justify-center transition-transform duration-200 group-hover:scale-110"
+                  className="rounded-full border bg-[var(--bg-floating)]/95 flex flex-col items-center justify-center transition-transform duration-200 group-hover:scale-110"
                 >
                   <span className="font-mono text-[10.5px] font-medium text-[var(--text-primary)] tabular-nums">
                     {pct}%
@@ -475,13 +488,13 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                   title="Drag to link dependency"
                   aria-label={`Forge dependency from ${ring.title}`}
                   onPointerDown={(e) => startTether(ring, e)}
-                  className="opacity-0 group-hover:opacity-100 absolute -right-2 top-1/2 -translate-y-1/2 h-4 w-4 rounded-full border border-[var(--accent-primary)] bg-[#141210] flex items-center justify-center transition-opacity cursor-crosshair"
+                  className="opacity-0 group-hover:opacity-100 absolute -right-2 top-1/2 -translate-y-1/2 h-4 w-4 rounded-full border border-[var(--accent-primary)] bg-[var(--bg-floating)] flex items-center justify-center transition-opacity cursor-crosshair"
                 >
                   <GitBranch className="h-2.5 w-2.5 text-[var(--accent-primary)]" />
                 </button>
               </div>
 
-              <span className="mt-2 max-w-[140px] truncate rounded-[4px] bg-[#070709]/80 px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
+              <span className="mt-2 max-w-[140px] truncate rounded-[4px] bg-[var(--bg-floating)]/90 border border-[var(--border-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
                 {ring.title}
               </span>
             </div>
@@ -535,22 +548,24 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                   height: sat.radius * 2,
                   borderColor:
                     isSelected || isTarget
-                      ? '#F4F1EA'
+                      ? 'var(--text-primary)'
                       : sat.done
-                        ? '#6B9E7E'
+                        ? 'var(--semantic-success)'
                         : `${sat.accentHex}CC`,
-                  backgroundColor: sat.done ? '#6B9E7E33' : '#141210',
-                  boxShadow: `0 0 16px ${sat.done ? 'rgba(107,158,126,0.35)' : `${sat.accentHex}44`}`,
+                  backgroundColor: sat.done
+                    ? 'color-mix(in srgb, var(--semantic-success) 18%, var(--bg-floating))'
+                    : 'var(--bg-floating)',
+                  boxShadow: `0 0 14px ${sat.done ? 'rgba(107,158,126,0.28)' : `${sat.accentHex}38`}`,
                 }}
                 className="rounded-full border flex items-center justify-center transition-transform duration-150 group-hover:scale-125"
               >
                 <span
-                  style={{ backgroundColor: sat.done ? '#6B9E7E' : sat.accentHex }}
+                  style={{ backgroundColor: sat.done ? 'var(--semantic-success)' : sat.accentHex }}
                   className="h-2 w-2 rounded-full"
                 />
               </div>
 
-              <span className="pointer-events-none mt-1 max-w-[120px] truncate rounded-[4px] bg-[#070709]/80 px-1.5 py-0.5 text-[10px] text-[var(--text-muted)] group-hover:text-[var(--text-primary)]">
+              <span className="pointer-events-none mt-1 max-w-[120px] truncate rounded-[4px] bg-[var(--bg-floating)]/90 border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)] group-hover:text-[var(--text-primary)]">
                 {sat.title}
               </span>
             </div>
@@ -647,7 +662,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                 selectedNodeId === fil.toId;
               const mx = (fil.x1 + fil.x2) / 2 + 18;
               const my = (fil.y1 + fil.y2) / 2 - 14;
-              const color = fil.custom ? '#F4F1EA' : domainAccentHex(fil.tone);
+              const color = fil.custom ? 'var(--text-primary)' : domainAccentHex(fil.tone);
               return (
                 <path
                   key={fil.id}
@@ -667,13 +682,13 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                 {layout.rings
                   .filter((r) => r.id === targetRingHoverId)
                   .map((r) => (
-                    <circle key={`meta-${r.id}`} cx={r.x} cy={r.y} r={34} fill="#C89B6E" />
+                    <circle key={`meta-${r.id}`} cx={r.x} cy={r.y} r={34} fill="var(--accent-primary)" />
                   ))}
                 <circle
                   cx={draggingTask.worldX}
                   cy={draggingTask.worldY}
                   r={18}
-                  fill="#C89B6E"
+                  fill="var(--accent-primary)"
                 />
               </g>
             )}
@@ -745,11 +760,11 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
       {spawnOpen && (
         <form
           onSubmit={handleSpawnProject}
-          className="oryn-dock-glass oryn-view-enter absolute top-16 right-6 z-30 w-[300px] rounded-[10px] p-4 space-y-3"
+          className="oryn-dock-glass oryn-view-enter absolute top-16 right-6 z-30 w-[300px] rounded-[10px] p-5 space-y-3"
         >
           <div className="flex items-center justify-between">
             <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-primary)]">
-              Ignite Gravity Node
+              Create Gravity Node
             </span>
             <button
               type="button"
@@ -808,7 +823,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
             </select>
             <button
               type="submit"
-              className="h-8 px-3.5 rounded-[5px] bg-[var(--accent-primary)] text-[#11100E] text-[11.5px] font-semibold cursor-pointer"
+              className="h-8 px-3.5 rounded-[5px] bg-[var(--accent-primary)] text-[var(--accent-contrast)] text-[11.5px] font-semibold cursor-pointer"
             >
               Launch
             </button>
@@ -820,24 +835,30 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
       {(selectedProject || selectedTask) && (
         <aside
           aria-label="Node Inspector"
-          className="oryn-dock-glass oryn-view-enter absolute top-16 right-4 z-30 w-[330px] max-w-[calc(100vw-32px)] max-h-[calc(100%-90px)] overflow-y-auto rounded-[12px] p-4 space-y-4"
+          className="oryn-dock-glass oryn-view-enter absolute top-16 right-4 z-30 w-[340px] max-w-[calc(100vw-32px)] max-h-[calc(100%-90px)] overflow-y-auto rounded-[12px] p-5 sm:p-6 space-y-4"
         >
           {selectedProject && (
             <>
               <div className="flex items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0 flex-1">
                   <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-primary)]">
                     {selectedProject.kind}
                   </span>
-                  <h2 className="text-[15px] font-medium text-[var(--text-primary)] mt-0.5">
-                    {selectedProject.title}
-                  </h2>
+                  <input
+                    type="text"
+                    aria-label="Project title"
+                    value={selectedProject.title}
+                    onChange={(e) =>
+                      onUpdateProject(selectedProject.id, { title: e.target.value })
+                    }
+                    className="mt-0.5 w-full bg-transparent text-[15px] font-medium tracking-[-0.02em] text-[var(--text-primary)] focus:outline-none border-b border-transparent focus:border-[var(--accent-primary)]/40"
+                  />
                 </div>
                 <button
                   type="button"
                   aria-label="Close inspector"
                   onClick={() => setSelectedNodeId(null)}
-                  className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -865,6 +886,63 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                     {label}
                   </button>
                 ))}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div className="space-y-1">
+                  <label className="block font-mono text-[9.5px] uppercase text-[var(--text-muted)]">
+                    Domain
+                  </label>
+                  <select
+                    aria-label="Project domain"
+                    value={selectedProject.domain}
+                    onChange={(e) =>
+                      onUpdateProject(selectedProject.id, {
+                        domain: e.target.value as DomainType,
+                      })
+                    }
+                    className="ui-input w-full h-7 px-1.5 text-[11px]"
+                  >
+                    <option value="life">Personal</option>
+                    <option value="student">Studies</option>
+                    <option value="agency">Agency</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="block font-mono text-[9.5px] uppercase text-[var(--text-muted)]">
+                    Quarter
+                  </label>
+                  <select
+                    aria-label="Project quarter"
+                    value={selectedProject.quarter}
+                    onChange={(e) =>
+                      onUpdateProject(selectedProject.id, {
+                        quarter: e.target.value as ProjectQuarter,
+                      })
+                    }
+                    className="ui-input w-full h-7 px-1.5 text-[11px]"
+                  >
+                    <option value="Q1">Q1</option>
+                    <option value="Q2">Q2</option>
+                    <option value="Q3">Q3</option>
+                    <option value="Q4">Q4</option>
+                    <option value="year">Year</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="block font-mono text-[9.5px] uppercase text-[var(--text-muted)]">
+                    Target Date
+                  </label>
+                  <input
+                    type="date"
+                    aria-label="Project due date"
+                    value={selectedProject.dueDate}
+                    onChange={(e) =>
+                      onUpdateProject(selectedProject.id, { dueDate: e.target.value })
+                    }
+                    className="ui-input w-full h-7 px-1.5 text-[11px] font-mono tabular-nums"
+                  />
+                </div>
               </div>
 
               <div className="space-y-1.5">
@@ -895,12 +973,12 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                           completedActionStepIds: nextDone,
                         });
                       }}
-                      className="w-full flex items-center gap-2 rounded-[5px] px-2 py-1.5 text-left text-[12px] hover:bg-white/[0.04] cursor-pointer"
+                      className="w-full flex items-center gap-2 rounded-[5px] px-2 py-1.5 text-left text-[12px] hover:bg-[var(--bg-hover)] cursor-pointer"
                     >
                       <span
                         className={`h-3.5 w-3.5 rounded-full border flex items-center justify-center shrink-0 ${
                           done
-                            ? 'border-[#6B9E7E] bg-[#6B9E7E] text-[#11100E]'
+                            ? 'border-[var(--semantic-success)] bg-[var(--semantic-success)] text-[var(--accent-contrast)]'
                             : 'border-[var(--border-strong)]'
                         }`}
                       >
@@ -947,7 +1025,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                   />
                   <button
                     type="submit"
-                    className="h-7 px-2.5 rounded-[4px] bg-white/10 text-[11px] text-[var(--text-primary)] cursor-pointer"
+                    className="h-7 px-2.5 rounded-[4px] bg-[var(--bg-hover)] border border-[var(--border-default)] text-[11px] text-[var(--text-primary)] cursor-pointer"
                   >
                     Add
                   </button>
@@ -973,7 +1051,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                     });
                     setChildTaskDraft('');
                   }}
-                  className="space-y-1.5 pt-1 border-t border-[var(--border-subtle)]"
+                  className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]"
                 >
                   <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
                     Spawn Orbiting Task
@@ -988,7 +1066,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                     />
                     <button
                       type="submit"
-                      className="h-7 px-2.5 rounded-[4px] bg-[var(--accent-primary)] text-[#11100E] text-[11px] font-semibold cursor-pointer"
+                      className="h-7 px-2.5 rounded-[4px] bg-[var(--accent-primary)] text-[var(--accent-contrast)] text-[11px] font-semibold cursor-pointer"
                     >
                       Orbit
                     </button>
@@ -1015,19 +1093,31 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
           {selectedTask && (
             <>
               <div className="flex items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0 flex-1">
                   <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-primary)]">
                     Task Satellite
                   </span>
-                  <h2 className="text-[15px] font-medium text-[var(--text-primary)] mt-0.5">
-                    {selectedTask.title}
-                  </h2>
+                  {onUpdateTask ? (
+                    <input
+                      type="text"
+                      aria-label="Task title"
+                      value={selectedTask.title}
+                      onChange={(e) =>
+                        onUpdateTask(selectedTask.id, { title: e.target.value })
+                      }
+                      className="mt-0.5 w-full bg-transparent text-[15px] font-medium tracking-[-0.02em] text-[var(--text-primary)] focus:outline-none border-b border-transparent focus:border-[var(--accent-primary)]/40"
+                    />
+                  ) : (
+                    <h2 className="text-[15px] font-medium tracking-[-0.02em] text-[var(--text-primary)] mt-0.5">
+                      {selectedTask.title}
+                    </h2>
+                  )}
                 </div>
                 <button
                   type="button"
                   aria-label="Close inspector"
                   onClick={() => setSelectedNodeId(null)}
-                  className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1042,10 +1132,9 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                       x: e.clientX,
                       y: e.clientY,
                       tone: selectedTask.status === 'done' ? 'ivory' : 'sage',
-                      burst: selectedTask.status !== 'done',
                     });
                   }}
-                  className="w-full h-8 rounded-[5px] border border-[#6B9E7E]/50 bg-[#6B9E7E]/15 text-[#6B9E7E] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full h-8 rounded-[5px] border border-[var(--semantic-success)]/50 bg-[var(--semantic-success)]/15 text-[var(--semantic-success)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Check className="h-3.5 w-3.5" />
                   <span>
@@ -1055,25 +1144,63 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               )}
 
               {onUpdateTask && (
-                <div className="space-y-1.5">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
-                    Orbiting Parent
-                  </span>
-                  <select
-                    aria-label="Parent milestone"
-                    value={selectedTask.projectId ?? ''}
-                    onChange={(e) =>
-                      onUpdateTask(selectedTask.id, { projectId: e.target.value })
-                    }
-                    className="ui-input w-full h-8 px-2 text-[12px]"
-                  >
-                    <option value="">Free Orbit (Unassigned)</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.title}
-                      </option>
-                    ))}
-                  </select>
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                      Orbiting Parent
+                    </span>
+                    <select
+                      aria-label="Parent milestone"
+                      value={selectedTask.projectId ?? ''}
+                      onChange={(e) =>
+                        onUpdateTask(selectedTask.id, { projectId: e.target.value })
+                      }
+                      className="ui-input w-full h-8 px-2 text-[12px]"
+                    >
+                      <option value="">Free Orbit (Unassigned)</option>
+                      {projects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <label className="block font-mono text-[9.5px] uppercase text-[var(--text-muted)]">
+                        Priority
+                      </label>
+                      <select
+                        aria-label="Task priority"
+                        value={selectedTask.priority}
+                        onChange={(e) =>
+                          onUpdateTask(selectedTask.id, {
+                            priority: e.target.value as TaskPriority,
+                          })
+                        }
+                        className="ui-input w-full h-8 px-2 text-[11.5px]"
+                      >
+                        <option value="now">Now</option>
+                        <option value="high">High</option>
+                        <option value="normal">Normal</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block font-mono text-[9.5px] uppercase text-[var(--text-muted)]">
+                        Due Date
+                      </label>
+                      <input
+                        type="date"
+                        aria-label="Task due date"
+                        value={selectedTask.dueDate}
+                        onChange={(e) =>
+                          onUpdateTask(selectedTask.id, { dueDate: e.target.value })
+                        }
+                        className="ui-input w-full h-8 px-2 text-[11.5px] font-mono tabular-nums"
+                      />
+                    </div>
+                  </div>
                 </div>
               )}
             </>

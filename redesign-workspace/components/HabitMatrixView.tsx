@@ -8,7 +8,6 @@ import { isReducedMotionActive } from '../utils/motionConfig';
 import { RollingNumber } from './MotionPrimitives';
 import { buildHabitConstellationChain } from '../utils/spatialPhysics';
 import { dispatchCanvasRipple } from './AmbientConstellationCanvas';
-import { SupernovaBurstSvg } from './SpatialPhysicsEngine';
 
 export interface HabitMatrixViewProps {
   habits: HabitItem[];
@@ -16,14 +15,6 @@ export interface HabitMatrixViewProps {
   onAddHabit: (habit: HabitItem) => void;
   onUpdateHabit: (habitId: string, patch: Partial<HabitItem>) => void;
   onDeleteHabit: (habitId: string) => void;
-}
-
-interface StarBurst {
-  id: string;
-  habitId: string;
-  x: number;
-  y: number;
-  tone: 'sage' | 'amber';
 }
 
 const CATEGORY_OPTIONS = ['Productivity', 'Health', 'Fitness', 'Deen', 'Study', 'Sleep', 'Personal'];
@@ -72,7 +63,6 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
   const [windowDays, setWindowDays] = useState<14 | 28>(14);
   const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
   const [pulsingHabitIds, setPulsingHabitIds] = useState<Record<string, number>>({});
-  const [bursts, setBursts] = useState<StarBurst[]>([]);
 
   // Quick ignite orb form
   const [igniteOpen, setIgniteOpen] = useState(false);
@@ -81,12 +71,16 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
   const [newPolarity, setNewPolarity] = useState<HabitPolarity>('good');
 
   useEffect(() => {
-    if (bursts.length === 0) return;
-    const timer = window.setTimeout(() => {
-      setBursts((prev) => prev.slice(1));
-    }, 760);
-    return () => window.clearTimeout(timer);
-  }, [bursts]);
+    if (!selectedHabitId && !igniteOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (selectedHabitId) setSelectedHabitId(null);
+        else if (igniteOpen) setIgniteOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedHabitId, igniteOpen]);
 
   const dates = useMemo(() => {
     const arr: string[] = [];
@@ -144,11 +138,11 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
       {/* Whisper Header */}
       <header className="flex flex-wrap items-center justify-between gap-3 pt-1 mb-8">
         <div>
-          <h1 className="text-[16px] font-medium tracking-[-0.015em] text-[var(--text-primary)]">
-            Supernova Streak Constellations
+          <h1 className="text-[16px] font-medium tracking-[-0.02em] text-[var(--text-primary)]">
+            Habit Constellations
           </h1>
           <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
-            {todayDoneCount}/{habits.length} ignited today · Click any day star to toggle
+            {todayDoneCount}/{habits.length} completed today · Click any day node to toggle
           </p>
         </div>
 
@@ -196,9 +190,8 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
         <div className="max-w-[1160px] mx-auto space-y-6">
           {chains.map((chain) => {
             const isGood = chain.habit.polarity === 'good';
-            const accentHex = isGood ? '#6B9E7E' : '#C89B6E';
+            const accentHex = isGood ? 'var(--semantic-success)' : 'var(--accent-primary)';
             const pulseNonce = pulsingHabitIds[chain.habit.id] ?? 0;
-            const habitBursts = bursts.filter((b) => b.habitId === chain.habit.id);
 
             return (
               <div
@@ -210,14 +203,14 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedHabitId(chain.habit.id)}
-                  className="lg:w-[230px] shrink-0 text-left flex items-center justify-between gap-3 rounded-[8px] px-3 py-2 hover:bg-white/[0.03] transition-colors cursor-pointer"
+                  className="lg:w-[230px] shrink-0 text-left flex items-center justify-between gap-3 rounded-[8px] px-3 py-2 hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span
                         style={{
                           backgroundColor: accentHex,
-                          boxShadow: `0 0 10px ${accentHex}`,
+                          boxShadow: `0 0 8px ${accentHex}`,
                         }}
                         className="h-2 w-2 rounded-full shrink-0"
                       />
@@ -247,7 +240,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                     <path
                       d={chain.pathD}
                       fill="none"
-                      stroke="rgba(255, 248, 238, 0.1)"
+                      stroke="var(--border-default)"
                       strokeWidth={1.2}
                     />
 
@@ -257,8 +250,8 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                       d={chain.pathD}
                       fill="none"
                       stroke={accentHex}
-                      strokeOpacity={pulseNonce > 0 ? 0.88 : 0.36}
-                      strokeWidth={pulseNonce > 0 ? 2.2 : 1.35}
+                      strokeOpacity={pulseNonce > 0 ? 0.85 : 0.36}
+                      strokeWidth={pulseNonce > 0 ? 2 : 1.35}
                       className={
                         reducedMotion
                           ? ''
@@ -267,29 +260,6 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                             : 'oryn-filament-flow'
                       }
                     />
-
-                    {/* Neural Lightning Electric Arc racing node-by-node on ignition */}
-                    {pulseNonce > 0 && !reducedMotion && chain.points.length > 1 && (
-                      <path
-                        key={`lightning-${chain.habit.id}-${pulseNonce}`}
-                        d={chain.points
-                          .map((p, idx) => {
-                            if (idx === 0) return `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
-                            const prev = chain.points[idx - 1];
-                            const mx = ((prev.x + p.x) / 2).toFixed(1);
-                            const jag = idx % 2 === 0 ? -9 : 9;
-                            const my = (((prev.y + p.y) / 2) + jag).toFixed(1);
-                            return `L ${mx} ${my} L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
-                          })
-                          .join(' ')}
-                        fill="none"
-                        stroke="#F4F1EA"
-                        strokeWidth={1.8}
-                        strokeLinecap="round"
-                        style={{ filter: `drop-shadow(0 0 8px ${accentHex})` }}
-                        className="oryn-lightning-arc"
-                      />
-                    )}
 
                     {/* Day Star Nodes */}
                     {chain.points.map((pt) => {
@@ -307,22 +277,11 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                                 ...prev,
                                 [chain.habit.id]: (prev[chain.habit.id] ?? 0) + 1,
                               }));
-                              setBursts((prev) => [
-                                ...prev,
-                                {
-                                  id: `${chain.habit.id}-${pt.dateIso}-${Date.now()}`,
-                                  habitId: chain.habit.id,
-                                  x: pt.x,
-                                  y: pt.y,
-                                  tone: isGood ? 'sage' : 'amber',
-                                },
-                              ]);
                             }
                             dispatchCanvasRipple({
                               x: e.clientX,
                               y: e.clientY,
                               tone: wasDone ? 'ivory' : isGood ? 'sage' : 'amber',
-                              burst: !wasDone,
                             });
                           }}
                         >
@@ -333,20 +292,26 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                             <circle
                               r={11.5}
                               fill="none"
-                              stroke="#C89B6E"
-                              strokeOpacity={0.45}
-                              strokeDasharray="2 3"
+                              stroke="var(--accent-primary)"
+                              strokeOpacity={0.38}
+                              strokeWidth={1}
                             />
                           )}
 
                           <circle
                             r={pt.done ? (pt.isToday ? 7.2 : 5.8) : pt.isToday ? 5 : 3.6}
-                            fill={pt.done ? accentHex : '#141210'}
-                            stroke={pt.done ? '#F4F1EA' : pt.isToday ? '#C89B6E' : 'rgba(255,248,238,0.22)'}
+                            fill={pt.done ? accentHex : 'var(--bg-floating)'}
+                            stroke={
+                              pt.done
+                                ? 'var(--text-primary)'
+                                : pt.isToday
+                                  ? 'var(--accent-primary)'
+                                  : 'var(--border-strong)'
+                            }
                             strokeWidth={pt.done ? 1.4 : 1}
                             style={
                               pt.done
-                                ? { filter: `drop-shadow(0 0 8px ${accentHex})` }
+                                ? { filter: `drop-shadow(0 0 6px ${accentHex})` }
                                 : undefined
                             }
                             className={!reducedMotion && pt.isToday ? 'oryn-orb-breathe' : ''}
@@ -356,7 +321,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                             <text
                               y={21}
                               textAnchor="middle"
-                              fill={pt.isToday ? '#C89B6E' : '#6D675F'}
+                              fill={pt.isToday ? 'var(--accent-primary)' : 'var(--text-muted)'}
                               fontSize="9.5"
                               fontFamily="var(--font-mono)"
                             >
@@ -366,16 +331,6 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                         </g>
                       );
                     })}
-
-                    {/* 30-Particle Supernova Shockwaves */}
-                    {habitBursts.map((burst) => (
-                      <SupernovaBurstSvg
-                        key={burst.id}
-                        x={burst.x}
-                        y={burst.y}
-                        tone={burst.tone}
-                      />
-                    ))}
                   </svg>
                 </div>
               </div>
@@ -388,11 +343,11 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
       {igniteOpen && (
         <form
           onSubmit={handleIgniteHabit}
-          className="oryn-dock-glass oryn-view-enter fixed top-20 right-6 z-30 w-[300px] rounded-[10px] p-4 space-y-3"
+          className="oryn-dock-glass oryn-view-enter fixed top-20 right-6 z-30 w-[300px] rounded-[10px] p-5 space-y-3"
         >
           <div className="flex items-center justify-between">
             <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-primary)]">
-              Ignite Habit Constellation
+              Create Habit Constellation
             </span>
             <button
               type="button"
@@ -446,7 +401,7 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
 
             <button
               type="submit"
-              className="h-8 px-3.5 rounded-[5px] bg-[var(--accent-primary)] text-[#11100E] text-[11.5px] font-semibold cursor-pointer"
+              className="h-8 px-3.5 rounded-[5px] bg-[var(--accent-primary)] text-[var(--accent-contrast)] text-[11.5px] font-semibold cursor-pointer"
             >
               Ignite
             </button>
@@ -458,14 +413,14 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
       {selectedHabit && (
         <aside
           aria-label="Habit Inspector"
-          className="oryn-dock-glass oryn-view-enter fixed top-20 right-4 z-30 w-[320px] max-w-[calc(100vw-32px)] rounded-[12px] p-4 space-y-4"
+          className="oryn-dock-glass oryn-view-enter fixed top-20 right-4 z-30 w-[330px] max-w-[calc(100vw-32px)] rounded-[12px] p-5 sm:p-6 space-y-4"
         >
           <div className="flex items-start justify-between gap-2">
             <div>
               <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-primary)]">
                 {selectedHabit.category}
               </span>
-              <h2 className="text-[15px] font-medium text-[var(--text-primary)] mt-0.5">
+              <h2 className="text-[15px] font-medium tracking-[-0.02em] text-[var(--text-primary)] mt-0.5">
                 {selectedHabit.title}
               </h2>
             </div>
@@ -491,8 +446,51 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
             />
           </div>
 
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label className="block font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                Category
+              </label>
+              <select
+                aria-label="Edit habit category"
+                value={selectedHabit.category}
+                onChange={(e) =>
+                  onUpdateHabit(selectedHabit.id, { category: e.target.value })
+                }
+                className="ui-input w-full h-8 px-2 text-[11.5px]"
+              >
+                {CATEGORY_OPTIONS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <span className="block font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                Polarity
+              </span>
+              <div className="grid grid-cols-2 gap-1">
+                {(['good', 'bad'] as HabitPolarity[]).map((pol) => (
+                  <button
+                    key={pol}
+                    type="button"
+                    onClick={() => onUpdateHabit(selectedHabit.id, { polarity: pol })}
+                    className={`h-8 rounded-[4px] text-[10.5px] border transition-colors cursor-pointer ${
+                      selectedHabit.polarity === pol
+                        ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/18 text-[var(--accent-primary)]'
+                        : 'border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {pol === 'good' ? 'Build' : 'Avoid'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
           <div className="space-y-1.5">
-            <span className="block font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+            <span className="block font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)] tabular-nums">
               Monthly Target ({selectedHabit.targetDaysPerMonth} days)
             </span>
             <input
@@ -545,11 +543,11 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
               type="button"
               onClick={(e) => {
                 onToggleHabitDate(selectedHabit.id, todayIso);
-                dispatchCanvasRipple({ x: e.clientX, y: e.clientY, tone: 'sage', burst: true });
+                dispatchCanvasRipple({ x: e.clientX, y: e.clientY, tone: 'sage' });
               }}
-              className="h-8 px-3 rounded-[5px] border border-[#6B9E7E]/50 bg-[#6B9E7E]/18 text-[#6B9E7E] text-[11.5px] font-medium cursor-pointer"
+              className="h-8 px-3 rounded-[5px] border border-[var(--semantic-success)]/50 bg-[var(--semantic-success)]/18 text-[var(--semantic-success)] text-[11.5px] font-medium cursor-pointer"
             >
-              {selectedHabit.completedDates.includes(todayIso) ? 'Uncheck Today' : 'Ignite Today'}
+              {selectedHabit.completedDates.includes(todayIso) ? 'Uncheck Today' : 'Complete Today'}
             </button>
 
             <button

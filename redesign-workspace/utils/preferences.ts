@@ -17,8 +17,8 @@ export type AmbientSoundPreset = 'off' | 'brown' | 'rain' | 'warm';
 export type AiResponseStyle = 'concise' | 'audit' | 'tactical';
 export type DictationLang = 'en-US' | 'en-GB' | 'es-ES' | 'fr-FR' | 'de-DE';
 
-export type DarkThemeVariant = 'blackout' | 'knightfall' | 'graphite' | 'nocturne';
-export type LightThemeVariant = 'porcelain' | 'rose';
+export type DarkThemeVariant = 'obsidian-brass' | 'nordic-slate';
+export type LightThemeVariant = 'warm-alabaster';
 
 export interface WorkspacePreferences {
   // General
@@ -72,8 +72,8 @@ export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   timeFormat: '24h',
 
   followSystemTheme: false,
-  preferredDarkTheme: 'knightfall',
-  preferredLightTheme: 'porcelain',
+  preferredDarkTheme: 'obsidian-brass',
+  preferredLightTheme: 'warm-alabaster',
   liveHoverPreview: true,
   density: 'compact',
   cornerStyle: 'sharp',
@@ -122,16 +122,28 @@ const VALID_VIEWS: ReadonlySet<WorkspaceView> = new Set([
 ]);
 
 const VALID_DARK_THEMES: ReadonlySet<DarkThemeVariant> = new Set([
-  'blackout',
-  'knightfall',
-  'graphite',
-  'nocturne',
+  'obsidian-brass',
+  'nordic-slate',
 ]);
 
 const VALID_LIGHT_THEMES: ReadonlySet<LightThemeVariant> = new Set([
-  'porcelain',
-  'rose',
+  'warm-alabaster',
 ]);
+
+function normalizeDarkThemePref(raw: unknown): DarkThemeVariant {
+  if (typeof raw === 'string' && VALID_DARK_THEMES.has(raw as DarkThemeVariant)) {
+    return raw as DarkThemeVariant;
+  }
+  if (raw === 'graphite' || raw === 'steel-dark') return 'nordic-slate';
+  return DEFAULT_PREFERENCES.preferredDarkTheme;
+}
+
+function normalizeLightThemePref(raw: unknown): LightThemeVariant {
+  if (typeof raw === 'string' && VALID_LIGHT_THEMES.has(raw as LightThemeVariant)) {
+    return raw as LightThemeVariant;
+  }
+  return DEFAULT_PREFERENCES.preferredLightTheme;
+}
 
 export function preferenceKey(userId: string | null): string {
   return `oryn_preferences_v1:${userId || 'local'}`;
@@ -174,16 +186,8 @@ export function normalizePreferences(raw: unknown): WorkspacePreferences {
     timeFormat: src.timeFormat === '12h' ? '12h' : '24h',
 
     followSystemTheme: src.followSystemTheme === true,
-    preferredDarkTheme:
-      typeof src.preferredDarkTheme === 'string' &&
-      VALID_DARK_THEMES.has(src.preferredDarkTheme as DarkThemeVariant)
-        ? (src.preferredDarkTheme as DarkThemeVariant)
-        : DEFAULT_PREFERENCES.preferredDarkTheme,
-    preferredLightTheme:
-      typeof src.preferredLightTheme === 'string' &&
-      VALID_LIGHT_THEMES.has(src.preferredLightTheme as LightThemeVariant)
-        ? (src.preferredLightTheme as LightThemeVariant)
-        : DEFAULT_PREFERENCES.preferredLightTheme,
+    preferredDarkTheme: normalizeDarkThemePref(src.preferredDarkTheme),
+    preferredLightTheme: normalizeLightThemePref(src.preferredLightTheme),
     liveHoverPreview: src.liveHoverPreview !== false,
     density,
     cornerStyle: src.cornerStyle === 'sharp' ? 'sharp' : 'crisp',

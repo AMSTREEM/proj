@@ -7,79 +7,82 @@
 }
 
 /* ==========================================================================
-   Flat Design Tokens — Dark Default (universal)
+   Flat Design Tokens — Default Dark (Obsidian & Brass)
    ========================================================================== */
 
 :root,
+[data-theme="obsidian-brass"],
 [data-theme="universal"],
 [data-theme="blackout"],
-[data-theme="knightfall"] {
+[data-theme="knightfall"],
+[data-theme="rose-dark"],
+[data-theme="nocturne"] {
   color-scheme: dark;
 
   --font-sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-display: var(--font-sans);
 
-  --bg-shell: #0E0D0C;
-  --bg-canvas: #151412;
-  --bg-surface: #1C1A17;
-  --bg-floating: #24211D;
-  --bg-elevated: #24211D;
-  --bg-sunken: #12110F;
-  --bg-recessed: #12110F;
-  --bg-hover: #24211D;
-  --bg-active: #2B2722;
-  --bg-backdrop: rgba(8, 7, 6, 0.72);
+  --bg-shell: #0B0B0C;
+  --bg-canvas: #131316;
+  --bg-surface: #1B1B1F;
+  --bg-floating: #1B1B1F;
+  --bg-elevated: #1B1B1F;
+  --bg-sunken: #0E0E10;
+  --bg-recessed: #0E0E10;
+  --bg-hover: #222227;
+  --bg-active: #27272D;
+  --bg-backdrop: rgba(8, 8, 10, 0.72);
 
-  --border-subtle: rgba(255, 248, 238, 0.06);
-  --border-default: rgba(255, 248, 238, 0.09);
-  --border-strong: rgba(255, 248, 238, 0.16);
+  --border-subtle: rgba(242, 239, 233, 0.07);
+  --border-default: rgba(242, 239, 233, 0.11);
+  --border-strong: rgba(242, 239, 233, 0.19);
 
-  --text-primary: #F4F1EA;
-  --text-secondary: #C8C1B6;
-  --text-muted: #9A9389;
-  --text-faint: #6D675F;
+  --text-primary: #F2EFE9;
+  --text-secondary: #C6C1B8;
+  --text-muted: #8E8A82;
+  --text-faint: #64605A;
 
-  --accent-primary: #C89B6E;
-  --accent-primary-hover: #D6AE84;
-  --accent-primary-soft: rgba(200, 155, 110, 0.11);
-  --text-on-accent: #14100C;
+  --accent-primary: #C59B6D;
+  --accent-primary-hover: #D4AE83;
+  --accent-primary-soft: rgba(197, 155, 109, 0.12);
+  --text-on-accent: #13110E;
 
-  --semantic-success: #6B9E7E;
-  --semantic-success-soft: rgba(107, 158, 126, 0.10);
-  --semantic-warning: #C89B6E;
-  --semantic-warning-soft: rgba(200, 155, 110, 0.11);
+  --semantic-success: #5E8C71;
+  --semantic-success-soft: rgba(94, 140, 113, 0.12);
+  --semantic-warning: #C59B6D;
+  --semantic-warning-soft: rgba(197, 155, 109, 0.12);
   --semantic-danger: #B86B5E;
-  --semantic-danger-soft: rgba(184, 107, 94, 0.11);
+  --semantic-danger-soft: rgba(184, 107, 94, 0.12);
 
   --domain-life: #8E7CA6;
-  --domain-student: #6E85A3;
-  --domain-agency: #6B9E7E;
-  --domain-finance: #C89B6E;
+  --domain-student: #6B8CAE;
+  --domain-agency: #5E8C71;
+  --domain-finance: #C59B6D;
 
   --entity-life: #8E7CA6;
   --entity-life-soft: rgba(142, 124, 166, 0.11);
   --entity-life-border: rgba(142, 124, 166, 0.24);
-  --entity-student: #6E85A3;
-  --entity-student-soft: rgba(110, 133, 163, 0.11);
-  --entity-student-border: rgba(110, 133, 163, 0.24);
-  --entity-agency: #6B9E7E;
-  --entity-agency-soft: rgba(107, 158, 126, 0.10);
-  --entity-agency-border: rgba(107, 158, 126, 0.22);
-  --entity-finance: #C89B6E;
-  --entity-finance-soft: rgba(200, 155, 110, 0.11);
-  --entity-finance-border: rgba(200, 155, 110, 0.24);
+  --entity-student: #6B8CAE;
+  --entity-student-soft: rgba(107, 140, 174, 0.11);
+  --entity-student-border: rgba(107, 140, 174, 0.24);
+  --entity-agency: #5E8C71;
+  --entity-agency-soft: rgba(94, 140, 113, 0.11);
+  --entity-agency-border: rgba(94, 140, 113, 0.24);
+  --entity-finance: #C59B6D;
+  --entity-finance-soft: rgba(197, 155, 109, 0.12);
+  --entity-finance-border: rgba(197, 155, 109, 0.26);
   --entity-health: #B86B5E;
   --entity-health-soft: rgba(184, 107, 94, 0.11);
   --entity-health-border: rgba(184, 107, 94, 0.24);
-  --entity-vault: #9A9389;
-  --entity-vault-soft: rgba(154, 147, 137, 0.11);
-  --entity-vault-border: rgba(154, 147, 137, 0.22);
+  --entity-vault: #8E8A82;
+  --entity-vault-soft: rgba(142, 138, 130, 0.11);
+  --entity-vault-border: rgba(142, 138, 130, 0.22);
   --entity-accent: var(--accent-primary);
   --entity-accent-soft: var(--accent-primary-soft);
-  --entity-accent-border: rgba(200, 155, 110, 0.28);
+  --entity-accent-border: rgba(197, 155, 109, 0.28);
 
-  --chart-income: #6B9E7E;
+  --chart-income: #5E8C71;
   --chart-expense: #B86B5E;
 
   --radius-control: 4px;
@@ -89,207 +92,135 @@
 
   --space-row-y: 8px;
   --space-section-y: 24px;
-  --space-panel-pad: 20px;
+  --space-panel-pad: 22px;
   --space-control-gap: 8px;
 }
 
-/* Flat Light (steel-light) */
-[data-theme="steel-light"],
-[data-theme="porcelain"],
-[data-theme="swiss"] {
-  color-scheme: light;
-
-  --bg-shell: #F3F3F4;
-  --bg-canvas: #FBFBFC;
-  --bg-surface: #FBFBFC;
-  --bg-floating: #FFFFFF;
-  --bg-elevated: #FFFFFF;
-  --bg-sunken: #F3F3F4;
-  --bg-recessed: #F3F3F4;
-  --bg-hover: rgba(0, 0, 0, 0.04);
-  --bg-active: #E8E9EB;
-  --bg-backdrop: rgba(0, 0, 0, 0.36);
-
-  --border-subtle: rgba(0, 0, 0, 0.08);
-  --border-default: rgba(0, 0, 0, 0.08);
-  --border-strong: rgba(0, 0, 0, 0.16);
-
-  --text-primary: #15161A;
-  --text-secondary: #4B4F56;
-  --text-muted: #6B6F76;
-  --text-faint: #8D929B;
-
-  --accent-primary: #0F948C;
-  --accent-primary-hover: #0B7D76;
-  --accent-primary-soft: rgba(15, 148, 140, 0.12);
-  --text-on-accent: #FFFFFF;
-
-  --semantic-success: #16a34a;
-  --semantic-success-soft: rgba(22, 163, 74, 0.12);
-  --semantic-warning: #ca8a04;
-  --semantic-warning-soft: rgba(202, 138, 4, 0.12);
-  --semantic-danger: #dc2626;
-  --semantic-danger-soft: rgba(220, 38, 38, 0.12);
-
-  --domain-life: #6E5CE0;
-  --domain-student: #247AD1;
-  --domain-agency: #1F965E;
-  --domain-finance: #B07A1C;
-
-  --entity-life: #6E5CE0;
-  --entity-life-soft: rgba(110, 92, 224, 0.11);
-  --entity-life-border: rgba(110, 92, 224, 0.25);
-  --entity-student: #247AD1;
-  --entity-student-soft: rgba(36, 122, 209, 0.11);
-  --entity-student-border: rgba(36, 122, 209, 0.25);
-  --entity-agency: #1F965E;
-  --entity-agency-soft: rgba(31, 150, 94, 0.11);
-  --entity-agency-border: rgba(31, 150, 94, 0.25);
-  --entity-finance: #B07A1C;
-  --entity-finance-soft: rgba(176, 122, 28, 0.11);
-  --entity-finance-border: rgba(176, 122, 28, 0.25);
-  --entity-health: #C74B43;
-  --entity-health-soft: rgba(199, 75, 67, 0.11);
-  --entity-health-border: rgba(199, 75, 67, 0.25);
-  --entity-vault: #5F656E;
-  --entity-vault-soft: rgba(95, 101, 110, 0.11);
-  --entity-vault-border: rgba(95, 101, 110, 0.25);
-  --entity-accent: var(--accent-primary);
-  --entity-accent-soft: var(--accent-primary-soft);
-  --entity-accent-border: rgba(15, 148, 140, 0.25);
-
-  --chart-income: #1F965E;
-  --chart-expense: #C74B43;
-}
-
-/* Cool Neutral Dark (steel-dark) */
+/* Cool Architectural Dark (Nordic Slate) */
+[data-theme="nordic-slate"],
 [data-theme="steel-dark"],
 [data-theme="graphite"] {
   color-scheme: dark;
 
-  --bg-shell: #0B0E12;
-  --bg-canvas: #101419;
-  --bg-surface: #101419;
-  --bg-floating: #161C24;
-  --bg-elevated: #161C24;
-  --bg-sunken: #0B0E12;
-  --bg-recessed: #0B0E12;
-  --bg-hover: rgba(255, 255, 255, 0.04);
-  --bg-active: #1B232D;
-  --bg-backdrop: rgba(0, 0, 0, 0.56);
+  --bg-shell: #080B0F;
+  --bg-canvas: #0C0F14;
+  --bg-surface: #141922;
+  --bg-floating: #141922;
+  --bg-elevated: #141922;
+  --bg-sunken: #0A0D12;
+  --bg-recessed: #0A0D12;
+  --bg-hover: #1A212D;
+  --bg-active: #202938;
+  --bg-backdrop: rgba(6, 9, 14, 0.72);
 
-  --border-subtle: rgba(215, 230, 248, 0.08);
-  --border-default: rgba(215, 230, 248, 0.08);
-  --border-strong: rgba(215, 230, 248, 0.16);
+  --border-subtle: rgba(237, 242, 247, 0.07);
+  --border-default: rgba(237, 242, 247, 0.12);
+  --border-strong: rgba(237, 242, 247, 0.20);
 
-  --text-primary: #ECF0F4;
-  --text-secondary: #AEB7C2;
-  --text-muted: #8692A0;
-  --text-faint: #5B6673;
+  --text-primary: #EDF2F7;
+  --text-secondary: #B8C4D0;
+  --text-muted: #8A96A6;
+  --text-faint: #5D6978;
 
-  --accent-primary: #4DA6B8;
-  --accent-primary-hover: #5DB7C9;
-  --accent-primary-soft: rgba(77, 166, 184, 0.12);
-  --text-on-accent: #061A1F;
-}
+  --accent-primary: #6B8CAE;
+  --accent-primary-hover: #7D9EC0;
+  --accent-primary-soft: rgba(107, 140, 174, 0.14);
+  --text-on-accent: #0A1017;
 
-/* Warm Neutral Light (rose-light) */
-[data-theme="rose-light"],
-[data-theme="rose"] {
-  color-scheme: light;
+  --semantic-success: #5E8C71;
+  --semantic-success-soft: rgba(94, 140, 113, 0.12);
+  --semantic-warning: #C59B6D;
+  --semantic-warning-soft: rgba(197, 155, 109, 0.12);
+  --semantic-danger: #B86B5E;
+  --semantic-danger-soft: rgba(184, 107, 94, 0.12);
 
-  --bg-shell: #F2EFF0;
-  --bg-canvas: #FAF8F9;
-  --bg-surface: #FAF8F9;
-  --bg-floating: #FFFFFF;
-  --bg-elevated: #FFFFFF;
-  --bg-sunken: #F2EFF0;
-  --bg-recessed: #F2EFF0;
-  --bg-hover: rgba(27, 21, 24, 0.04);
-  --bg-active: #E8E2E4;
-  --bg-backdrop: rgba(27, 21, 24, 0.36);
+  --domain-life: #8E84B3;
+  --domain-student: #6B8CAE;
+  --domain-agency: #5E8C71;
+  --domain-finance: #C59B6D;
 
-  --border-subtle: rgba(32, 20, 26, 0.08);
-  --border-default: rgba(32, 20, 26, 0.08);
-  --border-strong: rgba(32, 20, 26, 0.16);
-
-  --text-primary: #1B1518;
-  --text-secondary: #51464B;
-  --text-muted: #72656B;
-  --text-faint: #96898F;
-
-  --accent-primary: #9E5269;
-  --accent-primary-hover: #894459;
-  --accent-primary-soft: rgba(158, 82, 105, 0.12);
-  --text-on-accent: #FFFFFF;
-
-  --semantic-success: #16a34a;
-  --semantic-success-soft: rgba(22, 163, 74, 0.12);
-  --semantic-warning: #ca8a04;
-  --semantic-warning-soft: rgba(202, 138, 4, 0.12);
-  --semantic-danger: #dc2626;
-  --semantic-danger-soft: rgba(220, 38, 38, 0.12);
-
-  --domain-life: #6E5CE0;
-  --domain-student: #247AD1;
-  --domain-agency: #1F965E;
-  --domain-finance: #B07A1C;
-
-  --entity-life: #6E5CE0;
-  --entity-life-soft: rgba(110, 92, 224, 0.11);
-  --entity-life-border: rgba(110, 92, 224, 0.25);
-  --entity-student: #247AD1;
-  --entity-student-soft: rgba(36, 122, 209, 0.11);
-  --entity-student-border: rgba(36, 122, 209, 0.25);
-  --entity-agency: #1F965E;
-  --entity-agency-soft: rgba(31, 150, 94, 0.11);
-  --entity-agency-border: rgba(31, 150, 94, 0.25);
-  --entity-finance: #B07A1C;
-  --entity-finance-soft: rgba(176, 122, 28, 0.11);
-  --entity-finance-border: rgba(176, 122, 28, 0.25);
-  --entity-health: #C74B43;
-  --entity-health-soft: rgba(199, 75, 67, 0.11);
-  --entity-health-border: rgba(199, 75, 67, 0.25);
-  --entity-vault: #5F656E;
-  --entity-vault-soft: rgba(95, 101, 110, 0.11);
-  --entity-vault-border: rgba(95, 101, 110, 0.25);
+  --entity-student: #6B8CAE;
+  --entity-student-soft: rgba(107, 140, 174, 0.13);
+  --entity-student-border: rgba(107, 140, 174, 0.28);
   --entity-accent: var(--accent-primary);
   --entity-accent-soft: var(--accent-primary-soft);
-  --entity-accent-border: rgba(158, 82, 105, 0.25);
+  --entity-accent-border: rgba(107, 140, 174, 0.30);
 
-  --chart-income: #1F965E;
-  --chart-expense: #C74B43;
+  --chart-income: #5E8C71;
+  --chart-expense: #B86B5E;
 }
 
-/* Warm Plum Dark (rose-dark) */
-[data-theme="rose-dark"],
-[data-theme="nocturne"] {
-  color-scheme: dark;
+/* Editorial Light (Warm Alabaster) */
+[data-theme="warm-alabaster"],
+[data-theme="steel-light"],
+[data-theme="rose-light"],
+[data-theme="porcelain"],
+[data-theme="swiss"],
+[data-theme="rose"],
+[data-theme="paper"] {
+  color-scheme: light;
 
-  --bg-shell: #0F0C0E;
-  --bg-canvas: #141013;
-  --bg-surface: #141013;
-  --bg-floating: #1C161B;
-  --bg-elevated: #1C161B;
-  --bg-sunken: #0F0C0E;
-  --bg-recessed: #0F0C0E;
-  --bg-hover: rgba(255, 240, 246, 0.04);
-  --bg-active: #231C22;
-  --bg-backdrop: rgba(0, 0, 0, 0.56);
+  --bg-shell: #EFECE5;
+  --bg-canvas: #F7F5F0;
+  --bg-surface: #FFFFFF;
+  --bg-floating: #FFFFFF;
+  --bg-elevated: #FFFFFF;
+  --bg-sunken: #ECE9E1;
+  --bg-recessed: #ECE9E1;
+  --bg-hover: rgba(24, 24, 26, 0.045);
+  --bg-active: #E5E1D8;
+  --bg-backdrop: rgba(24, 24, 26, 0.32);
 
-  --border-subtle: rgba(246, 224, 234, 0.08);
-  --border-default: rgba(246, 224, 234, 0.08);
-  --border-strong: rgba(246, 224, 234, 0.16);
+  --border-subtle: rgba(24, 24, 26, 0.075);
+  --border-default: rgba(24, 24, 26, 0.12);
+  --border-strong: rgba(24, 24, 26, 0.22);
 
-  --text-primary: #F1ECEE;
-  --text-secondary: #BCB1B6;
-  --text-muted: #93868C;
-  --text-faint: #675C61;
+  --text-primary: #18181A;
+  --text-secondary: #43403B;
+  --text-muted: #6E6A63;
+  --text-faint: #969087;
 
-  --accent-primary: #BD7B92;
-  --accent-primary-hover: #CC8CA2;
-  --accent-primary-soft: rgba(189, 123, 146, 0.12);
-  --text-on-accent: #1E0D14;
+  --accent-primary: #8C583A;
+  --accent-primary-hover: #76482E;
+  --accent-primary-soft: rgba(140, 88, 58, 0.11);
+  --text-on-accent: #FFFFFF;
+
+  --semantic-success: #3E6E52;
+  --semantic-success-soft: rgba(62, 110, 82, 0.11);
+  --semantic-warning: #9C6E3A;
+  --semantic-warning-soft: rgba(156, 110, 58, 0.11);
+  --semantic-danger: #9E4A3E;
+  --semantic-danger-soft: rgba(158, 74, 62, 0.11);
+
+  --domain-life: #6E5C8A;
+  --domain-student: #466688;
+  --domain-agency: #3E6E52;
+  --domain-finance: #8C583A;
+
+  --entity-life: #6E5C8A;
+  --entity-life-soft: rgba(110, 92, 138, 0.10);
+  --entity-life-border: rgba(110, 92, 138, 0.24);
+  --entity-student: #466688;
+  --entity-student-soft: rgba(70, 102, 136, 0.10);
+  --entity-student-border: rgba(70, 102, 136, 0.24);
+  --entity-agency: #3E6E52;
+  --entity-agency-soft: rgba(62, 110, 82, 0.10);
+  --entity-agency-border: rgba(62, 110, 82, 0.24);
+  --entity-finance: #8C583A;
+  --entity-finance-soft: rgba(140, 88, 58, 0.10);
+  --entity-finance-border: rgba(140, 88, 58, 0.24);
+  --entity-health: #9E4A3E;
+  --entity-health-soft: rgba(158, 74, 62, 0.10);
+  --entity-health-border: rgba(158, 74, 62, 0.24);
+  --entity-vault: #6E6A63;
+  --entity-vault-soft: rgba(110, 106, 99, 0.10);
+  --entity-vault-border: rgba(110, 106, 99, 0.22);
+  --entity-accent: var(--accent-primary);
+  --entity-accent-soft: var(--accent-primary-soft);
+  --entity-accent-border: rgba(140, 88, 58, 0.26);
+
+  --chart-income: #3E6E52;
+  --chart-expense: #9E4A3E;
 }
 
 /* Shared derived tokens (work across every theme) */
@@ -300,13 +231,16 @@
   --shadow-lg: 0 24px 60px -18px rgba(0, 0, 0, 0.55), 0 8px 20px -8px rgba(0, 0, 0, 0.3);
 }
 
+[data-theme="warm-alabaster"],
 [data-theme="steel-light"],
 [data-theme="rose-light"],
 [data-theme="rose"],
-[data-theme="paper"] {
-  --shadow-sm: 0 1px 2px rgba(16, 18, 24, 0.06), 0 0 0 1px rgba(16, 18, 24, 0.02);
-  --shadow-md: 0 6px 20px -6px rgba(16, 18, 24, 0.12), 0 2px 6px -2px rgba(16, 18, 24, 0.06);
-  --shadow-lg: 0 24px 60px -18px rgba(16, 18, 24, 0.22), 0 8px 20px -8px rgba(16, 18, 24, 0.1);
+[data-theme="paper"],
+[data-theme="porcelain"],
+[data-theme="swiss"] {
+  --shadow-sm: 0 1px 2px rgba(24, 24, 26, 0.06), 0 0 0 1px rgba(24, 24, 26, 0.02);
+  --shadow-md: 0 6px 20px -6px rgba(24, 24, 26, 0.11), 0 2px 6px -2px rgba(24, 24, 26, 0.06);
+  --shadow-lg: 0 24px 60px -18px rgba(24, 24, 26, 0.18), 0 8px 20px -8px rgba(24, 24, 26, 0.08);
 }
 
 /* Preference Modifiers */
@@ -329,7 +263,7 @@ html[data-radius-mode="sharp"] {
 html[data-density="compact"] {
   --space-row-y: 4px;
   --space-section-y: 12px;
-  --space-panel-pad: 8px;
+  --space-panel-pad: 12px;
   --space-control-gap: 4px;
 }
 
@@ -339,11 +273,12 @@ html[data-contrast="high"] {
   --border-strong: rgba(255, 255, 255, 0.36);
 }
 
+html[data-theme="warm-alabaster"][data-contrast="high"],
 html[data-theme="steel-light"][data-contrast="high"],
 html[data-theme="rose-light"][data-contrast="high"] {
-  --border-subtle: rgba(0, 0, 0, 0.18);
-  --border-default: rgba(0, 0, 0, 0.22);
-  --border-strong: rgba(0, 0, 0, 0.38);
+  --border-subtle: rgba(24, 24, 26, 0.20);
+  --border-default: rgba(24, 24, 26, 0.26);
+  --border-strong: rgba(24, 24, 26, 0.40);
 }
 
 html[data-shortcuts="hidden"] [data-shortcut] {
@@ -400,7 +335,7 @@ html[data-shortcuts="hidden"] [data-shortcut] {
     font-family: var(--font-sans);
     color: var(--text-primary);
     text-wrap: balance;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.02em;
   }
 
   table,
@@ -421,9 +356,24 @@ html[data-shortcuts="hidden"] [data-shortcut] {
     textarea,
     [tabindex]:not([tabindex="-1"]),
     summary
+  ) {
+    transition:
+      outline-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  :where(
+    button,
+    a,
+    input,
+    select,
+    textarea,
+    [tabindex]:not([tabindex="-1"]),
+    summary
   ):focus-visible {
-    outline: 2px solid var(--accent-primary);
-    outline-offset: 1px;
+    outline: 1.5px solid var(--accent-primary);
+    outline-offset: 2px;
   }
 
   ::selection {
@@ -870,14 +820,15 @@ html[data-shortcuts="hidden"] [data-shortcut] {
   --grid-dot: rgba(255, 255, 255, 0.045);
 }
 
+[data-theme="warm-alabaster"],
 [data-theme="steel-light"],
 [data-theme="rose-light"],
 [data-theme="rose"],
 [data-theme="paper"],
 [data-theme="porcelain"],
 [data-theme="swiss"] {
-  --surface-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 42%);
-  --grid-dot: rgba(0, 0, 0, 0.06);
+  --surface-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0) 42%);
+  --grid-dot: rgba(24, 24, 26, 0.045);
 }
 
 /* Ledger dot-grid canvas: fades out below the fold so content stays calm */
@@ -1241,18 +1192,18 @@ html[data-motion="reduced"] *::after {
 :is(section[aria-label*="diagram"], section[aria-label*="trajectory"], section[aria-label*="waveform"], section[aria-label*="cashflow"], section[aria-label*="pipeline"], section[aria-label*="volume"], section[aria-label*="cadence"]) svg rect:not([fill="none"]) { transform-box: fill-box; transform-origin: center bottom; animation: oryn-bar-rise 520ms cubic-bezier(.16, 1, .3, 1) both; }
 :is(section[aria-label*="diagram"], section[aria-label*="trajectory"], section[aria-label*="waveform"], section[aria-label*="cashflow"], section[aria-label*="pipeline"], section[aria-label*="volume"], section[aria-label*="cadence"]) svg polygon { transform-box: fill-box; transform-origin: center; animation: oryn-fade-slide-up 420ms cubic-bezier(.16, 1, .3, 1) both; }
 
-/* Spatial Constellation Motion Primitives */
-@keyframes orynFilamentFlow {
-  from { stroke-dashoffset: 24; }
-  to { stroke-dashoffset: 0; }
+/* Spatial Constellation Motion Primitives — Architectural Precision */
+@keyframes orynFilamentPulse {
+  0%, 100% { opacity: 0.48; }
+  50% { opacity: 0.92; }
 }
 @keyframes orynStarRipple {
-  0% { transform: scale(0.78); opacity: 0.72; }
-  100% { transform: scale(2.35); opacity: 0; }
+  0% { transform: scale(0.84); opacity: 0.55; }
+  100% { transform: scale(1.75); opacity: 0; }
 }
 @keyframes orynOrbBreathe {
-  0%, 100% { transform: scale(1); opacity: 0.72; }
-  50% { transform: scale(1.06); opacity: 1; }
+  0%, 100% { transform: scale(1); opacity: 0.78; }
+  50% { transform: scale(1.03); opacity: 1; }
 }
 @keyframes orynOrbitSpin {
   from { transform: rotate(0deg); }
@@ -1264,38 +1215,36 @@ html[data-motion="reduced"] *::after {
 }
 @keyframes orynNodeDrift {
   0%, 100% { transform: translate3d(0, 0, 0); }
-  33% { transform: translate3d(1.5px, -2.5px, 0); }
-  66% { transform: translate3d(-1.5px, 2px, 0); }
+  50% { transform: translate3d(0, -1.5px, 0); }
 }
 
 .oryn-filament-flow {
-  stroke-dasharray: 4 8;
-  animation: orynFilamentFlow 2.6s linear infinite;
+  animation: orynFilamentPulse 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 .oryn-star-ripple {
   transform-box: fill-box;
   transform-origin: center;
-  animation: orynStarRipple 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: orynStarRipple 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .oryn-orb-breathe {
   transform-box: fill-box;
   transform-origin: center;
-  animation: orynOrbBreathe 11s ease-in-out infinite;
+  animation: orynOrbBreathe 12s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 .oryn-orbit-spin {
   transform-box: fill-box;
   transform-origin: center;
-  animation: orynOrbitSpin 44s linear infinite;
+  animation: orynOrbitSpin 48s linear infinite;
 }
 .oryn-orbit-spin-reverse {
   transform-box: fill-box;
   transform-origin: center;
-  animation: orynOrbitCounterSpin 62s linear infinite;
+  animation: orynOrbitCounterSpin 64s linear infinite;
 }
 .oryn-node-drift {
   transform-box: fill-box;
   transform-origin: center;
-  animation: orynNodeDrift 9s ease-in-out infinite;
+  animation: orynNodeDrift 9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1317,13 +1266,15 @@ html[data-motion="reduced"] .oryn-node-drift {
   animation: none !important;
 }
 
-/* Spatial Constellation OS Shell & Kinetic Effects */
+/* Spatial Constellation OS Shell & Architectural Surfaces */
 :root {
-  --bg-spatial: #070709;
-  --dock-surface: rgba(18, 17, 15, 0.72);
-  --dock-border: rgba(255, 248, 238, 0.09);
+  --bg-spatial: var(--bg-shell);
+  --dock-surface: color-mix(in oklab, var(--bg-surface) 88%, transparent);
+  --dock-border: var(--border-default);
+  --dock-shadow: 0 20px 44px -18px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
+[data-theme="warm-alabaster"],
 [data-theme="steel-light"],
 [data-theme="rose-light"],
 [data-theme="rose"],
@@ -1331,102 +1282,77 @@ html[data-motion="reduced"] .oryn-node-drift {
 [data-theme="porcelain"],
 [data-theme="swiss"] {
   --bg-spatial: var(--bg-canvas);
-  --dock-surface: color-mix(in oklab, var(--bg-surface) 84%, transparent);
+  --dock-surface: color-mix(in oklab, var(--bg-surface) 92%, transparent);
   --dock-border: var(--border-default);
+  --dock-shadow: 0 18px 40px -18px rgba(24, 24, 26, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .oryn-spatial-shell {
   background:
-    radial-gradient(65% 55% at 50% 34%, color-mix(in oklab, var(--accent-primary) 7%, transparent), transparent 72%),
+    radial-gradient(62% 52% at 50% 30%, color-mix(in oklab, var(--accent-primary) 5%, transparent), transparent 72%),
     var(--bg-spatial);
 }
 
 .oryn-dock-glass {
   background-color: var(--dock-surface);
   border: 1px solid var(--dock-border);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  box-shadow: 0 18px 42px -18px rgba(0, 0, 0, 0.68);
-}
-
-@keyframes orynShockwave {
-  0% { transform: scale(0.45); opacity: 0.92; stroke-width: 2.5px; }
-  100% { transform: scale(2.8); opacity: 0; stroke-width: 0.4px; }
-}
-
-@keyframes orynParticleBurst {
-  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
-  100% { transform: translate3d(var(--tx, 24px), var(--ty, -24px), 0) scale(0.15); opacity: 0; }
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: var(--dock-shadow);
 }
 
 @keyframes orynPlasmaPulse {
-  0%, 100% { transform: scale(0.95); opacity: 0.72; }
-  50% { transform: scale(1.12); opacity: 1; }
+  0%, 100% { transform: scale(0.97); opacity: 0.78; }
+  50% { transform: scale(1.05); opacity: 1; }
 }
 
 @keyframes orynBeamLaser {
-  0%, 100% { opacity: 0.52; }
-  50% { opacity: 1; }
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.95; }
 }
 
 @keyframes orynStreakPulse {
-  0% { stroke-dashoffset: 48; opacity: 0.95; }
-  100% { stroke-dashoffset: 0; opacity: 0.35; }
+  0% { opacity: 0.95; stroke-width: 2.2px; }
+  100% { opacity: 0.45; stroke-width: 1.2px; }
 }
 
 @keyframes orynAbsorptionRipple {
-  0% { transform: scale(0.8); opacity: 0.85; }
-  100% { transform: scale(2.15); opacity: 0; }
+  0% { transform: scale(0.85); opacity: 0.7; }
+  100% { transform: scale(1.85); opacity: 0; }
 }
 
 @keyframes orynNodeIgnite {
-  0% { transform: scale(0.6); opacity: 0.25; }
-  65% { transform: scale(1.12); opacity: 1; }
+  0% { transform: scale(0.88); opacity: 0.35; }
   100% { transform: scale(1); opacity: 1; }
-}
-
-.oryn-shockwave {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: orynShockwave 700ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.oryn-particle-burst {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: orynParticleBurst 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .oryn-plasma-pulse {
   transform-box: fill-box;
   transform-origin: center;
-  animation: orynPlasmaPulse 3.6s ease-in-out infinite;
+  animation: orynPlasmaPulse 4.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .oryn-beam-laser {
-  animation: orynBeamLaser 2.4s ease-in-out infinite;
+  animation: orynBeamLaser 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .oryn-streak-pulse {
-  stroke-dasharray: 8 10;
-  animation: orynStreakPulse 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: orynStreakPulse 750ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .oryn-absorption-ripple {
   transform-box: fill-box;
   transform-origin: center;
-  animation: orynAbsorptionRipple 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: orynAbsorptionRipple 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .oryn-node-ignite {
   transform-box: fill-box;
   transform-origin: center;
-  animation: orynNodeIgnite 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: orynNodeIgnite 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .oryn-shockwave,
-  .oryn-particle-burst,
   .oryn-plasma-pulse,
   .oryn-beam-laser,
   .oryn-streak-pulse,
@@ -1436,14 +1362,11 @@ html[data-motion="reduced"] .oryn-node-drift {
   }
 }
 
-html[data-motion="reduced"] .oryn-shockwave,
-html[data-motion="reduced"] .oryn-particle-burst,
 html[data-motion="reduced"] .oryn-plasma-pulse,
 html[data-motion="reduced"] .oryn-beam-laser,
 html[data-motion="reduced"] .oryn-streak-pulse,
 html[data-motion="reduced"] .oryn-absorption-ripple,
-html[data-motion="reduced"] .oryn-node-ignite,
-html[data-motion="reduced"] .oryn-lightning-arc {
+html[data-motion="reduced"] .oryn-node-ignite {
   animation: none !important;
 }
 
@@ -1452,28 +1375,9 @@ html[data-motion="reduced"] .oryn-lightning-arc {
 }
 
 .oryn-dock-bottom-pill {
-  background: rgba(6, 6, 8, 0.8);
-  border: 1px solid rgba(255, 248, 238, 0.11);
-  backdrop-filter: blur(28px) saturate(165%);
-  -webkit-backdrop-filter: blur(28px) saturate(165%);
-  box-shadow:
-    0 24px 54px -16px rgba(0, 0, 0, 0.82),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-@keyframes orynLightningArc {
-  0% { stroke-dashoffset: 260; opacity: 1; }
-  75% { opacity: 0.95; }
-  100% { stroke-dashoffset: 0; opacity: 0; }
-}
-
-.oryn-lightning-arc {
-  stroke-dasharray: 28 18;
-  animation: orynLightningArc 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .oryn-lightning-arc {
-    animation: none !important;
-  }
+  background-color: var(--dock-surface);
+  border: 1px solid var(--dock-border);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  box-shadow: var(--dock-shadow);
 }

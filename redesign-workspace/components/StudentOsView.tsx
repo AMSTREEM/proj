@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Flame, GraduationCap, Plus, Trash2, X } from 'lucide-react';
 import { GpaScale, StudentCourse, TaskItem } from '../types/os';
 import {
@@ -13,7 +13,6 @@ import { WorkspacePreferences } from '../utils/preferences';
 import {
   EnergyFilament,
   FloatingHudDrawer,
-  SupernovaBurstSvg,
   useNBodyPhysics,
   useReducedMotionFlag,
 } from './SpatialPhysicsEngine';
@@ -147,12 +146,6 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
   const [hoveredCourseId, setHoveredCourseId] = useState<string | null>(null);
   const [showCourseForm, setShowCourseForm] = useState(false);
   const [streakBurst, setStreakBurst] = useState(false);
-  const [supernova, setSupernova] = useState<{
-    x: number;
-    y: number;
-    tone: 'amber' | 'sage' | 'ivory';
-    key: number;
-  } | null>(null);
 
   // New course state
   const [code, setCode] = useState('');
@@ -172,6 +165,15 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editTaskTitle, setEditTaskTitle] = useState('');
   const [editTaskDue, setEditTaskDue] = useState(todayIso);
+
+  useEffect(() => {
+    if (!showCourseForm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowCourseForm(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showCourseForm]);
 
   const selectedCourse = useMemo(
     () => courses.find((c) => c.id === selectedCourseId) ?? null,
@@ -260,15 +262,12 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
     setName('');
     setInstructor('');
     setShowCourseForm(false);
-    setSupernova({ x: CENTER, y: CENTER, tone: 'amber', key: Date.now() });
-    window.setTimeout(() => setSupernova(null), 750);
     const rect = stageRef.current?.getBoundingClientRect();
     if (rect) {
       dispatchCanvasRipple({
         x: rect.left + rect.width / 2,
         y: rect.top + rect.height / 2,
         tone: 'amber',
-        burst: true,
       });
     }
   };
@@ -297,10 +296,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
       x: rect.left + rect.width / 2,
       y: rect.top + rect.height / 2,
       tone: 'sage',
-      burst: true,
     });
-    setSupernova({ x: CENTER, y: CENTER, tone: 'sage', key: Date.now() });
-    window.setTimeout(() => setSupernova(null), 750);
     setStreakBurst(true);
     window.setTimeout(() => setStreakBurst(false), 650);
     onIncrementStudyStreak();
@@ -314,14 +310,14 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
       {/* Top Spatial HUD */}
       <header className="flex flex-wrap items-start justify-between gap-4 px-2 pt-2 pr-36 sm:pr-44">
         <div>
-          <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-[#C89B6E]">
+          <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-[var(--accent-primary)]">
             <GraduationCap className="h-3.5 w-3.5" />
             <span>Academic Constellation</span>
           </div>
-          <h1 className="mt-1 text-[26px] font-light tracking-[-0.025em] text-[#F4F1EA]">
+          <h1 className="mt-1 text-[26px] font-light tracking-[-0.02em] text-[var(--text-primary)]">
             Academics
           </h1>
-          <p className="mt-1 text-[13px] text-[#9A9389]">
+          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
             {courses.length} active courses · {openStudentTasks.length} open tasks ·{' '}
             {upcomingExams.length} upcoming exams
           </p>
@@ -337,8 +333,8 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                 onClick={() => onChangeGpaScale(scale)}
                 className={`rounded-full px-3 py-1 transition-colors cursor-pointer ${
                   gpaScale === scale
-                    ? 'bg-white/[0.12] text-[#F4F1EA]'
-                    : 'text-[#9A9389] hover:text-[#F4F1EA]'
+                    ? 'bg-[var(--bg-active)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {scale === '4.0' ? '4.0 Scale' : '1.0–5.0 Scale'}
@@ -349,7 +345,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
           <button
             type="button"
             onClick={handlePulseStreak}
-            className={`oryn-dock-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] text-[#C89B6E] hover:text-[#F4F1EA] cursor-pointer transition-transform ${
+            className={`oryn-dock-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] text-[var(--accent-primary)] hover:text-[var(--text-primary)] cursor-pointer transition-transform ${
               streakBurst ? 'scale-105' : ''
             }`}
           >
@@ -364,17 +360,17 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                 setSelectedCourseId(null);
                 setShowUnassignedDrawer(true);
               }}
-              className="oryn-dock-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] text-[#9A9389] hover:text-[#F4F1EA] cursor-pointer"
+              className="oryn-dock-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               <span>General tasks</span>
-              <span className="font-mono text-[#F4F1EA]">{unassignedTasks.length}</span>
+              <span className="font-mono text-[var(--text-primary)] tabular-nums">{unassignedTasks.length}</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={() => setShowCourseForm((v) => !v)}
-            className="oryn-dock-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] text-[#F4F1EA] hover:bg-white/[0.08] cursor-pointer"
+            className="oryn-dock-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
           >
             {showCourseForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
             <span>{showCourseForm ? 'Close' : 'Add Course'}</span>
@@ -386,21 +382,22 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
       {showCourseForm && (
         <form
           onSubmit={handleCreateCourse}
-          className="oryn-dock-glass oryn-view-enter mx-auto mt-4 w-full max-w-[740px] rounded-[14px] p-4 grid grid-cols-1 sm:grid-cols-6 gap-2.5"
+          className="oryn-dock-glass oryn-view-enter mx-auto mt-4 w-full max-w-[740px] rounded-[14px] p-5 grid grid-cols-1 sm:grid-cols-6 gap-2.5"
         >
           <input
             type="text"
             value={code}
             onChange={(e) => setCode(e.target.value)}
             placeholder="Code (CS 402)"
-            className="rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-2 text-[12.5px] text-[#F4F1EA] placeholder:text-[#9A9389] focus:outline-none focus:border-[#C89B6E]"
+            autoFocus
+            className="ui-input rounded-[8px] px-3 py-2 text-[12.5px]"
           />
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Course title"
-            className="sm:col-span-2 rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-2 text-[12.5px] text-[#F4F1EA] placeholder:text-[#9A9389] focus:outline-none focus:border-[#C89B6E]"
+            className="ui-input sm:col-span-2 rounded-[8px] px-3 py-2 text-[12.5px]"
           />
           <input
             type="number"
@@ -409,7 +406,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
             value={credits}
             onChange={(e) => setCredits(e.target.value)}
             placeholder="Credits"
-            className="rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-2 font-mono text-[12.5px] text-[#F4F1EA] focus:outline-none focus:border-[#C89B6E]"
+            className="ui-input rounded-[8px] px-3 py-2 font-mono text-[12.5px] tabular-nums"
           />
           <input
             type="number"
@@ -417,16 +414,16 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
             value={gradePoints}
             onChange={(e) => setGradePoints(e.target.value)}
             placeholder={gpaScale === '5.0_ph' ? 'Grade (1.25)' : 'Grade (4.0)'}
-            className="rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-2 font-mono text-[12.5px] text-[#F4F1EA] focus:outline-none focus:border-[#C89B6E]"
+            className="ui-input rounded-[8px] px-3 py-2 font-mono text-[12.5px] tabular-nums"
           />
           <button
             type="submit"
-            className="rounded-[8px] bg-[#C89B6E] px-3 py-2 text-[12px] font-medium text-[#0E0D0C] hover:brightness-110 cursor-pointer"
+            className="rounded-[8px] bg-[var(--accent-primary)] px-3 py-2 text-[12px] font-medium text-[var(--accent-contrast)] hover:bg-[var(--accent-primary-hover)] cursor-pointer"
           >
-            Ignite Course
+            Add Course
           </button>
           {courseErr && (
-            <p className="sm:col-span-6 text-[11.5px] text-[#D4726A]">{courseErr}</p>
+            <p className="sm:col-span-6 text-[11.5px] text-[var(--semantic-danger)]">{courseErr}</p>
           )}
         </form>
       )}
@@ -455,9 +452,9 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
           >
             <defs>
               <radialGradient id="gpa-core-glow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="rgba(200, 155, 110, 0.24)" />
-                <stop offset="70%" stopColor="rgba(110, 133, 163, 0.08)" />
-                <stop offset="100%" stopColor="rgba(7, 7, 9, 0)" />
+                <stop offset="0%" stopColor="rgba(200, 155, 110, 0.16)" />
+                <stop offset="70%" stopColor="rgba(110, 133, 163, 0.05)" />
+                <stop offset="100%" stopColor="rgba(110, 133, 163, 0)" stopOpacity={0} />
               </radialGradient>
             </defs>
 
@@ -469,15 +466,14 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
               cy={CENTER}
               r={196}
               fill="none"
-              stroke="rgba(244, 241, 234, 0.07)"
-              strokeDasharray="3 6"
+              stroke="var(--border-subtle)"
             />
             <circle
               cx={CENTER}
               cy={CENTER}
               r={228}
               fill="none"
-              stroke="rgba(244, 241, 234, 0.05)"
+              stroke="var(--border-subtle)"
             />
 
             {/* Segmented Credit & Standing Ring around GPA Sun */}
@@ -487,7 +483,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                 cy={CENTER}
                 r={104}
                 fill="none"
-                stroke="rgba(244,241,234,0.12)"
+                stroke="var(--border-default)"
                 strokeWidth={5}
               />
             ) : (
@@ -558,36 +554,27 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                 </React.Fragment>
               );
             })}
-
-            {supernova && !reducedMotion && (
-              <SupernovaBurstSvg
-                key={supernova.key}
-                x={supernova.x}
-                y={supernova.y}
-                tone={supernova.tone}
-              />
-            )}
           </svg>
 
           {/* Central GPA Sun */}
           <div className="relative z-10 flex flex-col items-center justify-center text-center pointer-events-none px-4">
-            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#9A9389]">
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
               {activeSegment ? activeSegment.course.code : 'Cumulative GPA'}
             </span>
-            <span className="mt-1 font-mono text-[38px] font-light tracking-[-0.03em] text-[#F4F1EA] tabular-nums">
+            <span className="mt-1 font-mono text-[38px] font-light tracking-[-0.03em] text-[var(--text-primary)] tabular-nums">
               {activeSegment
                 ? activeSegment.course.gradePoints.toFixed(2)
                 : courses.length > 0
                   ? gpa.gpa.toFixed(2)
                   : '—'}
             </span>
-            <span className="mt-0.5 text-[11.5px] text-[#C89B6E] max-w-[140px] truncate">
+            <span className="mt-0.5 text-[11.5px] text-[var(--accent-primary)] max-w-[140px] truncate">
               {activeSegment
                 ? `${activeSegment.course.credits} cr · ${activeSegment.creditSharePct}% load`
                 : gpa.standingLabel}
             </span>
             {courses.length > 0 && !activeSegment && (
-              <span className="mt-1 font-mono text-[10px] text-[#9A9389] tabular-nums">
+              <span className="mt-1 font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
                 {gpa.totalCredits} credits · {normalizedGpaPercent}% index
               </span>
             )}
@@ -614,8 +601,6 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                     y: rect.top + rect.height / 2,
                     tone: 'amber',
                   });
-                  setSupernova({ x, y, tone: 'amber', key: Date.now() });
-                  window.setTimeout(() => setSupernova(null), 700);
                   setShowUnassignedDrawer(false);
                   setSelectedCourseId(node.course.id);
                 }}
@@ -623,14 +608,14 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                   left: `${leftPct}%`,
                   top: `${topPct}%`,
                   transform: 'translate(-50%, -50%)',
-                  borderColor: isSelected ? '#F4F1EA' : `${node.color}B3`,
+                  borderColor: isSelected ? 'var(--text-primary)' : `${node.color}B3`,
                   boxShadow: isSelected
-                    ? `0 0 32px ${node.color}88`
-                    : `0 0 18px ${node.color}33`,
+                    ? `0 0 28px ${node.color}66`
+                    : `0 0 16px ${node.color}28`,
                 }}
-                className="group absolute z-20 flex flex-col items-center justify-center rounded-full border bg-[#141210]/90 px-3 py-2.5 min-w-[82px] min-h-[82px] transition-[transform,border-color,box-shadow] duration-200 hover:scale-110 cursor-pointer"
+                className="group absolute z-20 flex flex-col items-center justify-center rounded-full border bg-[var(--bg-floating)]/95 px-3 py-2.5 min-w-[82px] min-h-[82px] transition-[transform,border-color,box-shadow] duration-200 hover:scale-110 cursor-pointer"
               >
-                <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-[#F4F1EA]">
+                <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-[var(--text-primary)]">
                   {node.course.code}
                 </span>
                 <span
@@ -639,15 +624,15 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                 >
                   {node.course.letterGrade || node.course.gradePoints.toFixed(2)}
                 </span>
-                <span className="mt-0.5 font-mono text-[9.5px] text-[#9A9389]">
+                <span className="mt-0.5 font-mono text-[9.5px] text-[var(--text-muted)] tabular-nums">
                   {node.course.credits} cr
                 </span>
                 {node.openCount > 0 && (
                   <span
-                    className={`mt-1 rounded-full px-1.5 py-0.2 font-mono text-[9px] ${
+                    className={`mt-1 rounded-full px-1.5 py-0.2 font-mono text-[9px] tabular-nums ${
                       node.hasExam
-                        ? 'bg-[#D4726A]/25 text-[#F4F1EA]'
-                        : 'bg-white/[0.08] text-[#9A9389]'
+                        ? 'bg-[var(--semantic-danger)]/20 text-[var(--semantic-danger)]'
+                        : 'bg-[var(--bg-hover)] text-[var(--text-secondary)]'
                     }`}
                   >
                     {node.openCount} {node.hasExam ? 'exam+' : 'due'}
@@ -659,8 +644,8 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
 
           {courses.length === 0 && (
             <div className="absolute bottom-8 z-20 text-center">
-              <p className="text-[13px] text-[#9A9389]">
-                No courses in orbit yet. Add a course above to ignite your GPA constellation.
+              <p className="text-[13px] text-[var(--text-muted)]">
+                No courses in orbit yet. Add a course above to start your GPA constellation.
               </p>
             </div>
           )}
@@ -670,7 +655,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
       {/* Bottom Floating Upcoming Exams & Quick Task Stream */}
       {upcomingExams.length > 0 && (
         <div className="oryn-dock-glass mx-auto flex flex-wrap items-center justify-center gap-2 rounded-full px-4 py-2 text-[11.5px]">
-          <span className="font-mono uppercase tracking-[0.12em] text-[#D4726A]">
+          <span className="font-mono uppercase tracking-[0.12em] text-[var(--semantic-danger)]">
             Upcoming Exams
           </span>
           {upcomingExams.slice(0, 4).map((exam) => {
@@ -688,11 +673,11 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                     setShowUnassignedDrawer(true);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] px-2.5 py-1 text-[#F4F1EA] hover:bg-white/[0.1] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-hover)] px-2.5 py-1 text-[var(--text-primary)] hover:bg-[var(--bg-active)] cursor-pointer"
               >
-                {c && <span className="font-mono text-[#C89B6E]">{c.code}</span>}
+                {c && <span className="font-mono text-[var(--accent-primary)]">{c.code}</span>}
                 <span className="truncate max-w-[140px]">{exam.title}</span>
-                <span className="font-mono text-[10px] text-[#9A9389]">{exam.dueDate}</span>
+                <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">{exam.dueDate}</span>
               </button>
             );
           })}
@@ -711,7 +696,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
           <div className="space-y-4">
             {/* Grade Selector */}
             <div>
-              <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#9A9389] mb-2">
+              <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)] mb-2">
                 Standing &amp; Grade ({gpaScale === '5.0_ph' ? '1.0–5.0' : '4.0'})
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -724,10 +709,10 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                       onClick={() =>
                         onUpdateCourseGrade(selectedCourse.id, opt.points, opt.letter)
                       }
-                      className={`rounded-[6px] px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                      className={`rounded-[6px] px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer tabular-nums ${
                         active
-                          ? 'bg-[#C89B6E] text-[#0E0D0C] font-semibold'
-                          : 'bg-white/[0.05] text-[#F4F1EA] hover:bg-white/[0.1]'
+                          ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] font-semibold'
+                          : 'bg-[var(--bg-hover)] text-[var(--text-primary)] hover:bg-[var(--bg-active)]'
                       }`}
                     >
                       {opt.letter}
@@ -739,7 +724,18 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
 
             {/* Course Metadata */}
             <div className="grid grid-cols-2 gap-2 text-[12px]">
-              <label className="text-[#9A9389]">
+              <label className="text-[var(--text-muted)]">
+                Course Code
+                <input
+                  type="text"
+                  value={selectedCourse.code}
+                  onChange={(e) =>
+                    onUpdateCourse(selectedCourse.id, { code: e.target.value })
+                  }
+                  className="ui-input mt-1 w-full rounded-[6px] px-2.5 py-1.5 font-mono text-[var(--text-primary)]"
+                />
+              </label>
+              <label className="text-[var(--text-muted)]">
                 Credits
                 <input
                   type="number"
@@ -751,10 +747,21 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                       credits: Math.max(0.5, Number(e.target.value) || 3),
                     })
                   }
-                  className="mt-1 w-full rounded-[6px] border border-white/10 bg-[#0E0D0C]/80 px-2.5 py-1.5 font-mono text-[#F4F1EA]"
+                  className="ui-input mt-1 w-full rounded-[6px] px-2.5 py-1.5 font-mono text-[var(--text-primary)] tabular-nums"
                 />
               </label>
-              <label className="text-[#9A9389]">
+              <label className="col-span-2 text-[var(--text-muted)]">
+                Course Name
+                <input
+                  type="text"
+                  value={selectedCourse.name}
+                  onChange={(e) =>
+                    onUpdateCourse(selectedCourse.id, { name: e.target.value })
+                  }
+                  className="ui-input mt-1 w-full rounded-[6px] px-2.5 py-1.5 text-[var(--text-primary)]"
+                />
+              </label>
+              <label className="text-[var(--text-muted)]">
                 Instructor
                 <input
                   type="text"
@@ -762,10 +769,10 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                   onChange={(e) =>
                     onUpdateCourse(selectedCourse.id, { instructor: e.target.value })
                   }
-                  className="mt-1 w-full rounded-[6px] border border-white/10 bg-[#0E0D0C]/80 px-2.5 py-1.5 text-[#F4F1EA]"
+                  className="ui-input mt-1 w-full rounded-[6px] px-2.5 py-1.5 text-[var(--text-primary)]"
                 />
               </label>
-              <label className="col-span-2 text-[#9A9389]">
+              <label className="text-[var(--text-muted)]">
                 Schedule
                 <input
                   type="text"
@@ -773,14 +780,14 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                   onChange={(e) =>
                     onUpdateCourse(selectedCourse.id, { schedule: e.target.value })
                   }
-                  className="mt-1 w-full rounded-[6px] border border-white/10 bg-[#0E0D0C]/80 px-2.5 py-1.5 text-[#F4F1EA]"
+                  className="ui-input mt-1 w-full rounded-[6px] px-2.5 py-1.5 text-[var(--text-primary)]"
                 />
               </label>
             </div>
 
             {/* Course Tasks & Exams */}
-            <div className="pt-2 border-t border-white/[0.08] space-y-2.5">
-              <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#9A9389]">
+            <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2.5">
+              <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                 Deliverables &amp; Exams ({selectedCourseTasks.length})
               </span>
 
@@ -793,27 +800,27 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                   value={taskTitle}
                   onChange={(e) => setTaskTitle(e.target.value)}
                   placeholder="Add assignment or exam..."
-                  className="w-full rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-1.5 text-[12px] text-[#F4F1EA] placeholder:text-[#9A9389] focus:outline-none focus:border-[#C89B6E]"
+                  className="ui-input w-full rounded-[8px] px-3 py-1.5 text-[12px]"
                 />
                 <div className="flex items-center justify-between gap-2">
                   <input
                     type="date"
                     value={taskDue}
                     onChange={(e) => setTaskDue(e.target.value)}
-                    className="rounded-[6px] border border-white/10 bg-[#0E0D0C]/80 px-2 py-1 font-mono text-[11px] text-[#F4F1EA]"
+                    className="ui-input rounded-[6px] px-2 py-1 font-mono text-[11px] tabular-nums"
                   />
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#9A9389] cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={isExam}
                       onChange={(e) => setIsExam(e.target.checked)}
-                      className="accent-[#D4726A]"
+                      className="accent-[var(--semantic-danger)]"
                     />
                     Exam
                   </label>
                   <button
                     type="submit"
-                    className="rounded-[6px] bg-white/[0.1] px-2.5 py-1 text-[11px] text-[#F4F1EA] hover:bg-white/[0.18] cursor-pointer"
+                    className="rounded-[6px] bg-[var(--bg-hover)] border border-[var(--border-default)] px-2.5 py-1 text-[11px] text-[var(--text-primary)] hover:bg-[var(--bg-active)] cursor-pointer"
                   >
                     Add
                   </button>
@@ -827,7 +834,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                   return (
                     <div
                       key={task.id}
-                      className="rounded-[8px] bg-white/[0.03] px-2.5 py-2 text-[12px]"
+                      className="rounded-[8px] bg-[var(--bg-sunken)] border border-[var(--border-subtle)] px-2.5 py-2 text-[12px]"
                     >
                       {isEditing ? (
                         <div className="space-y-1.5">
@@ -835,14 +842,14 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                             type="text"
                             value={editTaskTitle}
                             onChange={(e) => setEditTaskTitle(e.target.value)}
-                            className="w-full rounded-[6px] border border-white/15 bg-[#0E0D0C] px-2 py-1 text-[12px] text-[#F4F1EA]"
+                            className="ui-input w-full rounded-[6px] px-2 py-1 text-[12px]"
                           />
                           <div className="flex items-center justify-between gap-2">
                             <input
                               type="date"
                               value={editTaskDue}
                               onChange={(e) => setEditTaskDue(e.target.value)}
-                              className="rounded-[6px] border border-white/15 bg-[#0E0D0C] px-2 py-0.5 font-mono text-[11px] text-[#F4F1EA]"
+                              className="ui-input rounded-[6px] px-2 py-0.5 font-mono text-[11px] tabular-nums"
                             />
                             <div className="flex gap-1">
                               <button
@@ -856,14 +863,14 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                                   }
                                   setEditingTaskId(null);
                                 }}
-                                className="rounded px-2 py-0.5 text-[11px] bg-[#6B9E7E] text-[#0E0D0C]"
+                                className="rounded px-2 py-0.5 text-[11px] bg-[var(--semantic-success)] text-[var(--accent-contrast)] font-medium cursor-pointer"
                               >
                                 Save
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setEditingTaskId(null)}
-                                className="rounded px-2 py-0.5 text-[11px] text-[#9A9389]"
+                                className="rounded px-2 py-0.5 text-[11px] text-[var(--text-muted)] cursor-pointer"
                               >
                                 Cancel
                               </button>
@@ -880,15 +887,15 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                             <span
                               className={`h-4 w-4 rounded-full border flex items-center justify-center shrink-0 ${
                                 done
-                                  ? 'border-[#6B9E7E] bg-[#6B9E7E]/25 text-[#6B9E7E]'
-                                  : 'border-white/25'
+                                  ? 'border-[var(--semantic-success)] bg-[var(--semantic-success)]/20 text-[var(--semantic-success)]'
+                                  : 'border-[var(--border-strong)]'
                               }`}
                             >
                               {done && <Check className="h-2.5 w-2.5" />}
                             </span>
                             <span
                               className={`truncate ${
-                                done ? 'line-through text-[#9A9389]' : 'text-[#F4F1EA]'
+                                done ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
                               }`}
                             >
                               {task.title}
@@ -896,7 +903,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                           </button>
                           <div className="flex items-center gap-1.5 shrink-0">
                             {task.isExam && (
-                              <span className="rounded px-1.5 py-0.5 font-mono text-[9px] bg-[#D4726A]/20 text-[#D4726A]">
+                              <span className="rounded px-1.5 py-0.5 font-mono text-[9px] bg-[var(--semantic-danger)]/15 text-[var(--semantic-danger)]">
                                 EXAM
                               </span>
                             )}
@@ -907,7 +914,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                                 setEditTaskTitle(task.title);
                                 setEditTaskDue(task.dueDate);
                               }}
-                              className="font-mono text-[10px] text-[#9A9389] hover:text-[#F4F1EA] cursor-pointer"
+                              className="font-mono text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer tabular-nums"
                             >
                               {task.dueDate.slice(5)}
                             </button>
@@ -918,7 +925,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                   );
                 })}
                 {selectedCourseTasks.length === 0 && (
-                  <p className="text-[11.5px] text-[#9A9389]">
+                  <p className="text-[11.5px] text-[var(--text-muted)]">
                     No assignments or exams linked to this course yet.
                   </p>
                 )}
@@ -926,14 +933,14 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
             </div>
 
             {/* Delete Course */}
-            <div className="pt-2 border-t border-white/[0.08] flex justify-end">
+            <div className="pt-2 border-t border-[var(--border-subtle)] flex justify-end">
               <button
                 type="button"
                 onClick={() => {
                   onDeleteCourse(selectedCourse.id);
                   setSelectedCourseId(null);
                 }}
-                className="inline-flex items-center gap-1.5 text-[11.5px] text-[#D4726A] hover:brightness-125 cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--semantic-danger)] hover:opacity-80 cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Remove course
               </button>
@@ -957,18 +964,18 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
               value={taskTitle}
               onChange={(e) => setTaskTitle(e.target.value)}
               placeholder="New study task..."
-              className="w-full rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-1.5 text-[12px] text-[#F4F1EA] placeholder:text-[#9A9389]"
+              className="ui-input w-full rounded-[8px] px-3 py-1.5 text-[12px]"
             />
             <div className="flex items-center justify-between gap-2">
               <input
                 type="date"
                 value={taskDue}
                 onChange={(e) => setTaskDue(e.target.value)}
-                className="rounded-[6px] border border-white/10 bg-[#0E0D0C]/80 px-2 py-1 font-mono text-[11px] text-[#F4F1EA]"
+                className="ui-input rounded-[6px] px-2 py-1 font-mono text-[11px] tabular-nums"
               />
               <button
                 type="submit"
-                className="rounded-[6px] bg-[#C89B6E] px-3 py-1 text-[11px] font-medium text-[#0E0D0C] cursor-pointer"
+                className="rounded-[6px] bg-[var(--accent-primary)] px-3 py-1 text-[11px] font-medium text-[var(--accent-contrast)] cursor-pointer"
               >
                 Add
               </button>
@@ -982,12 +989,12 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                   key={task.id}
                   type="button"
                   onClick={() => onToggleTask(task.id)}
-                  className="w-full flex items-center justify-between gap-2 rounded-[8px] bg-white/[0.03] px-2.5 py-2 text-[12px] text-left cursor-pointer hover:bg-white/[0.06]"
+                  className="w-full flex items-center justify-between gap-2 rounded-[8px] bg-[var(--bg-sunken)] border border-[var(--border-subtle)] px-2.5 py-2 text-[12px] text-left cursor-pointer hover:bg-[var(--bg-hover)]"
                 >
-                  <span className={done ? 'line-through text-[#9A9389]' : 'text-[#F4F1EA]'}>
+                  <span className={done ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}>
                     {task.title}
                   </span>
-                  <span className="font-mono text-[10px] text-[#9A9389]">{task.dueDate}</span>
+                  <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">{task.dueDate}</span>
                 </button>
               );
             })}

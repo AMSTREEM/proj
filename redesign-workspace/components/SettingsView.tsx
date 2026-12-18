@@ -183,97 +183,65 @@ const SettingsViewBody: React.FC<SettingsViewProps> = ({
             <div>
               <h2
                 id="appearance-heading"
-                className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]"
+                className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]"
               >
                 Appearance
               </h2>
               <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                Choose a flat surface palette. Universal defaults to matte dark charcoal; Steel and Rose offer light and dark variants.
+                Choose a curated architectural palette. Three restrained tonal environments calibrated for deep focus.
               </p>
             </div>
             <div className="border-t border-b border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
-              {(
-                [
-                  {
-                    id: 'universal',
-                    title: 'Universal',
-                    description: 'Obsidian matte canvas with electric cobalt accent.',
-                    variants: ['universal'] as ThemeVariant[],
-                  },
-                  {
-                    id: 'steel',
-                    title: 'Steel',
-                    description: 'Crisp off-white editorial light or graphite dark.',
-                    variants: ['steel-light', 'steel-dark'] as ThemeVariant[],
-                  },
-                  {
-                    id: 'rose',
-                    title: 'Rose',
-                    description: 'Warm paper light or deep plum dark.',
-                    variants: ['rose-light', 'rose-dark'] as ThemeVariant[],
-                  },
-                ]
-              ).map((family) => {
-                const preview =
-                  THEME_PRESETS.find(
-                    (preset) => preset.id === themeVariant && family.variants.includes(preset.id),
-                  ) ?? THEME_PRESETS.find((preset) => preset.id === family.variants[0])!;
+              {THEME_PRESETS.map((preset) => {
+                const active = themeVariant === preset.id;
                 return (
                   <div
-                    key={family.id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5"
+                    key={preset.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-3.5 min-w-0">
                       <div
                         className="flex shrink-0 overflow-hidden rounded-md border border-[var(--border-default)]"
                         aria-hidden="true"
                       >
-                        {[preview.swatches.canvas, preview.swatches.surface, preview.swatches.accent].map(
+                        {[preset.swatches.canvas, preset.swatches.surface, preset.swatches.accent].map(
                           (color, i) => (
                             <span
                               key={i}
-                              className="h-7 w-5 border-r last:border-r-0 border-[var(--border-subtle)]"
+                              className="h-8 w-5 border-r last:border-r-0 border-[var(--border-subtle)]"
                               style={{ backgroundColor: color }}
                             />
                           ),
                         )}
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-[13px] font-medium text-[var(--text-primary)]">
-                          {family.title}
-                        </h3>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-[13px] font-medium text-[var(--text-primary)]">
+                            {preset.label}
+                          </h3>
+                          <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--text-faint)]">
+                            {preset.polarity}
+                          </span>
+                        </div>
                         <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                          {family.description}
+                          {preset.description}
                         </p>
                       </div>
                     </div>
-                    <div className="flex gap-1.5 shrink-0 sm:w-44">
-                      {family.variants.map((variant) => {
-                        const option = THEME_PRESETS.find((preset) => preset.id === variant)!;
-                        const active = themeVariant === variant;
-                        return (
-                          <button
-                            key={variant}
-                            type="button"
-                            onClick={() => onSelectTheme(variant)}
-                            aria-pressed={active}
-                            className={`flex-1 inline-flex h-7 items-center justify-center gap-1 rounded-md border px-2.5 text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                              active
-                                ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-canvas)]'
-                                : 'border-[var(--border-default)] bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                            }`}
-                          >
-                            <span>
-                              {family.id === 'universal'
-                                ? 'Use palette'
-                                : option.polarity === 'light'
-                                  ? 'Light'
-                                  : 'Dark'}
-                            </span>
-                            {active && <Check className="h-3 w-3 shrink-0" />}
-                          </button>
-                        );
-                      })}
+                    <div className="flex shrink-0 sm:w-32">
+                      <button
+                        type="button"
+                        onClick={() => onSelectTheme(preset.id)}
+                        aria-pressed={active}
+                        className={`flex-1 inline-flex h-8 items-center justify-center gap-1.5 rounded-md border px-3 text-[12px] font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                          active
+                            ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--text-on-accent)]'
+                            : 'border-[var(--border-default)] bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <span>{active ? 'Active' : 'Select'}</span>
+                        {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                      </button>
                     </div>
                   </div>
                 );

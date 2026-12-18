@@ -356,8 +356,7 @@ export const LifeConstellationMap: React.FC<{
           style: {
             stroke: 'var(--border-default)',
             strokeWidth: 0.75,
-            strokeDasharray: '2 3',
-            strokeOpacity: activeDomainFilter ? 0.18 : 0.55,
+            strokeOpacity: activeDomainFilter ? 0.14 : 0.35,
           },
         });
       }
@@ -773,8 +772,7 @@ export const SemicircleSolarArc: React.FC<{
           y2={cy}
           stroke="var(--text-primary)"
           strokeWidth="0.75"
-          strokeDasharray="2 2"
-          strokeOpacity="0.45"
+          strokeOpacity="0.35"
         />
 
         <circle
@@ -1011,7 +1009,7 @@ export const FinanceAreaChart: React.FC<{
                 <stop offset="100%" stopColor="var(--text-primary)" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="var(--border-subtle)" />
+            <CartesianGrid vertical={false} stroke="var(--border-subtle)" strokeOpacity={0.7} />
             <XAxis
               dataKey="label"
               tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'var(--font-mono)' }}
@@ -1185,7 +1183,7 @@ export const ExecutionMomentumChart: React.FC<{
       <div className="h-[168px] w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="var(--border-subtle)" />
+            <CartesianGrid vertical={false} stroke="var(--border-subtle)" strokeOpacity={0.7} />
             <XAxis
               dataKey="label"
               interval={Math.max(0, Math.floor(daysCount / 7) - 1)}
@@ -1201,7 +1199,7 @@ export const ExecutionMomentumChart: React.FC<{
               tickLine={false}
             />
             <RechartsTooltip
-              cursor={{ stroke: 'var(--border-strong)', strokeWidth: 1, strokeDasharray: '2 2' }}
+              cursor={{ stroke: 'var(--border-strong)', strokeWidth: 1, strokeOpacity: 0.6 }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const point = payload[0].payload as (typeof series)[number];
@@ -1224,7 +1222,7 @@ export const ExecutionMomentumChart: React.FC<{
             <Area type="monotone" dataKey="habitLogs" name="Habit area" stroke="none" fill="url(#oryn-habit-area)" isAnimationActive={!reduced} animationDuration={900} animationBegin={140} animationEasing="ease-out" tooltipType="none" legendType="none" />
             <Bar dataKey="tasksDone" name="Tasks completed" isAnimationActive={!reduced} animationDuration={650} animationEasing="ease-out" barSize={8} radius={[4, 4, 0, 0]} fill="var(--entity-student)" fillOpacity={0.75} />
             <Line type="monotone" dataKey="habitLogs" name="Habit check-offs" isAnimationActive={!reduced} animationDuration={650} animationEasing="ease-out" stroke="var(--accent-primary)" strokeWidth={2} dot={false} activeDot={{ r: 4.5, fill: 'var(--accent-primary)', stroke: 'var(--bg-surface)', strokeWidth: 2 }} />
-            <Line type="monotone" dataKey="slipLogs" name="Slip records" isAnimationActive={!reduced} animationDuration={650} animationEasing="ease-out" stroke="var(--chart-expense)" strokeOpacity={0.85} strokeDasharray="4 3" strokeWidth={1.5} dot={false} />
+            <Line type="monotone" dataKey="slipLogs" name="Slip records" isAnimationActive={!reduced} animationDuration={650} animationEasing="ease-out" stroke="var(--chart-expense)" strokeOpacity={0.75} strokeWidth={1.35} dot={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
@@ -1857,8 +1855,7 @@ export const DailyCapacityTimelineRibbon: React.FC<DailyCapacityTimelineRibbonPr
                 y2={trackY + trackH}
                 stroke={tick.major ? 'var(--border-default)' : 'var(--border-subtle)'}
                 strokeWidth={1}
-                strokeDasharray={tick.major ? undefined : '2 3'}
-                opacity={tick.major ? 0.7 : 0.4}
+                opacity={tick.major ? 0.65 : 0.3}
               />
               {tick.major && (
                 <text
@@ -1915,7 +1912,7 @@ export const DailyCapacityTimelineRibbon: React.FC<DailyCapacityTimelineRibbonPr
                         : 'transparent'
                   }
                   strokeWidth={1}
-                  strokeDasharray="2 3"
+                  strokeOpacity={isHovered ? 0.9 : 0.55}
                   style={{ transition: 'fill 180ms ease-out, stroke 180ms ease-out' }}
                 />
                 {win.isDeepWork && ww >= 68 && (
@@ -2318,7 +2315,7 @@ export const GoalDependencyDiagram: React.FC<GoalDependencyDiagramProps> = ({
       {!isCollapsed && (
         <DiagramPanelReveal revealKey={`${viewMode}:${domainFilter}`} className="space-y-3">
           {projects.length === 0 ? (
-            <div className="rounded-[6px] border border-dashed border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-5 py-6 text-center">
+            <div className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-5 py-6 text-center">
               <p className="text-[12.5px] text-[var(--text-secondary)]">
                 No goals or milestones recorded yet.
               </p>
@@ -2395,8 +2392,8 @@ export const GoalDependencyDiagram: React.FC<GoalDependencyDiagramProps> = ({
                         d={d}
                         fill="none"
                         stroke={isHighlighted ? domainColorVar(edge.domain) : 'var(--border-strong)'}
+                        strokeOpacity={edge.completed ? 0.95 : 0.55}
                         strokeWidth={isHighlighted ? 1.5 : 1}
-                        strokeDasharray={edge.completed ? undefined : '3 3'}
                         style={{ transition: 'stroke 180ms ease-out, stroke-width 180ms ease-out' }}
                       />
                     </g>
@@ -2882,7 +2879,7 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
       </div>
 
       {model.nodes.length === 0 ? (
-        <div className="rounded-[6px] border border-dashed border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-5 py-8 text-center">
+        <div className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-5 py-8 text-center">
           <p className="text-[12.5px] text-[var(--text-secondary)]">
             No matching knowledge entries to plot in graph view.
           </p>
@@ -2894,7 +2891,7 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           <DiagramPanelReveal
             revealKey={`${edgeFilter}:${favoritesOnly}`}
-            className="lg:col-span-8 h-[284px] rounded-[8px] border border-[var(--border-subtle)]/70 bg-[radial-gradient(ellipse_at_center,rgba(200,155,110,0.06)_0%,rgba(21,20,18,0.52)_64%,transparent_100%)] overflow-hidden p-4"
+            className="lg:col-span-8 h-[284px] rounded-[8px] border border-[var(--border-subtle)]/70 bg-[var(--bg-sunken)] overflow-hidden p-4"
           >
             <svg
               viewBox={`0 0 ${model.width} ${model.height}`}
@@ -2911,7 +2908,6 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
                   fill="none"
                   stroke="var(--border-subtle)"
                   strokeWidth={0.75}
-                  strokeDasharray="3 4"
                   opacity={0.32}
                 />
                 <circle
@@ -2921,7 +2917,6 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
                   fill="none"
                   stroke="var(--border-subtle)"
                   strokeWidth={0.75}
-                  strokeDasharray="3 4"
                   opacity={0.26}
                 />
                 <line
@@ -3319,7 +3314,7 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
                       <span>Linked project or goal anchors</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="w-3.5 border-t border-dashed border-[var(--entity-student)]" />
+                      <span className="w-3.5 border-t border-[var(--entity-student)]/70" />
                       <span>Shared topic connections</span>
                     </div>
                   </div>
@@ -3413,7 +3408,7 @@ export const ExecutionRadarChart: React.FC<{
                 Cur
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2.5 border-t border-dashed border-[var(--text-muted)]" />
+                <span className="w-2.5 border-t border-[var(--text-muted)]/60" />
                 Prior
               </span>
             </div>
@@ -3491,8 +3486,8 @@ export const ExecutionRadarChart: React.FC<{
               fill="var(--text-muted)"
               fillOpacity={0.07}
               stroke="var(--text-muted)"
-              strokeWidth={1.15}
-              strokeDasharray="3 3"
+              strokeOpacity={0.45}
+              strokeWidth={1}
               strokeLinejoin="round"
             />
 
@@ -3929,7 +3924,7 @@ export const TaskFlowSankeyChart: React.FC<{
                         d={pathD}
                         fill="none"
                         stroke="var(--border-subtle)"
-                        strokeDasharray="3 4"
+                        strokeOpacity={0.45}
                         strokeWidth={1}
                       />
                     )}
@@ -4164,7 +4159,7 @@ export const HabitConsistencyWaveform: React.FC<{
                     y1={y}
                     y2={y}
                     stroke="var(--border-subtle)"
-                    strokeDasharray={pct === 0 ? undefined : '2 4'}
+                    strokeOpacity={pct === 0 ? 0.9 : 0.45}
                     strokeWidth={0.8}
                   />
                   <text
@@ -4236,9 +4231,8 @@ export const HabitConsistencyWaveform: React.FC<{
                 d={rollingPath}
                 fill="none"
                 stroke="var(--text-primary)"
-                strokeOpacity={0.75}
-                strokeDasharray="3 3"
-                strokeWidth={1.2}
+                strokeOpacity={0.55}
+                strokeWidth={1}
               />
             )}
 
@@ -4339,7 +4333,7 @@ export const HabitConsistencyWaveform: React.FC<{
             <span className="h-1.5 w-2.5 bg-[var(--accent-primary)] inline-block" /> Rate
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-[1px] w-2.5 border-t border-dashed border-[var(--text-primary)] inline-block" /> 7d Rhythm
+            <span className="h-[1px] w-2.5 border-t border-[var(--text-primary)]/60 inline-block" /> 7d Rhythm
           </span>
         </div>
       </div>
@@ -4420,7 +4414,7 @@ export const FinanceSparkFlowDiagram: React.FC<{
   return (
     <section
       aria-label="Cashflow velocity and runway spark-flow diagram"
-      className="flex h-[192px] flex-col justify-between overflow-hidden rounded-[8px] border border-[var(--border-subtle)]/70 bg-[radial-gradient(ellipse_at_center,rgba(200,155,110,0.04)_0%,rgba(21,20,18,0.52)_70%,transparent_100%)] px-4 py-3.5"
+      className="flex h-[192px] flex-col justify-between overflow-hidden rounded-[8px] border border-[var(--border-subtle)]/70 bg-[var(--bg-sunken)] px-4 py-3.5"
     >
       <SingleRowDiagramHeader
         title={
@@ -4482,7 +4476,7 @@ export const FinanceSparkFlowDiagram: React.FC<{
               y1={zeroY}
               y2={zeroY}
               stroke="var(--border-default)"
-              strokeDasharray="3 4"
+              strokeOpacity={0.65}
               strokeWidth={0.9}
             />
 
@@ -4727,7 +4721,7 @@ export const AgencyDealFunnelDiagram: React.FC<{
   return (
     <section
       aria-label="Agency deal pipeline funnel and weighted value flow diagram"
-      className="flex h-[196px] flex-col justify-between overflow-hidden rounded-[8px] border border-[var(--border-subtle)]/70 bg-[radial-gradient(ellipse_at_center,rgba(200,155,110,0.05)_0%,rgba(21,20,18,0.52)_70%,transparent_100%)] px-4 py-3.5"
+      className="flex h-[196px] flex-col justify-between overflow-hidden rounded-[8px] border border-[var(--border-subtle)]/70 bg-[var(--bg-sunken)] px-4 py-3.5"
     >
       <SingleRowDiagramHeader
         title={
@@ -5080,7 +5074,7 @@ export const AcademicTrajectoryChart: React.FC<{
                 y1={yStrength(pct)}
                 y2={yStrength(pct)}
                 stroke="var(--border-subtle)"
-                strokeDasharray="2 4"
+                strokeOpacity={0.55}
                 strokeWidth={0.8}
               />
             ))}
@@ -5148,7 +5142,7 @@ export const AcademicTrajectoryChart: React.FC<{
                     y1={cy}
                     y2={barY}
                     stroke="var(--border-subtle)"
-                    strokeDasharray="2 2"
+                    strokeOpacity={0.55}
                     strokeWidth={0.85}
                   />
                   <rect
@@ -5530,7 +5524,7 @@ export const RelationshipPulseStrip: React.FC<{
               y1={44}
               y2={44}
               stroke="var(--border-subtle)"
-              strokeDasharray="2 4"
+              strokeOpacity={0.55}
               strokeWidth={0.85}
             />
 

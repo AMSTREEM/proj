@@ -625,21 +625,20 @@ test('computeStreakSegments links consecutive completed days and computeCourseRi
   assert.equal(Math.round(ring[1].endAngleDeg), 360);
 });
 
-test('themeTokens exposes three palette identities with light and dark modes where available', () => {
-  assert.equal(THEME_PRESETS.length, 5);
-  assert.equal(resolveThemePolarity('universal'), 'dark');
-  assert.equal(resolveThemePolarity('steel-light'), 'light');
-  assert.equal(resolveThemePolarity('steel-dark'), 'dark');
-  assert.equal(resolveThemePolarity('rose-light'), 'light');
-  assert.equal(resolveThemePolarity('rose-dark'), 'dark');
-  assert.equal(normalizeThemeVariant('nocturne', 'dark'), 'rose-dark');
-  assert.equal(normalizeThemeVariant('rose', 'light'), 'rose-light');
-  assert.equal(normalizeThemeVariant('graphite', 'dark'), 'steel-dark');
-  assert.equal(normalizeThemeVariant('porcelain', 'light'), 'steel-light');
-  assert.equal(normalizeThemeVariant('blackout', 'dark'), 'universal');
-  assert.equal(normalizeThemeVariant('studio', 'light'), 'steel-light');
-  assert.equal(normalizeThemeVariant('invalid', 'dark'), 'universal');
-  assert.equal(getThemePreset('universal').swatches.accent, '#C89B6E');
+test('themeTokens exposes three curated palettes with light and dark polarity normalization', () => {
+  assert.equal(THEME_PRESETS.length, 3);
+  assert.equal(resolveThemePolarity('obsidian-brass'), 'dark');
+  assert.equal(resolveThemePolarity('nordic-slate'), 'dark');
+  assert.equal(resolveThemePolarity('warm-alabaster'), 'light');
+  assert.equal(normalizeThemeVariant('nocturne', 'dark'), 'obsidian-brass');
+  assert.equal(normalizeThemeVariant('rose', 'light'), 'warm-alabaster');
+  assert.equal(normalizeThemeVariant('graphite', 'dark'), 'nordic-slate');
+  assert.equal(normalizeThemeVariant('steel-dark', 'dark'), 'nordic-slate');
+  assert.equal(normalizeThemeVariant('porcelain', 'light'), 'warm-alabaster');
+  assert.equal(normalizeThemeVariant('blackout', 'dark'), 'obsidian-brass');
+  assert.equal(normalizeThemeVariant('studio', 'light'), 'warm-alabaster');
+  assert.equal(normalizeThemeVariant('invalid', 'dark'), 'obsidian-brass');
+  assert.equal(getThemePreset('obsidian-brass').swatches.accent, '#C59B6D');
 });
 
 test('normalizeEnabledModules, isModuleEnabled, and buildConstellationGraph respect optional module toggles without mutating data', () => {
@@ -736,8 +735,8 @@ test('normalizePreferences clamps durations, migrates legacy flags, and resolves
     longBreakMinutes: 99,
     weekStartsOn: 'sun',
     timeFormat: '12h',
-    preferredDarkTheme: 'nocturne',
-    preferredLightTheme: 'rose',
+    preferredDarkTheme: 'graphite' as unknown as WorkspacePreferences['preferredDarkTheme'],
+    preferredLightTheme: 'rose' as unknown as WorkspacePreferences['preferredLightTheme'],
     fontPreset: 'editorial',
     cornerStyle: 'sharp',
     highContrast: true,
@@ -752,8 +751,8 @@ test('normalizePreferences clamps durations, migrates legacy flags, and resolves
   assert.equal(migrated.longBreakMinutes, 45);
   assert.equal(migrated.weekStartsOn, 'sun');
   assert.equal(migrated.timeFormat, '12h');
-  assert.equal(migrated.preferredDarkTheme, 'nocturne');
-  assert.equal(migrated.preferredLightTheme, 'rose');
+  assert.equal(migrated.preferredDarkTheme, 'nordic-slate');
+  assert.equal(migrated.preferredLightTheme, 'warm-alabaster');
   assert.equal(migrated.fontPreset, 'editorial');
   assert.equal(migrated.cornerStyle, 'sharp');
   assert.equal(migrated.highContrast, true);
@@ -761,9 +760,9 @@ test('normalizePreferences clamps durations, migrates legacy flags, and resolves
   assert.equal(migrated.aiResponseStyle, 'tactical');
   assert.equal(migrated.dictationLang, 'en-GB');
 
-  assert.equal(resolveThemePolarity('universal'), 'dark');
-  assert.equal(resolveThemePolarity('rose-light'), 'light');
-  assert.equal(resolveThemePolarity('steel-dark'), 'dark');
+  assert.equal(resolveThemePolarity('obsidian-brass'), 'dark');
+  assert.equal(resolveThemePolarity('warm-alabaster'), 'light');
+  assert.equal(resolveThemePolarity('nordic-slate'), 'dark');
 
   assert.equal(formatDecimalTime(14.5, '12h'), '2:30 PM');
   assert.equal(formatDecimalTime(14.5, '24h'), '14:30');

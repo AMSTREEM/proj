@@ -60,59 +60,6 @@ export const GlobalLiquidPlasmaFilter: React.FC = () => (
   </svg>
 );
 
-const SUPERNOVA_30 = Array.from({ length: 30 }, (_, i) => {
-  const angle = (i / 30) * Math.PI * 2 + (i % 3) * 0.08;
-  const dist = 34 + (i % 5) * 16;
-  return {
-    id: i,
-    tx: Math.cos(angle) * dist,
-    ty: Math.sin(angle) * dist,
-    r: i % 4 === 0 ? 2.6 : 1.6,
-    ivory: i % 3 === 0,
-  };
-});
-
-export interface SupernovaBurstProps {
-  x: number;
-  y: number;
-  tone?: 'amber' | 'sage' | 'ivory';
-}
-
-export const SupernovaBurstSvg: React.FC<SupernovaBurstProps> = ({ x, y, tone = 'amber' }) => {
-  const color = tone === 'sage' ? '#6B9E7E' : tone === 'ivory' ? '#F4F1EA' : '#C89B6E';
-  return (
-    <g transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)})`} className="pointer-events-none">
-      <circle
-        r={24}
-        fill="none"
-        stroke={color}
-        strokeWidth={2.2}
-        className="oryn-shockwave"
-      />
-      <circle
-        r={14}
-        fill="none"
-        stroke="#F4F1EA"
-        strokeWidth={1.4}
-        style={{ animationDelay: '70ms' }}
-        className="oryn-shockwave"
-      />
-      {SUPERNOVA_30.map((p) => (
-        <circle
-          key={p.id}
-          r={p.r}
-          fill={p.ivory ? '#F4F1EA' : color}
-          style={{
-            ['--tx' as string]: `${p.tx.toFixed(1)}px`,
-            ['--ty' as string]: `${p.ty.toFixed(1)}px`,
-          }}
-          className="oryn-particle-burst"
-        />
-      ))}
-    </g>
-  );
-};
-
 export interface ElasticTetherSvgProps {
   x1: number;
   y1: number;
@@ -129,27 +76,44 @@ export const ElasticTetherSvg: React.FC<ElasticTetherSvgProps> = ({
   maxDist = 260,
 }) => {
   const tether = computeElasticTether(x1, y1, x2, y2, maxDist);
+  const strokeW = Math.min(1.5, Math.max(1, tether.strokeWidth * 0.55));
   return (
     <g className="pointer-events-none">
       <path
         d={tether.pathD}
         fill="none"
         stroke={tether.color}
-        strokeOpacity={0.35 + tether.tension * 0.5}
-        strokeWidth={tether.strokeWidth + 2.4}
+        strokeOpacity={0.18 + tether.tension * 0.2}
+        strokeWidth={strokeW + 2}
         strokeLinecap="round"
-        style={{ filter: 'blur(3px)' }}
       />
       <path
         d={tether.pathD}
         fill="none"
         stroke={tether.color}
-        strokeOpacity={0.92}
-        strokeWidth={tether.strokeWidth}
-        strokeDasharray="6 6"
+        strokeOpacity={0.82}
+        strokeWidth={strokeW}
         strokeLinecap="round"
-        className="oryn-filament-flow"
       />
+      <circle
+        cx={x1}
+        cy={y1}
+        r={3}
+        fill="var(--bg-canvas)"
+        stroke={tether.color}
+        strokeWidth={1.25}
+      />
+      <circle
+        cx={x2}
+        cy={y2}
+        r={3}
+        fill="var(--bg-canvas)"
+        stroke={tether.color}
+        strokeWidth={1.25}
+      />
+      <circle r={1.6} fill={tether.color} opacity={0.9}>
+        <animateMotion dur="2.1s" repeatCount="indefinite" path={tether.pathD} />
+      </circle>
     </g>
   );
 };
@@ -339,12 +303,11 @@ export const EnergyFilament: React.FC<EnergyFilamentProps> = ({
   y1,
   x2,
   y2,
-  color = '#C89B6E',
+  color = 'var(--accent-primary)',
   opacity = 0.34,
-  strokeWidth = 1.25,
+  strokeWidth = 1,
   curveOffset = 16,
   animated = true,
-  dashed = false,
 }) => {
   const reduced = useReducedMotionFlag();
   const mx = (x1 + x2) / 2 + curveOffset;
@@ -352,15 +315,21 @@ export const EnergyFilament: React.FC<EnergyFilamentProps> = ({
   const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
 
   return (
-    <path
-      d={d}
-      fill="none"
-      stroke={color}
-      strokeOpacity={opacity}
-      strokeWidth={strokeWidth}
-      strokeDasharray={dashed ? '4 6' : undefined}
-      className={animated && !reduced ? 'oryn-filament-flow' : undefined}
-    />
+    <g className="pointer-events-none">
+      <path
+        d={d}
+        fill="none"
+        stroke={color}
+        strokeOpacity={opacity}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+      {animated && !reduced && (
+        <circle r={1.4} fill={color} opacity={Math.min(0.85, opacity + 0.35)}>
+          <animateMotion dur="3.4s" repeatCount="indefinite" path={d} />
+        </circle>
+      )}
+    </g>
   );
 };
 
@@ -386,7 +355,7 @@ export const LuminousOrb: React.FC<LuminousOrbProps> = ({
   x,
   y,
   radius = 20,
-  accentHex = '#C89B6E',
+  accentHex = 'var(--accent-primary)',
   label,
   sublabel,
   active = false,
@@ -400,7 +369,7 @@ export const LuminousOrb: React.FC<LuminousOrbProps> = ({
   children,
 }) => {
   const reduced = useReducedMotionFlag();
-  const resolvedColor = done ? '#6B9E7E' : accentHex;
+  const resolvedColor = done ? 'var(--semantic-success)' : accentHex;
 
   return (
     <div
@@ -408,7 +377,7 @@ export const LuminousOrb: React.FC<LuminousOrbProps> = ({
         left: x,
         top: y,
         transform: 'translate(-50%, -50%)',
-        transition: 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
+        transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
       }}
       onPointerDown={onPointerDown}
       onClick={onClick}
@@ -422,13 +391,17 @@ export const LuminousOrb: React.FC<LuminousOrbProps> = ({
         style={{
           width: radius * 2,
           height: radius * 2,
-          borderColor: active ? '#F4F1EA' : `${resolvedColor}B3`,
-          backgroundColor: done ? 'rgba(107, 158, 126, 0.22)' : 'rgba(20, 18, 16, 0.92)',
+          borderColor: active
+            ? 'var(--text-primary)'
+            : `color-mix(in oklab, ${resolvedColor} 68%, transparent)`,
+          backgroundColor: done
+            ? 'color-mix(in oklab, var(--semantic-success) 18%, var(--bg-floating))'
+            : 'var(--bg-floating)',
           boxShadow: active
-            ? `0 0 32px ${resolvedColor}77, inset 0 0 18px ${resolvedColor}33`
-            : `0 0 20px ${resolvedColor}44`,
+            ? `0 0 0 3px color-mix(in oklab, ${resolvedColor} 20%, transparent), 0 8px 24px color-mix(in oklab, ${resolvedColor} 28%, transparent)`
+            : `0 2px 14px color-mix(in oklab, ${resolvedColor} 18%, transparent)`,
         }}
-        className={`rounded-full border flex items-center justify-center transition-transform duration-200 group-hover:scale-115 ${
+        className={`rounded-full border flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06] ${
           breathing && !reduced ? 'oryn-node-drift' : ''
         }`}
       >
@@ -441,7 +414,7 @@ export const LuminousOrb: React.FC<LuminousOrbProps> = ({
       </div>
 
       {label && (
-        <span className="pointer-events-none mt-1.5 max-w-[144px] truncate rounded-[4px] bg-[#070709]/80 px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
+        <span className="pointer-events-none mt-1.5 max-w-[144px] truncate rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-floating)]/90 px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
           {label}
         </span>
       )}
@@ -471,21 +444,33 @@ export const FloatingHudDrawer: React.FC<FloatingHudDrawerProps> = ({
   children,
   ariaLabel = 'Details Inspector',
 }) => {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (
     <aside
       aria-label={ariaLabel}
-      className="oryn-dock-glass oryn-view-enter fixed top-20 right-4 sm:right-6 z-30 w-[340px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-116px)] overflow-y-auto rounded-[12px] p-4 space-y-4 backdrop-blur-xl"
+      className="oryn-dock-glass oryn-view-enter fixed top-20 right-4 sm:right-6 z-30 w-[356px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-116px)] overflow-y-auto rounded-[10px] p-5 sm:p-6 space-y-5 backdrop-blur-xl"
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {eyebrow && (
             <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-primary)]">
               {eyebrow}
             </span>
           )}
-          <h2 className="text-[15px] font-medium text-[var(--text-primary)] mt-0.5 truncate">
+          <h2 className="text-[16px] font-medium tracking-[-0.02em] text-[var(--text-primary)] mt-0.5 truncate">
             {title}
           </h2>
         </div>
@@ -493,7 +478,7 @@ export const FloatingHudDrawer: React.FC<FloatingHudDrawerProps> = ({
           type="button"
           aria-label="Close inspector"
           onClick={onClose}
-          className="h-7 w-7 inline-flex items-center justify-center rounded-[5px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-white/[0.06] cursor-pointer shrink-0"
+          className="h-7 w-7 inline-flex items-center justify-center rounded-[5px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors duration-150 cursor-pointer shrink-0"
         >
           <X className="h-4 w-4" />
         </button>

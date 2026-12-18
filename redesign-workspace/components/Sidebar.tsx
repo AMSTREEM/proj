@@ -172,9 +172,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={() => onSelectView('command')}
             title="ORYN Spatial OS"
-            className="mr-1 flex h-8 w-8 items-center justify-center rounded-full text-[var(--accent-primary)] hover:bg-white/5 transition-colors cursor-pointer"
+            className="mr-1 flex h-8 w-8 items-center justify-center rounded-full text-[var(--accent-primary)] hover:bg-[var(--bg-hover)] transition-colors duration-150 cursor-pointer"
           >
-            <span className="h-3 w-3 rounded-full border-[1.8px] border-current shadow-[0_0_14px_rgba(200,155,110,0.85)]" />
+            <span className="h-3 w-3 rounded-full border-[1.8px] border-current" />
           </button>
 
           {dockItems.map((item) => {
@@ -198,10 +198,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 {/* Floating Magnetic Tooltip Label */}
                 {isHovered && (
-                  <div className="pointer-events-none absolute bottom-[calc(100%+14px)] z-50 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium text-[#F4F1EA] oryn-dock-bottom-pill">
+                  <div className="pointer-events-none absolute bottom-[calc(100%+14px)] z-50 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] oryn-dock-bottom-pill">
                     <span>{item.label}</span>
                     {item.count !== undefined && item.count > 0 && (
-                      <span className="ml-1.5 font-mono text-[10px] text-[#C89B6E] tabular-nums">
+                      <span className="ml-1.5 font-mono text-[10px] text-[var(--accent-primary)] tabular-nums">
                         {item.count}
                       </span>
                     )}
@@ -220,10 +220,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     transform: `translate3d(0, ${liftY.toFixed(2)}px, 0) scale(${scale})`,
                     transition: 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
-                  className={`relative flex h-9 w-9 items-center justify-center rounded-full cursor-pointer ${
+                  className={`relative flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-150 cursor-pointer ${
                     isActive
-                      ? 'text-[#F4F1EA]'
-                      : 'text-[#9A9389] hover:text-[#F4F1EA]'
+                      ? 'text-[var(--text-primary)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {isActive && (
@@ -231,7 +231,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       layoutId="oryn-dock-active"
                       aria-hidden="true"
                       transition={{ type: 'spring', stiffness: 500, damping: 32 }}
-                      className="absolute inset-0 rounded-full border border-[#C89B6E]/55 bg-[#C89B6E]/20 shadow-[0_0_22px_rgba(200,155,110,0.45)]"
+                      className="absolute inset-0 rounded-full border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/14"
                     />
                   )}
                   <Icon className="relative h-4 w-4" strokeWidth={1.7} />
@@ -239,7 +239,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {item.count !== undefined && item.count > 0 && (
                     <span
                       aria-hidden="true"
-                      className="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-[#C89B6E] shadow-[0_0_8px_#C89B6E]"
+                      className="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]"
                     />
                   )}
                 </button>
@@ -253,7 +253,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={onOpenQuickCapture}
               aria-label="Quick capture"
               title="Quick capture (C)"
-              className="ml-1 flex h-9 w-9 items-center justify-center rounded-full border border-[#C89B6E]/35 bg-[#C89B6E]/18 text-[#C89B6E] hover:bg-[#C89B6E]/32 hover:scale-110 transition-all cursor-pointer"
+              className="ml-1 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/14 text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/24 hover:scale-[1.06] transition-all duration-150 cursor-pointer"
             >
               <Plus className="h-4 w-4" strokeWidth={2} />
             </button>

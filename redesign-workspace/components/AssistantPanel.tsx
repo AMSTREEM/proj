@@ -158,7 +158,7 @@ const AssistantChart: React.FC<{ spec: AssistantChartSpec }> = ({ spec }) => (
       <ResponsiveContainer width="100%" height="100%">
         {spec.type === 'bar' ? (
           <BarChart data={spec.data} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--border-subtle)" strokeDasharray="3 4" />
+            <CartesianGrid vertical={false} stroke="var(--border-subtle)" strokeOpacity={0.7} />
             <XAxis dataKey={spec.xKey} tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }} axisLine={false} tickLine={false} />
             <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }} axisLine={false} tickLine={false} />
             <ChartTooltip contentStyle={{ background: 'var(--bg-floating)', border: '1px solid var(--border-default)', borderRadius: 6, fontSize: 11 }} />
@@ -166,7 +166,7 @@ const AssistantChart: React.FC<{ spec: AssistantChartSpec }> = ({ spec }) => (
           </BarChart>
         ) : spec.type === 'area' ? (
           <AreaChart data={spec.data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--border-subtle)" strokeDasharray="3 4" />
+            <CartesianGrid vertical={false} stroke="var(--border-subtle)" strokeOpacity={0.7} />
             <XAxis dataKey={spec.xKey} tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }} axisLine={false} tickLine={false} />
             <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }} axisLine={false} tickLine={false} />
             <ChartTooltip contentStyle={{ background: 'var(--bg-floating)', border: '1px solid var(--border-default)', borderRadius: 6, fontSize: 11 }} />
@@ -174,7 +174,7 @@ const AssistantChart: React.FC<{ spec: AssistantChartSpec }> = ({ spec }) => (
           </AreaChart>
         ) : (
           <LineChart data={spec.data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--border-subtle)" strokeDasharray="3 4" />
+            <CartesianGrid vertical={false} stroke="var(--border-subtle)" strokeOpacity={0.7} />
             <XAxis dataKey={spec.xKey} tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }} axisLine={false} tickLine={false} />
             <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }} axisLine={false} tickLine={false} />
             <ChartTooltip contentStyle={{ background: 'var(--bg-floating)', border: '1px solid var(--border-default)', borderRadius: 6, fontSize: 11 }} />

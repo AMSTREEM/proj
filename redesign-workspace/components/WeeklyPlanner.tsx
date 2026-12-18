@@ -781,7 +781,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({
           >
             <div
               style={{ top: `${HOUR_HEIGHT_PX / 2}px` }}
-              className="absolute inset-x-0 border-t border-dashed border-[var(--border-subtle)]/40"
+              className="absolute inset-x-0 border-t border-[var(--border-subtle)]/30"
             />
           </div>
         ))}
@@ -804,7 +804,7 @@ export const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({
               top: `${((hoverSlot.startMinutes - TIMELINE_START_MINUTES) / 60) * HOUR_HEIGHT_PX}px`,
               height: `${HOUR_HEIGHT_PX / 2}px`,
             }}
-            className="pointer-events-none absolute inset-x-1 z-10 flex items-center justify-between rounded-[5px] border border-dashed border-[var(--accent-primary)]/45 bg-[var(--accent-primary-soft)]/50 px-2 text-[10.5px] font-mono tabular-nums text-[var(--accent-primary)]"
+            className="pointer-events-none absolute inset-x-1 z-10 flex items-center justify-between rounded-[5px] border border-[var(--accent-primary)]/40 bg-[var(--accent-primary-soft)]/50 px-2 text-[10.5px] font-mono tabular-nums text-[var(--accent-primary)]"
           >
             <span>+ {minutesToTimeLabel(hoverSlot.startMinutes, timeFormat)}</span>
             <span className="font-sans text-[10px] opacity-80">Schedule</span>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { AgencyClient, ClientStage, CurrencyCode, TaskItem } from '../types/os';
 import {
@@ -13,7 +13,6 @@ import {
 import {
   ElasticTetherSvg,
   FloatingHudDrawer,
-  SupernovaBurstSvg,
   useNBodyPhysics,
   useReducedMotionFlag,
 } from './SpatialPhysicsEngine';
@@ -121,12 +120,14 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
     magnetRadius: 130,
   });
 
-  const [ringBurst, setRingBurst] = useState<{
-    id: string;
-    x: number;
-    y: number;
-    tone: 'amber' | 'sage';
-  } | null>(null);
+  useEffect(() => {
+    if (!spawnOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSpawnOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [spawnOpen]);
 
   const hoveredStage = useMemo(() => {
     if (!draggingClient || !draggingClient.moved) return null;
@@ -196,18 +197,10 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
       }
       if (current && current.stage !== resolvedStage) {
         onUpdateClientStage(current.id, resolvedStage);
-        setRingBurst({
-          id: `rb-${Date.now()}`,
-          x: draggingClient.stageX,
-          y: draggingClient.stageY,
-          tone: resolvedStage === 'active' ? 'sage' : 'amber',
-        });
-        window.setTimeout(() => setRingBurst(null), 650);
         dispatchCanvasRipple({
           x: e.clientX,
           y: e.clientY,
           tone: resolvedStage === 'active' ? 'sage' : 'amber',
-          burst: true,
         });
       }
     }
@@ -243,7 +236,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
       {/* Whisper Header */}
       <header className="flex flex-wrap items-center justify-between gap-3 pt-1 mb-4">
         <div>
-          <h1 className="text-[16px] font-medium tracking-[-0.015em] text-[var(--text-primary)]">
+          <h1 className="text-[16px] font-medium tracking-[-0.02em] text-[var(--text-primary)]">
             Orbital Deal Radar
           </h1>
           <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
@@ -289,15 +282,14 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                     r={ring.radius}
                     fill={isHot ? `${ring.color}12` : 'none'}
                     stroke={ring.color}
-                    strokeOpacity={isHot ? 0.85 : 0.25}
-                    strokeWidth={isHot ? 1.8 : 1}
-                    strokeDasharray={ring.stage === 'active' ? undefined : '3 7'}
+                    strokeOpacity={isHot ? 0.85 : 0.24}
+                    strokeWidth={isHot ? 1.6 : 1}
                   />
                   <text
                     x={CENTER}
                     y={CENTER - ring.radius - 7}
                     textAnchor="middle"
-                    fill={isHot ? '#F4F1EA' : ring.color}
+                    fill={isHot ? 'var(--text-primary)' : ring.color}
                     fontSize="9.5"
                     fontFamily="var(--font-mono)"
                   >
@@ -312,8 +304,8 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
               cx={CENTER}
               cy={CENTER}
               r={36}
-              fill="#141210"
-              stroke="#6B9E7E"
+              fill="var(--bg-floating)"
+              stroke="var(--semantic-success)"
               strokeWidth={1.4}
               className={reducedMotion ? '' : 'oryn-orb-breathe'}
             />
@@ -327,19 +319,10 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                 maxDist={260}
               />
             )}
-
-            {ringBurst && (
-              <SupernovaBurstSvg
-                key={ringBurst.id}
-                x={ringBurst.x}
-                y={ringBurst.y}
-                tone={ringBurst.tone}
-              />
-            )}
           </svg>
 
           <div className="pointer-events-none relative z-10 text-center">
-            <span className="block font-mono text-[8.5px] uppercase tracking-[0.12em] text-[#6B9E7E]">
+            <span className="block font-mono text-[8.5px] uppercase tracking-[0.12em] text-[var(--semantic-success)]">
               MRR
             </span>
             <span className="font-mono text-[12px] font-semibold text-[var(--text-primary)] tabular-nums">
@@ -384,17 +367,17 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
               >
                 <div
                   style={{
-                    borderColor: isSelected ? '#F4F1EA' : ring.color,
-                    boxShadow: `0 0 22px ${ring.color}44`,
+                    borderColor: isSelected ? 'var(--text-primary)' : ring.color,
+                    boxShadow: `0 0 18px ${ring.color}38`,
                   }}
-                  className="h-9 w-9 rounded-full border bg-[#141210]/95 flex items-center justify-center transition-transform duration-150 group-hover:scale-115"
+                  className="h-9 w-9 rounded-full border bg-[var(--bg-floating)]/95 flex items-center justify-center transition-transform duration-150 group-hover:scale-115"
                 >
                   <span
                     style={{ backgroundColor: ring.color }}
                     className="h-2.5 w-2.5 rounded-full"
                   />
                 </div>
-                <span className="pointer-events-none mt-1 max-w-[120px] truncate rounded-[4px] bg-[#070709]/80 px-1.5 py-0.5 text-[10.5px] text-[var(--text-primary)]">
+                <span className="pointer-events-none mt-1 max-w-[120px] truncate rounded-[4px] bg-[var(--bg-floating)]/90 border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10.5px] text-[var(--text-primary)]">
                   {client.company || client.name}
                 </span>
               </div>
@@ -416,7 +399,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
       {spawnOpen && (
         <form
           onSubmit={handleCreateClient}
-          className="oryn-dock-glass oryn-view-enter fixed top-20 right-6 z-30 w-[300px] rounded-[10px] p-4 space-y-3"
+          className="oryn-dock-glass oryn-view-enter fixed top-20 right-6 z-30 w-[300px] rounded-[10px] p-5 space-y-3"
         >
           <div className="flex items-center justify-between">
             <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-primary)]">
@@ -464,7 +447,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
           </div>
           <button
             type="submit"
-            className="w-full h-8 rounded-[5px] bg-[var(--accent-primary)] text-[#11100E] text-[12px] font-semibold cursor-pointer"
+            className="w-full h-8 rounded-[5px] bg-[var(--accent-primary)] text-[var(--accent-contrast)] text-[12px] font-semibold cursor-pointer"
           >
             Enter Lead Orbit
           </button>
@@ -499,20 +482,64 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)]">
-                Monthly Retainer ({currencyCode})
-              </label>
-              <input
-                type="number"
-                value={selectedClient.monthlyValue}
-                onChange={(e) =>
-                  onUpdateClient(selectedClient.id, {
-                    monthlyValue: Number(e.target.value) || 0,
-                  })
-                }
-                className="ui-input w-full h-8 px-2.5 text-[12.5px]"
-              />
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                  Company
+                </label>
+                <input
+                  type="text"
+                  value={selectedClient.company}
+                  onChange={(e) =>
+                    onUpdateClient(selectedClient.id, { company: e.target.value })
+                  }
+                  className="ui-input w-full h-8 px-2.5 text-[12px]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                  Contact
+                </label>
+                <input
+                  type="text"
+                  value={selectedClient.name}
+                  onChange={(e) =>
+                    onUpdateClient(selectedClient.id, { name: e.target.value })
+                  }
+                  className="ui-input w-full h-8 px-2.5 text-[12px]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                  Retainer ({currencyCode})
+                </label>
+                <input
+                  type="number"
+                  value={selectedClient.monthlyValue}
+                  onChange={(e) =>
+                    onUpdateClient(selectedClient.id, {
+                      monthlyValue: Number(e.target.value) || 0,
+                    })
+                  }
+                  className="ui-input w-full h-8 px-2.5 text-[12.5px] font-mono tabular-nums"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                  Next Action Date
+                </label>
+                <input
+                  type="date"
+                  value={selectedClient.nextActionDate}
+                  onChange={(e) =>
+                    onUpdateClient(selectedClient.id, { nextActionDate: e.target.value })
+                  }
+                  className="ui-input w-full h-8 px-2 text-[11.5px] font-mono tabular-nums"
+                />
+              </div>
             </div>
 
             <div className="space-y-1.5">
@@ -538,11 +565,11 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                   key={t.id}
                   type="button"
                   onClick={() => onToggleTask(t.id)}
-                  className="w-full flex items-center gap-2 rounded-[5px] px-2 py-1 text-left text-[12px] hover:bg-white/[0.04] cursor-pointer"
+                  className="w-full flex items-center gap-2 rounded-[5px] px-2 py-1 text-left text-[12px] hover:bg-[var(--bg-hover)] cursor-pointer"
                 >
                   <Check
                     className={`h-3.5 w-3.5 ${
-                      t.status === 'done' ? 'text-[#6B9E7E]' : 'text-[var(--text-muted)]'
+                      t.status === 'done' ? 'text-[var(--semantic-success)]' : 'text-[var(--text-muted)]'
                     }`}
                   />
                   <span
@@ -585,7 +612,7 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                 />
                 <button
                   type="submit"
-                  className="h-7 px-2.5 rounded-[4px] bg-[var(--accent-primary)] text-[#11100E] text-[11px] font-semibold cursor-pointer"
+                  className="h-7 px-2.5 rounded-[4px] bg-[var(--accent-primary)] text-[var(--accent-contrast)] text-[11px] font-semibold cursor-pointer"
                 >
                   Add
                 </button>

@@ -8,6 +8,7 @@ import {
   Plus,
   RotateCcw,
   Sparkles,
+  Trash2,
   Volume2,
   VolumeX,
   X,
@@ -18,6 +19,7 @@ import {
   HabitItem,
   OptionalModuleId,
   TaskItem,
+  TaskPriority,
   VaultEntry,
   WorkspaceData,
   WorkspaceView,
@@ -43,7 +45,7 @@ import { CommandCenterSchedulePanel } from './CommandCenterSchedulePanel';
 import { dispatchCanvasRipple } from './AmbientConstellationCanvas';
 import {
   ElasticTetherSvg,
-  SupernovaBurstSvg,
+  FloatingHudDrawer,
   useNBodyPhysics,
 } from './SpatialPhysicsEngine';
 
@@ -79,13 +81,6 @@ interface OrbitNode {
   accentHex: string;
 }
 
-interface ShockwaveBurst {
-  id: string;
-  x: number;
-  y: number;
-  tone: 'sage' | 'amber';
-}
-
 interface CaptureOrbState {
   x: number;
   y: number;
@@ -111,16 +106,10 @@ const SECONDS_TICKS = Array.from({ length: 60 }, (_, idx) => idx);
 const STAGE_SIZE = 560;
 const CORE_CENTER = STAGE_SIZE / 2;
 
-function domainAccentHex(domain: DomainType): string {
-  if (domain === 'agency') return '#6B9E7E';
-  if (domain === 'student') return '#6E85A3';
-  return '#C89B6E';
-}
-
-function domainGlowRgba(domain: DomainType): string {
-  if (domain === 'agency') return 'rgba(107, 158, 126, 0.34)';
-  if (domain === 'student') return 'rgba(110, 133, 163, 0.34)';
-  return 'rgba(200, 155, 110, 0.38)';
+function domainAccentVar(domain: DomainType): string {
+  if (domain === 'agency') return 'var(--entity-agency)';
+  if (domain === 'student') return 'var(--entity-student)';
+  return 'var(--accent-primary)';
 }
 
 export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
@@ -130,9 +119,11 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
   isLoading = false,
   storageScope = null,
   onToggleTask,
+  onUpdateTask,
   onRescheduleTask,
   onAddTask,
   displayName = '',
+  onDeleteTask,
   onNavigate,
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -176,7 +167,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
         y: CORE_CENTER + Math.sin(angle) * ringRadius,
         ring: isInner ? 'inner' : 'outer',
         radius: isInner ? 21 : 17,
-        accentHex: domainAccentHex(task.domain),
+        accentHex: domainAccentVar(task.domain),
       };
     });
   }, [activeOrbitTasks]);
@@ -214,10 +205,15 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
     moved: boolean;
   } | null>(null);
 
-  const [bursts, setBursts] = useState<ShockwaveBurst[]>([]);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [captureOrb, setCaptureOrb] = useState<CaptureOrbState | null>(null);
   const [captureTitle, setCaptureTitle] = useState('');
   const [captureDomain, setCaptureDomain] = useState<DomainType>('life');
+
+  const selectedTask = useMemo(
+    () => data.tasks.find((t) => t.id === selectedTaskId) ?? null,
+    [data.tasks, selectedTaskId],
+  );
 
   const [focusSession, setFocusSession] = useState<FocusSessionState>({
     active: false,
@@ -229,16 +225,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
     ambient: preferences.defaultAmbient || 'off',
   });
 
-  // Auto-expire shockwave bursts cleanly without ref mutations in handlers
-  useEffect(() => {
-    if (bursts.length === 0) return;
-    const timer = window.setTimeout(() => {
-      setBursts((prev) => prev.slice(1));
-    }, 780);
-    return () => window.clearTimeout(timer);
-  }, [bursts]);
-
-  // Countdown tick for active plasma focus session
+  // Countdown tick for active focus session
   useEffect(() => {
     if (!focusSession.active || !focusSession.running) return;
     const interval = window.setInterval(() => {
@@ -318,9 +305,19 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
     return stopAudio;
   }, [focusSession.active, focusSession.running, focusSession.ambient]);
 
-  // Global `+` shortcut to summon floating quick-capture orb
+  // Global `+` shortcut and `Esc` dismissal for focus session and quick-capture orb
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (focusSession.active) {
+          setFocusSession((prev) => ({ ...prev, active: false, running: false }));
+          return;
+        }
+        if (captureOrb) {
+          setCaptureOrb(null);
+          return;
+        }
+      }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === '+' || e.key === '=') {
@@ -330,7 +327,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [focusSession.active, captureOrb]);
 
   const isHoveringCore = useMemo(() => {
     if (!draggingOrb || !draggingOrb.moved) return false;
@@ -360,28 +357,14 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
     const handleUp = (e: PointerEvent) => {
       const release = physics.endDrag();
       const node = orbitNodes.find((n) => n.task.id === draggingOrb.taskId);
-      const pos = physics.stateMap.get(draggingOrb.taskId);
-      const nodeX = pos?.x ?? node?.x ?? CORE_CENTER;
-      const nodeY = pos?.y ?? node?.y ?? CORE_CENTER;
 
       if (!draggingOrb.moved && node) {
-        onToggleTask(node.task.id);
-        setBursts((prev) => [
-          ...prev,
-          { id: `burst-${Date.now()}`, x: nodeX, y: nodeY, tone: 'sage' },
-        ]);
-        dispatchCanvasRipple({
-          x: e.clientX,
-          y: e.clientY,
-          tone: 'sage',
-          burst: true,
-        });
+        setSelectedTaskId((cur) => (cur === node.task.id ? null : node.task.id));
       } else if (draggingOrb.moved && node) {
         const distToCore = Math.hypot(
           draggingOrb.stageX - CORE_CENTER,
           draggingOrb.stageY - CORE_CENTER,
         );
-        // Either drop directly inside Focus Core OR fling inward with momentum
         const toCoreX = CORE_CENTER - draggingOrb.stageX;
         const toCoreY = CORE_CENTER - draggingOrb.stageY;
         const toCoreMag = Math.hypot(toCoreX, toCoreY) || 1;
@@ -392,10 +375,6 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
 
         if (distToCore < 112 || flungInward) {
           const mins = preferences.focusMinutes || 25;
-          setBursts((prev) => [
-            ...prev,
-            { id: `core-${Date.now()}`, x: CORE_CENTER, y: CORE_CENTER, tone: 'amber' },
-          ]);
           setFocusSession({
             active: true,
             taskId: node.task.id,
@@ -409,7 +388,6 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             x: e.clientX,
             y: e.clientY,
             tone: 'amber',
-            burst: true,
           });
         }
       }
@@ -422,7 +400,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
     };
-  }, [draggingOrb, orbitNodes, onToggleTask, physics, preferences.defaultAmbient, preferences.focusMinutes]);
+  }, [draggingOrb, orbitNodes, physics, preferences.defaultAmbient, preferences.focusMinutes]);
 
   if (isLoading) {
     return <CommandCenterSkeleton />;
@@ -455,7 +433,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
       {/* Quiet Editorial Whisper Header */}
       <header className="flex items-center justify-between px-4 sm:px-6 pr-36 sm:pr-44 pt-2">
         <div>
-          <h1 className="text-[16px] font-medium tracking-[-0.015em] text-[var(--text-primary)]">
+          <h1 className="text-[17px] font-medium tracking-[-0.02em] text-[var(--text-primary)]">
             {greeting}
           </h1>
           <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
@@ -467,7 +445,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
         <button
           type="button"
           onClick={() => setCaptureOrb({ x: CORE_CENTER, y: 120 })}
-          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[6px] text-[11.5px] font-medium text-[var(--text-primary)] oryn-dock-glass hover:border-[var(--accent-primary)]/50 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[6px] text-[11.5px] font-medium text-[var(--text-primary)] oryn-dock-glass hover:border-[var(--accent-primary)]/50 transition-colors duration-150 cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
           <span>Orbit Task</span>
@@ -509,36 +487,34 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
               cy={CORE_CENTER}
               r={154}
               fill="none"
-              stroke="rgba(255, 248, 238, 0.055)"
+              stroke="var(--border-subtle)"
+              strokeOpacity={0.65}
               strokeWidth={1}
-              strokeDasharray="3 8"
-              className="oryn-orbit-spin"
             />
             <circle
               cx={CORE_CENTER}
               cy={CORE_CENTER}
               r={230}
               fill="none"
-              stroke="rgba(255, 248, 238, 0.035)"
+              stroke="var(--border-subtle)"
+              strokeOpacity={0.42}
               strokeWidth={1}
-              strokeDasharray="2 10"
-              className="oryn-orbit-spin-reverse"
             />
 
             {/* Liquid Metaball Plasma Core + Dragged Orb Fusion Bridge */}
-            <g filter="url(#oryn-liquid-plasma)" opacity={0.42}>
+            <g filter="url(#oryn-liquid-plasma)" opacity={0.28}>
               <circle
                 cx={CORE_CENTER}
                 cy={CORE_CENTER}
                 r={isHoveringCore ? 84 : 72}
-                fill="#C89B6E"
+                fill="var(--accent-primary)"
               />
               {draggingOrb?.moved && (
                 <circle
                   cx={draggingOrb.stageX}
                   cy={draggingOrb.stageY}
                   r={26}
-                  fill="#C89B6E"
+                  fill="var(--accent-primary)"
                 />
               )}
             </g>
@@ -547,11 +523,13 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             {orbitNodes.map((node) => {
               const phys = physics.stateMap.get(node.task.id);
               const isDraggingThis = draggingOrb?.taskId === node.task.id && draggingOrb.moved;
+              const isSelected = selectedTaskId === node.task.id;
               const nx = isDraggingThis ? draggingOrb.stageX : (phys?.x ?? node.x);
               const ny = isDraggingThis ? draggingOrb.stageY : (phys?.y ?? node.y);
               const trailPts = phys?.trail ?? [];
               const mx = (CORE_CENTER + nx) / 2 + 16;
               const my = (CORE_CENTER + ny) / 2 - 14;
+              const d = `M ${CORE_CENTER} ${CORE_CENTER} Q ${mx} ${my} ${nx} ${ny}`;
 
               return (
                 <g key={`fil-${node.task.id}`}>
@@ -560,8 +538,8 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                       points={trailPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
                       fill="none"
                       stroke={node.accentHex}
-                      strokeOpacity={0.28}
-                      strokeWidth={2}
+                      strokeOpacity={0.22}
+                      strokeWidth={1.5}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
@@ -575,28 +553,22 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                       maxDist={240}
                     />
                   ) : (
-                    <path
-                      d={`M ${CORE_CENTER} ${CORE_CENTER} Q ${mx} ${my} ${nx} ${ny}`}
-                      fill="none"
-                      stroke={node.accentHex}
-                      strokeOpacity={0.24}
-                      strokeWidth={1}
-                      className="oryn-filament-flow"
-                    />
+                    <>
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke={node.accentHex}
+                        strokeOpacity={isSelected ? 0.65 : 0.22}
+                        strokeWidth={isSelected ? 1.4 : 1}
+                      />
+                      <circle r={1.4} fill={node.accentHex} opacity={0.75}>
+                        <animateMotion dur="3.8s" repeatCount="indefinite" path={d} />
+                      </circle>
+                    </>
                   )}
                 </g>
               );
             })}
-
-            {/* 30-Particle Supernova Shockwaves */}
-            {bursts.map((burst) => (
-              <SupernovaBurstSvg
-                key={burst.id}
-                x={burst.x}
-                y={burst.y}
-                tone={burst.tone}
-              />
-            ))}
           </svg>
 
           {/* Central Gravitational Focus Core */}
@@ -621,23 +593,23 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
               width: isHoveringCore ? 166 : 146,
               height: isHoveringCore ? 166 : 146,
               boxShadow: isHoveringCore
-                ? '0 0 68px rgba(200, 155, 110, 0.45), inset 0 0 32px rgba(200, 155, 110, 0.24)'
-                : '0 0 42px rgba(200, 155, 110, 0.2), inset 0 0 24px rgba(200, 155, 110, 0.1)',
+                ? '0 0 0 4px color-mix(in oklab, var(--accent-primary) 22%, transparent), 0 12px 36px color-mix(in oklab, var(--accent-primary) 26%, transparent)'
+                : '0 4px 28px color-mix(in oklab, var(--accent-primary) 16%, transparent)',
             }}
             className={`relative z-10 rounded-full border transition-all duration-300 flex flex-col items-center justify-center text-center cursor-pointer oryn-orb-breathe ${
               isHoveringCore
-                ? 'border-[#C89B6E] bg-[#1D1915]'
-                : 'border-[rgba(200,155,110,0.35)] bg-[#12110F]/90'
+                ? 'border-[var(--accent-primary)] bg-[var(--bg-floating)]'
+                : 'border-[var(--accent-primary)]/40 bg-[var(--bg-surface)]/95'
             }`}
           >
             <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent-primary)]">
-              {isHoveringCore ? 'Liquid Fuse' : 'Focus Core'}
+              {isHoveringCore ? 'Focus Fuse' : 'Focus Core'}
             </span>
-            <span className="mt-1 font-mono text-[26px] font-semibold tracking-tight text-[var(--text-primary)] tabular-nums">
+            <span className="mt-1 font-mono text-[26px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] tabular-nums">
               {momentum.overallPercent}%
             </span>
             <span className="mt-0.5 text-[10.5px] text-[var(--text-muted)]">
-              {isHoveringCore ? 'Release to fuse' : 'Fling orb or tap'}
+              {isHoveringCore ? 'Release to focus' : 'Fling orb or tap'}
             </span>
           </div>
 
@@ -645,6 +617,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
           {orbitNodes.map((node) => {
             const phys = physics.stateMap.get(node.task.id);
             const isDragging = draggingOrb?.taskId === node.task.id && draggingOrb.moved;
+            const isSelected = selectedTaskId === node.task.id;
             const nx = isDragging ? draggingOrb.stageX : (phys?.x ?? node.x);
             const ny = isDragging ? draggingOrb.stageY : (phys?.y ?? node.y);
 
@@ -678,15 +651,10 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 onDoubleClick={(e) => {
                   e.stopPropagation();
                   onToggleTask(node.task.id);
-                  setBursts((prev) => [
-                    ...prev,
-                    { id: `sup-${Date.now()}`, x: nx, y: ny, tone: 'sage' },
-                  ]);
                   dispatchCanvasRipple({
                     x: e.clientX,
                     y: e.clientY,
                     tone: 'sage',
-                    burst: true,
                   });
                 }}
                 className={`group absolute flex flex-col items-center ${
@@ -697,10 +665,14 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                   style={{
                     width: node.radius * 2,
                     height: node.radius * 2,
-                    borderColor: `${node.accentHex}99`,
-                    boxShadow: `0 0 22px ${domainGlowRgba(node.task.domain)}`,
+                    borderColor: isSelected
+                      ? 'var(--text-primary)'
+                      : `color-mix(in oklab, ${node.accentHex} 65%, transparent)`,
+                    boxShadow: isSelected
+                      ? `0 0 0 3px color-mix(in oklab, ${node.accentHex} 22%, transparent)`
+                      : `0 2px 14px color-mix(in oklab, ${node.accentHex} 20%, transparent)`,
                   }}
-                  className="rounded-full border bg-[#161412]/95 flex items-center justify-center transition-transform duration-150 group-hover:scale-120"
+                  className="rounded-full border bg-[var(--bg-floating)] flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.08]"
                 >
                   <span
                     style={{ backgroundColor: node.accentHex }}
@@ -709,7 +681,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 </div>
                 <span
                   style={{ top: node.radius * 2 + 5 }}
-                  className="pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap max-w-[140px] truncate rounded-[4px] bg-[#070709]/75 px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]"
+                  className="pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap max-w-[140px] truncate rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-floating)]/90 px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]"
                 >
                   {node.task.title}
                 </span>
@@ -728,7 +700,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 top: captureOrb.y,
                 transform: 'translate(-50%, -50%)',
               }}
-              className="oryn-dock-glass oryn-view-enter absolute z-30 w-[270px] rounded-[10px] p-3.5 space-y-2.5"
+              className="oryn-dock-glass oryn-view-enter absolute z-30 w-[280px] rounded-[10px] p-4 space-y-3"
             >
               <div className="flex items-center justify-between">
                 <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-primary)]">
@@ -764,7 +736,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 </select>
                 <button
                   type="submit"
-                  className="h-7 px-3 rounded-[4px] bg-[var(--accent-primary)] text-[#11100E] text-[11px] font-semibold cursor-pointer"
+                  className="h-7 px-3 rounded-[4px] bg-[var(--accent-primary)] text-[var(--accent-contrast)] text-[11px] font-semibold cursor-pointer"
                 >
                   Launch
                 </button>
@@ -774,12 +746,142 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
         </div>
       </div>
 
-      {/* Full-Bleed Animated Plasma / Ring Focus Session Overlay */}
+      {/* Contextual Orbit Task Inspector Drawer */}
+      <FloatingHudDrawer
+        open={Boolean(selectedTask)}
+        eyebrow="Orbit Task"
+        title={selectedTask?.title ?? ''}
+        onClose={() => setSelectedTaskId(null)}
+        ariaLabel="Task Inspector"
+      >
+        {selectedTask && (
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                Title
+              </label>
+              <input
+                type="text"
+                aria-label="Task title"
+                value={selectedTask.title}
+                onChange={(e) => onUpdateTask(selectedTask.id, { title: e.target.value })}
+                className="ui-input w-full h-9 px-2.5 text-[13px]"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-1.5">
+                <label className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                  Priority
+                </label>
+                <select
+                  aria-label="Task priority"
+                  value={selectedTask.priority}
+                  onChange={(e) =>
+                    onUpdateTask(selectedTask.id, { priority: e.target.value as TaskPriority })
+                  }
+                  className="ui-input w-full h-8 px-2 text-[12px]"
+                >
+                  <option value="now">Now</option>
+                  <option value="high">High</option>
+                  <option value="normal">Normal</option>
+                  <option value="quick">Quick</option>
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <label className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                  Domain
+                </label>
+                <select
+                  aria-label="Task domain"
+                  value={selectedTask.domain}
+                  onChange={(e) => {
+                    const nextDom = e.target.value as DomainType;
+                    onUpdateTask(selectedTask.id, {
+                      domain: nextDom,
+                      areaId: AREA_BY_DOMAIN[nextDom],
+                    });
+                  }}
+                  className="ui-input w-full h-8 px-2 text-[12px]"
+                >
+                  <option value="life">Life</option>
+                  <option value="student">Studies</option>
+                  <option value="agency">Agency</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                Due Date
+              </label>
+              <input
+                type="date"
+                aria-label="Task due date"
+                value={selectedTask.dueDate}
+                onChange={(e) => onUpdateTask(selectedTask.id, { dueDate: e.target.value })}
+                className="ui-input w-full h-8 px-2.5 text-[12px] font-mono tabular-nums"
+              />
+            </div>
+
+            <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const minsDefault = preferences.focusMinutes || 25;
+                  setFocusSession({
+                    active: true,
+                    taskId: selectedTask.id,
+                    title: selectedTask.title,
+                    presetMinutes: minsDefault,
+                    secondsLeft: minsDefault * 60,
+                    running: true,
+                    ambient: preferences.defaultAmbient || 'off',
+                  });
+                  setSelectedTaskId(null);
+                }}
+                className="w-full h-8 rounded-[5px] bg-[var(--accent-primary)] text-[var(--accent-contrast)] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Enter Focus Core</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleTask(selectedTask.id);
+                    setSelectedTaskId(null);
+                  }}
+                  className="flex-1 h-8 rounded-[5px] border border-[var(--semantic-success)]/45 bg-[var(--semantic-success)]/12 text-[var(--semantic-success)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  <span>{selectedTask.status === 'done' ? 'Reopen' : 'Complete'}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Delete task"
+                  onClick={() => {
+                    onDeleteTask(selectedTask.id);
+                    setSelectedTaskId(null);
+                  }}
+                  className="h-8 px-3 rounded-[5px] border border-[var(--semantic-danger)]/35 text-[var(--semantic-danger)] hover:bg-[var(--semantic-danger)]/10 text-[12px] inline-flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </FloatingHudDrawer>
+
+      {/* Full-Bleed Focus Session Overlay */}
       {focusSession.active && (
         <div
           role="dialog"
           aria-label="Active Focus Session"
-          className="fixed inset-0 z-50 bg-[#070709]/92 backdrop-blur-xl flex flex-col items-center justify-center p-6 oryn-view-enter"
+          className="fixed inset-0 z-50 bg-[var(--bg-canvas)]/92 backdrop-blur-xl flex flex-col items-center justify-center p-6 oryn-view-enter"
         >
           <button
             type="button"
@@ -802,8 +904,8 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 cy={160}
                 r={136}
                 fill="none"
-                stroke="rgba(200, 155, 110, 0.16)"
-                strokeWidth={1.5}
+                stroke="var(--border-default)"
+                strokeWidth={1.2}
               />
               {SECONDS_TICKS.map((tick) => {
                 const angle = (tick / 60) * Math.PI * 2 - Math.PI / 2;
@@ -816,7 +918,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                     cx={tx}
                     cy={ty}
                     r={isHead ? 4 : tick % 5 === 0 ? 1.8 : 0.9}
-                    fill={isHead ? '#F4F1EA' : '#C89B6E'}
+                    fill={isHead ? 'var(--text-primary)' : 'var(--accent-primary)'}
                     opacity={isHead ? 1 : tick % 5 === 0 ? 0.65 : 0.22}
                   />
                 );
@@ -828,7 +930,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                 <Sparkles className="h-3 w-3" />
                 <span>Singularity Focus</span>
               </div>
-              <div className="font-mono text-[48px] font-semibold tracking-tight text-[var(--text-primary)] tabular-nums leading-none">
+              <div className="font-mono text-[48px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] tabular-nums leading-none">
                 {mins}:{secs}
               </div>
               <p className="text-[13px] text-[var(--text-secondary)] max-w-[210px] mx-auto truncate">
@@ -843,7 +945,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
               onClick={() =>
                 setFocusSession((prev) => ({ ...prev, running: !prev.running }))
               }
-              className="h-10 px-5 rounded-full bg-[var(--accent-primary)] text-[#11100E] text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer"
+              className="h-10 px-5 rounded-full bg-[var(--accent-primary)] text-[var(--accent-contrast)] text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer"
             >
               {focusSession.running ? (
                 <>
@@ -900,7 +1002,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                   }
                   setFocusSession((prev) => ({ ...prev, active: false, running: false }));
                 }}
-                className="h-10 px-4 rounded-full border border-[#6B9E7E]/50 bg-[#6B9E7E]/18 text-[#6B9E7E] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-10 px-4 rounded-full border border-[var(--semantic-success)]/50 bg-[var(--semantic-success)]/16 text-[var(--semantic-success)] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Check className="h-3.5 w-3.5" />
                 <span>Complete Task</span>

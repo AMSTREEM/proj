@@ -8,7 +8,6 @@ import {
   ArrowUp,
   CalendarClock,
   Check,
-  Inbox,
   Sparkles,
   Trash2,
 } from 'lucide-react';

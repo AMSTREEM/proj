@@ -802,7 +802,12 @@ export function computeElasticTether(
 ): ElasticTetherMetrics {
   const distance = Math.hypot(x2 - x1, y2 - y1);
   const tension = Math.min(1, Math.max(0, distance / Math.max(1, maxDist)));
-  const color = tension < 0.35 ? '#6B9E7E' : tension < 0.72 ? '#C89B6E' : '#F4F1EA';
+  const color =
+    tension < 0.35
+      ? 'var(--semantic-success)'
+      : tension < 0.72
+        ? 'var(--accent-primary)'
+        : 'var(--text-primary)';
   const strokeWidth = 1.4 + tension * 2.2;
   const mx = (x1 + x2) / 2;
   const my = (y1 + y2) / 2 - (1 - tension) * 18;

@@ -185,8 +185,9 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({
               cy={RADAR_CENTER}
               r={RADAR_RADIUS * ring}
               fill="none"
-              stroke="rgba(255, 248, 238, 0.06)"
-              strokeDasharray={ring < 1 ? '2 5' : undefined}
+              stroke="var(--border-subtle)"
+              strokeOpacity={ring < 1 ? 0.65 : 0.9}
+              strokeWidth={1}
             />
           ))}
 
@@ -198,7 +199,7 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({
               y1={RADAR_CENTER}
               x2={v.ex}
               y2={v.ey}
-              stroke="rgba(255, 248, 238, 0.07)"
+              stroke="var(--border-subtle)"
               strokeWidth={1}
             />
           ))}
@@ -206,10 +207,11 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({
           {/* Previous Period Ghost Field */}
           <polygon
             points={previousPoints}
-            fill="rgba(110, 133, 163, 0.07)"
-            stroke="rgba(110, 133, 163, 0.32)"
+            fill="var(--entity-student)"
+            fillOpacity={0.07}
+            stroke="var(--entity-student)"
+            strokeOpacity={0.34}
             strokeWidth={1}
-            strokeDasharray="3 4"
             style={{
               transition: reducedMotion ? 'none' : 'all 420ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
@@ -218,11 +220,11 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({
           {/* Current Execution Energy Polygon */}
           <polygon
             points={currentPoints}
-            fill="rgba(200, 155, 110, 0.16)"
-            stroke="#C89B6E"
-            strokeWidth={1.8}
+            fill="var(--accent-primary)"
+            fillOpacity={0.14}
+            stroke="var(--accent-primary)"
+            strokeWidth={1.6}
             style={{
-              filter: 'drop-shadow(0 0 14px rgba(200, 155, 110, 0.28))',
               transition: reducedMotion ? 'none' : 'all 420ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           />
@@ -240,12 +242,12 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({
                 <circle
                   cx={v.x}
                   cy={v.y}
-                  r={isHovered ? 6 : 4.2}
-                  fill="#F4F1EA"
-                  stroke="#C89B6E"
+                  r={isHovered ? 5.5 : 4}
+                  fill="var(--bg-canvas)"
+                  stroke="var(--accent-primary)"
                   strokeWidth={2}
                   style={{
-                    transition: reducedMotion ? 'none' : 'all 320ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    transition: reducedMotion ? 'none' : 'all 260ms cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
                 />
                 <text
@@ -253,7 +255,7 @@ export const PerformanceStudio: React.FC<PerformanceStudioProps> = ({
                   y={v.ly}
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  fill={isHovered ? '#F4F1EA' : '#9A9389'}
+                  fill={isHovered ? 'var(--text-primary)' : 'var(--text-muted)'}
                   fontSize="10.5"
                   fontFamily="var(--font-mono)"
                 >

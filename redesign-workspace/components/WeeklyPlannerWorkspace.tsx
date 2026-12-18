@@ -578,7 +578,7 @@ export const WeeklyPlannerWorkspace: React.FC<WeeklyPlannerWorkspaceProps> = ({
         {/* Lane Content: Chronological Timed Block + Flexible Queue + Free Runway */}
         <div className="flex-1 flex flex-col gap-2 p-2.5">
           {entries.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center rounded-[var(--radius-control)] border border-dashed border-[var(--border-subtle)] px-2 py-6 text-center">
+            <div className="flex flex-1 flex-col items-center justify-center rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)]/50 px-2 py-6 text-center">
               <p className="text-[11px] font-medium text-[var(--text-muted)]">Open runway</p>
               <p className="mt-0.5 text-[10px] text-[var(--text-faint)]">
                 Drag tasks here or add an event
@@ -626,7 +626,7 @@ export const WeeklyPlannerWorkspace: React.FC<WeeklyPlannerWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => openCreateForDate(day.iso, 'focus')}
-                  className="mt-auto flex items-center justify-center gap-1 rounded-[var(--radius-control)] border border-dashed border-[var(--border-subtle)] py-1.5 text-[10px] text-[var(--text-faint)] hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)] transition-colors cursor-pointer"
+                  className="mt-auto flex items-center justify-center gap-1 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-sunken)]/40 py-1.5 text-[10px] text-[var(--text-faint)] hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)] transition-colors cursor-pointer"
                 >
                   <Plus className="h-3 w-3" />
                   <span>Open window · add item</span>

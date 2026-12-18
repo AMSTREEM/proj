@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArrowUpRight,
@@ -22,7 +22,7 @@ import {
   findTargetVaultCluster,
 } from '../utils/spatialPhysics';
 import { dispatchCanvasRipple } from './AmbientConstellationCanvas';
-import { SupernovaBurstSvg, useNBodyPhysics } from './SpatialPhysicsEngine';
+import { useNBodyPhysics } from './SpatialPhysicsEngine';
 
 export interface InboxViewProps {
   entries: VaultEntry[];
@@ -96,12 +96,17 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
     moved: boolean;
   } | null>(null);
 
-  const [absorptionRing, setAbsorptionRing] = useState<{
-    id: string;
-    x: number;
-    y: number;
-    color: string;
-  } | null>(null);
+  useEffect(() => {
+    if (!selectedEntryId && !captureOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (selectedEntryId) setSelectedEntryId(null);
+        else if (captureOpen) setCaptureOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedEntryId, captureOpen]);
 
   const filteredEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -223,14 +228,7 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
         if (onUpdateVault) {
           onUpdateVault(draggingNode.entryId, { kind: 'note', topic: targetCluster.topic });
         }
-        setAbsorptionRing({
-          id: `abs-${Date.now()}`,
-          x: targetCluster.x,
-          y: targetCluster.y,
-          color: targetCluster.accentHex,
-        });
-        dispatchCanvasRipple({ x: e.clientX, y: e.clientY, tone: 'amber', burst: true });
-        window.setTimeout(() => setAbsorptionRing(null), 700);
+        dispatchCanvasRipple({ x: e.clientX, y: e.clientY, tone: 'amber' });
       }
     }
     setDraggingNode(null);
@@ -265,8 +263,8 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
       {/* Whisper Top Controls */}
       <header className="relative z-20 flex flex-wrap items-center justify-between gap-3 px-2 pt-1">
         <div>
-          <h1 className="text-[16px] font-medium tracking-[-0.015em] text-[var(--text-primary)]">
-            {mode === 'inbox' ? 'Capture Orbit & Routing' : 'Kinetic Thought Cosmos'}
+          <h1 className="text-[16px] font-medium tracking-[-0.02em] text-[var(--text-primary)]">
+            {mode === 'inbox' ? 'Capture Orbit & Routing' : 'Thought Cosmos'}
           </h1>
           <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
             {mode === 'inbox'
@@ -348,18 +346,17 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
                     r={isDropHot ? cluster.radius + 14 : cluster.radius}
                     fill={isDropHot ? `${cluster.accentHex}1F` : `${cluster.accentHex}08`}
                     stroke={cluster.accentHex}
-                    strokeOpacity={isDropHot ? 0.72 : 0.22}
+                    strokeOpacity={isDropHot ? 0.72 : 0.25}
                     strokeWidth={isDropHot ? 1.6 : 1}
-                    strokeDasharray={isDropHot ? 'none' : '3 7'}
                     className="transition-all duration-200"
                   />
                   <text
                     y={-cluster.radius - 10}
                     textAnchor="middle"
-                    fill={isDropHot ? '#F4F1EA' : cluster.accentHex}
+                    fill={isDropHot ? 'var(--text-primary)' : cluster.accentHex}
                     fontSize="10.5"
                     fontFamily="var(--font-mono)"
-                    opacity={isDropHot ? 1 : 0.82}
+                    opacity={isDropHot ? 1 : 0.85}
                   >
                     {cluster.topic.toUpperCase()} ({cluster.count})
                   </text>
@@ -381,9 +378,9 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
                   y1={link.y1}
                   x2={link.x2}
                   y2={link.y2}
-                  stroke={isLit ? '#C89B6E' : 'rgba(255, 248, 238, 0.12)'}
+                  stroke={isLit ? 'var(--accent-primary)' : 'var(--border-default)'}
                   strokeWidth={isLit ? 1.4 : 0.8}
-                  strokeOpacity={isDimmed ? 0.06 : isLit ? 0.78 : 0.3}
+                  strokeOpacity={isDimmed ? 0.08 : isLit ? 0.78 : 0.45}
                 />
               );
             })}
@@ -404,16 +401,6 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
                   fill={hoveredCluster.accentHex}
                 />
               </g>
-            )}
-
-            {/* Supernova Absorption Ripple on Filing */}
-            {absorptionRing && (
-              <SupernovaBurstSvg
-                key={absorptionRing.id}
-                x={absorptionRing.x}
-                y={absorptionRing.y}
-                tone="amber"
-              />
             )}
           </svg>
 
@@ -462,13 +449,13 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
                     width: node.radius * 2,
                     height: node.radius * 2,
                     borderColor: isSelected
-                      ? '#F4F1EA'
+                      ? 'var(--text-primary)'
                       : node.isInbox
-                        ? '#C89B6E'
+                        ? 'var(--accent-primary)'
                         : `${node.accentHex}AA`,
-                    boxShadow: `0 0 ${node.isInbox ? 22 : 16}px ${node.accentHex}44`,
+                    boxShadow: `0 0 ${node.isInbox ? 20 : 14}px ${node.accentHex}38`,
                   }}
-                  className="rounded-full border bg-[#141210]/95 flex items-center justify-center transition-transform duration-150 group-hover:scale-120"
+                  className="rounded-full border bg-[var(--bg-floating)]/95 flex items-center justify-center transition-transform duration-150 group-hover:scale-120"
                 >
                   <span
                     style={{ backgroundColor: node.accentHex }}
@@ -478,7 +465,7 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
                   />
                 </div>
 
-                <span className="pointer-events-none mt-1.5 max-w-[136px] truncate rounded-[4px] bg-[#070709]/80 px-1.5 py-0.5 text-[10.5px] text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
+                <span className="pointer-events-none mt-1.5 max-w-[136px] truncate rounded-[4px] bg-[var(--bg-floating)]/90 border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10.5px] text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
                   {node.entry.title}
                 </span>
               </div>
@@ -503,7 +490,7 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
       {captureOpen && (
         <form
           onSubmit={handleCreateEntry}
-          className="oryn-dock-glass oryn-view-enter fixed top-20 right-6 z-30 w-[310px] rounded-[10px] p-4 space-y-3"
+          className="oryn-dock-glass oryn-view-enter fixed top-20 right-6 z-30 w-[310px] rounded-[10px] p-5 space-y-3"
         >
           <div className="flex items-center justify-between">
             <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-primary)]">
@@ -570,7 +557,7 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
           <div className="flex justify-end">
             <button
               type="submit"
-              className="h-8 px-3.5 rounded-[5px] bg-[var(--accent-primary)] text-[#11100E] text-[11.5px] font-semibold cursor-pointer"
+              className="h-8 px-3.5 rounded-[5px] bg-[var(--accent-primary)] text-[var(--accent-contrast)] text-[11.5px] font-semibold cursor-pointer"
             >
               Launch Orb
             </button>
@@ -582,10 +569,10 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
       {selectedEntry && (
         <aside
           aria-label="Thought Inspector"
-          className="oryn-dock-glass oryn-view-enter fixed top-20 right-4 z-30 w-[340px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-120px)] overflow-y-auto rounded-[12px] p-4 space-y-3.5"
+          className="oryn-dock-glass oryn-view-enter fixed top-20 right-4 z-30 w-[340px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-120px)] overflow-y-auto rounded-[12px] p-5 sm:p-6 space-y-4"
         >
           <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-primary)]">
                 {selectedEntry.kind} · {selectedEntry.topic || 'General'}
               </span>
@@ -594,10 +581,10 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
                   type="text"
                   value={selectedEntry.title}
                   onChange={(e) => onUpdateVault(selectedEntry.id, { title: e.target.value })}
-                  className="mt-1 w-full bg-transparent text-[15px] font-medium text-[var(--text-primary)] focus:outline-none border-b border-transparent focus:border-[var(--accent-primary)]/40"
+                  className="mt-1 w-full bg-transparent text-[15px] font-medium tracking-[-0.02em] text-[var(--text-primary)] focus:outline-none border-b border-transparent focus:border-[var(--accent-primary)]/40"
                 />
               ) : (
-                <h2 className="text-[15px] font-medium text-[var(--text-primary)] mt-0.5">
+                <h2 className="text-[15px] font-medium tracking-[-0.02em] text-[var(--text-primary)] mt-0.5">
                   {selectedEntry.title}
                 </h2>
               )}
@@ -671,7 +658,7 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
                 type="button"
                 onClick={(e) => {
                   onMoveToVault(selectedEntry.id, 'note');
-                  dispatchCanvasRipple({ x: e.clientX, y: e.clientY, tone: 'amber', burst: true });
+                  dispatchCanvasRipple({ x: e.clientX, y: e.clientY, tone: 'amber' });
                 }}
                 className="h-7 px-2.5 rounded-[5px] border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/16 text-[11px] text-[var(--accent-primary)] inline-flex items-center gap-1 cursor-pointer"
               >
@@ -689,7 +676,7 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
                 }}
                 className="h-7 px-2.5 rounded-[5px] oryn-dock-glass text-[11px] text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
               >
-                <ListChecks className="h-3 w-3 text-[#6B9E7E]" />
+                <ListChecks className="h-3 w-3 text-[var(--semantic-success)]" />
                 <span>To Task</span>
               </button>
             )}
@@ -703,7 +690,7 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
                 }}
                 className="h-7 px-2.5 rounded-[5px] oryn-dock-glass text-[11px] text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
               >
-                <FolderPlus className="h-3 w-3 text-[#6E85A3]" />
+                <FolderPlus className="h-3 w-3 text-[var(--entity-student)]" />
                 <span>To Project</span>
               </button>
             )}

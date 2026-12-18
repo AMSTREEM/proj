@@ -1854,7 +1854,7 @@ function WorkspaceShell({
             type="button"
             onClick={() => setMobileNavOpen(true)}
             aria-label="Open navigation menu"
-            className="lg:hidden h-7 w-7 inline-flex items-center justify-center rounded-[6px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-white/[0.06] transition-colors cursor-pointer"
+            className="lg:hidden h-7 w-7 inline-flex items-center justify-center rounded-[6px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
           >
             <Menu className="h-4 w-4" strokeWidth={1.6} />
           </button>
@@ -1863,7 +1863,7 @@ function WorkspaceShell({
             onClick={() => setCommandOpen(true)}
             aria-label="Open command palette"
             title="Command Palette (⌘K)"
-            className="h-7 px-2 inline-flex items-center gap-1.5 rounded-[6px] text-[11.5px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-white/[0.06] transition-colors cursor-pointer"
+            className="h-7 px-2 inline-flex items-center gap-1.5 rounded-[6px] text-[11.5px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
           >
             <Search className="h-3.5 w-3.5" strokeWidth={1.6} />
             <kbd className="font-mono text-[10px] tracking-tight text-[var(--text-secondary)]">⌘K</kbd>
@@ -1873,7 +1873,7 @@ function WorkspaceShell({
             onClick={() => setAssistantOpen(true)}
             aria-label="Open ORYN Assistant"
             title="Assistant (A)"
-            className="h-7 w-7 inline-flex items-center justify-center rounded-[6px] text-[var(--text-muted)] hover:text-[var(--accent-primary)] hover:bg-white/[0.06] transition-colors cursor-pointer"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-[6px] text-[var(--text-muted)] hover:text-[var(--accent-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5" strokeWidth={1.6} />
           </button>

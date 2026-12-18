@@ -194,7 +194,6 @@ export const CommandCenterSchedulePanel: React.FC<CommandCenterSchedulePanelProp
                     x: e.clientX,
                     y: e.clientY,
                     tone: 'amber',
-                    burst: true,
                   });
                 }
                 setDraggedTaskId(null);
@@ -205,18 +204,18 @@ export const CommandCenterSchedulePanel: React.FC<CommandCenterSchedulePanelProp
                 isDropTarget
                   ? 'bg-[var(--accent-primary)]/14 ring-1 ring-[var(--accent-primary)]/60'
                   : isToday
-                    ? 'bg-white/[0.025]'
-                    : 'bg-transparent hover:bg-white/[0.015]'
+                    ? 'bg-[var(--bg-active)]'
+                    : 'bg-transparent hover:bg-[var(--bg-hover)]'
               }`}
             >
-              {/* Pulsing Live Current-Time Laser Beam on Today */}
+              {/* Pulsing Live Current-Time Hairline on Today */}
               {isToday && (
                 <div
                   aria-hidden="true"
                   style={{ top: `${Math.round(currentHourFraction * 100)}%` }}
                   className="pointer-events-none absolute inset-x-1 z-10 flex items-center"
                 >
-                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)] shadow-[0_0_8px_#C89B6E]" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-primary)]" />
                   <span className="h-[1px] flex-1 bg-gradient-to-r from-[var(--accent-primary)] via-[var(--accent-primary)]/40 to-transparent oryn-beam-laser" />
                 </div>
               )}

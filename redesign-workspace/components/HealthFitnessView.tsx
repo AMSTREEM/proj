@@ -7,7 +7,6 @@ import { makeSafeId, toLocalIsoDate } from '../utils/osLogic';
 import {
   EnergyFilament,
   FloatingHudDrawer,
-  SupernovaBurstSvg,
   useNBodyPhysics,
   useReducedMotionFlag,
 } from './SpatialPhysicsEngine';
@@ -97,8 +96,6 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
   const [quickExercise, setQuickExercise] = useState('');
   const [sessionTitle, setSessionTitle] = useState('');
   const [sessionNotes, setSessionNotes] = useState('');
-  const [igniteShockwave, setIgniteShockwave] = useState(false);
-  const [burstKey, setBurstKey] = useState(0);
 
   const planEntry = entries.find(
     (e) =>
@@ -231,11 +228,8 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
   };
 
   const triggerVitalityBurst = (x?: number, y?: number) => {
-    setBurstKey(Date.now());
-    setIgniteShockwave(true);
-    window.setTimeout(() => setIgniteShockwave(false), 720);
     if (x !== undefined && y !== undefined) {
-      dispatchCanvasRipple({ x, y, tone: 'sage', burst: true });
+      dispatchCanvasRipple({ x, y, tone: 'sage' });
       return;
     }
     const rect = stageRef.current?.getBoundingClientRect();
@@ -244,7 +238,6 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
         x: rect.left + rect.width / 2,
         y: rect.top + rect.height / 2,
         tone: 'sage',
-        burst: true,
       });
     }
   };
@@ -352,14 +345,14 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
       {/* Top HUD */}
       <header className="flex flex-wrap items-start justify-between gap-4 px-2 pt-2 pr-36 sm:pr-44">
         <div>
-          <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-[#6B9E7E]">
+          <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-[var(--semantic-success)]">
             <Dumbbell className="h-3.5 w-3.5" />
             <span>Vitality Constellation</span>
           </div>
-          <h1 className="mt-1 text-[26px] font-light tracking-[-0.025em] text-[#F4F1EA]">
+          <h1 className="mt-1 text-[26px] font-light tracking-[-0.02em] text-[var(--text-primary)]">
             Gym &amp; Split
           </h1>
-          <p className="mt-1 text-[13px] text-[#9A9389]">
+          <p className="mt-1 text-[13px] text-[var(--text-secondary)] tabular-nums">
             {sessions.length} sessions logged · {monthSessions.length} this month · {activeDays}{' '}
             active days · {activeGoals.length} active goals
           </p>
@@ -369,7 +362,7 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('habits')}
-            className="oryn-dock-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] text-[#9A9389] hover:text-[#F4F1EA] cursor-pointer"
+            className="oryn-dock-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             <span>Training Habits</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -378,9 +371,9 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
           <button
             type="button"
             onClick={startEditingPlan}
-            className="oryn-dock-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] text-[#F4F1EA] hover:bg-white/[0.08] cursor-pointer"
+            className="oryn-dock-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
           >
-            <Settings2 className="h-3.5 w-3.5 text-[#C89B6E]" />
+            <Settings2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
             <span>Edit Split</span>
           </button>
         </div>
@@ -409,9 +402,9 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
           >
             <defs>
               <radialGradient id="vitality-glow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="rgba(107, 158, 126, 0.24)" />
-                <stop offset="65%" stopColor="rgba(200, 155, 110, 0.08)" />
-                <stop offset="100%" stopColor="rgba(7, 7, 9, 0)" />
+                <stop offset="0%" stopColor="rgba(107, 158, 126, 0.16)" />
+                <stop offset="65%" stopColor="rgba(200, 155, 110, 0.06)" />
+                <stop offset="100%" stopColor="rgba(200, 155, 110, 0)" stopOpacity={0} />
               </radialGradient>
             </defs>
 
@@ -422,8 +415,8 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
               cy={CENTER}
               r={ORBIT_RADIUS}
               fill="none"
-              stroke="rgba(244, 241, 234, 0.08)"
-              strokeDasharray="3 6"
+              stroke="var(--border-subtle)"
+              strokeWidth={1}
             />
 
             {/* Filaments & Motion Trails connecting adjacent split days + core */}
@@ -470,9 +463,9 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
                     color={
                       node.isLoggedThisWeek && next.isLoggedThisWeek
                         ? '#6B9E7E'
-                        : 'rgba(244,241,234,0.22)'
+                        : 'var(--border-strong)'
                     }
-                    opacity={node.isLoggedThisWeek && next.isLoggedThisWeek ? 0.55 : 0.16}
+                    opacity={node.isLoggedThisWeek && next.isLoggedThisWeek ? 0.55 : 0.35}
                     strokeWidth={1}
                     curveOffset={6}
                     animated={false}
@@ -480,31 +473,26 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
                 </React.Fragment>
               );
             })}
-
-            {/* 30-Particle Supernova Explosion on Session Ignite */}
-            {igniteShockwave && !reducedMotion && (
-              <SupernovaBurstSvg key={burstKey} x={CENTER} y={CENTER} tone="sage" />
-            )}
           </svg>
 
           {/* Central Vitality Core */}
           <div className="relative z-10 flex flex-col items-center justify-center text-center px-4">
-            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#6B9E7E]">
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--semantic-success)]">
               Today · {DAY_NAMES[todayDayIndex]}
             </span>
-            <span className="mt-1 text-[20px] font-light text-[#F4F1EA] max-w-[170px] truncate">
+            <span className="mt-1 text-[20px] font-light text-[var(--text-primary)] max-w-[170px] truncate">
               {activeTodaySplit.title}
             </span>
-            <span className="mt-0.5 font-mono text-[11px] text-[#9A9389] tabular-nums">
+            <span className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
               {weekLoggedDayIndices.size}/{trainingDaysCount} this week ({Math.min(100, weekPercent)}%)
             </span>
 
             <button
               type="button"
               onClick={handleQuickLogToday}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#6B9E7E]/50 bg-[#6B9E7E]/20 px-4 py-1.5 text-[12px] font-medium text-[#F4F1EA] hover:bg-[#6B9E7E]/35 transition-all cursor-pointer"
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--semantic-success)]/50 bg-[var(--semantic-success)]/15 px-4 py-1.5 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--semantic-success)]/25 transition-all cursor-pointer"
             >
-              <Check className="h-3.5 w-3.5 text-[#6B9E7E]" />
+              <Check className="h-3.5 w-3.5 text-[var(--semantic-success)]" />
               <span>{loggedToday ? 'Log Extra Session' : 'Log Today'}</span>
             </button>
           </div>
@@ -535,14 +523,14 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
                   left: `${leftPct}%`,
                   top: `${topPct}%`,
                   transform: 'translate(-50%, -50%)',
-                  borderColor: isSelected ? '#F4F1EA' : `${node.tone}B3`,
+                  borderColor: isSelected ? 'var(--text-primary)' : `${node.tone}B3`,
                   boxShadow: isSelected
-                    ? `0 0 32px ${node.tone}88`
+                    ? `0 0 24px ${node.tone}55`
                     : node.isLoggedThisWeek
-                      ? '0 0 22px rgba(107, 158, 126, 0.4)'
-                      : `0 0 16px ${node.tone}33`,
+                      ? '0 0 18px rgba(107, 158, 126, 0.28)'
+                      : `0 0 12px ${node.tone}22`,
                 }}
-                className="group absolute z-20 flex flex-col items-center justify-center rounded-full border bg-[#141210]/92 px-2.5 py-2 min-w-[84px] min-h-[84px] transition-[transform,border-color,box-shadow] duration-200 hover:scale-110 cursor-pointer"
+                className="group absolute z-20 flex flex-col items-center justify-center rounded-full border bg-[var(--bg-floating)]/95 px-2.5 py-2 min-w-[84px] min-h-[84px] transition-[transform,border-color,box-shadow] duration-200 hover:scale-110 cursor-pointer"
               >
                 <span
                   style={{ color: node.tone }}
@@ -551,10 +539,10 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
                   {SHORT_DAY_NAMES[node.idx]}
                   {node.isToday ? ' · NOW' : ''}
                 </span>
-                <span className="mt-0.5 max-w-[74px] truncate text-[11.5px] font-medium text-[#F4F1EA]">
+                <span className="mt-0.5 max-w-[74px] truncate text-[11.5px] font-medium text-[var(--text-primary)]">
                   {node.day.title}
                 </span>
-                <span className="mt-0.5 font-mono text-[9.5px] text-[#9A9389]">
+                <span className="mt-0.5 font-mono text-[9.5px] text-[var(--text-muted)]">
                   {node.day.rest
                     ? 'Recovery'
                     : node.day.exercises.length > 0
@@ -581,17 +569,18 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
                   x: rect.left + rect.width / 2,
                   y: rect.top + rect.height / 2,
                   tone: 'sage',
-                  burst: !doneToday,
                 });
                 onToggleHabitDate(habit.id, today);
               }}
               className={`oryn-dock-glass inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[12px] cursor-pointer transition-colors ${
-                doneToday ? 'text-[#6B9E7E] border-[#6B9E7E]/40' : 'text-[#9A9389] hover:text-[#F4F1EA]'
+                doneToday
+                  ? 'text-[var(--semantic-success)] border-[var(--semantic-success)]/40'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <span
                 className={`h-2 w-2 rounded-full ${
-                  doneToday ? 'bg-[#6B9E7E]' : 'bg-white/25'
+                  doneToday ? 'bg-[var(--semantic-success)]' : 'bg-[var(--border-strong)]'
                 }`}
               />
               <span>{habit.title}</span>
@@ -602,11 +591,11 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
         {sessions.slice(0, 2).map((session) => (
           <div
             key={session.id}
-            className="oryn-dock-glass inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11.5px] text-[#9A9389]"
+            className="oryn-dock-glass inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11.5px] text-[var(--text-muted)]"
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-[#6B9E7E]" />
-            <span className="text-[#F4F1EA] max-w-[140px] truncate">{session.title}</span>
-            <span className="font-mono text-[10px]">{session.createdDate.slice(5)}</span>
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--semantic-success)]" />
+            <span className="text-[var(--text-primary)] max-w-[140px] truncate">{session.title}</span>
+            <span className="font-mono text-[10px] tabular-nums">{session.createdDate.slice(5)}</span>
           </div>
         ))}
       </div>
@@ -621,30 +610,86 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
       >
         {selectedDay && selectedDayIndex !== null && (
           <div className="space-y-4">
+            {/* Inline Day Split Editor */}
+            <div className="grid grid-cols-2 gap-2 text-[11.5px]">
+              <label className="text-[var(--text-muted)]">
+                Day Title
+                <input
+                  type="text"
+                  value={selectedDay.title}
+                  onChange={(e) => {
+                    const next: GymPlan = {
+                      updatedAt: today,
+                      days: plan.days.map((d, i) =>
+                        i === selectedDayIndex ? { ...d, title: e.target.value } : d,
+                      ),
+                    };
+                    persistPlan(next);
+                  }}
+                  className="ui-input mt-1 w-full rounded-[6px] px-2 py-1 text-[12px]"
+                />
+              </label>
+              <label className="text-[var(--text-muted)]">
+                Focus
+                <input
+                  type="text"
+                  value={selectedDay.focus}
+                  onChange={(e) => {
+                    const next: GymPlan = {
+                      updatedAt: today,
+                      days: plan.days.map((d, i) =>
+                        i === selectedDayIndex ? { ...d, focus: e.target.value } : d,
+                      ),
+                    };
+                    persistPlan(next);
+                  }}
+                  className="ui-input mt-1 w-full rounded-[6px] px-2 py-1 text-[12px]"
+                />
+              </label>
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-[11.5px] text-[var(--text-secondary)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={selectedDay.rest}
+                onChange={(e) => {
+                  const next: GymPlan = {
+                    updatedAt: today,
+                    days: plan.days.map((d, i) =>
+                      i === selectedDayIndex ? { ...d, rest: e.target.checked } : d,
+                    ),
+                  };
+                  persistPlan(next);
+                }}
+                className="accent-[var(--entity-student)]"
+              />
+              <span>Rest &amp; Recovery Day</span>
+            </label>
+
             {/* Exercises for this day */}
-            <div className="space-y-2">
-              <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#9A9389]">
+            <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+              <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                 Movements ({selectedDay.exercises.length})
               </span>
               <div className="space-y-1.5 max-h-44 overflow-y-auto">
                 {selectedDay.exercises.map((exercise, idx) => (
                   <div
                     key={`${exercise}-${idx}`}
-                    className="flex items-center justify-between gap-2 rounded-[8px] bg-white/[0.04] px-3 py-1.5 text-[12.5px] text-[#F4F1EA]"
+                    className="flex items-center justify-between gap-2 rounded-[8px] bg-[var(--bg-sunken)] border border-[var(--border-subtle)] px-3 py-1.5 text-[12.5px] text-[var(--text-primary)]"
                   >
                     <span className="truncate">{exercise}</span>
                     <button
                       type="button"
                       onClick={() => handleQuickRemoveExercise(selectedDayIndex, idx)}
                       aria-label="Remove movement"
-                      className="text-[#9A9389] hover:text-[#D4726A] cursor-pointer"
+                      className="text-[var(--text-muted)] hover:text-[var(--semantic-danger)] cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 ))}
                 {selectedDay.exercises.length === 0 && (
-                  <p className="text-[12px] text-[#9A9389]">
+                  <p className="text-[12px] text-[var(--text-muted)]">
                     {selectedDay.rest
                       ? 'Scheduled recovery day. Add a movement anytime to turn it into a training day.'
                       : 'No movements added yet for this split day.'}
@@ -661,11 +706,11 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
                   value={quickExercise}
                   onChange={(e) => setQuickExercise(e.target.value)}
                   placeholder="Add movement (e.g. Incline DB Press)"
-                  className="flex-1 rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-2.5 py-1.5 text-[12px] text-[#F4F1EA] placeholder:text-[#9A9389] focus:outline-none focus:border-[#6B9E7E]"
+                  className="ui-input flex-1 rounded-[8px] px-2.5 py-1.5 text-[12px]"
                 />
                 <button
                   type="submit"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-white/[0.1] text-[#F4F1EA] hover:bg-white/[0.18] cursor-pointer"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-[var(--bg-hover)] border border-[var(--border-default)] text-[var(--text-primary)] hover:bg-[var(--bg-active)] cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                 </button>
@@ -675,9 +720,9 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
             {/* Log Session Form */}
             <form
               onSubmit={(e) => handleLogDaySession(e, selectedDay)}
-              className="pt-3 border-t border-white/[0.08] space-y-2.5"
+              className="pt-3 border-t border-[var(--border-subtle)] space-y-2.5"
             >
-              <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#6B9E7E]">
+              <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--semantic-success)]">
                 Record Completed Session
               </span>
               <input
@@ -685,18 +730,18 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
                 value={sessionTitle}
                 onChange={(e) => setSessionTitle(e.target.value)}
                 placeholder={`${selectedDay.title} session`}
-                className="w-full rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-1.5 text-[12px] text-[#F4F1EA] placeholder:text-[#9A9389]"
+                className="ui-input w-full rounded-[8px] px-3 py-1.5 text-[12px]"
               />
               <textarea
                 rows={2}
                 value={sessionNotes}
                 onChange={(e) => setSessionNotes(e.target.value)}
                 placeholder="Top sets, PRs, or energy notes..."
-                className="w-full rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-1.5 text-[12px] text-[#F4F1EA] placeholder:text-[#9A9389] resize-none"
+                className="ui-input w-full rounded-[8px] px-3 py-1.5 text-[12px] resize-none"
               />
               <button
                 type="submit"
-                className="w-full rounded-[8px] bg-[#6B9E7E] py-2 text-[12px] font-medium text-[#0E0D0C] hover:brightness-110 cursor-pointer"
+                className="w-full rounded-[8px] bg-[var(--semantic-success)] py-2 text-[12px] font-medium text-[var(--accent-contrast)] hover:opacity-90 cursor-pointer"
               >
                 Log Session Today
               </button>
@@ -704,18 +749,18 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
 
             {/* Recent Sessions */}
             {sessions.length > 0 && (
-              <div className="pt-3 border-t border-white/[0.08] space-y-1.5">
-                <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#9A9389]">
+              <div className="pt-3 border-t border-[var(--border-subtle)] space-y-1.5">
+                <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                   Recent Sessions
                 </span>
                 <div className="space-y-1.5 max-h-36 overflow-y-auto">
                   {sessions.slice(0, 6).map((s) => (
                     <div
                       key={s.id}
-                      className="flex items-center justify-between gap-2 text-[11.5px] text-[#9A9389]"
+                      className="flex items-center justify-between gap-2 text-[11.5px] text-[var(--text-muted)]"
                     >
-                      <span className="truncate text-[#F4F1EA]">{s.title}</span>
-                      <span className="font-mono text-[10px] shrink-0">{s.createdDate}</span>
+                      <span className="truncate text-[var(--text-primary)]">{s.title}</span>
+                      <span className="font-mono text-[10px] shrink-0 tabular-nums">{s.createdDate}</span>
                     </div>
                   ))}
                 </div>
@@ -737,13 +782,13 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
           {draftPlan.days.map((day, idx) => (
             <div
               key={day.day}
-              className="rounded-[10px] bg-white/[0.03] p-2.5 space-y-2 border border-white/[0.06]"
+              className="rounded-[10px] bg-[var(--bg-sunken)] p-2.5 space-y-2 border border-[var(--border-subtle)]"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#C89B6E]">
+                <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--accent-primary)]">
                   {DAY_NAMES[idx]}
                 </span>
-                <label className="inline-flex items-center gap-1.5 text-[11px] text-[#9A9389] cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={day.rest}
@@ -755,7 +800,7 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
                         ),
                       }))
                     }
-                    className="accent-[#6E85A3]"
+                    className="accent-[var(--entity-student)]"
                   />
                   Rest day
                 </label>
@@ -773,7 +818,7 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
                     }))
                   }
                   placeholder="Day title"
-                  className="rounded-[6px] border border-white/10 bg-[#0E0D0C]/80 px-2 py-1 text-[12px] text-[#F4F1EA]"
+                  className="ui-input rounded-[6px] px-2 py-1 text-[12px]"
                 />
                 <input
                   type="text"
@@ -787,7 +832,7 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
                     }))
                   }
                   placeholder="Focus (e.g. Push)"
-                  className="rounded-[6px] border border-white/10 bg-[#0E0D0C]/80 px-2 py-1 text-[12px] text-[#F4F1EA]"
+                  className="ui-input rounded-[6px] px-2 py-1 text-[12px]"
                 />
               </div>
             </div>
@@ -797,14 +842,14 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
             <button
               type="button"
               onClick={() => setEditingPlan(false)}
-              className="inline-flex items-center gap-1 rounded-[8px] px-3 py-1.5 text-[12px] text-[#9A9389] hover:text-[#F4F1EA] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-[8px] px-3 py-1.5 text-[12px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" /> Cancel
             </button>
             <button
               type="button"
               onClick={savePlan}
-              className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#C89B6E] px-3.5 py-1.5 text-[12px] font-medium text-[#0E0D0C] hover:brightness-110 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-3.5 py-1.5 text-[12px] font-medium text-[var(--accent-contrast)] hover:bg-[var(--accent-primary-hover)] cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" /> Save Split
             </button>
