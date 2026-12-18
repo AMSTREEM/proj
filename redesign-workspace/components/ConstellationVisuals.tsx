@@ -933,6 +933,7 @@ export const HabitStreakConstellation: React.FC<HabitStreakConstellationProps> =
                 fillOpacity={pt.missed && !pt.completed ? 0.65 : 1}
                 stroke={nodeColor}
                 strokeWidth={pt.completed || isSelected ? 1.25 : 0.9}
+                className={isRippling ? 'oryn-node-ignite' : undefined}
               />
             </g>
           );

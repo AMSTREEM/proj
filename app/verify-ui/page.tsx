@@ -1,7 +1,6 @@
 'use client';
 
-import { Suspense, useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { RedesignWorkspace } from '@/redesign-workspace/WorkspaceEntry';
 import { createSeedWorkspaceData } from '@/redesign-workspace/data/seedData';
 import { writeCachedWorkspace } from '@/redesign-workspace/services/firestoreSync';
@@ -23,23 +22,23 @@ const ALLOWED_VIEWS = new Set<WorkspaceView>([
   'settings',
 ]);
 
-function VerifyWorkspaceContent() {
-  const searchParams = useSearchParams();
-  const requested = searchParams.get('view') as WorkspaceView | null;
-  const initialView =
-    requested && ALLOWED_VIEWS.has(requested) ? requested : 'command';
+export default function VerifyWorkspacePage() {
+  const [ready, setReady] = useState(false);
+  const [initialView, setInitialView] = useState<WorkspaceView>('command');
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get('view') as WorkspaceView | null;
+    if (requested && ALLOWED_VIEWS.has(requested)) {
+      setInitialView(requested);
+    }
     writeCachedWorkspace(null, createSeedWorkspaceData());
+    setReady(true);
   }, []);
 
-  return <RedesignWorkspace initialView={initialView} />;
-}
+  if (!ready) {
+    return <div className="min-h-screen bg-[#08090B]" />;
+  }
 
-export default function VerifyWorkspacePage() {
-  return (
-    <Suspense fallback={<div className="min-h-screen bg-[#08090B]" />}>
-      <VerifyWorkspaceContent />
-    </Suspense>
-  );
+  return <RedesignWorkspace initialView={initialView} />;
 }

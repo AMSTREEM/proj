@@ -1,34 +1,26 @@
-import React, { useMemo, useState } from 'react';
-import {
-  ArrowRight,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Dumbbell,
-  Plus,
-  Save,
-  Settings2,
-  X,
-} from 'lucide-react';
+'use client';
+
+import React, { useMemo, useRef, useState } from 'react';
+import { ArrowRight, Check, Dumbbell, Plus, Save, Settings2, Trash2, X } from 'lucide-react';
 import { HabitItem, ProjectOrGoal, TaskItem, VaultEntry } from '../types/os';
 import { makeSafeId, toLocalIsoDate } from '../utils/osLogic';
-import { SegmentedControl } from './MotionPrimitives';
-import { GymVolumeBalanceDiagram } from './VisualCharts';
 import {
-  ActionButton,
-  EmptyState,
-  HeroMetricsRow,
-  Toggle,
-  ViewHeader,
-} from './DesignSystem';
+  EnergyFilament,
+  FloatingHudDrawer,
+  useReducedMotionFlag,
+} from './SpatialPhysicsEngine';
+import { dispatchCanvasRipple } from './AmbientConstellationCanvas';
 
 const AREA_ID = 'health_fitness';
 const PLAN_TOPIC = 'Gym Programme';
 const SESSION_TOPIC = 'Gym Session';
+
 type GymDay = { day: number; title: string; focus: string; exercises: string[]; rest: boolean };
 type GymPlan = { days: GymDay[]; updatedAt: string };
+
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const SHORT_DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
 const DEFAULT_PLAN: GymPlan = {
   updatedAt: '',
   days: DAY_NAMES.map((_, i) => ({
@@ -39,17 +31,10 @@ const DEFAULT_PLAN: GymPlan = {
     rest: i === 6,
   })),
 };
+
 const parseDate = (iso: string) => new Date(iso + 'T12:00:00');
-const labelDate = (
-  iso: string,
-  options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' },
-) => parseDate(iso).toLocaleDateString(undefined, options);
 const monthKey = (iso: string) => iso.slice(0, 7);
-const monthLabel = (iso: string) =>
-  parseDate(iso.slice(0, 7) + '-01').toLocaleDateString(undefined, {
-    month: 'long',
-    year: 'numeric',
-  });
+
 const parsePlan = (entry?: VaultEntry): GymPlan => {
   if (!entry) return DEFAULT_PLAN;
   try {
@@ -65,13 +50,14 @@ const parsePlan = (entry?: VaultEntry): GymPlan => {
   }
   return DEFAULT_PLAN;
 };
+
 const isSession = (entry: VaultEntry) =>
   entry.kind === 'health' &&
   entry.areaId === AREA_ID &&
   entry.topic === SESSION_TOPIC &&
   entry.status !== 'archived';
 
-interface Props {
+interface HealthFitnessViewProps {
   tasks: TaskItem[];
   habits: HabitItem[];
   projects: ProjectOrGoal[];
@@ -84,23 +70,31 @@ interface Props {
   onNavigate: (view: 'habits' | 'projects' | 'vault') => void;
 }
 
-export const HealthFitnessView: React.FC<Props> = ({
+const STAGE_SIZE = 580;
+const CENTER = STAGE_SIZE / 2;
+const ORBIT_RADIUS = 205;
+
+export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
+  habits,
   projects,
   entries,
+  onToggleHabitDate,
   onAddHealthEntry,
   onUpdateHealthEntry,
   onNavigate,
 }) => {
+  const reducedMotion = useReducedMotionFlag();
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const today = toLocalIsoDate();
   const todayDayIndex = (parseDate(today).getDay() + 6) % 7;
-  const [view, setView] = useState<'programme' | 'progress'>('programme');
-  const [selectedDayIndex, setSelectedDayIndex] = useState<number>(todayDayIndex);
-  const [monthOffset, setMonthOffset] = useState(0);
+
+  const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null);
   const [editingPlan, setEditingPlan] = useState(false);
   const [draftPlan, setDraftPlan] = useState<GymPlan>(DEFAULT_PLAN);
+  const [quickExercise, setQuickExercise] = useState('');
   const [sessionTitle, setSessionTitle] = useState('');
   const [sessionNotes, setSessionNotes] = useState('');
-  const [sessionSavedFlash, setSessionSavedFlash] = useState(false);
+  const [igniteShockwave, setIgniteShockwave] = useState(false);
 
   const planEntry = entries.find(
     (e) =>
@@ -110,50 +104,86 @@ export const HealthFitnessView: React.FC<Props> = ({
       e.status !== 'archived',
   );
   const plan = useMemo(() => parsePlan(planEntry), [planEntry]);
+
   const sessions = useMemo(
     () => entries.filter(isSession).sort((a, b) => b.createdDate.localeCompare(a.createdDate)),
     [entries],
   );
-  const activeGoals = projects.filter((p) => p.areaId === AREA_ID && p.status !== 'completed');
-  const monthDate = new Date(
-    parseDate(today).getFullYear(),
-    parseDate(today).getMonth() + monthOffset,
-    1,
-    12,
-  );
-  const currentMonth =
-    monthDate.getFullYear() + '-' + String(monthDate.getMonth() + 1).padStart(2, '0');
-  const monthSessions = sessions.filter((s) => monthKey(s.createdDate) === currentMonth);
-  const previousMonthDate = new Date(monthDate.getFullYear(), monthDate.getMonth() - 1, 1, 12);
-  const previousMonth =
-    previousMonthDate.getFullYear() +
-    '-' +
-    String(previousMonthDate.getMonth() + 1).padStart(2, '0');
-  const previousSessions = sessions.filter((s) => monthKey(s.createdDate) === previousMonth);
-  const activeDays = new Set(monthSessions.map((s) => s.createdDate)).size;
-  const previousActiveDays = new Set(previousSessions.map((s) => s.createdDate)).size;
-  const monthPlanned =
-    (plan.days.filter((d) => !d.rest).length *
-      new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate()) /
-    7;
-  const completion = monthPlanned > 0 ? Math.min(100, Math.round((activeDays / monthPlanned) * 100)) : 0;
-  const recentMonths = Array.from({ length: 6 }, (_, i) => {
-    const d = new Date(monthDate.getFullYear(), monthDate.getMonth() - 5 + i, 1, 12);
-    const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-    const records = sessions.filter((s) => monthKey(s.createdDate) === key);
-    return {
-      key,
-      label: d.toLocaleDateString(undefined, { month: 'short' }),
-      count: records.length,
-    };
-  });
-  const maxMonthly = Math.max(1, ...recentMonths.map((m) => m.count));
-  const sessionDelta = monthSessions.length - previousSessions.length;
-  const selectedDay = plan.days[selectedDayIndex] ?? plan.days[0];
-  const trainingDaysCount = plan.days.filter((d) => !d.rest).length;
-  const restDaysCount = 7 - trainingDaysCount;
 
-  const [quickExercise, setQuickExercise] = useState('');
+  const activeGoals = useMemo(
+    () => projects.filter((p) => p.areaId === AREA_ID && p.status !== 'completed'),
+    [projects],
+  );
+
+  const fitnessHabits = useMemo(
+    () =>
+      habits.filter(
+        (h) =>
+          h.category.toLowerCase().includes('health') ||
+          h.category.toLowerCase().includes('fitness') ||
+          /gym|workout|run|lift|train|stretch/i.test(h.title),
+      ),
+    [habits],
+  );
+
+  const currentMonth = today.slice(0, 7);
+  const monthSessions = useMemo(
+    () => sessions.filter((s) => monthKey(s.createdDate) === currentMonth),
+    [sessions, currentMonth],
+  );
+  const activeDays = useMemo(
+    () => new Set(monthSessions.map((s) => s.createdDate)).size,
+    [monthSessions],
+  );
+  const trainingDaysCount = useMemo(
+    () => plan.days.filter((d) => !d.rest).length,
+    [plan.days],
+  );
+  const loggedToday = useMemo(
+    () => sessions.some((s) => s.createdDate === today),
+    [sessions, today],
+  );
+
+  // Determine which weekday indices in the current week (Mon..Sun) have logged sessions
+  const weekLoggedDayIndices = useMemo(() => {
+    const base = parseDate(today);
+    const monday = new Date(base);
+    monday.setDate(base.getDate() - todayDayIndex);
+    const set = new Set<number>();
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (sessions.some((s) => s.createdDate === iso)) {
+        set.add(i);
+      }
+    }
+    return set;
+  }, [sessions, today, todayDayIndex]);
+
+  const splitNodes = useMemo(() => {
+    return plan.days.map((day, idx) => {
+      const angle = (idx / 7) * Math.PI * 2 - Math.PI / 2;
+      const isToday = idx === todayDayIndex;
+      const isLoggedThisWeek = weekLoggedDayIndices.has(idx);
+      const tone = isLoggedThisWeek
+        ? '#6B9E7E'
+        : isToday
+          ? '#C89B6E'
+          : day.rest
+            ? '#6E85A3'
+            : '#9A9389';
+      return {
+        day,
+        idx,
+        isToday,
+        isLoggedThisWeek,
+        tone,
+        x: CENTER + Math.cos(angle) * ORBIT_RADIUS,
+        y: CENTER + Math.sin(angle) * ORBIT_RADIUS,
+      };
+    });
+  }, [plan.days, todayDayIndex, weekLoggedDayIndices]);
 
   const persistPlan = (nextPlan: GymPlan) => {
     const payload: VaultEntry = {
@@ -171,51 +201,48 @@ export const HealthFitnessView: React.FC<Props> = ({
     else onAddHealthEntry(payload);
   };
 
-  const savePlan = () => {
-    const next = { ...draftPlan, updatedAt: today };
-    persistPlan(next);
-    setEditingPlan(false);
+  const triggerVitalityBurst = (x?: number, y?: number) => {
+    setIgniteShockwave(true);
+    window.setTimeout(() => setIgniteShockwave(false), 680);
+    if (x !== undefined && y !== undefined) {
+      dispatchCanvasRipple({ x, y, tone: 'sage', burst: true });
+      return;
+    }
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (rect) {
+      dispatchCanvasRipple({
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+        tone: 'sage',
+        burst: true,
+      });
+    }
   };
 
-  const handleQuickAddExercise = (e: React.FormEvent) => {
-    e.preventDefault();
-    const label = quickExercise.trim();
-    if (!label) return;
-    const next: GymPlan = {
-      updatedAt: today,
-      days: plan.days.map((d, i) =>
-        i === selectedDayIndex
-          ? {
-              ...d,
-              rest: false,
-              title: d.rest && (d.title === 'Rest & recover' || d.title === 'Rest day') ? 'Workout' : d.title,
-              focus: d.rest && d.focus === 'Recovery' ? 'Strength' : d.focus,
-              exercises: [...d.exercises, label],
-            }
-          : d,
-      ),
-    };
-    persistPlan(next);
-    setQuickExercise('');
+  const handleQuickLogToday = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const todayDay = plan.days[todayDayIndex] ?? plan.days[0];
+    const resolvedTitle = todayDay.rest
+      ? 'Active recovery session'
+      : `${todayDay.title} session`;
+    onAddHealthEntry({
+      id: makeSafeId('gym-session'),
+      kind: 'health',
+      title: resolvedTitle,
+      body: todayDay.exercises.length > 0 ? todayDay.exercises.join(', ') : '',
+      topic: SESSION_TOPIC,
+      areaId: AREA_ID,
+      favorite: false,
+      status: 'active',
+      createdDate: today,
+    });
+    const rect = e.currentTarget.getBoundingClientRect();
+    triggerVitalityBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
   };
 
-  const handleQuickRemoveExercise = (exerciseIndex: number) => {
-    const next: GymPlan = {
-      updatedAt: today,
-      days: plan.days.map((d, i) =>
-        i === selectedDayIndex
-          ? { ...d, exercises: d.exercises.filter((_, idx) => idx !== exerciseIndex) }
-          : d,
-      ),
-    };
-    persistPlan(next);
-  };
-
-  const handleLogSession = (e: React.FormEvent) => {
+  const handleLogDaySession = (e: React.FormEvent, day: GymDay) => {
     e.preventDefault();
     const resolvedTitle =
-      sessionTitle.trim() ||
-      (selectedDay.rest ? 'Active recovery session' : `${selectedDay.title} session`);
+      sessionTitle.trim() || (day.rest ? 'Active recovery session' : `${day.title} session`);
     onAddHealthEntry({
       id: makeSafeId('gym-session'),
       kind: 'health',
@@ -229,643 +256,502 @@ export const HealthFitnessView: React.FC<Props> = ({
     });
     setSessionTitle('');
     setSessionNotes('');
-    setSessionSavedFlash(true);
-    window.setTimeout(() => setSessionSavedFlash(false), 1800);
+    triggerVitalityBurst();
   };
 
-  const startEditing = () => {
+  const handleQuickAddExercise = (e: React.FormEvent, dayIndex: number) => {
+    e.preventDefault();
+    const label = quickExercise.trim();
+    if (!label) return;
+    const next: GymPlan = {
+      updatedAt: today,
+      days: plan.days.map((d, i) =>
+        i === dayIndex
+          ? {
+              ...d,
+              rest: false,
+              title:
+                d.rest && (d.title === 'Rest & recover' || d.title === 'Rest day')
+                  ? 'Workout'
+                  : d.title,
+              focus: d.rest && d.focus === 'Recovery' ? 'Strength' : d.focus,
+              exercises: [...d.exercises, label],
+            }
+          : d,
+      ),
+    };
+    persistPlan(next);
+    setQuickExercise('');
+  };
+
+  const handleQuickRemoveExercise = (dayIndex: number, exerciseIndex: number) => {
+    const next: GymPlan = {
+      updatedAt: today,
+      days: plan.days.map((d, i) =>
+        i === dayIndex
+          ? { ...d, exercises: d.exercises.filter((_, idx) => idx !== exerciseIndex) }
+          : d,
+      ),
+    };
+    persistPlan(next);
+  };
+
+  const startEditingPlan = () => {
     setDraftPlan({
       days: plan.days.map((d) => ({ ...d, exercises: [...d.exercises] })),
       updatedAt: plan.updatedAt,
     });
+    setSelectedDayIndex(null);
     setEditingPlan(true);
   };
 
-  const updateDay = (index: number, patch: Partial<GymDay>) =>
-    setDraftPlan((prev) => ({
-      ...prev,
-      days: prev.days.map((d, i) =>
-        i === index ? { ...d, ...patch, rest: patch.rest ?? d.rest } : d,
-      ),
-    }));
+  const savePlan = () => {
+    persistPlan({ ...draftPlan, updatedAt: today });
+    setEditingPlan(false);
+    triggerVitalityBurst();
+  };
+
+  const selectedDay = selectedDayIndex !== null ? plan.days[selectedDayIndex] : null;
+  const activeTodaySplit = plan.days[todayDayIndex] ?? plan.days[0];
+  const weekPercent = Math.round(
+    (weekLoggedDayIndices.size / Math.max(1, trainingDaysCount)) * 100,
+  );
 
   return (
-    <div className="oryn-module oryn-module--gym oryn-doc-wide space-y-6 pb-12">
-      <ViewHeader
-        entity="health"
-        icon={<Dumbbell className="h-5 w-5" strokeWidth={1.6} />}
-        title="Gym"
-        subtitle="Your weekly split, training sessions, and recorded session volume across months."
-        rightSlot={
-          <>
-            <ActionButton size="sm" variant="secondary" onClick={() => onNavigate('habits')}>
-              Training habits <ArrowRight className="h-3.5 w-3.5" />
-            </ActionButton>
-            <ActionButton size="sm" variant="primary" onClick={startEditing}>
-              <Settings2 className="h-3.5 w-3.5" /> Edit split
-            </ActionButton>
-          </>
-        }
-      />
+    <div className="oryn-view-enter relative min-h-[calc(100vh-48px)] w-full flex flex-col justify-between pb-24">
+      {/* Top HUD */}
+      <header className="flex flex-wrap items-start justify-between gap-4 px-2 pt-2 pr-36 sm:pr-44">
+        <div>
+          <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-[#6B9E7E]">
+            <Dumbbell className="h-3.5 w-3.5" />
+            <span>Vitality Constellation</span>
+          </div>
+          <h1 className="mt-1 text-[26px] font-light tracking-[-0.025em] text-[#F4F1EA]">
+            Gym &amp; Split
+          </h1>
+          <p className="mt-1 text-[13px] text-[#9A9389]">
+            {sessions.length} sessions logged · {monthSessions.length} this month · {activeDays}{' '}
+            active days · {activeGoals.length} active goals
+          </p>
+        </div>
 
-      <HeroMetricsRow
-        items={[
-          { label: 'Sessions logged', value: sessions.length },
-          { label: 'This month', value: monthSessions.length },
-          { label: 'Active days', value: activeDays },
-          { label: 'Active goals', value: activeGoals.length },
-        ]}
-      />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => onNavigate('habits')}
+            className="oryn-dock-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] text-[#9A9389] hover:text-[#F4F1EA] cursor-pointer"
+          >
+            <span>Training Habits</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl<'programme' | 'progress'>
-          layoutId="gym-section-tabs"
-          ariaLabel="Gym sections"
-          value={view}
-          onChange={setView}
-          options={[
-            { id: 'programme', label: 'My split' },
-            { id: 'progress', label: 'Progress' },
-          ]}
-        />
-        <span className="text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)] font-mono tabular-nums">
-          {trainingDaysCount} training · {restDaysCount} recovery
-        </span>
+          <button
+            type="button"
+            onClick={startEditingPlan}
+            className="oryn-dock-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] text-[#F4F1EA] hover:bg-white/[0.08] cursor-pointer"
+          >
+            <Settings2 className="h-3.5 w-3.5 text-[#C89B6E]" />
+            <span>Edit Split</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Muscle-Split Constellation Stage */}
+      <div className="relative flex-1 flex flex-col items-center justify-center my-4">
+        <div
+          ref={stageRef}
+          className="relative w-full max-w-[580px] aspect-square flex items-center justify-center"
+        >
+          <svg
+            viewBox={`0 0 ${STAGE_SIZE} ${STAGE_SIZE}`}
+            className="absolute inset-0 h-full w-full overflow-visible"
+          >
+            <defs>
+              <radialGradient id="vitality-glow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="rgba(107, 158, 126, 0.24)" />
+                <stop offset="65%" stopColor="rgba(200, 155, 110, 0.08)" />
+                <stop offset="100%" stopColor="rgba(7, 7, 9, 0)" />
+              </radialGradient>
+            </defs>
+
+            <circle cx={CENTER} cy={CENTER} r={145} fill="url(#vitality-glow)" />
+
+            <circle
+              cx={CENTER}
+              cy={CENTER}
+              r={ORBIT_RADIUS}
+              fill="none"
+              stroke="rgba(244, 241, 234, 0.08)"
+              strokeDasharray="3 6"
+            />
+
+            {/* Filaments connecting adjacent split days + core */}
+            {splitNodes.map((node, i) => {
+              const next = splitNodes[(i + 1) % splitNodes.length];
+              return (
+                <React.Fragment key={`split-fil-${node.idx}`}>
+                  <EnergyFilament
+                    x1={CENTER}
+                    y1={CENTER}
+                    x2={node.x}
+                    y2={node.y}
+                    color={node.tone}
+                    opacity={node.isLoggedThisWeek || node.isToday ? 0.62 : 0.24}
+                    strokeWidth={node.isToday ? 1.65 : 1.1}
+                    curveOffset={10}
+                    animated={!reducedMotion}
+                  />
+                  <EnergyFilament
+                    x1={node.x}
+                    y1={node.y}
+                    x2={next.x}
+                    y2={next.y}
+                    color={
+                      node.isLoggedThisWeek && next.isLoggedThisWeek
+                        ? '#6B9E7E'
+                        : 'rgba(244,241,234,0.22)'
+                    }
+                    opacity={node.isLoggedThisWeek && next.isLoggedThisWeek ? 0.55 : 0.16}
+                    strokeWidth={1}
+                    curveOffset={6}
+                    animated={false}
+                  />
+                </React.Fragment>
+              );
+            })}
+          </svg>
+
+          {/* Radial Shockwave on Session Ignite */}
+          {igniteShockwave && !reducedMotion && (
+            <div
+              style={{ width: 170, height: 170, borderColor: '#6B9E7E' }}
+              className="oryn-shockwave"
+            />
+          )}
+
+          {/* Central Vitality Core */}
+          <div className="relative z-10 flex flex-col items-center justify-center text-center px-4">
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#6B9E7E]">
+              Today · {DAY_NAMES[todayDayIndex]}
+            </span>
+            <span className="mt-1 text-[20px] font-light text-[#F4F1EA] max-w-[170px] truncate">
+              {activeTodaySplit.title}
+            </span>
+            <span className="mt-0.5 font-mono text-[11px] text-[#9A9389] tabular-nums">
+              {weekLoggedDayIndices.size}/{trainingDaysCount} this week ({Math.min(100, weekPercent)}%)
+            </span>
+
+            <button
+              type="button"
+              onClick={handleQuickLogToday}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#6B9E7E]/50 bg-[#6B9E7E]/20 px-4 py-1.5 text-[12px] font-medium text-[#F4F1EA] hover:bg-[#6B9E7E]/35 transition-all cursor-pointer"
+            >
+              <Check className="h-3.5 w-3.5 text-[#6B9E7E]" />
+              <span>{loggedToday ? 'Log Extra Session' : 'Log Today'}</span>
+            </button>
+          </div>
+
+          {/* 7-Day Split Constellation Orbs */}
+          {splitNodes.map((node) => {
+            const isSelected = selectedDayIndex === node.idx;
+            const leftPct = (node.x / STAGE_SIZE) * 100;
+            const topPct = (node.y / STAGE_SIZE) * 100;
+            return (
+              <button
+                key={node.idx}
+                type="button"
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  dispatchCanvasRipple({
+                    x: rect.left + rect.width / 2,
+                    y: rect.top + rect.height / 2,
+                    tone: node.isLoggedThisWeek ? 'sage' : 'amber',
+                  });
+                  setEditingPlan(false);
+                  setSelectedDayIndex(node.idx);
+                }}
+                style={{
+                  left: `${leftPct}%`,
+                  top: `${topPct}%`,
+                  transform: 'translate(-50%, -50%)',
+                  borderColor: isSelected ? '#F4F1EA' : `${node.tone}B3`,
+                  boxShadow: isSelected
+                    ? `0 0 32px ${node.tone}88`
+                    : node.isLoggedThisWeek
+                      ? '0 0 22px rgba(107, 158, 126, 0.4)'
+                      : `0 0 16px ${node.tone}33`,
+                }}
+                className={`group absolute z-20 flex flex-col items-center justify-center rounded-full border bg-[#141210]/92 px-2.5 py-2 min-w-[84px] min-h-[84px] transition-all duration-300 hover:scale-110 cursor-pointer ${
+                  !reducedMotion ? 'oryn-node-drift' : ''
+                }`}
+              >
+                <span
+                  style={{ color: node.tone }}
+                  className="font-mono text-[10px] uppercase tracking-[0.12em]"
+                >
+                  {SHORT_DAY_NAMES[node.idx]}
+                  {node.isToday ? ' · NOW' : ''}
+                </span>
+                <span className="mt-0.5 max-w-[74px] truncate text-[11.5px] font-medium text-[#F4F1EA]">
+                  {node.day.title}
+                </span>
+                <span className="mt-0.5 font-mono text-[9.5px] text-[#9A9389]">
+                  {node.day.rest
+                    ? 'Recovery'
+                    : node.day.exercises.length > 0
+                      ? `${node.day.exercises.length} lifts`
+                      : node.day.focus}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {view === 'programme' && (
-        <div className="space-y-6">
-          <GymVolumeBalanceDiagram
-            planDays={plan.days}
-            sessions={sessions}
-            selectedDayIndex={selectedDayIndex}
-            onSelectDay={setSelectedDayIndex}
-          />
-          <section className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border-subtle)]">
-              <div>
-                <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                  Weekly training split
-                </h2>
-                <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                  Select a day to inspect exercises, add movements inline, or log a completed session.
-                </p>
-              </div>
-              <ActionButton size="xs" variant="secondary" onClick={startEditing}>
-                <Settings2 className="h-3.5 w-3.5" /> Edit programme
-              </ActionButton>
-            </div>
+      {/* Bottom Floating Fitness Habits & Recent Session Capsules */}
+      <div className="mx-auto flex flex-wrap items-center justify-center gap-2.5 px-4">
+        {fitnessHabits.slice(0, 3).map((habit) => {
+          const doneToday = habit.completedDates.includes(today);
+          return (
+            <button
+              key={habit.id}
+              type="button"
+              onClick={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                dispatchCanvasRipple({
+                  x: rect.left + rect.width / 2,
+                  y: rect.top + rect.height / 2,
+                  tone: 'sage',
+                  burst: !doneToday,
+                });
+                onToggleHabitDate(habit.id, today);
+              }}
+              className={`oryn-dock-glass inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[12px] cursor-pointer transition-colors ${
+                doneToday ? 'text-[#6B9E7E] border-[#6B9E7E]/40' : 'text-[#9A9389] hover:text-[#F4F1EA]'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  doneToday ? 'bg-[#6B9E7E]' : 'bg-white/25'
+                }`}
+              />
+              <span>{habit.title}</span>
+            </button>
+          );
+        })}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7">
-              {plan.days.map((day, i) => {
-                const isToday = i === todayDayIndex;
-                const isSelected = i === selectedDayIndex;
-                const borderClasses = [
-                  i < 6 ? 'border-b lg:border-b-0' : '',
-                  i % 2 === 0 && i < 6 ? 'sm:border-r' : '',
-                  i < 6 ? 'lg:border-r' : '',
-                  i === 6 ? 'sm:col-span-2 lg:col-span-1' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ');
+        {sessions.slice(0, 2).map((session) => (
+          <div
+            key={session.id}
+            className="oryn-dock-glass inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11.5px] text-[#9A9389]"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-[#6B9E7E]" />
+            <span className="text-[#F4F1EA] max-w-[140px] truncate">{session.title}</span>
+            <span className="font-mono text-[10px]">{session.createdDate.slice(5)}</span>
+          </div>
+        ))}
+      </div>
 
-                return (
-                  <button
-                    key={day.day}
-                    type="button"
-                    onClick={() => setSelectedDayIndex(i)}
-                    aria-pressed={isSelected}
-                    className={`flex flex-col justify-between text-left p-3.5 transition-colors cursor-pointer min-h-[168px] border-[var(--border-subtle)] ${borderClasses} ${
-                      isSelected
-                        ? 'bg-[var(--bg-active)]/75 shadow-[inset_0_2px_0_0_var(--accent-primary)]'
-                        : isToday
-                          ? 'bg-[var(--bg-hover)]/45 hover:bg-[var(--bg-hover)]'
-                          : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)]/60'
-                    }`}
+      {/* Selected Day Split Inspector */}
+      <FloatingHudDrawer
+        open={selectedDay !== null && !editingPlan}
+        eyebrow={selectedDay ? `${DAY_NAMES[selectedDay.day]} · ${selectedDay.focus}` : undefined}
+        title={selectedDay?.title ?? ''}
+        onClose={() => setSelectedDayIndex(null)}
+        ariaLabel="Training Day Inspector"
+      >
+        {selectedDay && selectedDayIndex !== null && (
+          <div className="space-y-4">
+            {/* Exercises for this day */}
+            <div className="space-y-2">
+              <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#9A9389]">
+                Movements ({selectedDay.exercises.length})
+              </span>
+              <div className="space-y-1.5 max-h-44 overflow-y-auto">
+                {selectedDay.exercises.map((exercise, idx) => (
+                  <div
+                    key={`${exercise}-${idx}`}
+                    className="flex items-center justify-between gap-2 rounded-[8px] bg-white/[0.04] px-3 py-1.5 text-[12.5px] text-[#F4F1EA]"
                   >
-                    <div className="space-y-1.5 w-full min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`font-mono text-[10px] font-semibold uppercase tracking-[0.12em] ${
-                            isSelected ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
-                          }`}
-                        >
-                          {SHORT_DAY_NAMES[i]}
-                        </span>
-                        {isToday ? (
-                          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--accent-primary)]">
-                            Today
-                          </span>
-                        ) : (
-                          <span className="font-mono text-[10px] tabular-nums text-[var(--text-faint)]">
-                            {day.rest ? 'Rest' : `${day.exercises.length} ex`}
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="text-[13px] font-semibold text-[var(--text-primary)] leading-snug line-clamp-2">
-                        {day.rest ? 'Rest & recovery' : day.title}
-                      </h3>
-                      <p className="text-[11px] text-[var(--text-muted)] truncate">{day.focus}</p>
-                    </div>
-
-                    <div className="mt-3 pt-2.5 border-t border-[var(--border-subtle)] w-full min-w-0">
-                      {day.exercises.length > 0 ? (
-                        <ul className="space-y-1">
-                          {day.exercises.slice(0, 3).map((ex, j) => (
-                            <li
-                              key={j}
-                              className="truncate text-[11px] text-[var(--text-secondary)]"
-                            >
-                              {ex}
-                            </li>
-                          ))}
-                          {day.exercises.length > 3 && (
-                            <li className="font-mono text-[10px] tabular-nums text-[var(--text-faint)]">
-                              +{day.exercises.length - 3} more
-                            </li>
-                          )}
-                        </ul>
-                      ) : (
-                        <p className="text-[11px] text-[var(--text-faint)]">
-                          {day.rest ? 'Mobility & recovery' : 'No exercises listed'}
-                        </p>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="grid grid-cols-1 lg:grid-cols-12 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)]">
-            <div className="lg:col-span-7 p-4 sm:p-5 space-y-4 min-w-0">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
-                    {DAY_NAMES[selectedDayIndex]}
-                    {selectedDayIndex === todayDayIndex ? ' · Today' : ''}
-                  </p>
-                  <h3 className="mt-0.5 text-[16px] font-semibold text-[var(--text-primary)]">
-                    {selectedDay.rest ? 'Rest & recovery' : selectedDay.title}
-                  </h3>
-                  <p className="text-[12px] text-[var(--text-secondary)] mt-0.5">
-                    Focus: {selectedDay.focus}
-                  </p>
-                </div>
-                <ActionButton size="xs" variant="secondary" onClick={startEditing}>
-                  <Settings2 className="h-3.5 w-3.5" /> Edit day
-                </ActionButton>
-              </div>
-
-              {selectedDay.exercises.length === 0 ? (
-                <div className="border border-[var(--border-subtle)] bg-[var(--bg-sunken)]/40 px-4 py-3.5">
-                  <p className="text-[12px] text-[var(--text-secondary)]">
-                    {selectedDay.rest
-                      ? 'Scheduled recovery day. Keep mobility, hydration, and light steps steady.'
-                      : 'No exercises recorded for this training day yet. Add one inline below.'}
-                  </p>
-                </div>
-              ) : (
-                <ul className="divide-y divide-[var(--border-subtle)] border-t border-b border-[var(--border-subtle)]">
-                  {selectedDay.exercises.map((ex, idx) => (
-                    <li
-                      key={idx}
-                      className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-2 py-2.5 text-[13px] group"
-                    >
-                      <span className="font-mono text-[11px] tabular-nums text-[var(--text-faint)]">
-                        {String(idx + 1).padStart(2, '0')}
-                      </span>
-                      <span className="text-[var(--text-primary)] font-medium truncate">{ex}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleQuickRemoveExercise(idx)}
-                        aria-label={`Remove ${ex}`}
-                        className="p-1 text-[var(--text-faint)] hover:text-[var(--semantic-danger)] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              <form onSubmit={handleQuickAddExercise} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-                <input
-                  type="text"
-                  aria-label="Quick add exercise"
-                  value={quickExercise}
-                  onChange={(e) => setQuickExercise(e.target.value)}
-                  placeholder={`Add exercise to ${SHORT_DAY_NAMES[selectedDayIndex]} (e.g. Incline DB Press — 3 × 8)`}
-                  className="ui-input h-8 w-full px-2.5 text-[12px]"
-                />
-                <ActionButton type="submit" size="xs" variant="secondary">
-                  <Plus className="h-3.5 w-3.5" /> Add
-                </ActionButton>
-              </form>
-
-              {activeGoals.length > 0 && (
-                <div className="pt-2 space-y-2 border-t border-[var(--border-subtle)]">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
-                      Active health goals
-                    </h4>
+                    <span className="truncate">{exercise}</span>
                     <button
                       type="button"
-                      onClick={() => onNavigate('projects')}
-                      className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                      onClick={() => handleQuickRemoveExercise(selectedDayIndex, idx)}
+                      aria-label="Remove movement"
+                      className="text-[#9A9389] hover:text-[#D4726A] cursor-pointer"
                     >
-                      Open goals
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                  <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
-                    {activeGoals.slice(0, 3).map((goal) => (
-                      <div key={goal.id} className="flex items-center justify-between py-2 text-[12px]">
-                        <span className="text-[var(--text-primary)] truncate">{goal.title}</span>
-                        <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)] shrink-0 ml-2">
-                          Due {goal.dueDate}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="lg:col-span-5 p-4 sm:p-5 space-y-5 min-w-0">
-              <form onSubmit={handleLogSession} className="space-y-3">
-                <div>
-                  <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                    Log training session
-                  </h3>
-                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                    Saves a timestamped Gym Session record for {labelDate(today)}.
+                ))}
+                {selectedDay.exercises.length === 0 && (
+                  <p className="text-[12px] text-[#9A9389]">
+                    {selectedDay.rest
+                      ? 'Scheduled recovery day. Add a movement anytime to turn it into a training day.'
+                      : 'No movements added yet for this split day.'}
                   </p>
-                </div>
-                <input
-                  type="text"
-                  aria-label="Session title"
-                  value={sessionTitle}
-                  onChange={(e) => setSessionTitle(e.target.value)}
-                  placeholder={
-                    selectedDay.rest ? 'Active recovery / mobility' : `${selectedDay.title} session`
-                  }
-                  className="ui-input h-8 w-full px-2.5 text-[13px]"
-                />
-                <textarea
-                  rows={2}
-                  aria-label="Session notes"
-                  value={sessionNotes}
-                  onChange={(e) => setSessionNotes(e.target.value)}
-                  placeholder="Top sets, PRs, RPE, or energy notes..."
-                  className="ui-input w-full px-2.5 py-1.5 text-[12px]"
-                />
-                <div className="flex items-center justify-between gap-2">
-                  <ActionButton type="submit" variant="primary" size="sm">
-                    {sessionSavedFlash ? (
-                      <>
-                        <Check className="h-3.5 w-3.5" /> Logged today
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="h-3.5 w-3.5" /> Log session
-                      </>
-                    )}
-                  </ActionButton>
-                  <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-                    {sessions.length} total logged
-                  </span>
-                </div>
-              </form>
-
-              <div className="border-t border-[var(--border-subtle)] pt-4 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
-                    Recent sessions
-                  </h4>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('vault')}
-                    className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                  >
-                    View in Vault
-                  </button>
-                </div>
-                {sessions.length === 0 ? (
-                  <p className="text-[12px] text-[var(--text-muted)] py-2">
-                    No gym sessions recorded yet. Log your first workout above.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
-                    {sessions.slice(0, 4).map((s) => (
-                      <div key={s.id} className="flex items-start justify-between gap-2.5 py-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-[12px] font-medium text-[var(--text-primary)]">
-                            {s.title}
-                          </p>
-                          {s.body && (
-                            <p className="mt-0.5 line-clamp-1 text-[11px] text-[var(--text-muted)]">
-                              {s.body}
-                            </p>
-                          )}
-                        </div>
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-                          {labelDate(s.createdDate)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
                 )}
               </div>
-            </div>
-          </section>
-        </div>
-      )}
 
-      {view === 'progress' && (
-        <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                Monthly performance
-              </h2>
-              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                Recorded sessions only. No estimated strength scores or inferred history.
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <ActionButton
-                size="xs"
-                variant="secondary"
-                onClick={() => setMonthOffset((v) => v - 1)}
+              <form
+                onSubmit={(e) => handleQuickAddExercise(e, selectedDayIndex)}
+                className="flex items-center gap-2 pt-1"
               >
-                <ChevronLeft className="h-3.5 w-3.5" /> Previous
-              </ActionButton>
-              <span className="min-w-32 text-center text-[12px] font-medium text-[var(--text-primary)]">
-                {monthLabel(currentMonth + '-01')}
-              </span>
-              <ActionButton
-                size="xs"
-                variant="secondary"
-                onClick={() => setMonthOffset((v) => v + 1)}
-                disabled={monthOffset >= 0}
-              >
-                Next <ChevronRight className="h-3.5 w-3.5" />
-              </ActionButton>
-            </div>
-          </div>
-
-          <HeroMetricsRow
-            items={[
-              { label: 'Sessions', value: monthSessions.length, subtext: 'Logged this month' },
-              { label: 'Training days', value: activeDays, subtext: 'Distinct dates trained' },
-              {
-                label: 'vs previous month',
-                value: `${sessionDelta > 0 ? '+' : ''}${sessionDelta}`,
-                deltaTone: sessionDelta > 0 ? 'positive' : sessionDelta < 0 ? 'negative' : 'neutral',
-                subtext: `${previousSessions.length} previously`,
-              },
-              {
-                label: 'Days active',
-                value: `${completion}%`,
-                subtext: 'Of estimated planned days',
-              },
-            ]}
-          />
-
-          <section className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-3">
-            <div>
-              <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                Six-month training rhythm
-              </h3>
-              <p className="text-[11px] text-[var(--text-muted)]">Recorded sessions by month</p>
-            </div>
-            <div className="overflow-x-auto">
-              <div className="grid h-44 min-w-[300px] grid-cols-6 items-end gap-3 border-b border-[var(--border-subtle)] pb-2 sm:min-w-0">
-                {recentMonths.map((m) => (
-                  <div key={m.key} className="flex h-full flex-col items-center justify-end gap-1.5">
-                    <span className="font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
-                      {m.count}
-                    </span>
-                    <div className="flex h-28 w-full items-end overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-sunken)]">
-                      <div
-                        className="w-full bg-[var(--entity-health)] transition-all duration-300"
-                        style={{
-                          height: `${m.count ? Math.max(6, (m.count / maxMonthly) * 100) : 2}%`,
-                          opacity: m.count ? 0.85 : 0.25,
-                        }}
-                      />
-                    </div>
-                    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
-                      {m.label}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <p className="text-[11px] text-[var(--text-faint)]">
-              Counts are based only on saved Gym Session records. A month with no records is shown as zero.
-            </p>
-          </section>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)]">
-            <section className="p-4 sm:p-5 space-y-3">
-              <div>
-                <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                  This month compared
-                </h3>
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  {monthLabel(currentMonth + '-01')} vs {monthLabel(previousMonth + '-01')}
-                </p>
-              </div>
-              <div className="space-y-3 pt-1">
-                {[
-                  {
-                    label: 'Sessions logged',
-                    now: monthSessions.length,
-                    before: previousSessions.length,
-                  },
-                  {
-                    label: 'Unique training days',
-                    now: activeDays,
-                    before: previousActiveDays,
-                  },
-                ].map((row) => (
-                  <div key={row.label}>
-                    <div className="mb-1 flex justify-between text-[12px]">
-                      <span className="text-[var(--text-secondary)]">{row.label}</span>
-                      <span className="font-mono tabular-nums text-[var(--text-primary)]">
-                        {row.now} <span className="text-[var(--text-muted)]">/ {row.before}</span>
-                      </span>
-                    </div>
-                    <div className="flex h-1.5 overflow-hidden bg-[var(--bg-sunken)]">
-                      <div
-                        className="bg-[var(--entity-health)] transition-all"
-                        style={{
-                          width: `${Math.min(100, (row.now / Math.max(1, row.now, row.before)) * 100)}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <section className="p-4 sm:p-5 space-y-3">
-              <div>
-                <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                  Recent sessions
-                </h3>
-                <p className="text-[11px] text-[var(--text-muted)]">Latest training records</p>
-              </div>
-              {sessions.length === 0 ? (
-                <EmptyState
-                  artwork="health"
-                  title="No training history yet"
-                  description="Log your first gym session and your monthly overview will start building from real records."
+                <input
+                  type="text"
+                  value={quickExercise}
+                  onChange={(e) => setQuickExercise(e.target.value)}
+                  placeholder="Add movement (e.g. Incline DB Press)"
+                  className="flex-1 rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-2.5 py-1.5 text-[12px] text-[#F4F1EA] placeholder:text-[#9A9389] focus:outline-none focus:border-[#6B9E7E]"
                 />
-              ) : (
-                <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+                <button
+                  type="submit"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-white/[0.1] text-[#F4F1EA] hover:bg-white/[0.18] cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </form>
+            </div>
+
+            {/* Log Session Form */}
+            <form
+              onSubmit={(e) => handleLogDaySession(e, selectedDay)}
+              className="pt-3 border-t border-white/[0.08] space-y-2.5"
+            >
+              <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#6B9E7E]">
+                Record Completed Session
+              </span>
+              <input
+                type="text"
+                value={sessionTitle}
+                onChange={(e) => setSessionTitle(e.target.value)}
+                placeholder={`${selectedDay.title} session`}
+                className="w-full rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-1.5 text-[12px] text-[#F4F1EA] placeholder:text-[#9A9389]"
+              />
+              <textarea
+                rows={2}
+                value={sessionNotes}
+                onChange={(e) => setSessionNotes(e.target.value)}
+                placeholder="Top sets, PRs, or energy notes..."
+                className="w-full rounded-[8px] border border-white/10 bg-[#0E0D0C]/80 px-3 py-1.5 text-[12px] text-[#F4F1EA] placeholder:text-[#9A9389] resize-none"
+              />
+              <button
+                type="submit"
+                className="w-full rounded-[8px] bg-[#6B9E7E] py-2 text-[12px] font-medium text-[#0E0D0C] hover:brightness-110 cursor-pointer"
+              >
+                Log Session Today
+              </button>
+            </form>
+
+            {/* Recent Sessions */}
+            {sessions.length > 0 && (
+              <div className="pt-3 border-t border-white/[0.08] space-y-1.5">
+                <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#9A9389]">
+                  Recent Sessions
+                </span>
+                <div className="space-y-1.5 max-h-36 overflow-y-auto">
                   {sessions.slice(0, 6).map((s) => (
-                    <div key={s.id} className="flex items-start justify-between gap-2.5 py-2.5">
-                      <div className="min-w-0">
-                        <p className="truncate text-[13px] font-medium text-[var(--text-primary)]">
-                          {s.title}
-                        </p>
-                        {s.body && (
-                          <p className="mt-0.5 line-clamp-2 text-[12px] text-[var(--text-muted)]">
-                            {s.body}
-                          </p>
-                        )}
-                      </div>
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-                        {labelDate(s.createdDate)}
-                      </span>
+                    <div
+                      key={s.id}
+                      className="flex items-center justify-between gap-2 text-[11.5px] text-[#9A9389]"
+                    >
+                      <span className="truncate text-[#F4F1EA]">{s.title}</span>
+                      <span className="font-mono text-[10px] shrink-0">{s.createdDate}</span>
                     </div>
                   ))}
                 </div>
-              )}
-            </section>
-          </div>
-        </div>
-      )}
-
-      {editingPlan && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-backdrop)] p-3"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="gym-plan-title"
-        >
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--bg-floating)] p-4 sm:p-6">
-            <div className="mb-4 flex items-start justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
-              <div>
-                <h3
-                  id="gym-plan-title"
-                  className="text-[18px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]"
-                >
-                  Build your seven-day split
-                </h3>
-                <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                  Workout days and rest days are both part of your schedule.
-                </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setEditingPlan(false)}
-                aria-label="Close programme editor"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
+            )}
+          </div>
+        )}
+      </FloatingHudDrawer>
+
+      {/* Weekly Split Editor Drawer */}
+      <FloatingHudDrawer
+        open={editingPlan}
+        eyebrow="Weekly Architecture"
+        title="Configure 7-Day Split"
+        onClose={() => setEditingPlan(false)}
+        ariaLabel="Edit Weekly Gym Split"
+      >
+        <div className="space-y-3">
+          {draftPlan.days.map((day, idx) => (
+            <div
+              key={day.day}
+              className="rounded-[10px] bg-white/[0.03] p-2.5 space-y-2 border border-white/[0.06]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#C89B6E]">
+                  {DAY_NAMES[idx]}
+                </span>
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-[#9A9389] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={day.rest}
+                    onChange={(e) =>
+                      setDraftPlan((prev) => ({
+                        ...prev,
+                        days: prev.days.map((d, i) =>
+                          i === idx ? { ...d, rest: e.target.checked } : d,
+                        ),
+                      }))
+                    }
+                    className="accent-[#6E85A3]"
+                  />
+                  Rest day
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <input
+                  type="text"
+                  value={day.title}
+                  onChange={(e) =>
+                    setDraftPlan((prev) => ({
+                      ...prev,
+                      days: prev.days.map((d, i) =>
+                        i === idx ? { ...d, title: e.target.value } : d,
+                      ),
+                    }))
+                  }
+                  placeholder="Day title"
+                  className="rounded-[6px] border border-white/10 bg-[#0E0D0C]/80 px-2 py-1 text-[12px] text-[#F4F1EA]"
+                />
+                <input
+                  type="text"
+                  value={day.focus}
+                  onChange={(e) =>
+                    setDraftPlan((prev) => ({
+                      ...prev,
+                      days: prev.days.map((d, i) =>
+                        i === idx ? { ...d, focus: e.target.value } : d,
+                      ),
+                    }))
+                  }
+                  placeholder="Focus (e.g. Push)"
+                  className="rounded-[6px] border border-white/10 bg-[#0E0D0C]/80 px-2 py-1 text-[12px] text-[#F4F1EA]"
+                />
+              </div>
             </div>
-            <div className="divide-y divide-[var(--border-subtle)]">
-              {draftPlan.days.map((day, i) => (
-                <section
-                  key={i}
-                  className="grid gap-3 py-3.5 sm:grid-cols-[120px_1fr_1fr]"
-                >
-                  <div className="space-y-2">
-                    <p className="text-[13px] font-semibold text-[var(--text-primary)]">
-                      {DAY_NAMES[i]}
-                    </p>
-                    <div className="flex items-center gap-2">
-                      <Toggle
-                        checked={day.rest}
-                        ariaLabel={`${DAY_NAMES[i]} rest day`}
-                        onChange={(checked) =>
-                          updateDay(i, {
-                            rest: checked,
-                            title: checked
-                              ? 'Rest & recover'
-                              : day.title === 'Rest & recover' || day.title === 'Rest day'
-                                ? 'Workout'
-                                : day.title,
-                            focus: checked
-                              ? 'Recovery'
-                              : day.focus === 'Recovery'
-                                ? 'Strength'
-                                : day.focus,
-                          })
-                        }
-                      />
-                      <span className="text-[12px] text-[var(--text-muted)]">Rest</span>
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="block text-[11px] font-medium text-[var(--text-muted)]">
-                      Session name
-                      <input
-                        disabled={day.rest}
-                        value={day.title}
-                        onChange={(e) => updateDay(i, { title: e.target.value })}
-                        placeholder="e.g. Upper body"
-                        className="ui-input mt-1 h-8 w-full px-2.5 text-[12px] disabled:opacity-40"
-                      />
-                    </label>
-                    <label className="block text-[11px] font-medium text-[var(--text-muted)]">
-                      Focus
-                      <input
-                        value={day.focus}
-                        onChange={(e) => updateDay(i, { focus: e.target.value })}
-                        placeholder="Strength, hypertrophy, recovery..."
-                        className="ui-input mt-1 h-8 w-full px-2.5 text-[12px]"
-                      />
-                    </label>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-medium text-[var(--text-muted)]">
-                      Exercises (one per line)
-                      <textarea
-                        disabled={day.rest}
-                        rows={3}
-                        value={day.exercises.join('\n')}
-                        onChange={(e) =>
-                          updateDay(i, {
-                            exercises: e.target.value
-                              .split('\n')
-                              .map((x) => x.trim())
-                              .filter(Boolean),
-                          })
-                        }
-                        placeholder={'Bench press — 4 × 5\nRow — 3 × 8'}
-                        className="ui-input mt-1 w-full px-2.5 py-1.5 text-[12px] disabled:opacity-40"
-                      />
-                    </label>
-                  </div>
-                </section>
-              ))}
-            </div>
-            <div className="mt-4 pt-3 border-t border-[var(--border-subtle)] flex justify-end gap-2">
-              <ActionButton size="sm" variant="secondary" onClick={() => setEditingPlan(false)}>
-                Cancel
-              </ActionButton>
-              <ActionButton size="sm" variant="primary" onClick={savePlan}>
-                <Save className="h-3.5 w-3.5" /> Save weekly split
-              </ActionButton>
-            </div>
+          ))}
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setEditingPlan(false)}
+              className="inline-flex items-center gap-1 rounded-[8px] px-3 py-1.5 text-[12px] text-[#9A9389] hover:text-[#F4F1EA] cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" /> Cancel
+            </button>
+            <button
+              type="button"
+              onClick={savePlan}
+              className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#C89B6E] px-3.5 py-1.5 text-[12px] font-medium text-[#0E0D0C] hover:brightness-110 cursor-pointer"
+            >
+              <Save className="h-3.5 w-3.5" /> Save Split
+            </button>
           </div>
         </div>
-      )}
+      </FloatingHudDrawer>
     </div>
   );
 };

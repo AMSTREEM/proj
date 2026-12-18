@@ -104,12 +104,8 @@ import {
 } from './components/ToastBanner';
 import { WorkspaceDataModal } from './components/WorkspaceDataModal';
 import {
-  ActionButton,
   CalendarWorkspaceSkeleton,
-  IconButton,
-  Keycap,
   ModuleWorkspaceSkeleton,
-  PageHeader,
 } from './components/DesignSystem';
 import { CommandCenterView } from './components/CommandCenterView';
 import {
@@ -139,22 +135,6 @@ const FinanceView = lazy(() =>
 );
 
 const SIDEBAR_COLLAPSED_KEY = 'kairos_sidebar_collapsed_v2';
-
-const VIEW_TITLES: Record<WorkspaceView, { title: string; subtitle: string }> = {
-  command: { title: 'Overview', subtitle: 'Daily queue, recurring schedule, and recorded metrics' },
-  inbox: { title: 'Inbox', subtitle: 'Unfiled notes, links, and raw captures awaiting routing' },
-  projects: { title: 'Projects & Goals', subtitle: 'Quarterly milestones, concrete deliverables, and progress' },
-  habits: { title: 'Habits', subtitle: 'Daily protocol adherence and historical check-off matrix' },
-  health: { title: 'Gym', subtitle: 'Seven-day training split, session records, and progression' },
-  calendar: { title: 'Calendar', subtitle: 'Master chronological ledger of tasks, bills, and milestones' },
-  contacts: { title: 'Personal CRM', subtitle: 'Directory of contacts, notes, and scheduled follow-ups' },
-  student: { title: 'Academics', subtitle: 'Semester coursework, examination dates, and GPA standing' },
-  agency: { title: 'Agency CRM', subtitle: 'Client retainers, active pipeline, and scheduled deliverables' },
-  finance: { title: 'Finance', subtitle: 'Operating balances, monthly cashflow, and ledger entries' },
-  vault: { title: 'Knowledge Vault', subtitle: 'Indexed reference notes, reading logs, and daily records' },
-  reset: { title: 'Review Studio', subtitle: 'Multi-horizon operational audit, diagnostics, and execution telemetry' },
-  settings: { title: 'Settings', subtitle: 'Palette, typography, active modules, and backup controls' },
-};
 
 const PRIORITY_ORDER: TaskPriority[] = ['normal', 'high', 'now', 'quick'];
 
@@ -224,7 +204,7 @@ function WorkspaceShell({
       return false;
     }
   });
-  const [favoriteViews, setFavoriteViews] = useState<WorkspaceView[]>(() => {
+  const [favoriteViews] = useState<WorkspaceView[]>(() => {
     try {
       const raw = window.localStorage.getItem('oryn_favorite_views_v1');
       if (!raw) return [];
@@ -1657,8 +1637,6 @@ function WorkspaceShell({
         : []),
   ];
 
-  const currentMeta = VIEW_TITLES[resolvedActiveView];
-
   const syncDiffToFirestore = async (
     targetUid: string,
     prev: WorkspaceData,
@@ -1788,26 +1766,10 @@ function WorkspaceShell({
     }
   };
 
-  const handleToggleFavoriteView = (view: WorkspaceView) => {
-    if (view === 'command' || view === 'inbox' || view === 'settings') return;
-    setFavoriteViews((prev) => {
-      const next = prev.includes(view) ? prev.filter((v) => v !== view) : [...prev, view];
-      try {
-        window.localStorage.setItem('oryn_favorite_views_v1', JSON.stringify(next));
-      } catch {
-        // Ignore storage quota errors
-      }
-      return next;
-    });
-  };
-
   const handleAskAssistantFromCapture = (prompt: string) => {
     setAssistantSeed((prev) => ({ prompt, nonce: prev.nonce + 1 }));
     setAssistantOpen(true);
   };
-
-  const isCurrentFavorite =
-    resolvedActiveView === 'command' || resolvedActiveView === 'inbox' || favoriteViews.includes(resolvedActiveView);
 
   const enterWorkspace = () => {
     try { window.localStorage.setItem(ENTRY_STORAGE_KEY, '1'); } catch { /* storage unavailable */ }
@@ -1857,7 +1819,9 @@ function WorkspaceShell({
           .oryn-module button:not(:disabled):active, .oryn-module [role="button"]:active { transform: none; }
         }
       `}</style>
-      <div className="oryn-shell min-h-dvh w-full flex bg-[var(--bg-shell)] text-[var(--text-primary)] lg:py-2 lg:pr-2">
+      <div className="oryn-spatial-shell min-h-dvh w-full relative overflow-x-clip text-[var(--text-primary)]">
+        <AmbientConstellationCanvas className="fixed inset-0 z-0" />
+
         <Sidebar
           activeView={resolvedActiveView}
           onSelectView={navigateWithTransition}
@@ -1882,140 +1846,124 @@ function WorkspaceShell({
           favoriteViews={favoriteViews}
         />
 
-        <div className="oryn-inset relative flex-1 flex flex-col min-w-0">
-          <AmbientConstellationCanvas className="z-0" />
-          <PageHeader
-            rootLabel="Workspace"
-            onRootClick={() => navigateWithTransition('command')}
-            title={currentMeta.title}
-            leadingSlot={
-              <IconButton
-                size="sm"
-                onClick={() => setMobileNavOpen(true)}
-                aria-label="Open navigation menu"
-                className="-ml-1 lg:hidden"
-              >
-                <Menu className="h-4 w-4" strokeWidth={1.5} />
-              </IconButton>
-            }
-            isFavorite={isCurrentFavorite}
-            onToggleFavorite={
-              resolvedActiveView === 'command' || resolvedActiveView === 'inbox' || resolvedActiveView === 'settings'
-                ? undefined
-                : () => handleToggleFavoriteView(resolvedActiveView)
-            }
-            onOverflowClick={() => setDataModalOpen(true)}
-            rightSlot={
-              <>
-                <button
-                  type="button"
-                  onClick={() => setCommandOpen(true)}
-                  aria-label="Open command palette"
-                  title="Search or run a command"
-                  className="inline-flex h-7 items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 text-[12px] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Search className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-                  <span className="hidden md:inline">Search or run a command</span>
-                  <Keycap className="hidden sm:inline-flex">⌘K</Keycap>
-                </button>
-                <IconButton
-                  size="sm"
-                  onClick={() => setAssistantOpen(true)}
-                  aria-label="Open ORYN Assistant"
-                  title="Assistant (A)"
-                >
-                  <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
-                </IconButton>
-                <ActionButton
-                  variant="primary"
-                  size="sm"
-                  onClick={() => handleOpenQuickCapture()}
-                  aria-label="New entry"
-                  title="New entry (C)"
-                  icon={<Plus className="h-3.5 w-3.5" strokeWidth={1.8} />}
-                  shortcut="C"
-                  className="h-9 w-9 p-0 sm:h-7 sm:w-auto sm:px-3 whitespace-nowrap shrink-0"
-                >
-                  <span className="hidden sm:inline">New</span>
-                </ActionButton>
-              </>
-            }
-          />
+        {/* Minimal Floating Command Trigger Strip */}
+        <div className="fixed top-4 right-4 sm:right-6 z-30 flex items-center gap-1 rounded-[9px] px-1.5 py-1 oryn-dock-glass">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open navigation menu"
+            className="lg:hidden h-7 w-7 inline-flex items-center justify-center rounded-[6px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-white/[0.06] transition-colors cursor-pointer"
+          >
+            <Menu className="h-4 w-4" strokeWidth={1.6} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setCommandOpen(true)}
+            aria-label="Open command palette"
+            title="Command Palette (⌘K)"
+            className="h-7 px-2 inline-flex items-center gap-1.5 rounded-[6px] text-[11.5px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-white/[0.06] transition-colors cursor-pointer"
+          >
+            <Search className="h-3.5 w-3.5" strokeWidth={1.6} />
+            <kbd className="font-mono text-[10px] tracking-tight text-[var(--text-secondary)]">⌘K</kbd>
+          </button>
+          <button
+            type="button"
+            onClick={() => setAssistantOpen(true)}
+            aria-label="Open ORYN Assistant"
+            title="Assistant (A)"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-[6px] text-[var(--text-muted)] hover:text-[var(--accent-primary)] hover:bg-white/[0.06] transition-colors cursor-pointer"
+          >
+            <Sparkles className="h-3.5 w-3.5" strokeWidth={1.6} />
+          </button>
+          <button
+            type="button"
+            onClick={() => handleOpenQuickCapture()}
+            aria-label="Quick capture"
+            title="Quick Capture (C)"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-[6px] bg-[var(--accent-primary)]/18 text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/28 transition-colors cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" strokeWidth={1.9} />
+          </button>
+        </div>
 
-          {syncNotice && (
-            <div className="mx-5 sm:mx-6 lg:mx-8 mt-3 px-3 py-2 rounded-md border border-[var(--border-default)] bg-[var(--bg-floating)] text-[12px] text-[var(--text-primary)] flex items-center justify-between gap-2">
-              <span className="truncate">{syncNotice}</span>
-              <button
-                type="button"
-                onClick={() => setSyncNotice(null)}
-                className="text-[12px] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors shrink-0 cursor-pointer"
-              >
-                Dismiss
-              </button>
-            </div>
-          )}
+        {syncNotice && (
+          <div className="relative z-20 mx-auto max-w-md mt-3 px-3 py-2 rounded-md border border-[var(--border-default)] oryn-dock-glass text-[12px] text-[var(--text-primary)] flex items-center justify-between gap-2">
+            <span className="truncate">{syncNotice}</span>
+            <button
+              type="button"
+              onClick={() => setSyncNotice(null)}
+              className="text-[12px] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors shrink-0 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
-          <main className="oryn-main relative z-[1] flex-1 px-5 sm:px-7 lg:px-9 pt-6 pb-24 lg:py-8 w-full">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                className="oryn-page-frame oryn-view-frame w-full"
-                key={resolvedActiveView}
-                initial={isReducedMotionActive() ? false : { opacity: 0, y: 10, scale: 0.992, filter: "blur(2px)" }}
-                animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-                exit={isReducedMotionActive() ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.996 }}
-                transition={isReducedMotionActive() ? { duration: 0 } : { duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                style={{ willChange: isReducedMotionActive() ? "auto" : "transform, opacity" }}
-              >
-                {resolvedActiveView === 'command' && (
-                  <CommandCenterView
-                    data={data}
-                    currencyCode={currencyCode}
-                    enabledModules={enabledModules}
-                    storageScope={uid}
-                    isLoading={
-                      isSyncing &&
-                      !hasHydratedRemoteCache &&
-                      data.tasks.length === 0 &&
-                      data.habits.length === 0
-                    }
-                    onToggleTask={handleToggleTask}
-                    onCycleTaskPriority={handleCycleTaskPriority}
-                    onUpdateTask={handleUpdateTask}
-                    onRescheduleTask={handleRescheduleTask}
-                    onAddTask={handleAddTask}
-                    onAddVault={handleAddVault}
-                    onAddHabit={handleAddHabit}
-                    displayName={data.displayName}
-                    onUpdateDisplayName={handleUpdateDisplayName}
-                    onDeleteTask={handleDeleteTask}
-                    onToggleHabitToday={(habitId) => handleToggleHabitDate(habitId, todayIso)}
-                    onNavigate={setActiveView}
-                    onOpenQuickCapture={handleOpenQuickCapture}
-                    onOpenDataModal={() => setDataModalOpen(true)}
-                  />
-                )}
+        <main className="oryn-main relative z-[1] min-h-dvh w-full px-4 sm:px-6 lg:pl-24 lg:pr-6 pt-4 pb-20 lg:pb-6">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              className="oryn-page-frame oryn-view-frame w-full"
+              key={resolvedActiveView}
+              initial={isReducedMotionActive() ? false : { opacity: 0, y: 10, scale: 0.992, filter: "blur(2px)" }}
+              animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+              exit={isReducedMotionActive() ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.996 }}
+              transition={isReducedMotionActive() ? { duration: 0 } : { duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              style={{ willChange: isReducedMotionActive() ? "auto" : "transform, opacity" }}
+            >
+              {resolvedActiveView === 'command' && (
+                <CommandCenterView
+                  data={data}
+                  currencyCode={currencyCode}
+                  enabledModules={enabledModules}
+                  storageScope={uid}
+                  isLoading={
+                    isSyncing &&
+                    !hasHydratedRemoteCache &&
+                    data.tasks.length === 0 &&
+                    data.habits.length === 0
+                  }
+                  onToggleTask={handleToggleTask}
+                  onCycleTaskPriority={handleCycleTaskPriority}
+                  onUpdateTask={handleUpdateTask}
+                  onRescheduleTask={handleRescheduleTask}
+                  onAddTask={handleAddTask}
+                  onAddVault={handleAddVault}
+                  onAddHabit={handleAddHabit}
+                  displayName={data.displayName}
+                  onUpdateDisplayName={handleUpdateDisplayName}
+                  onDeleteTask={handleDeleteTask}
+                  onToggleHabitToday={(habitId) => handleToggleHabitDate(habitId, todayIso)}
+                  onNavigate={setActiveView}
+                  onOpenQuickCapture={handleOpenQuickCapture}
+                  onOpenDataModal={() => setDataModalOpen(true)}
+                />
+              )}
 
-                {resolvedActiveView === 'inbox' && (
-                  <InboxView
-                    entries={data.vault}
-                    onAddVault={handleAddVault}
-                    onPromoteToTask={handlePromoteToTask}
-                    onPromoteToProject={handlePromoteToProject}
-                    onMoveToVault={handleMoveInboxToVault}
-                    onDeleteVault={handleDeleteVault}
-                  />
-                )}
+              {resolvedActiveView === 'inbox' && (
+                <InboxView
+                  entries={data.vault}
+                  onAddVault={handleAddVault}
+                  onUpdateVault={handleUpdateVault}
+                  onPromoteToTask={handlePromoteToTask}
+                  onPromoteToProject={handlePromoteToProject}
+                  onMoveToVault={handleMoveInboxToVault}
+                  onDeleteVault={handleDeleteVault}
+                />
+              )}
 
-                {resolvedActiveView === 'projects' && (
-                  <ProjectsAndGoalsView
-                    projects={data.projects}
-                    tasks={data.tasks}
-                    onAddProject={handleAddProject}
-                    onUpdateProjectStatus={handleUpdateProjectStatus}
-                    onUpdateProject={handleUpdateProject}
-                    onDeleteProject={handleDeleteProject}
-                  />
-                )}
+              {resolvedActiveView === 'projects' && (
+                <ProjectsAndGoalsView
+                  projects={data.projects}
+                  tasks={data.tasks}
+                  onAddProject={handleAddProject}
+                  onUpdateProjectStatus={handleUpdateProjectStatus}
+                  onUpdateProject={handleUpdateProject}
+                  onDeleteProject={handleDeleteProject}
+                  onUpdateTask={handleUpdateTask}
+                  onAddTask={handleAddTask}
+                  onToggleTask={handleToggleTask}
+                />
+              )}
 
                 {resolvedActiveView === 'habits' && (
                   <HabitMatrixView
@@ -2125,6 +2073,7 @@ function WorkspaceShell({
                     onAddVault={handleAddVault}
                     onUpdateVault={handleUpdateVault}
                     onToggleFavorite={handleToggleFavoriteVault}
+                    onMoveToVault={handleMoveInboxToVault}
                     onDeleteVault={handleDeleteVault}
                   />
                 )}
@@ -2174,7 +2123,6 @@ function WorkspaceShell({
               </motion.div>
             </AnimatePresence>
           </main>
-        </div>
 
         {/* Flush Mobile Bottom Navigation Bar */}
         <nav

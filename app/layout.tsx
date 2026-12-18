@@ -56,7 +56,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       suppressHydrationWarning
       className={`dark bg-background ${dmSans.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="font-sans antialiased">
+      <body suppressHydrationWarning className="font-sans antialiased">
         <AuthProvider>{children}</AuthProvider>
         <Toaster position="bottom-right" theme="dark" />
         {process.env.VERCEL === '1' && <Analytics />}

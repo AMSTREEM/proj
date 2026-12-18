@@ -1317,3 +1317,133 @@ html[data-motion="reduced"] .oryn-node-drift {
   animation: none !important;
 }
 
+/* Spatial Constellation OS Shell & Kinetic Effects */
+:root {
+  --bg-spatial: #070709;
+  --dock-surface: rgba(18, 17, 15, 0.72);
+  --dock-border: rgba(255, 248, 238, 0.09);
+}
+
+[data-theme="steel-light"],
+[data-theme="rose-light"],
+[data-theme="rose"],
+[data-theme="paper"],
+[data-theme="porcelain"],
+[data-theme="swiss"] {
+  --bg-spatial: var(--bg-canvas);
+  --dock-surface: color-mix(in oklab, var(--bg-surface) 84%, transparent);
+  --dock-border: var(--border-default);
+}
+
+.oryn-spatial-shell {
+  background:
+    radial-gradient(65% 55% at 50% 34%, color-mix(in oklab, var(--accent-primary) 7%, transparent), transparent 72%),
+    var(--bg-spatial);
+}
+
+.oryn-dock-glass {
+  background-color: var(--dock-surface);
+  border: 1px solid var(--dock-border);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 18px 42px -18px rgba(0, 0, 0, 0.68);
+}
+
+@keyframes orynShockwave {
+  0% { transform: scale(0.45); opacity: 0.92; stroke-width: 2.5px; }
+  100% { transform: scale(2.8); opacity: 0; stroke-width: 0.4px; }
+}
+
+@keyframes orynParticleBurst {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+  100% { transform: translate3d(var(--tx, 24px), var(--ty, -24px), 0) scale(0.15); opacity: 0; }
+}
+
+@keyframes orynPlasmaPulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.72; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+
+@keyframes orynBeamLaser {
+  0%, 100% { opacity: 0.52; }
+  50% { opacity: 1; }
+}
+
+@keyframes orynStreakPulse {
+  0% { stroke-dashoffset: 48; opacity: 0.95; }
+  100% { stroke-dashoffset: 0; opacity: 0.35; }
+}
+
+@keyframes orynAbsorptionRipple {
+  0% { transform: scale(0.8); opacity: 0.85; }
+  100% { transform: scale(2.15); opacity: 0; }
+}
+
+@keyframes orynNodeIgnite {
+  0% { transform: scale(0.6); opacity: 0.25; }
+  65% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.oryn-shockwave {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orynShockwave 700ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.oryn-particle-burst {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orynParticleBurst 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.oryn-plasma-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orynPlasmaPulse 3.6s ease-in-out infinite;
+}
+
+.oryn-beam-laser {
+  animation: orynBeamLaser 2.4s ease-in-out infinite;
+}
+
+.oryn-streak-pulse {
+  stroke-dasharray: 8 10;
+  animation: orynStreakPulse 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.oryn-absorption-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orynAbsorptionRipple 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.oryn-node-ignite {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orynNodeIgnite 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oryn-shockwave,
+  .oryn-particle-burst,
+  .oryn-plasma-pulse,
+  .oryn-beam-laser,
+  .oryn-streak-pulse,
+  .oryn-absorption-ripple,
+  .oryn-node-ignite {
+    animation: none !important;
+  }
+}
+
+html[data-motion="reduced"] .oryn-shockwave,
+html[data-motion="reduced"] .oryn-particle-burst,
+html[data-motion="reduced"] .oryn-plasma-pulse,
+html[data-motion="reduced"] .oryn-beam-laser,
+html[data-motion="reduced"] .oryn-streak-pulse,
+html[data-motion="reduced"] .oryn-absorption-ripple,
+html[data-motion="reduced"] .oryn-node-ignite {
+  animation: none !important;
+}
+
+

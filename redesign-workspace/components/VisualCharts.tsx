@@ -2700,6 +2700,7 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
   onStartEdit,
 }) => {
   const [zoom, setZoom] = useState(1);
+  const [depthMode, setDepthMode] = useState<'local' | 'global'>('global');
   const [edgeFilter, setEdgeFilter] = useState<'all' | 'topic' | 'project'>('all');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -2723,7 +2724,26 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
     return map;
   }, [model]);
 
+  const fallbackLocalId = useMemo(() => {
+    const favOrTop =
+      model.nodes.find((n) => n.favorite) ??
+      [...model.nodes].sort((a, b) => b.degree - a.degree)[0] ??
+      model.clusters[0];
+    return favOrTop?.id ?? null;
+  }, [model.nodes, model.clusters]);
+
   const activeId = hoveredId ?? (selectedNoteId ? `note:${selectedNoteId}` : null);
+  const localRootId =
+    depthMode === 'local'
+      ? (selectedNoteId ? `note:${selectedNoteId}` : null) ?? hoveredId ?? fallbackLocalId
+      : null;
+
+  const localVisibleIds = useMemo(() => {
+    if (depthMode !== 'local' || !localRootId) return null;
+    const connected = model.connectedByNodeId[localRootId];
+    return new Set(connected ?? [localRootId]);
+  }, [depthMode, localRootId, model.connectedByNodeId]);
+
   const highlightedIds = useMemo(() => {
     if (!activeId) return null;
     const connected = model.connectedByNodeId[activeId];
@@ -2743,98 +2763,123 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
       aria-label="Knowledge constellation map"
       className="space-y-4"
     >
-      <SingleRowDiagramHeader
-        title={
-          <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <h2 className="text-[13px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
             Knowledge constellation
           </h2>
-        }
-        leftSlot={
-          <div className="flex flex-wrap items-center gap-2 font-sans">
-            <span className="hidden md:inline font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-              {model.nodes.length} notes · {model.clusters.length} areas · {model.projectAnchors.length} projects
-            </span>
+          <span className="hidden xl:inline font-mono text-[11px] tabular-nums text-[var(--text-muted)] whitespace-nowrap">
+            {model.nodes.length} notes · {model.clusters.length} areas · {model.projectAnchors.length} projects
+          </span>
 
-            <div
-              role="group"
-              aria-label="Filter constellation links"
-              className="inline-flex rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5"
-            >
-              {(
-                [
-                  { id: 'all', label: 'All links' },
-                  { id: 'topic', label: 'Topics' },
-                  { id: 'project', label: 'Projects' },
-                ] as const
-              ).map((opt) => {
-                const active = edgeFilter === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setEdgeFilter(opt.id)}
-                    className={`whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-[4px] text-[11px] font-medium transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              aria-pressed={favoritesOnly}
-              onClick={() => setFavoritesOnly((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                favoritesOnly
-                  ? 'border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] text-[var(--text-primary)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-sunken)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Star className={`h-3 w-3 ${favoritesOnly ? 'fill-current text-[var(--accent-primary)]' : ''}`} />
-              <span>Favorites</span>
-            </button>
+          <div
+            role="group"
+            aria-label="Graph depth mode"
+            className="inline-flex rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5"
+          >
+            {(
+              [
+                { id: 'local', label: 'Local (1-hop)' },
+                { id: 'global', label: 'Global' },
+              ] as const
+            ).map((opt) => {
+              const active = depthMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setDepthMode(opt.id)}
+                  className={`whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-[4px] text-[11px] font-medium transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
-        }
-        rightSlot={
-          <div className="flex items-center gap-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5 shrink-0 font-sans">
+
+          <div
+            role="group"
+            aria-label="Filter constellation links"
+            className="inline-flex rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5"
+          >
+            {(
+              [
+                { id: 'all', label: 'All links' },
+                { id: 'topic', label: 'Topics' },
+                { id: 'project', label: 'Projects' },
+              ] as const
+            ).map((opt) => {
+              const active = edgeFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setEdgeFilter(opt.id)}
+                  className={`whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-[4px] text-[11px] font-medium transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            aria-pressed={favoritesOnly}
+            onClick={() => setFavoritesOnly((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              favoritesOnly
+                ? 'border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] text-[var(--text-primary)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-sunken)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Star className={`h-3 w-3 ${favoritesOnly ? 'fill-current text-[var(--accent-primary)]' : ''}`} />
+            <span>Favorites</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-sunken)] p-0.5 shrink-0 font-sans">
+          <button
+            type="button"
+            aria-label="Zoom out knowledge map"
+            onClick={() => setZoom((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            <ZoomOut className="h-3.5 w-3.5" />
+          </button>
+          <span className="font-mono text-[11px] tabular-nums px-1.5 text-[var(--text-secondary)]">
+            {Math.round(zoom * 100)}%
+          </span>
+          <button
+            type="button"
+            aria-label="Zoom in knowledge map"
+            onClick={() => setZoom((z) => Math.min(1.8, Number((z + 0.15).toFixed(2))))}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            <ZoomIn className="h-3.5 w-3.5" />
+          </button>
+          {zoom !== 1 && (
             <button
               type="button"
-              aria-label="Zoom out knowledge map"
-              onClick={() => setZoom((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))}
+              aria-label="Reset zoom"
+              onClick={() => setZoom(1)}
               className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
             >
-              <ZoomOut className="h-3.5 w-3.5" />
+              <RotateCcw className="h-3.5 w-3.5" />
             </button>
-            <span className="font-mono text-[11px] tabular-nums px-1.5 text-[var(--text-secondary)]">
-              {Math.round(zoom * 100)}%
-            </span>
-            <button
-              type="button"
-              aria-label="Zoom in knowledge map"
-              onClick={() => setZoom((z) => Math.min(1.8, Number((z + 0.15).toFixed(2))))}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              <ZoomIn className="h-3.5 w-3.5" />
-            </button>
-            {zoom !== 1 && (
-              <button
-                type="button"
-                aria-label="Reset zoom"
-                onClick={() => setZoom(1)}
-                className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-        }
-      />
+          )}
+        </div>
+      </div>
 
       {model.nodes.length === 0 ? (
         <div className="rounded-[6px] border border-dashed border-[var(--border-subtle)] bg-[var(--bg-sunken)] px-5 py-8 text-center">
@@ -2904,6 +2949,13 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
                   const p2 = coordMap.get(edge.targetId);
                   if (!p1 || !p2) return null;
 
+                  if (
+                    localVisibleIds &&
+                    (!localVisibleIds.has(edge.sourceId) || !localVisibleIds.has(edge.targetId))
+                  ) {
+                    return null;
+                  }
+
                   if (edgeFilter === 'topic' && edge.edgeType === 'project') return null;
                   if (edgeFilter === 'project' && edge.edgeType === 'topic') return null;
 
@@ -2962,6 +3014,7 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
 
                 {/* Life Area Cluster Hubs */}
                 {model.clusters.map((hub) => {
+                  if (localVisibleIds && !localVisibleIds.has(hub.id)) return null;
                   const isHighlighted = highlightedIds ? highlightedIds.has(hub.id) : false;
                   const isDimmed = highlightedIds !== null && !isHighlighted;
                   const domColor = domainColorVar(hub.domain);
@@ -3026,6 +3079,7 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
 
                 {/* Linked Project Anchors */}
                 {model.projectAnchors.map((anchor) => {
+                  if (localVisibleIds && !localVisibleIds.has(anchor.id)) return null;
                   const isHighlighted = highlightedIds ? highlightedIds.has(anchor.id) : false;
                   const isDimmed = highlightedIds !== null && !isHighlighted;
                   return (
@@ -3075,12 +3129,18 @@ export const KnowledgeConstellationMap: React.FC<KnowledgeConstellationMapProps>
 
                 {/* Vault Note Nodes */}
                 {model.nodes.map((node, nodeIdx) => {
+                  if (localVisibleIds && !localVisibleIds.has(node.id)) return null;
                   const isSelected = selectedNoteId === node.entryId;
                   const isHighlighted = highlightedIds ? highlightedIds.has(node.id) : false;
                   const isDimmed = highlightedIds !== null && !isHighlighted;
                   const domColor = domainColorVar(node.domain);
                   const showLabel =
-                    isSelected || isHighlighted || node.favorite || node.degree >= 3 || zoom >= 1.25;
+                    depthMode === 'local' ||
+                    isSelected ||
+                    isHighlighted ||
+                    node.favorite ||
+                    node.degree >= 3 ||
+                    zoom >= 1.25;
 
                   return (
                     <g

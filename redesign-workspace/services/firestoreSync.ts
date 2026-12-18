@@ -195,7 +195,9 @@ function buildTaskPayload(uid: string, item: TaskItem, isCreate: boolean) {
     isExam: Boolean(item.isExam),
     updatedAt: serverTimestamp(),
   };
-  if (item.projectId) base.projectId = sanitizeText(item.projectId, SCHEMA_LIMITS.mediumMax);
+  if (item.projectId !== undefined) {
+    base.projectId = item.projectId ? sanitizeText(item.projectId, SCHEMA_LIMITS.mediumMax) : '';
+  }
   if (item.courseId) base.courseId = sanitizeText(item.courseId, SCHEMA_LIMITS.mediumMax);
   if (item.clientId) base.clientId = sanitizeText(item.clientId, SCHEMA_LIMITS.mediumMax);
   if (isCreate) base.createdAt = serverTimestamp();
