@@ -5,10 +5,14 @@ import { CalendarPlus, Mail, Phone, Plus, Search, Trash2, Users, X } from 'lucid
 import { TaskItem, VaultEntry } from '../types/os';
 import { makeSafeId, toLocalIsoDate } from '../utils/osLogic';
 import {
+  ElasticTetherSvg,
   EnergyFilament,
   FloatingHudDrawer,
+  SupernovaBurstSvg,
+  useNBodyPhysics,
   useReducedMotionFlag,
 } from './SpatialPhysicsEngine';
+import { NBodyNodeInput } from '../utils/spatialPhysics';
 import { dispatchCanvasRipple } from './AmbientConstellationCanvas';
 
 interface PersonalCRMViewProps {
@@ -74,6 +78,8 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const [supernova, setSupernova] = useState<{ x: number; y: number; key: number } | null>(null);
 
   // Drag-inward to log touchpoint today
   const [draggingContact, setDraggingContact] = useState<{
@@ -151,6 +157,31 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
     });
   }, [filteredContacts, today]);
 
+  const physicsTargets = useMemo<NBodyNodeInput[]>(
+    () =>
+      contactNodes.map((n, idx) => ({
+        id: n.contact.id,
+        homeX: n.x,
+        homeY: n.y,
+        radius: 24,
+        mass: 1,
+        charge: 1,
+        phase: (idx * 1.19) % (Math.PI * 2),
+        driftAmp: n.isDue ? 10 : 7,
+      })),
+    [contactNodes],
+  );
+
+  const crmPhysics = useNBodyPhysics(physicsTargets, {
+    width: STAGE_SIZE,
+    height: STAGE_SIZE,
+    springK: 0.032,
+    damping: 0.87,
+    repelStrength: 0.7,
+    magnetStrength: 0.36,
+    magnetRadius: 155,
+  });
+
   const selected = useMemo(
     () => contacts.find((c) => c.id === selectedId) ?? null,
     [contacts, selectedId],
@@ -158,7 +189,12 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
 
   const isHoveringCore = useMemo(() => {
     if (!draggingContact || !draggingContact.moved) return false;
-    return Math.hypot(draggingContact.stageX - CENTER, draggingContact.stageY - CENTER) <= 72;
+    return Math.hypot(draggingContact.stageX - CENTER, draggingContact.stageY - CENTER) <= 78;
+  }, [draggingContact]);
+
+  const isPlasmaBridging = useMemo(() => {
+    if (!draggingContact || !draggingContact.moved) return false;
+    return Math.hypot(draggingContact.stageX - CENTER, draggingContact.stageY - CENTER) <= 135;
   }, [draggingContact]);
 
   const resetForm = () => {
@@ -226,12 +262,30 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
     };
   };
 
+  const triggerTouchpointBurst = (stageX = CENTER, stageY = CENTER) => {
+    setSupernova({ x: stageX, y: stageY, key: Date.now() });
+    window.setTimeout(() => setSupernova(null), 750);
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (rect) {
+      dispatchCanvasRipple({
+        x: rect.left + (stageX / STAGE_SIZE) * rect.width,
+        y: rect.top + (stageY / STAGE_SIZE) * rect.height,
+        tone: 'sage',
+        burst: true,
+      });
+    }
+  };
+
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const pt = getStageCoords(e.clientX, e.clientY);
+    crmPhysics.setCursor(pt.x, pt.y, true);
     if (!draggingContact) return;
     const moved =
       draggingContact.moved ||
       Math.hypot(e.clientX - draggingContact.startClientX, e.clientY - draggingContact.startClientY) > 6;
-    const pt = getStageCoords(e.clientX, e.clientY);
+    if (moved) {
+      crmPhysics.moveDrag(pt.x, pt.y);
+    }
     setDraggingContact({
       ...draggingContact,
       stageX: pt.x,
@@ -241,6 +295,7 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
   };
 
   const handlePointerUp = () => {
+    const release = crmPhysics.endDrag();
     if (!draggingContact) return;
     if (!draggingContact.moved) {
       setSelectedId(draggingContact.id);
@@ -248,17 +303,14 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
       return;
     }
     const dist = Math.hypot(draggingContact.stageX - CENTER, draggingContact.stageY - CENTER);
-    if (dist <= 78) {
+    const headingInward = release
+      ? (CENTER - release.x) * release.vx + (CENTER - release.y) * release.vy > 0
+      : false;
+    const flungIntoCore = Boolean(release && release.speed > 9 && headingInward && dist <= 165);
+
+    if (dist <= 78 || flungIntoCore) {
       onUpdateContact(draggingContact.id, { contactLastContacted: today });
-      const rect = stageRef.current?.getBoundingClientRect();
-      if (rect) {
-        dispatchCanvasRipple({
-          x: rect.left + rect.width / 2,
-          y: rect.top + rect.height / 2,
-          tone: 'sage',
-          burst: true,
-        });
-      }
+      triggerTouchpointBurst(CENTER, CENTER);
     }
     setDraggingContact(null);
   };
@@ -269,6 +321,7 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
+      onPointerLeave={() => crmPhysics.clearCursor()}
     >
       {/* Top Spatial HUD */}
       <header className="flex flex-wrap items-start justify-between gap-4 px-2 pt-2 pr-36 sm:pr-44">
@@ -441,27 +494,83 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
               </g>
             ))}
 
-            {/* Filaments from Personal Core to Contact Orbs */}
+            {/* Liquid Plasma Metaball Fusion Bridge when dragging close to Core */}
+            {isPlasmaBridging && draggingContact && (
+              <g filter="url(#oryn-liquid-plasma)" className="pointer-events-none">
+                <circle cx={CENTER} cy={CENTER} r={46} fill="rgba(107, 158, 126, 0.52)" />
+                <circle
+                  cx={(CENTER + draggingContact.stageX) / 2}
+                  cy={(CENTER + draggingContact.stageY) / 2}
+                  r={22}
+                  fill="rgba(107, 158, 126, 0.44)"
+                />
+                <circle
+                  cx={draggingContact.stageX}
+                  cy={draggingContact.stageY}
+                  r={24}
+                  fill="rgba(107, 158, 126, 0.65)"
+                />
+              </g>
+            )}
+
+            {/* Filaments & Motion Trails from Personal Core to Contact Orbs */}
             {contactNodes.map((node) => {
+              const pState = crmPhysics.stateMap.get(node.contact.id);
               const isDraggingThis =
                 draggingContact?.id === node.contact.id && draggingContact.moved;
-              const x = isDraggingThis ? draggingContact.stageX : node.x;
-              const y = isDraggingThis ? draggingContact.stageY : node.y;
+              const x = isDraggingThis ? draggingContact.stageX : (pState?.x ?? node.x);
+              const y = isDraggingThis ? draggingContact.stageY : (pState?.y ?? node.y);
+              const trailPts =
+                pState && pState.trail.length > 1
+                  ? pState.trail.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ')
+                  : '';
               return (
-                <EnergyFilament
-                  key={`crm-fil-${node.contact.id}`}
-                  x1={CENTER}
-                  y1={CENTER}
-                  x2={x}
-                  y2={y}
-                  color={node.ring.color}
-                  opacity={selectedId === node.contact.id ? 0.72 : 0.25}
-                  strokeWidth={selectedId === node.contact.id ? 1.6 : 1.05}
-                  curveOffset={10}
-                  animated={!reducedMotion}
-                />
+                <React.Fragment key={`crm-fil-${node.contact.id}`}>
+                  {trailPts && (
+                    <polyline
+                      points={trailPts}
+                      fill="none"
+                      stroke={node.ring.color}
+                      strokeOpacity={0.26}
+                      strokeWidth={1.6}
+                      strokeLinecap="round"
+                    />
+                  )}
+                  <EnergyFilament
+                    x1={CENTER}
+                    y1={CENTER}
+                    x2={x}
+                    y2={y}
+                    color={node.ring.color}
+                    opacity={selectedId === node.contact.id ? 0.72 : 0.26}
+                    strokeWidth={selectedId === node.contact.id ? 1.6 : 1.05}
+                    curveOffset={10}
+                    animated={!reducedMotion}
+                  />
+                </React.Fragment>
               );
             })}
+
+            {/* Live Elastic Tether while dragging */}
+            {draggingContact && draggingContact.moved && (
+              <ElasticTetherSvg
+                x1={CENTER}
+                y1={CENTER}
+                x2={draggingContact.stageX}
+                y2={draggingContact.stageY}
+                maxDist={260}
+              />
+            )}
+
+            {/* 30-Particle Supernova Burst on touchpoint log */}
+            {supernova && !reducedMotion && (
+              <SupernovaBurstSvg
+                key={supernova.key}
+                x={supernova.x}
+                y={supernova.y}
+                tone="sage"
+              />
+            )}
           </svg>
 
           {/* Central Personal Core Drop Target */}
@@ -482,10 +591,11 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
 
           {/* Orbiting Contact Orbs */}
           {contactNodes.map((node) => {
+            const pState = crmPhysics.stateMap.get(node.contact.id);
             const isDraggingThis =
               draggingContact?.id === node.contact.id && draggingContact.moved;
-            const x = isDraggingThis ? draggingContact.stageX : node.x;
-            const y = isDraggingThis ? draggingContact.stageY : node.y;
+            const x = isDraggingThis ? draggingContact.stageX : (pState?.x ?? node.x);
+            const y = isDraggingThis ? draggingContact.stageY : (pState?.y ?? node.y);
             const leftPct = (x / STAGE_SIZE) * 100;
             const topPct = (y / STAGE_SIZE) * 100;
             const isSelected = selectedId === node.contact.id;
@@ -496,6 +606,7 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
                 onPointerDown={(e) => {
                   e.stopPropagation();
                   const pt = getStageCoords(e.clientX, e.clientY);
+                  crmPhysics.startDrag(node.contact.id, pt.x, pt.y);
                   setDraggingContact({
                     id: node.contact.id,
                     startClientX: e.clientX,
@@ -510,9 +621,7 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
                   top: `${topPct}%`,
                   transform: 'translate(-50%, -50%)',
                 }}
-                className={`group absolute z-20 flex flex-col items-center cursor-grab active:cursor-grabbing ${
-                  !reducedMotion && !isDraggingThis ? 'oryn-node-drift' : ''
-                }`}
+                className="group absolute z-20 flex flex-col items-center cursor-grab active:cursor-grabbing"
               >
                 <div
                   style={{
@@ -634,15 +743,7 @@ export const PersonalCRMView: React.FC<PersonalCRMViewProps> = ({
                 type="button"
                 onClick={() => {
                   onUpdateContact(selected.id, { contactLastContacted: today });
-                  const rect = stageRef.current?.getBoundingClientRect();
-                  if (rect) {
-                    dispatchCanvasRipple({
-                      x: rect.left + rect.width / 2,
-                      y: rect.top + rect.height / 2,
-                      tone: 'sage',
-                      burst: true,
-                    });
-                  }
+                  triggerTouchpointBurst(CENTER, CENTER);
                 }}
                 className="flex-1 rounded-[8px] bg-[#6B9E7E] px-3 py-1.5 text-[12px] font-medium text-[#0E0D0C] hover:brightness-110 cursor-pointer"
               >

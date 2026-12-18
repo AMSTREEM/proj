@@ -7,8 +7,11 @@ import { makeSafeId, toLocalIsoDate } from '../utils/osLogic';
 import {
   EnergyFilament,
   FloatingHudDrawer,
+  SupernovaBurstSvg,
+  useNBodyPhysics,
   useReducedMotionFlag,
 } from './SpatialPhysicsEngine';
+import { NBodyNodeInput } from '../utils/spatialPhysics';
 import { dispatchCanvasRipple } from './AmbientConstellationCanvas';
 
 const AREA_ID = 'health_fitness';
@@ -95,6 +98,7 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
   const [sessionTitle, setSessionTitle] = useState('');
   const [sessionNotes, setSessionNotes] = useState('');
   const [igniteShockwave, setIgniteShockwave] = useState(false);
+  const [burstKey, setBurstKey] = useState(0);
 
   const planEntry = entries.find(
     (e) =>
@@ -185,6 +189,31 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
     });
   }, [plan.days, todayDayIndex, weekLoggedDayIndices]);
 
+  const physicsTargets = useMemo<NBodyNodeInput[]>(
+    () =>
+      splitNodes.map((n, idx) => ({
+        id: `day-${n.idx}`,
+        homeX: n.x,
+        homeY: n.y,
+        radius: 43,
+        mass: 1.05,
+        charge: 1,
+        phase: (idx * 0.92) % (Math.PI * 2),
+        driftAmp: n.isToday ? 9 : 7,
+      })),
+    [splitNodes],
+  );
+
+  const splitPhysics = useNBodyPhysics(physicsTargets, {
+    width: STAGE_SIZE,
+    height: STAGE_SIZE,
+    springK: 0.034,
+    damping: 0.88,
+    repelStrength: 0.65,
+    magnetStrength: 0.32,
+    magnetRadius: 160,
+  });
+
   const persistPlan = (nextPlan: GymPlan) => {
     const payload: VaultEntry = {
       id: planEntry?.id || makeSafeId('gym-plan'),
@@ -202,8 +231,9 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
   };
 
   const triggerVitalityBurst = (x?: number, y?: number) => {
+    setBurstKey(Date.now());
     setIgniteShockwave(true);
-    window.setTimeout(() => setIgniteShockwave(false), 680);
+    window.setTimeout(() => setIgniteShockwave(false), 720);
     if (x !== undefined && y !== undefined) {
       dispatchCanvasRipple({ x, y, tone: 'sage', burst: true });
       return;
@@ -360,6 +390,17 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
       <div className="relative flex-1 flex flex-col items-center justify-center my-4">
         <div
           ref={stageRef}
+          onPointerMove={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            if (rect.width > 0) {
+              splitPhysics.setCursor(
+                ((e.clientX - rect.left) / rect.width) * STAGE_SIZE,
+                ((e.clientY - rect.top) / rect.height) * STAGE_SIZE,
+                true,
+              );
+            }
+          }}
+          onPointerLeave={() => splitPhysics.clearCursor()}
           className="relative w-full max-w-[580px] aspect-square flex items-center justify-center"
         >
           <svg
@@ -385,27 +426,47 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
               strokeDasharray="3 6"
             />
 
-            {/* Filaments connecting adjacent split days + core */}
+            {/* Filaments & Motion Trails connecting adjacent split days + core */}
             {splitNodes.map((node, i) => {
               const next = splitNodes[(i + 1) % splitNodes.length];
+              const pState = splitPhysics.stateMap.get(`day-${node.idx}`);
+              const nextState = splitPhysics.stateMap.get(`day-${next.idx}`);
+              const nx = pState?.x ?? node.x;
+              const ny = pState?.y ?? node.y;
+              const tx = nextState?.x ?? next.x;
+              const ty = nextState?.y ?? next.y;
+              const trailPts =
+                pState && pState.trail.length > 1
+                  ? pState.trail.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ')
+                  : '';
               return (
                 <React.Fragment key={`split-fil-${node.idx}`}>
+                  {trailPts && (
+                    <polyline
+                      points={trailPts}
+                      fill="none"
+                      stroke={node.tone}
+                      strokeOpacity={0.24}
+                      strokeWidth={1.6}
+                      strokeLinecap="round"
+                    />
+                  )}
                   <EnergyFilament
                     x1={CENTER}
                     y1={CENTER}
-                    x2={node.x}
-                    y2={node.y}
+                    x2={nx}
+                    y2={ny}
                     color={node.tone}
-                    opacity={node.isLoggedThisWeek || node.isToday ? 0.62 : 0.24}
+                    opacity={node.isLoggedThisWeek || node.isToday ? 0.62 : 0.26}
                     strokeWidth={node.isToday ? 1.65 : 1.1}
                     curveOffset={10}
                     animated={!reducedMotion}
                   />
                   <EnergyFilament
-                    x1={node.x}
-                    y1={node.y}
-                    x2={next.x}
-                    y2={next.y}
+                    x1={nx}
+                    y1={ny}
+                    x2={tx}
+                    y2={ty}
                     color={
                       node.isLoggedThisWeek && next.isLoggedThisWeek
                         ? '#6B9E7E'
@@ -419,15 +480,12 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
                 </React.Fragment>
               );
             })}
-          </svg>
 
-          {/* Radial Shockwave on Session Ignite */}
-          {igniteShockwave && !reducedMotion && (
-            <div
-              style={{ width: 170, height: 170, borderColor: '#6B9E7E' }}
-              className="oryn-shockwave"
-            />
-          )}
+            {/* 30-Particle Supernova Explosion on Session Ignite */}
+            {igniteShockwave && !reducedMotion && (
+              <SupernovaBurstSvg key={burstKey} x={CENTER} y={CENTER} tone="sage" />
+            )}
+          </svg>
 
           {/* Central Vitality Core */}
           <div className="relative z-10 flex flex-col items-center justify-center text-center px-4">
@@ -453,9 +511,12 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
 
           {/* 7-Day Split Constellation Orbs */}
           {splitNodes.map((node) => {
+            const pState = splitPhysics.stateMap.get(`day-${node.idx}`);
+            const x = pState?.x ?? node.x;
+            const y = pState?.y ?? node.y;
             const isSelected = selectedDayIndex === node.idx;
-            const leftPct = (node.x / STAGE_SIZE) * 100;
-            const topPct = (node.y / STAGE_SIZE) * 100;
+            const leftPct = (x / STAGE_SIZE) * 100;
+            const topPct = (y / STAGE_SIZE) * 100;
             return (
               <button
                 key={node.idx}
@@ -481,9 +542,7 @@ export const HealthFitnessView: React.FC<HealthFitnessViewProps> = ({
                       ? '0 0 22px rgba(107, 158, 126, 0.4)'
                       : `0 0 16px ${node.tone}33`,
                 }}
-                className={`group absolute z-20 flex flex-col items-center justify-center rounded-full border bg-[#141210]/92 px-2.5 py-2 min-w-[84px] min-h-[84px] transition-all duration-300 hover:scale-110 cursor-pointer ${
-                  !reducedMotion ? 'oryn-node-drift' : ''
-                }`}
+                className="group absolute z-20 flex flex-col items-center justify-center rounded-full border bg-[#141210]/92 px-2.5 py-2 min-w-[84px] min-h-[84px] transition-[transform,border-color,box-shadow] duration-200 hover:scale-110 cursor-pointer"
               >
                 <span
                   style={{ color: node.tone }}

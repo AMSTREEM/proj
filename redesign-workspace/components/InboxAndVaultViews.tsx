@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArrowUpRight,
@@ -16,13 +16,13 @@ import {
 import { LIFE_AREAS } from '../data/seedData';
 import { ProjectOrGoal, TaskItem, VaultEntry, VaultKind } from '../types/os';
 import { makeSafeId, toLocalIsoDate } from '../utils/osLogic';
-import { isReducedMotionActive } from '../utils/motionConfig';
 import {
   buildThoughtCosmosLayout,
   computeThoughtConnectedIds,
   findTargetVaultCluster,
 } from '../utils/spatialPhysics';
 import { dispatchCanvasRipple } from './AmbientConstellationCanvas';
+import { SupernovaBurstSvg, useNBodyPhysics } from './SpatialPhysicsEngine';
 
 export interface InboxViewProps {
   entries: VaultEntry[];
@@ -47,21 +47,6 @@ export interface VaultViewProps {
 const WORLD_W = 1080;
 const WORLD_H = 640;
 
-const subscribeMotion = (cb: () => void) => {
-  if (typeof window === 'undefined') return () => {};
-  const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-  mq.addEventListener('change', cb);
-  return () => mq.removeEventListener('change', cb);
-};
-
-function getReducedSnapshot() {
-  return typeof window !== 'undefined' && isReducedMotionActive();
-}
-
-function getServerReducedSnapshot() {
-  return false;
-}
-
 interface SharedThoughtCosmosProps {
   mode: 'inbox' | 'vault';
   entries: VaultEntry[];
@@ -85,11 +70,6 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
   onMoveToVault,
   onDeleteVault,
 }) => {
-  const reducedMotion = useSyncExternalStore(
-    subscribeMotion,
-    getReducedSnapshot,
-    getServerReducedSnapshot,
-  );
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -143,6 +123,29 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
     [filteredEntries, mode],
   );
 
+  const nebulaTargets = useMemo(
+    () =>
+      cosmos.nodes.map((n) => ({
+        id: n.id,
+        homeX: n.x,
+        homeY: n.y,
+        radius: n.radius,
+        phase: n.driftPhase,
+        driftAmp: n.isInbox ? 12 : 7,
+      })),
+    [cosmos.nodes],
+  );
+
+  const nebulaPhysics = useNBodyPhysics(nebulaTargets, {
+    width: WORLD_W,
+    height: WORLD_H,
+    springK: 0.025,
+    damping: 0.89,
+    repelStrength: 0.78,
+    magnetStrength: 0.36,
+    magnetRadius: 170,
+  });
+
   const focusNodeId = hoveredNodeId ?? (cosmosScope === 'local' ? selectedEntryId : null);
 
   const connectedIds = useMemo(
@@ -182,8 +185,10 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!draggingNode) return;
     const world = clientToWorld(e.clientX, e.clientY);
+    nebulaPhysics.setCursor(world.x, world.y, true);
+    if (!draggingNode) return;
+    nebulaPhysics.moveDrag(world.x, world.y);
     const movedDist = Math.hypot(
       e.clientX - draggingNode.startClientX,
       e.clientY - draggingNode.startClientY,
@@ -201,6 +206,7 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    nebulaPhysics.endDrag();
     if (!draggingNode) return;
     if (!draggingNode.moved) {
       setSelectedEntryId(draggingNode.entryId);
@@ -320,6 +326,7 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
         ref={stageRef}
         data-testid="thought-cosmos-canvas"
         onPointerMove={handlePointerMove}
+        onPointerLeave={() => nebulaPhysics.clearCursor()}
         onPointerUp={handlePointerUp}
         className="relative w-full h-[calc(100%-56px)] flex items-center justify-center overflow-hidden"
       >
@@ -381,26 +388,41 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
               );
             })}
 
-            {/* Absorption Ripple on Filing */}
+            {/* Liquid Metaball Plasma Absorption Bridge when Inbox comet approaches Vault cluster */}
+            {draggingNode?.moved && draggingNode.isInbox && hoveredCluster && (
+              <g filter="url(#oryn-liquid-plasma)" opacity={0.52}>
+                <circle
+                  cx={hoveredCluster.x}
+                  cy={hoveredCluster.y}
+                  r={hoveredCluster.radius * 0.72}
+                  fill={hoveredCluster.accentHex}
+                />
+                <circle
+                  cx={draggingNode.worldX}
+                  cy={draggingNode.worldY}
+                  r={22}
+                  fill={hoveredCluster.accentHex}
+                />
+              </g>
+            )}
+
+            {/* Supernova Absorption Ripple on Filing */}
             {absorptionRing && (
-              <circle
+              <SupernovaBurstSvg
                 key={absorptionRing.id}
-                cx={absorptionRing.x}
-                cy={absorptionRing.y}
-                r={54}
-                fill="none"
-                stroke={absorptionRing.color}
-                strokeWidth={2.2}
-                className="oryn-absorption-ripple"
+                x={absorptionRing.x}
+                y={absorptionRing.y}
+                tone="amber"
               />
             )}
           </svg>
 
-          {/* Orbiting & Drifting Thought Orbs */}
+          {/* Orbiting & 60fps Drifting Thought Orbs */}
           {cosmos.nodes.map((node) => {
+            const phys = nebulaPhysics.stateMap.get(node.id);
             const isDraggingThis = draggingNode?.entryId === node.id && draggingNode.moved;
-            const nx = isDraggingThis ? draggingNode.worldX : node.x;
-            const ny = isDraggingThis ? draggingNode.worldY : node.y;
+            const nx = isDraggingThis ? draggingNode.worldX : (phys?.x ?? node.x);
+            const ny = isDraggingThis ? draggingNode.worldY : (phys?.y ?? node.y);
             const isDimmed = focusNodeId !== null && !connectedIds.has(node.id);
             if (cosmosScope === 'local' && focusNodeId !== null && isDimmed) return null;
             const isSelected = selectedEntryId === node.id;
@@ -414,13 +436,13 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
                   top: `${(ny / WORLD_H) * 100}%`,
                   transform: 'translate(-50%, -50%)',
                   opacity: isDimmed ? 0.25 : 1,
-                  animationDelay: `${node.driftPhase.toFixed(1)}s`,
                 }}
                 onMouseEnter={() => setHoveredNodeId(node.id)}
                 onMouseLeave={() => setHoveredNodeId((cur) => (cur === node.id ? null : cur))}
                 onPointerDown={(e) => {
                   e.stopPropagation();
                   const world = clientToWorld(e.clientX, e.clientY);
+                  nebulaPhysics.startDrag(node.id, world.x, world.y);
                   setDraggingNode({
                     entryId: node.id,
                     isInbox: node.isInbox,
@@ -432,8 +454,8 @@ const ThoughtCosmosStage: React.FC<SharedThoughtCosmosProps> = ({
                   });
                 }}
                 className={`group absolute flex flex-col items-center transition-opacity duration-200 ${
-                  isDraggingThis ? 'z-30 cursor-grabbing' : 'z-20 cursor-pointer'
-                } ${!reducedMotion && !isDraggingThis ? 'oryn-node-drift' : ''}`}
+                  isDraggingThis ? 'z-30 cursor-grabbing' : 'z-20 cursor-grab'
+                }`}
               >
                 <div
                   style={{

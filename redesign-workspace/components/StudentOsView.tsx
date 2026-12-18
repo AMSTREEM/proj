@@ -13,8 +13,11 @@ import { WorkspacePreferences } from '../utils/preferences';
 import {
   EnergyFilament,
   FloatingHudDrawer,
+  SupernovaBurstSvg,
+  useNBodyPhysics,
   useReducedMotionFlag,
 } from './SpatialPhysicsEngine';
+import { NBodyNodeInput } from '../utils/spatialPhysics';
 import { dispatchCanvasRipple } from './AmbientConstellationCanvas';
 
 interface StudentOsViewProps {
@@ -144,6 +147,12 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
   const [hoveredCourseId, setHoveredCourseId] = useState<string | null>(null);
   const [showCourseForm, setShowCourseForm] = useState(false);
   const [streakBurst, setStreakBurst] = useState(false);
+  const [supernova, setSupernova] = useState<{
+    x: number;
+    y: number;
+    tone: 'amber' | 'sage' | 'ivory';
+    key: number;
+  } | null>(null);
 
   // New course state
   const [code, setCode] = useState('');
@@ -195,6 +204,31 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
     });
   }, [courses, openStudentTasks, upcomingExams]);
 
+  const physicsTargets = useMemo<NBodyNodeInput[]>(
+    () =>
+      courseNodes.map((n, idx) => ({
+        id: n.course.id,
+        homeX: n.x,
+        homeY: n.y,
+        radius: 42,
+        mass: 1.1,
+        charge: 1,
+        phase: (idx * 1.45) % (Math.PI * 2),
+        driftAmp: 8,
+      })),
+    [courseNodes],
+  );
+
+  const coursePhysics = useNBodyPhysics(physicsTargets, {
+    width: STAGE_SIZE,
+    height: STAGE_SIZE,
+    springK: 0.03,
+    damping: 0.88,
+    repelStrength: 0.65,
+    magnetStrength: 0.34,
+    magnetRadius: 165,
+  });
+
   const normalizedGpaPercent = useMemo(() => {
     if (courses.length === 0) return 0;
     if (gpaScale === '4.0') {
@@ -226,6 +260,8 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
     setName('');
     setInstructor('');
     setShowCourseForm(false);
+    setSupernova({ x: CENTER, y: CENTER, tone: 'amber', key: Date.now() });
+    window.setTimeout(() => setSupernova(null), 750);
     const rect = stageRef.current?.getBoundingClientRect();
     if (rect) {
       dispatchCanvasRipple({
@@ -263,6 +299,8 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
       tone: 'sage',
       burst: true,
     });
+    setSupernova({ x: CENTER, y: CENTER, tone: 'sage', key: Date.now() });
+    window.setTimeout(() => setSupernova(null), 750);
     setStreakBurst(true);
     window.setTimeout(() => setStreakBurst(false), 650);
     onIncrementStudyStreak();
@@ -397,6 +435,17 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
       <div className="relative flex-1 flex flex-col items-center justify-center my-4">
         <div
           ref={stageRef}
+          onPointerMove={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            if (rect.width > 0) {
+              coursePhysics.setCursor(
+                ((e.clientX - rect.left) / rect.width) * STAGE_SIZE,
+                ((e.clientY - rect.top) / rect.height) * STAGE_SIZE,
+                true,
+              );
+            }
+          }}
+          onPointerLeave={() => coursePhysics.clearCursor()}
           className="relative w-full max-w-[580px] aspect-square flex items-center justify-center"
         >
           {/* Scaled SVG & Orbital Layer */}
@@ -470,25 +519,54 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
               })
             )}
 
-            {/* Filaments from GPA Core to each Course Orb */}
-            {courseNodes.map((node) => (
-              <EnergyFilament
-                key={`fil-${node.course.id}`}
-                x1={CENTER}
-                y1={CENTER}
-                x2={node.x}
-                y2={node.y}
-                color={node.color}
-                opacity={
-                  hoveredCourseId === node.course.id || selectedCourseId === node.course.id
-                    ? 0.72
-                    : 0.25
-                }
-                strokeWidth={selectedCourseId === node.course.id ? 1.75 : 1.15}
-                curveOffset={12}
-                animated={!reducedMotion}
+            {/* Filaments & Motion Trails from GPA Core to each Course Orb */}
+            {courseNodes.map((node) => {
+              const pState = coursePhysics.stateMap.get(node.course.id);
+              const x = pState?.x ?? node.x;
+              const y = pState?.y ?? node.y;
+              const trailPts =
+                pState && pState.trail.length > 1
+                  ? pState.trail.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ')
+                  : '';
+              return (
+                <React.Fragment key={`fil-${node.course.id}`}>
+                  {trailPts && (
+                    <polyline
+                      points={trailPts}
+                      fill="none"
+                      stroke={node.color}
+                      strokeOpacity={0.25}
+                      strokeWidth={1.6}
+                      strokeLinecap="round"
+                    />
+                  )}
+                  <EnergyFilament
+                    x1={CENTER}
+                    y1={CENTER}
+                    x2={x}
+                    y2={y}
+                    color={node.color}
+                    opacity={
+                      hoveredCourseId === node.course.id || selectedCourseId === node.course.id
+                        ? 0.72
+                        : 0.26
+                    }
+                    strokeWidth={selectedCourseId === node.course.id ? 1.75 : 1.15}
+                    curveOffset={12}
+                    animated={!reducedMotion}
+                  />
+                </React.Fragment>
+              );
+            })}
+
+            {supernova && !reducedMotion && (
+              <SupernovaBurstSvg
+                key={supernova.key}
+                x={supernova.x}
+                y={supernova.y}
+                tone={supernova.tone}
               />
-            ))}
+            )}
           </svg>
 
           {/* Central GPA Sun */}
@@ -517,9 +595,12 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
 
           {/* Orbiting Course Orbs */}
           {courseNodes.map((node) => {
+            const pState = coursePhysics.stateMap.get(node.course.id);
+            const x = pState?.x ?? node.x;
+            const y = pState?.y ?? node.y;
             const isSelected = selectedCourseId === node.course.id;
-            const leftPct = (node.x / STAGE_SIZE) * 100;
-            const topPct = (node.y / STAGE_SIZE) * 100;
+            const leftPct = (x / STAGE_SIZE) * 100;
+            const topPct = (y / STAGE_SIZE) * 100;
             return (
               <button
                 key={node.course.id}
@@ -533,6 +614,8 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                     y: rect.top + rect.height / 2,
                     tone: 'amber',
                   });
+                  setSupernova({ x, y, tone: 'amber', key: Date.now() });
+                  window.setTimeout(() => setSupernova(null), 700);
                   setShowUnassignedDrawer(false);
                   setSelectedCourseId(node.course.id);
                 }}
@@ -545,9 +628,7 @@ export const StudentOsView: React.FC<StudentOsViewProps> = ({
                     ? `0 0 32px ${node.color}88`
                     : `0 0 18px ${node.color}33`,
                 }}
-                className={`group absolute z-20 flex flex-col items-center justify-center rounded-full border bg-[#141210]/90 px-3 py-2.5 min-w-[82px] min-h-[82px] transition-all duration-300 hover:scale-110 cursor-pointer ${
-                  !reducedMotion ? 'oryn-node-drift' : ''
-                }`}
+                className="group absolute z-20 flex flex-col items-center justify-center rounded-full border bg-[#141210]/90 px-3 py-2.5 min-w-[82px] min-h-[82px] transition-[transform,border-color,box-shadow] duration-200 hover:scale-110 cursor-pointer"
               >
                 <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-[#F4F1EA]">
                   {node.course.code}

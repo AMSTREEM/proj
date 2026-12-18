@@ -6,11 +6,32 @@ interface DriftStar {
   x: number;
   y: number;
   z: number;
+  layer: 0 | 1 | 2;
   r: number;
   vx: number;
   vy: number;
   phase: number;
   hue: 'ivory' | 'amber' | 'slate';
+}
+
+interface CosmicDust {
+  x: number;
+  y: number;
+  r: number;
+  vx: number;
+  vy: number;
+  alpha: number;
+  hue: 'amber' | 'slate';
+}
+
+interface ShootingStar {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  tone: 'amber' | 'sage' | 'ivory';
 }
 
 interface RippleWave {
@@ -70,31 +91,67 @@ export const AmbientConstellationCanvas: React.FC<{ className?: string }> = ({ c
     let width = 0;
     let height = 0;
     let stars: DriftStar[] = [];
+    let dust: CosmicDust[] = [];
+    let meteors: ShootingStar[] = [];
     let ripples: RippleWave[] = [];
     let bursts: BurstParticle[] = [];
     let raf = 0;
     let lastDrawTime = 0;
     const mouse = { x: 0, y: 0, tx: 0, ty: 0, clientX: -9999, clientY: -9999, active: false };
 
+    const spawnMeteor = (
+      tone: 'amber' | 'sage' | 'ivory' = 'amber',
+      originX?: number,
+      originY?: number,
+    ) => {
+      if (width <= 0 || height <= 0) return;
+      const startX = originX ?? Math.random() * width * 0.75;
+      const startY = originY ?? Math.random() * height * 0.45;
+      const angle = (Math.PI / 180) * (18 + Math.random() * 24);
+      const speed = 11 + Math.random() * 6;
+      meteors.push({
+        x: startX,
+        y: startY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0,
+        maxLife: 28 + Math.random() * 14,
+        tone,
+      });
+    };
+
     const initStars = () => {
       const area = Math.max(1, width * height);
-      const count = Math.max(28, Math.min(72, Math.round(area / 22000)));
+      const count = Math.max(48, Math.min(110, Math.round(area / 14500)));
       stars = Array.from({ length: count }, (_, idx) => {
-        const z = 0.25 + Math.random() * 0.75;
+        const layer = (idx % 3) as 0 | 1 | 2;
+        const z = layer === 0 ? 0.3 : layer === 1 ? 0.62 : 0.96;
         const angle = Math.random() * Math.PI * 2;
-        const speed = (0.04 + Math.random() * 0.08) * z;
+        const speed = (0.045 + Math.random() * 0.09) * z;
         const hue: DriftStar['hue'] = idx % 5 === 0 ? 'amber' : idx % 7 === 0 ? 'slate' : 'ivory';
         return {
           x: Math.random() * width,
           y: Math.random() * height,
           z,
-          r: 0.45 + z * 1.0,
+          layer,
+          r: 0.4 + z * 1.15,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
           phase: Math.random() * Math.PI * 2,
           hue,
         };
       });
+
+      const dustCount = Math.max(8, Math.min(18, Math.round(area / 95000)));
+      dust = Array.from({ length: dustCount }, (_, idx) => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: 42 + Math.random() * 76,
+        vx: (Math.random() - 0.5) * 0.16,
+        vy: (Math.random() - 0.5) * 0.12,
+        alpha: 0.018 + Math.random() * 0.022,
+        hue: idx % 2 === 0 ? 'amber' : 'slate',
+      }));
     };
 
     const resize = () => {
@@ -128,39 +185,61 @@ export const AmbientConstellationCanvas: React.FC<{ className?: string }> = ({ c
       const ry = detail.y - rect.top;
       const tone = detail.tone ?? 'amber';
 
-      ripples.push({ x: rx, y: ry, r: 10, alpha: 0.55, tone });
+      ripples.push({ x: rx, y: ry, r: 10, alpha: 0.65, tone });
 
       if (detail.burst) {
-        for (let i = 0; i < 12; i += 1) {
-          const angle = (i / 12) * Math.PI * 2 + Math.random() * 0.25;
-          const spd = 1.1 + Math.random() * 1.9;
+        ripples.push({ x: rx, y: ry, r: 4, alpha: 0.45, tone: 'ivory' });
+        for (let i = 0; i < 30; i += 1) {
+          const angle = (i / 30) * Math.PI * 2 + Math.random() * 0.18;
+          const spd = 1.4 + Math.random() * 2.8;
           bursts.push({
             x: rx,
             y: ry,
             vx: Math.cos(angle) * spd,
             vy: Math.sin(angle) * spd,
-            r: 1.1 + Math.random() * 1.3,
-            alpha: 0.85,
+            r: 1.0 + Math.random() * 1.7,
+            alpha: 0.92,
             tone: i % 3 === 0 ? 'ivory' : tone,
           });
         }
+        spawnMeteor(tone);
       }
     };
 
     const draw = (time: number) => {
       const reduced = isReduced();
-      if (!reduced && time - lastDrawTime < 34) {
+      if (!reduced && time - lastDrawTime < 16) {
         raf = requestAnimationFrame(draw);
         return;
       }
       lastDrawTime = time;
 
-      mouse.x += (mouse.tx - mouse.x) * 0.04;
-      mouse.y += (mouse.ty - mouse.y) * 0.04;
+      mouse.x += (mouse.tx - mouse.x) * 0.05;
+      mouse.y += (mouse.ty - mouse.y) * 0.05;
 
       ctx.clearRect(0, 0, width, height);
       const light = isLightTheme();
       const luminousNodes: { x: number; y: number }[] = [];
+
+      // Layer 0: Drifting cosmic nebula dust
+      for (const d of dust) {
+        if (!reduced) {
+          d.x += d.vx;
+          d.y += d.vy;
+          if (d.x < -d.r) d.x = width + d.r;
+          if (d.x > width + d.r) d.x = -d.r;
+          if (d.y < -d.r) d.y = height + d.r;
+          if (d.y > height + d.r) d.y = -d.r;
+        }
+        const grad = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r);
+        const rgb = d.hue === 'amber' ? '200, 155, 110' : '110, 133, 163';
+        grad.addColorStop(0, `rgba(${rgb}, ${light ? d.alpha * 0.45 : d.alpha})`);
+        grad.addColorStop(1, `rgba(${rgb}, 0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Subtle cursor gravity halo
       if (mouse.active && !reduced && mouse.clientX >= 0 && mouse.clientY >= 0) {
@@ -170,16 +249,17 @@ export const AmbientConstellationCanvas: React.FC<{ className?: string }> = ({ c
           0,
           mouse.clientX,
           mouse.clientY,
-          140,
+          170,
         );
-        grad.addColorStop(0, light ? 'rgba(176, 122, 28, 0.04)' : 'rgba(200, 155, 110, 0.06)');
+        grad.addColorStop(0, light ? 'rgba(176, 122, 28, 0.045)' : 'rgba(200, 155, 110, 0.075)');
         grad.addColorStop(1, 'rgba(200, 155, 110, 0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(mouse.clientX, mouse.clientY, 140, 0, Math.PI * 2);
+        ctx.arc(mouse.clientX, mouse.clientY, 170, 0, Math.PI * 2);
         ctx.fill();
       }
 
+      // 3-Layer parallax starfield
       for (const s of stars) {
         if (!reduced) {
           s.x += s.vx;
@@ -190,23 +270,24 @@ export const AmbientConstellationCanvas: React.FC<{ className?: string }> = ({ c
           if (s.y > height + 12) s.y = -12;
         }
 
-        let px = s.x - mouse.x * 16 * s.z;
-        let py = s.y - mouse.y * 16 * s.z;
+        const parallaxScale = s.layer === 0 ? 8 : s.layer === 1 ? 18 : 30;
+        let px = s.x - mouse.x * parallaxScale;
+        let py = s.y - mouse.y * parallaxScale;
 
-        // Gentle cursor repulsion/deflection
+        // Gentle cursor magnetic swirl/deflection
         if (mouse.active && !reduced) {
           const dx = px - mouse.clientX;
           const dy = py - mouse.clientY;
           const d = Math.hypot(dx, dy);
-          if (d > 2 && d < 120) {
-            const push = ((120 - d) / 120) * 10 * s.z;
+          if (d > 2 && d < 130) {
+            const push = ((130 - d) / 130) * 12 * s.z;
             px += (dx / d) * push;
             py += (dy / d) * push;
           }
         }
 
-        const twinkle = reduced ? 0.72 : 0.48 + 0.52 * Math.sin(s.phase + time * 0.00055 * s.z);
-        const alphaScale = light ? 0.12 : 0.32;
+        const twinkle = reduced ? 0.72 : 0.48 + 0.52 * Math.sin(s.phase + time * 0.0006 * s.z);
+        const alphaScale = light ? 0.14 : 0.36;
         const a = Math.max(0.05, twinkle * alphaScale * s.z);
 
         ctx.beginPath();
@@ -215,7 +296,7 @@ export const AmbientConstellationCanvas: React.FC<{ className?: string }> = ({ c
         if (s.hue === 'amber') {
           ctx.fillStyle = light
             ? `rgba(176, 122, 28, ${a})`
-            : `rgba(200, 155, 110, ${Math.min(0.45, a * 1.25)})`;
+            : `rgba(200, 155, 110, ${Math.min(0.55, a * 1.3)})`;
         } else if (s.hue === 'slate') {
           ctx.fillStyle = light
             ? `rgba(36, 122, 209, ${a * 0.8})`
@@ -223,23 +304,24 @@ export const AmbientConstellationCanvas: React.FC<{ className?: string }> = ({ c
         } else {
           ctx.fillStyle = light
             ? `rgba(21, 22, 26, ${a * 0.65})`
-            : `rgba(244, 241, 234, ${a * 0.85})`;
+            : `rgba(244, 241, 234, ${a * 0.88})`;
         }
         ctx.fill();
 
-        if (s.z > 0.68) {
+        if (s.layer === 2) {
           luminousNodes.push({ x: px, y: py });
         }
       }
 
-      ctx.lineWidth = 0.6;
+      // Constellation filaments among foreground stars
+      ctx.lineWidth = 0.65;
       for (let i = 0; i < luminousNodes.length; i += 1) {
         for (let j = i + 1; j < luminousNodes.length; j += 1) {
           const dx = luminousNodes[i].x - luminousNodes[j].x;
           const dy = luminousNodes[i].y - luminousNodes[j].y;
           const dist = Math.hypot(dx, dy);
-          if (dist < 126) {
-            const lineAlpha = (1 - dist / 126) * (light ? 0.045 : 0.085);
+          if (dist < 136) {
+            const lineAlpha = (1 - dist / 136) * (light ? 0.045 : 0.095);
             ctx.strokeStyle = light
               ? `rgba(176, 122, 28, ${lineAlpha})`
               : `rgba(200, 155, 110, ${lineAlpha})`;
@@ -251,15 +333,43 @@ export const AmbientConstellationCanvas: React.FC<{ className?: string }> = ({ c
         }
       }
 
-      // Draw expanding shockwave ripples
+      // Shooting stars
+      if (meteors.length > 0) {
+        const nextMeteors: ShootingStar[] = [];
+        for (const m of meteors) {
+          m.x += m.vx;
+          m.y += m.vy;
+          m.life += 1;
+          const progress = m.life / m.maxLife;
+          if (progress < 1) {
+            const alpha = Math.sin(progress * Math.PI) * (light ? 0.5 : 0.85);
+            const tailX = m.x - m.vx * 4.5;
+            const tailY = m.y - m.vy * 4.5;
+            const grad = ctx.createLinearGradient(tailX, tailY, m.x, m.y);
+            const rgb = toneRgb(m.tone, light);
+            grad.addColorStop(0, `rgba(${rgb}, 0)`);
+            grad.addColorStop(1, `rgba(${rgb}, ${alpha})`);
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(tailX, tailY);
+            ctx.lineTo(m.x, m.y);
+            ctx.stroke();
+            nextMeteors.push(m);
+          }
+        }
+        meteors = nextMeteors;
+      }
+
+      // Expanding multi-ring shockwaves
       if (ripples.length > 0) {
         const nextRipples: RippleWave[] = [];
         for (const w of ripples) {
-          w.r += 3.2;
-          w.alpha *= 0.92;
+          w.r += 3.6;
+          w.alpha *= 0.93;
           if (w.alpha > 0.025) {
             ctx.strokeStyle = `rgba(${toneRgb(w.tone, light)}, ${w.alpha})`;
-            ctx.lineWidth = 1.25;
+            ctx.lineWidth = 1.35;
             ctx.beginPath();
             ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2);
             ctx.stroke();
@@ -269,16 +379,16 @@ export const AmbientConstellationCanvas: React.FC<{ className?: string }> = ({ c
         ripples = nextRipples;
       }
 
-      // Draw burst particles
+      // Supernova burst particles
       if (bursts.length > 0) {
         const nextBursts: BurstParticle[] = [];
         for (const p of bursts) {
           p.x += p.vx;
           p.y += p.vy;
-          p.vx *= 0.94;
-          p.vy *= 0.94;
-          p.alpha *= 0.91;
-          if (p.alpha > 0.04) {
+          p.vx *= 0.95;
+          p.vy *= 0.95;
+          p.alpha *= 0.93;
+          if (p.alpha > 0.03) {
             ctx.fillStyle = `rgba(${toneRgb(p.tone, light)}, ${p.alpha})`;
             ctx.beginPath();
             ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);

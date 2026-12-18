@@ -4,10 +4,14 @@ import {
   buildGravityMapLayout,
   buildHabitConstellationChain,
   buildThoughtCosmosLayout,
+  computeDockMagnification,
+  computeElasticTether,
   computeThoughtConnectedIds,
   findNearestMilestoneRing,
   findTargetGravityNode,
   findTargetVaultCluster,
+  NBodyNodeState,
+  stepNBodySimulation,
   toggleCustomTether,
 } from './spatialPhysics';
 import { HabitItem, ProjectOrGoal, TaskItem, VaultEntry } from '../types/os';
@@ -148,4 +152,43 @@ test('buildThoughtCosmosLayout separates inbox orbs and topic clusters and compu
   const connected = computeThoughtConnectedIds('v2', cosmos.links);
   assert.equal(connected.has('v1'), true);
   assert.equal(connected.has('v2'), true);
+});
+
+test('stepNBodySimulation applies collision repulsion, magnetic pull, and fling momentum', () => {
+  const targets = [
+    { id: 'a', homeX: 200, homeY: 200, radius: 20 },
+    { id: 'b', homeX: 205, homeY: 200, radius: 20 },
+  ];
+  const initial: NBodyNodeState[] = [
+    { id: 'a', x: 200, y: 200, vx: 0, vy: 0, radius: 20, mass: 1, charge: 1, phase: 0, trail: [] },
+    { id: 'b', x: 205, y: 200, vx: 0, vy: 0, radius: 20, mass: 1, charge: 1, phase: 0, trail: [] },
+  ];
+  const stepped = stepNBodySimulation(initial, targets, {
+    timeMs: 1000,
+    width: 800,
+    height: 600,
+    cursor: { x: 260, y: 200, active: true },
+  });
+  assert.ok(stepped[1].x > stepped[0].x + 5, 'collision repulsion should separate overlapping orbs');
+
+  const dragged = stepNBodySimulation(stepped, targets, {
+    timeMs: 1016,
+    width: 800,
+    height: 600,
+    dragged: { id: 'a', x: 320, y: 240, vx: 18, vy: -12 },
+  });
+  assert.equal(dragged[0].x, 320);
+  assert.equal(dragged[0].vx, 18);
+});
+
+test('computeElasticTether and computeDockMagnification scale smoothly with distance', () => {
+  const relaxed = computeElasticTether(100, 100, 130, 100, 260);
+  const stretched = computeElasticTether(100, 100, 340, 100, 260);
+  assert.ok(stretched.tension > relaxed.tension);
+  assert.ok(stretched.strokeWidth > relaxed.strokeWidth);
+
+  const centerScale = computeDockMagnification(200, 200, 120, 1.46);
+  const edgeScale = computeDockMagnification(340, 200, 120, 1.46);
+  assert.equal(centerScale, 1.46);
+  assert.equal(edgeScale, 1);
 });

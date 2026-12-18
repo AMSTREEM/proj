@@ -10,7 +10,13 @@ import {
   makeSafeId,
   toLocalIsoDate,
 } from '../utils/osLogic';
-import { FloatingHudDrawer, useReducedMotionFlag } from './SpatialPhysicsEngine';
+import {
+  ElasticTetherSvg,
+  FloatingHudDrawer,
+  SupernovaBurstSvg,
+  useNBodyPhysics,
+  useReducedMotionFlag,
+} from './SpatialPhysicsEngine';
 import { dispatchCanvasRipple } from './AmbientConstellationCanvas';
 
 export interface AgencyOsViewProps {
@@ -92,6 +98,36 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
     });
   }, [clients]);
 
+  const nbodyTargets = useMemo(
+    () =>
+      clientNodes.map((n, idx) => ({
+        id: n.client.id,
+        homeX: n.x,
+        homeY: n.y,
+        radius: 18,
+        phase: idx * 1.1,
+        driftAmp: 5,
+      })),
+    [clientNodes],
+  );
+
+  const agencyPhysics = useNBodyPhysics(nbodyTargets, {
+    width: STAGE_SIZE,
+    height: STAGE_SIZE,
+    springK: 0.036,
+    damping: 0.87,
+    repelStrength: 0.6,
+    magnetStrength: 0.25,
+    magnetRadius: 130,
+  });
+
+  const [ringBurst, setRingBurst] = useState<{
+    id: string;
+    x: number;
+    y: number;
+    tone: 'amber' | 'sage';
+  } | null>(null);
+
   const hoveredStage = useMemo(() => {
     if (!draggingClient || !draggingClient.moved) return null;
     const dist = Math.hypot(draggingClient.stageX - CENTER, draggingClient.stageY - CENTER);
@@ -123,10 +159,13 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
   }, [tasks, selectedClient]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!draggingClient || !stageRef.current) return;
+    if (!stageRef.current) return;
     const rect = stageRef.current.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
+    agencyPhysics.setCursor(sx, sy, true);
+    if (!draggingClient) return;
+    agencyPhysics.moveDrag(sx, sy);
     const dist = Math.hypot(
       e.clientX - draggingClient.startClientX,
       e.clientY - draggingClient.startClientY,
@@ -137,17 +176,37 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const release = agencyPhysics.endDrag();
     if (!draggingClient) return;
     if (!draggingClient.moved) {
       setSelectedClientId(draggingClient.clientId);
     } else if (hoveredStage) {
       const current = clients.find((c) => c.id === draggingClient.clientId);
-      if (current && current.stage !== hoveredStage) {
-        onUpdateClientStage(current.id, hoveredStage);
+      // Also allow momentum fling toward center to advance one extra inner stage
+      let resolvedStage = hoveredStage;
+      if (release && release.speed > 10 && current) {
+        const order: ClientStage[] = ['lead', 'discovery', 'proposal', 'active'];
+        const curIdx = order.indexOf(current.stage);
+        const inwardVec =
+          (CENTER - draggingClient.stageX) * release.vx +
+          (CENTER - draggingClient.stageY) * release.vy;
+        if (inwardVec > 0 && curIdx >= 0 && curIdx < order.length - 1 && resolvedStage === current.stage) {
+          resolvedStage = order[curIdx + 1];
+        }
+      }
+      if (current && current.stage !== resolvedStage) {
+        onUpdateClientStage(current.id, resolvedStage);
+        setRingBurst({
+          id: `rb-${Date.now()}`,
+          x: draggingClient.stageX,
+          y: draggingClient.stageY,
+          tone: resolvedStage === 'active' ? 'sage' : 'amber',
+        });
+        window.setTimeout(() => setRingBurst(null), 650);
         dispatchCanvasRipple({
           x: e.clientX,
           y: e.clientY,
-          tone: hoveredStage === 'active' ? 'sage' : 'amber',
+          tone: resolvedStage === 'active' ? 'sage' : 'amber',
           burst: true,
         });
       }
@@ -258,6 +317,25 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
               strokeWidth={1.4}
               className={reducedMotion ? '' : 'oryn-orb-breathe'}
             />
+
+            {draggingClient?.moved && (
+              <ElasticTetherSvg
+                x1={CENTER}
+                y1={CENTER}
+                x2={draggingClient.stageX}
+                y2={draggingClient.stageY}
+                maxDist={260}
+              />
+            )}
+
+            {ringBurst && (
+              <SupernovaBurstSvg
+                key={ringBurst.id}
+                x={ringBurst.x}
+                y={ringBurst.y}
+                tone={ringBurst.tone}
+              />
+            )}
           </svg>
 
           <div className="pointer-events-none relative z-10 text-center">
@@ -270,9 +348,10 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
           </div>
 
           {clientNodes.map(({ client, ring, x, y }) => {
+            const phys = agencyPhysics.stateMap.get(client.id);
             const isDragging = draggingClient?.clientId === client.id && draggingClient.moved;
-            const nx = isDragging ? draggingClient.stageX : x;
-            const ny = isDragging ? draggingClient.stageY : y;
+            const nx = isDragging ? draggingClient.stageX : (phys?.x ?? x);
+            const ny = isDragging ? draggingClient.stageY : (phys?.y ?? y);
             const isSelected = selectedClientId === client.id;
 
             return (
@@ -287,12 +366,15 @@ export const AgencyOsView: React.FC<AgencyOsViewProps> = ({
                   e.stopPropagation();
                   if (!stageRef.current) return;
                   const rect = stageRef.current.getBoundingClientRect();
+                  const sx = e.clientX - rect.left;
+                  const sy = e.clientY - rect.top;
+                  agencyPhysics.startDrag(client.id, sx, sy);
                   setDraggingClient({
                     clientId: client.id,
                     startClientX: e.clientX,
                     startClientY: e.clientY,
-                    stageX: e.clientX - rect.left,
-                    stageY: e.clientY - rect.top,
+                    stageX: sx,
+                    stageY: sy,
                     moved: false,
                   });
                 }}

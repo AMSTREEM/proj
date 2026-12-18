@@ -32,6 +32,7 @@ import {
   toggleCustomTether,
 } from '../utils/spatialPhysics';
 import { dispatchCanvasRipple } from './AmbientConstellationCanvas';
+import { ElasticTetherSvg, useNBodyPhysics } from './SpatialPhysicsEngine';
 
 export interface ProjectsAndGoalsViewProps {
   projects: ProjectOrGoal[];
@@ -136,6 +137,29 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
     [projects, tasks, customTethers],
   );
 
+  const satTargets = useMemo(
+    () =>
+      layout.satellites.map((s, idx) => ({
+        id: s.id,
+        homeX: s.x,
+        homeY: s.y,
+        radius: s.radius,
+        phase: idx * 0.9,
+        driftAmp: 6,
+      })),
+    [layout.satellites],
+  );
+
+  const satPhysics = useNBodyPhysics(satTargets, {
+    width: WORLD_W,
+    height: WORLD_H,
+    springK: 0.036,
+    damping: 0.87,
+    repelStrength: 0.55,
+    magnetStrength: 0.28,
+    magnetRadius: 150,
+  });
+
   const clientToWorld = (clientX: number, clientY: number) => {
     const el = canvasRef.current;
     if (!el) return { x: WORLD_W / 2, y: WORLD_H / 2 };
@@ -186,6 +210,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
         e.clientX - draggingTask.startClientX,
         e.clientY - draggingTask.startClientY,
       );
+      satPhysics.moveDrag(world.x, world.y);
       setDraggingTask((prev) =>
         prev
           ? {
@@ -228,6 +253,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
           dispatchCanvasRipple({ x: e.clientX, y: e.clientY, tone: 'ivory' });
         }
       }
+      satPhysics.endDrag();
       setDraggingTask(null);
     }
 
@@ -462,11 +488,12 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
           );
         })}
 
-        {/* Tasks = Draggable Satellite Stars */}
+        {/* Tasks = 60fps N-Body Draggable Satellite Stars */}
         {layout.satellites.map((sat) => {
+          const phys = satPhysics.stateMap.get(sat.id);
           const isDraggingThis = draggingTask?.taskId === sat.id && draggingTask.moved;
-          const sx = isDraggingThis ? draggingTask.worldX : sat.x;
-          const sy = isDraggingThis ? draggingTask.worldY : sat.y;
+          const sx = isDraggingThis ? draggingTask.worldX : (phys?.x ?? sat.x);
+          const sy = isDraggingThis ? draggingTask.worldY : (phys?.y ?? sat.y);
           const isSelected = selectedNodeId === sat.id;
           const isTarget = targetTetherNodeId === sat.id;
 
@@ -488,6 +515,7 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
                   return;
                 }
                 const world = clientToWorld(e.clientX, e.clientY);
+                satPhysics.startDrag(sat.id, world.x, world.y);
                 setDraggingTask({
                   taskId: sat.id,
                   startClientX: e.clientX,
@@ -633,16 +661,31 @@ export const ProjectsAndGoalsView: React.FC<ProjectsAndGoalsViewProps> = ({
               );
             })}
 
-            {/* Live Rubber-Band Tether Preview */}
+            {/* Liquid Metaball Plasma Bridge when dragging a task moon near a milestone ring */}
+            {draggingTask?.moved && targetRingHoverId && (
+              <g filter="url(#oryn-liquid-plasma)" opacity={0.48}>
+                {layout.rings
+                  .filter((r) => r.id === targetRingHoverId)
+                  .map((r) => (
+                    <circle key={`meta-${r.id}`} cx={r.x} cy={r.y} r={34} fill="#C89B6E" />
+                  ))}
+                <circle
+                  cx={draggingTask.worldX}
+                  cy={draggingTask.worldY}
+                  r={18}
+                  fill="#C89B6E"
+                />
+              </g>
+            )}
+
+            {/* Live Elastic Plasma Tether Preview */}
             {forgingTether && (
-              <line
+              <ElasticTetherSvg
                 x1={forgingTether.fromX}
                 y1={forgingTether.fromY}
                 x2={forgingTether.toX}
                 y2={forgingTether.toY}
-                stroke="#C89B6E"
-                strokeWidth={1.8}
-                strokeDasharray="5 5"
+                maxDist={340}
               />
             )}
           </svg>

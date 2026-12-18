@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   CalendarClock,
   Check,
   Inbox,
@@ -38,7 +39,12 @@ import {
   getReviewPeriodBounds,
 } from '../utils/reviewStudioLogic';
 import { PerformanceDomainFilter, PerformanceStudio } from './PerformanceStudio';
-import { FloatingHudDrawer } from './SpatialPhysicsEngine';
+import {
+  ElasticTetherSvg,
+  FloatingHudDrawer,
+  SupernovaBurstSvg,
+  useNBodyPhysics,
+} from './SpatialPhysicsEngine';
 import { dispatchCanvasRipple } from './AmbientConstellationCanvas';
 
 export interface WeeklyResetViewProps {
@@ -63,7 +69,12 @@ export interface WeeklyResetViewProps {
   onOpenAssistant?: () => void;
 }
 
-type TriageTarget = 'next_week' | 'backlog' | 'archive';
+type TriageTarget = 'next_week' | 'backlog' | 'archive' | 'priority';
+
+const TRIAGE_W = 540;
+const TRIAGE_H = 340;
+const TRIAGE_CX = TRIAGE_W / 2;
+const TRIAGE_CY = TRIAGE_H / 2;
 
 const HORIZONS: { id: ReviewHorizon; label: string }[] = [
   { id: 'daily', label: 'Daily' },
@@ -89,6 +100,7 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
 }) => {
   const todayIso = toLocalIsoDate();
   const prefs = useMemo(() => readPreferences(storageScope), [storageScope]);
+  const triageStageRef = useRef<HTMLDivElement | null>(null);
 
   const [horizon, setHorizon] = useState<ReviewHorizon>('weekly');
   const [anchorIso, setAnchorIso] = useState(todayIso);
@@ -97,6 +109,17 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
 
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
   const [hotZone, setHotZone] = useState<TriageTarget | null>(null);
+  const [flickingOrb, setFlickingOrb] = useState<{
+    taskId: string;
+    homeX: number;
+    homeY: number;
+    stageX: number;
+    stageY: number;
+    startClientX: number;
+    startClientY: number;
+    moved: boolean;
+  } | null>(null);
+  const [triageBurst, setTriageBurst] = useState<{ id: string; x: number; y: number; tone: 'amber' | 'sage' | 'ivory' } | null>(null);
 
   const bounds = useMemo(
     () => getReviewPeriodBounds(horizon, anchorIso, prefs.weekStartsOn, todayIso),
@@ -134,8 +157,37 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
   const triageOrbs = useMemo(() => {
     const open = data.tasks.filter((t) => t.status !== 'done');
     const prioritized = open.filter((t) => !t.dueDate || t.dueDate <= bounds.endDate);
-    return (prioritized.length > 0 ? prioritized : open).slice(0, 12);
+    return (prioritized.length > 0 ? prioritized : open).slice(0, 10);
   }, [data.tasks, bounds.endDate]);
+
+  const triageTargets = useMemo(
+    () =>
+      triageOrbs.map((task, idx) => {
+        const count = Math.max(1, triageOrbs.length);
+        const angle = (idx / count) * Math.PI * 2 - Math.PI / 2;
+        const rx = count === 1 ? 0 : 112 + (idx % 2) * 32;
+        const ry = count === 1 ? 0 : 68 + (idx % 2) * 20;
+        return {
+          id: task.id,
+          homeX: TRIAGE_CX + Math.cos(angle) * rx,
+          homeY: TRIAGE_CY + Math.sin(angle) * ry,
+          radius: 18,
+          phase: idx * 1.1,
+          driftAmp: 8,
+        };
+      }),
+    [triageOrbs],
+  );
+
+  const triagePhysics = useNBodyPhysics(triageTargets, {
+    width: TRIAGE_W,
+    height: TRIAGE_H,
+    springK: 0.032,
+    damping: 0.87,
+    repelStrength: 0.8,
+    magnetStrength: 0.35,
+    magnetRadius: 150,
+  });
 
   const checklist = useMemo(
     () => getHorizonChecklist(horizon, enabledModules),
@@ -147,6 +199,8 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
       const nextWeekIso = addDaysIso(todayIso, 7);
       if (onRescheduleTask) onRescheduleTask(taskId, nextWeekIso);
       else onUpdateTask?.(taskId, { dueDate: nextWeekIso });
+    } else if (zone === 'priority') {
+      onUpdateTask?.(taskId, { priority: 'now', dueDate: todayIso });
     } else if (zone === 'backlog') {
       onUpdateTask?.(taskId, { dueDate: '' });
     } else if (zone === 'archive') {
@@ -154,11 +208,17 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
       else onToggleTask?.(taskId);
     }
 
+    const bx = zone === 'archive' ? 68 : zone === 'next_week' ? TRIAGE_W - 68 : TRIAGE_CX;
+    const by = zone === 'priority' ? 42 : TRIAGE_CY;
+    const tone = zone === 'next_week' ? 'amber' : zone === 'priority' ? 'sage' : 'ivory';
+    setTriageBurst({ id: `tb-${Date.now()}`, x: bx, y: by, tone });
+    window.setTimeout(() => setTriageBurst(null), 650);
+
     if (typeof clientX === 'number' && typeof clientY === 'number') {
       dispatchCanvasRipple({
         x: clientX,
         y: clientY,
-        tone: zone === 'next_week' ? 'amber' : zone === 'backlog' ? 'ivory' : 'sage',
+        tone,
         burst: true,
       });
     }
@@ -303,20 +363,19 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
           />
         </div>
 
-        {/* Right: Gravity Triage Stream */}
-        <div className="lg:col-span-6 space-y-6">
+        {/* Right: Physics Flick-to-Triage Arena */}
+        <div className="lg:col-span-6 space-y-4">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
-              Gravity Triage Stream · Drag orb to route
+              Physics Flick-to-Triage · Fling Left (Drop), Right (Next Wk), Up (Priority)
             </span>
             <span className="font-mono text-[11px] text-[var(--accent-primary)] tabular-nums">
               {triageOrbs.length} open
             </span>
           </div>
 
-          {/* Floating Unfinished Task Orbs */}
           {triageOrbs.length === 0 ? (
-            <div className="min-h-[180px] flex flex-col items-center justify-center text-center">
+            <div className="min-h-[240px] flex flex-col items-center justify-center text-center">
               <Check className="h-6 w-6 text-[#6B9E7E] mb-2" />
               <p className="text-[13.5px] text-[var(--text-primary)] font-medium">
                 Zero carry-over drag
@@ -326,101 +385,188 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
               </p>
             </div>
           ) : (
-            <div className="flex flex-wrap gap-3 min-h-[160px] items-center">
-              {triageOrbs.map((task) => (
-                <div
-                  key={task.id}
-                  draggable
-                  onDragStart={(e) => {
-                    setDragTaskId(task.id);
-                    e.dataTransfer.setData('text/plain', task.id);
-                  }}
-                  onDragEnd={() => {
-                    setDragTaskId(null);
-                    setHotZone(null);
-                  }}
-                  className="group oryn-dock-glass rounded-full px-3.5 py-2 flex items-center gap-2.5 cursor-grab active:cursor-grabbing hover:-translate-y-0.5 transition-transform"
-                >
-                  <span
-                    className="h-2.5 w-2.5 rounded-full shrink-0"
-                    style={{
-                      backgroundColor:
-                        task.domain === 'agency'
-                          ? '#6B9E7E'
-                          : task.domain === 'student'
-                            ? '#6E85A3'
-                            : '#C89B6E',
-                    }}
+            <div
+              ref={triageStageRef}
+              onPointerMove={(e) => {
+                const el = triageStageRef.current;
+                if (!el) return;
+                const rect = el.getBoundingClientRect();
+                const sx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * TRIAGE_W;
+                const sy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * TRIAGE_H;
+                triagePhysics.setCursor(sx, sy, true);
+                if (!flickingOrb) return;
+                triagePhysics.moveDrag(sx, sy);
+                const moved =
+                  flickingOrb.moved ||
+                  Math.hypot(e.clientX - flickingOrb.startClientX, e.clientY - flickingOrb.startClientY) > 6;
+                setFlickingOrb((prev) => (prev ? { ...prev, stageX: sx, stageY: sy, moved } : null));
+              }}
+              onPointerLeave={() => triagePhysics.clearCursor()}
+              onPointerUp={(e) => {
+                const release = triagePhysics.endDrag();
+                if (flickingOrb && flickingOrb.moved) {
+                  const dx = flickingOrb.stageX - TRIAGE_CX;
+                  const dy = flickingOrb.stageY - TRIAGE_CY;
+                  const vx = release?.vx ?? 0;
+                  const vy = release?.vy ?? 0;
+                  // Detect directional fling or edge drop
+                  if (flickingOrb.stageY < 76 || (vy < -8 && Math.abs(vy) > Math.abs(vx))) {
+                    applyTriage(flickingOrb.taskId, 'priority', e.clientX, e.clientY);
+                  } else if (flickingOrb.stageX < 110 || (vx < -8 && dx < -40)) {
+                    applyTriage(flickingOrb.taskId, 'archive', e.clientX, e.clientY);
+                  } else if (flickingOrb.stageX > TRIAGE_W - 110 || (vx > 8 && dx > 40)) {
+                    applyTriage(flickingOrb.taskId, 'next_week', e.clientX, e.clientY);
+                  } else if (flickingOrb.stageY > TRIAGE_H - 64 || (vy > 8 && dy > 40)) {
+                    applyTriage(flickingOrb.taskId, 'backlog', e.clientX, e.clientY);
+                  }
+                }
+                setFlickingOrb(null);
+              }}
+              className="relative w-full aspect-[540/340] overflow-visible select-none touch-none"
+            >
+              {/* Directional Edge Glow Guides */}
+              <svg
+                viewBox={`0 0 ${TRIAGE_W} ${TRIAGE_H}`}
+                className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+              >
+                <text x={TRIAGE_CX} y={20} textAnchor="middle" fill="#6B9E7E" fontSize="9.5" fontFamily="monospace" opacity={0.85}>
+                  ↑ FLICK UP · PRIORITY TODAY
+                </text>
+                <text x={18} y={TRIAGE_CY} textAnchor="start" fill="#D4726A" fontSize="9.5" fontFamily="monospace" opacity={0.8}>
+                  ← DROP
+                </text>
+                <text x={TRIAGE_W - 18} y={TRIAGE_CY} textAnchor="end" fill="#C89B6E" fontSize="9.5" fontFamily="monospace" opacity={0.85}>
+                  NEXT WEEK →
+                </text>
+
+                {flickingOrb?.moved && (
+                  <ElasticTetherSvg
+                    x1={flickingOrb.homeX}
+                    y1={flickingOrb.homeY}
+                    x2={flickingOrb.stageX}
+                    y2={flickingOrb.stageY}
+                    maxDist={220}
                   />
-                  <span className="text-[12.5px] text-[var(--text-primary)] max-w-[190px] truncate">
-                    {task.title}
-                  </span>
-                  <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100">
-                    <button
-                      type="button"
-                      title="Flick to Next Week"
-                      aria-label={`Move ${task.title} to next week`}
-                      onClick={(e) => applyTriage(task.id, 'next_week', e.clientX, e.clientY)}
-                      className="h-5 w-5 rounded-full hover:bg-white/10 inline-flex items-center justify-center text-[var(--accent-primary)] cursor-pointer"
-                    >
-                      <CalendarClock className="h-3 w-3" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Drop to Backlog"
-                      aria-label={`Move ${task.title} to backlog`}
-                      onClick={(e) => applyTriage(task.id, 'backlog', e.clientX, e.clientY)}
-                      className="h-5 w-5 rounded-full hover:bg-white/10 inline-flex items-center justify-center text-[var(--text-muted)] cursor-pointer"
-                    >
-                      <Inbox className="h-3 w-3" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Archive Task"
-                      aria-label={`Archive ${task.title}`}
-                      onClick={(e) => applyTriage(task.id, 'archive', e.clientX, e.clientY)}
-                      className="h-5 w-5 rounded-full hover:bg-white/10 inline-flex items-center justify-center text-[var(--semantic-danger)] cursor-pointer"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
+                )}
+
+                {triageBurst && (
+                  <SupernovaBurstSvg
+                    key={triageBurst.id}
+                    x={triageBurst.x}
+                    y={triageBurst.y}
+                    tone={triageBurst.tone}
+                  />
+                )}
+              </svg>
+
+              {triageOrbs.map((task) => {
+                const phys = triagePhysics.stateMap.get(task.id);
+                const isDragging = flickingOrb?.taskId === task.id && flickingOrb.moved;
+                const nx = isDragging ? flickingOrb.stageX : (phys?.x ?? TRIAGE_CX);
+                const ny = isDragging ? flickingOrb.stageY : (phys?.y ?? TRIAGE_CY);
+                const accent =
+                  task.domain === 'agency'
+                    ? '#6B9E7E'
+                    : task.domain === 'student'
+                      ? '#6E85A3'
+                      : '#C89B6E';
+
+                return (
+                  <div
+                    key={task.id}
+                    draggable
+                    onDragStart={(e) => {
+                      setDragTaskId(task.id);
+                      e.dataTransfer.setData('text/plain', task.id);
+                    }}
+                    onDragEnd={() => {
+                      setDragTaskId(null);
+                      setHotZone(null);
+                    }}
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      const el = triageStageRef.current;
+                      if (!el) return;
+                      const rect = el.getBoundingClientRect();
+                      const sx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * TRIAGE_W;
+                      const sy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * TRIAGE_H;
+                      triagePhysics.startDrag(task.id, sx, sy);
+                      setFlickingOrb({
+                        taskId: task.id,
+                        homeX: phys?.x ?? sx,
+                        homeY: phys?.y ?? sy,
+                        stageX: sx,
+                        stageY: sy,
+                        startClientX: e.clientX,
+                        startClientY: e.clientY,
+                        moved: false,
+                      });
+                    }}
+                    style={{
+                      left: `${(nx / TRIAGE_W) * 100}%`,
+                      top: `${(ny / TRIAGE_H) * 100}%`,
+                      transform: 'translate(-50%, -50%)',
+                      borderColor: `${accent}88`,
+                      boxShadow: `0 0 18px ${accent}33`,
+                    }}
+                    className={`oryn-dock-glass absolute rounded-full px-3 py-1.5 flex items-center gap-2 ${
+                      isDragging ? 'z-30 cursor-grabbing scale-110' : 'z-20 cursor-grab'
+                    }`}
+                  >
+                    <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: accent }} />
+                    <span className="text-[11.5px] text-[var(--text-primary)] max-w-[140px] truncate">
+                      {task.title}
+                    </span>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
-          {/* Three Kinetic Triage Wells */}
-          <div className="grid grid-cols-3 gap-3 pt-2">
+          {/* Three Kinetic Triage Drop/Click Wells */}
+          <div className="grid grid-cols-4 gap-2.5 pt-1">
             {(
               [
                 {
-                  id: 'next_week' as const,
-                  label: 'Next Week',
-                  hint: '+7 days',
-                  icon: CalendarClock,
-                  color: '#C89B6E',
+                  id: 'archive' as const,
+                  label: 'Drop',
+                  hint: '← Left',
+                  icon: Trash2,
+                  color: '#D4726A',
+                },
+                {
+                  id: 'priority' as const,
+                  label: 'Priority',
+                  hint: '↑ Up',
+                  icon: ArrowUp,
+                  color: '#6B9E7E',
                 },
                 {
                   id: 'backlog' as const,
                   label: 'Backlog',
                   hint: 'Clear date',
-                  icon: Inbox,
+                  icon: Archive,
                   color: '#6E85A3',
                 },
                 {
-                  id: 'archive' as const,
-                  label: 'Archive',
-                  hint: 'Release',
-                  icon: Archive,
-                  color: '#6B9E7E',
+                  id: 'next_week' as const,
+                  label: 'Next Week',
+                  hint: 'Right →',
+                  icon: CalendarClock,
+                  color: '#C89B6E',
                 },
               ] as const
             ).map((zone) => {
               const Icon = zone.icon;
               const isHot = hotZone === zone.id;
+              const firstOpenId = triageOrbs[0]?.id;
               return (
-                <div
+                <button
                   key={zone.id}
+                  type="button"
+                  onClick={(e) => {
+                    if (firstOpenId) applyTriage(firstOpenId, zone.id, e.clientX, e.clientY);
+                  }}
                   onDragOver={(e) => {
                     if (!dragTaskId) return;
                     e.preventDefault();
@@ -438,18 +584,18 @@ export const WeeklyResetView: React.FC<WeeklyResetViewProps> = ({
                     borderColor: isHot ? zone.color : undefined,
                     boxShadow: isHot ? `0 0 26px ${zone.color}44` : undefined,
                   }}
-                  className={`oryn-dock-glass rounded-[10px] py-5 px-3 flex flex-col items-center justify-center text-center transition-all ${
+                  className={`oryn-dock-glass rounded-[10px] py-3.5 px-2 flex flex-col items-center justify-center text-center transition-all cursor-pointer ${
                     isHot ? 'scale-[1.03]' : ''
                   }`}
                 >
-                  <Icon className="h-4 w-4 mb-1.5" style={{ color: zone.color }} />
-                  <span className="text-[12px] font-medium text-[var(--text-primary)]">
+                  <Icon className="h-3.5 w-3.5 mb-1" style={{ color: zone.color }} />
+                  <span className="text-[11.5px] font-medium text-[var(--text-primary)]">
                     {zone.label}
                   </span>
-                  <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                  <span className="font-mono text-[9.5px] text-[var(--text-muted)]">
                     {zone.hint}
                   </span>
-                </div>
+                </button>
               );
             })}
           </div>

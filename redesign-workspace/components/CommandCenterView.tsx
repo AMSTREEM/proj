@@ -41,6 +41,11 @@ import { CommandCenterSkeleton } from './DesignSystem';
 import { QuickCaptureTab } from './QuickCaptureModal';
 import { CommandCenterSchedulePanel } from './CommandCenterSchedulePanel';
 import { dispatchCanvasRipple } from './AmbientConstellationCanvas';
+import {
+  ElasticTetherSvg,
+  SupernovaBurstSvg,
+  useNBodyPhysics,
+} from './SpatialPhysicsEngine';
 
 export interface CommandCenterViewProps {
   data: WorkspaceData;
@@ -102,7 +107,6 @@ const AREA_BY_DOMAIN: Record<DomainType, string> = {
   agency: 'business_agency',
 };
 
-const BURST_ANGLES_DEG = [0, 36, 72, 108, 144, 180, 216, 252, 288, 324];
 const SECONDS_TICKS = Array.from({ length: 60 }, (_, idx) => idx);
 const STAGE_SIZE = 560;
 const CORE_CENTER = STAGE_SIZE / 2;
@@ -176,6 +180,30 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
       };
     });
   }, [activeOrbitTasks]);
+
+  const nbodyTargets = useMemo(
+    () =>
+      orbitNodes.map((n, idx) => ({
+        id: n.task.id,
+        homeX: n.x,
+        homeY: n.y,
+        radius: n.radius,
+        mass: n.ring === 'inner' ? 1.1 : 0.9,
+        phase: idx * 1.15,
+        driftAmp: 10,
+      })),
+    [orbitNodes],
+  );
+
+  const physics = useNBodyPhysics(nbodyTargets, {
+    width: STAGE_SIZE,
+    height: STAGE_SIZE,
+    springK: 0.032,
+    damping: 0.88,
+    repelStrength: 0.72,
+    magnetStrength: 0.42,
+    magnetRadius: 180,
+  });
 
   const [draggingOrb, setDraggingOrb] = useState<{
     taskId: string;
@@ -309,7 +337,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
     return Math.hypot(draggingOrb.stageX - CORE_CENTER, draggingOrb.stageY - CORE_CENTER) < 105;
   }, [draggingOrb]);
 
-  // Global drag listeners for orbital tasks
+  // Global drag & fling momentum listeners for orbital tasks
   useEffect(() => {
     if (!draggingOrb) return;
 
@@ -323,18 +351,24 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
         e.clientX - draggingOrb.startClientX,
         e.clientY - draggingOrb.startClientY,
       );
+      physics.moveDrag(sx, sy);
       setDraggingOrb((prev) =>
         prev ? { ...prev, stageX: sx, stageY: sy, moved: prev.moved || dist > 6 } : null,
       );
     };
 
     const handleUp = (e: PointerEvent) => {
+      const release = physics.endDrag();
       const node = orbitNodes.find((n) => n.task.id === draggingOrb.taskId);
+      const pos = physics.stateMap.get(draggingOrb.taskId);
+      const nodeX = pos?.x ?? node?.x ?? CORE_CENTER;
+      const nodeY = pos?.y ?? node?.y ?? CORE_CENTER;
+
       if (!draggingOrb.moved && node) {
         onToggleTask(node.task.id);
         setBursts((prev) => [
           ...prev,
-          { id: `burst-${Date.now()}`, x: node.x, y: node.y, tone: 'sage' },
+          { id: `burst-${Date.now()}`, x: nodeX, y: nodeY, tone: 'sage' },
         ]);
         dispatchCanvasRipple({
           x: e.clientX,
@@ -347,8 +381,21 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
           draggingOrb.stageX - CORE_CENTER,
           draggingOrb.stageY - CORE_CENTER,
         );
-        if (distToCore < 105) {
+        // Either drop directly inside Focus Core OR fling inward with momentum
+        const toCoreX = CORE_CENTER - draggingOrb.stageX;
+        const toCoreY = CORE_CENTER - draggingOrb.stageY;
+        const toCoreMag = Math.hypot(toCoreX, toCoreY) || 1;
+        const inwardSpeed = release
+          ? (release.vx * toCoreX + release.vy * toCoreY) / toCoreMag
+          : 0;
+        const flungInward = distToCore < 170 && inwardSpeed > 7;
+
+        if (distToCore < 112 || flungInward) {
           const mins = preferences.focusMinutes || 25;
+          setBursts((prev) => [
+            ...prev,
+            { id: `core-${Date.now()}`, x: CORE_CENTER, y: CORE_CENTER, tone: 'amber' },
+          ]);
           setFocusSession({
             active: true,
             taskId: node.task.id,
@@ -375,7 +422,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
     };
-  }, [draggingOrb, orbitNodes, onToggleTask, preferences.defaultAmbient, preferences.focusMinutes]);
+  }, [draggingOrb, orbitNodes, onToggleTask, physics, preferences.defaultAmbient, preferences.focusMinutes]);
 
   if (isLoading) {
     return <CommandCenterSkeleton />;
@@ -431,6 +478,11 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
       <div className="relative flex-1 flex items-center justify-center py-4">
         <div
           ref={stageRef}
+          onPointerMove={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            physics.setCursor(e.clientX - rect.left, e.clientY - rect.top, true);
+          }}
+          onPointerLeave={() => physics.clearCursor()}
           onClick={(e) => {
             const target = e.target as HTMLElement;
             if (target.closest('[data-orbit-node="true"]')) return;
@@ -445,7 +497,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
           style={{ width: STAGE_SIZE, height: STAGE_SIZE }}
           className="relative max-w-full aspect-square flex items-center justify-center cursor-crosshair"
         >
-          {/* SVG Orbital Rings & Flowing Filaments */}
+          {/* SVG Orbital Rings, Velocity Trails, Liquid Metaball Core & Elastic Tethers */}
           <svg
             width={STAGE_SIZE}
             height={STAGE_SIZE}
@@ -473,55 +525,77 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
               className="oryn-orbit-spin-reverse"
             />
 
-            {/* Filaments from Core to Orbiting Orbs */}
+            {/* Liquid Metaball Plasma Core + Dragged Orb Fusion Bridge */}
+            <g filter="url(#oryn-liquid-plasma)" opacity={0.42}>
+              <circle
+                cx={CORE_CENTER}
+                cy={CORE_CENTER}
+                r={isHoveringCore ? 84 : 72}
+                fill="#C89B6E"
+              />
+              {draggingOrb?.moved && (
+                <circle
+                  cx={draggingOrb.stageX}
+                  cy={draggingOrb.stageY}
+                  r={26}
+                  fill="#C89B6E"
+                />
+              )}
+            </g>
+
+            {/* Velocity Trails & Elastic Filaments */}
             {orbitNodes.map((node) => {
+              const phys = physics.stateMap.get(node.task.id);
               const isDraggingThis = draggingOrb?.taskId === node.task.id && draggingOrb.moved;
-              const nx = isDraggingThis ? draggingOrb.stageX : node.x;
-              const ny = isDraggingThis ? draggingOrb.stageY : node.y;
+              const nx = isDraggingThis ? draggingOrb.stageX : (phys?.x ?? node.x);
+              const ny = isDraggingThis ? draggingOrb.stageY : (phys?.y ?? node.y);
+              const trailPts = phys?.trail ?? [];
               const mx = (CORE_CENTER + nx) / 2 + 16;
               const my = (CORE_CENTER + ny) / 2 - 14;
+
               return (
-                <path
-                  key={`fil-${node.task.id}`}
-                  d={`M ${CORE_CENTER} ${CORE_CENTER} Q ${mx} ${my} ${nx} ${ny}`}
-                  fill="none"
-                  stroke={node.accentHex}
-                  strokeOpacity={isDraggingThis ? 0.65 : 0.24}
-                  strokeWidth={isDraggingThis ? 1.6 : 1}
-                  className="oryn-filament-flow"
-                />
+                <g key={`fil-${node.task.id}`}>
+                  {trailPts.length >= 2 && (
+                    <polyline
+                      points={trailPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+                      fill="none"
+                      stroke={node.accentHex}
+                      strokeOpacity={0.28}
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  )}
+                  {isDraggingThis ? (
+                    <ElasticTetherSvg
+                      x1={CORE_CENTER}
+                      y1={CORE_CENTER}
+                      x2={nx}
+                      y2={ny}
+                      maxDist={240}
+                    />
+                  ) : (
+                    <path
+                      d={`M ${CORE_CENTER} ${CORE_CENTER} Q ${mx} ${my} ${nx} ${ny}`}
+                      fill="none"
+                      stroke={node.accentHex}
+                      strokeOpacity={0.24}
+                      strokeWidth={1}
+                      className="oryn-filament-flow"
+                    />
+                  )}
+                </g>
               );
             })}
 
-            {/* Shockwave & Particle Bursts */}
+            {/* 30-Particle Supernova Shockwaves */}
             {bursts.map((burst) => (
-              <g
+              <SupernovaBurstSvg
                 key={burst.id}
-                transform={`translate(${burst.x}, ${burst.y})`}
-                className="pointer-events-none"
-              >
-                <circle
-                  r={18}
-                  fill="none"
-                  stroke={burst.tone === 'sage' ? '#6B9E7E' : '#C89B6E'}
-                  strokeWidth={2.2}
-                  className="oryn-shockwave"
-                />
-                {BURST_ANGLES_DEG.map((deg) => {
-                  const rad = (deg * Math.PI) / 180;
-                  const tx = `${(Math.cos(rad) * 38).toFixed(1)}px`;
-                  const ty = `${(Math.sin(rad) * 38).toFixed(1)}px`;
-                  return (
-                    <circle
-                      key={deg}
-                      r={2.2}
-                      fill={deg % 72 === 0 ? '#F4F1EA' : '#6B9E7E'}
-                      style={{ '--tx': tx, '--ty': ty } as React.CSSProperties}
-                      className="oryn-particle-burst"
-                    />
-                  );
-                })}
-              </g>
+                x={burst.x}
+                y={burst.y}
+                tone={burst.tone}
+              />
             ))}
           </svg>
 
@@ -557,21 +631,22 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
             }`}
           >
             <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent-primary)]">
-              {isHoveringCore ? 'Ignite Focus' : 'Focus Core'}
+              {isHoveringCore ? 'Liquid Fuse' : 'Focus Core'}
             </span>
             <span className="mt-1 font-mono text-[26px] font-semibold tracking-tight text-[var(--text-primary)] tabular-nums">
               {momentum.overallPercent}%
             </span>
             <span className="mt-0.5 text-[10.5px] text-[var(--text-muted)]">
-              {isHoveringCore ? 'Release orb here' : 'Drop orb or tap'}
+              {isHoveringCore ? 'Release to fuse' : 'Fling orb or tap'}
             </span>
           </div>
 
-          {/* Orbiting Priority Task Orbs */}
+          {/* 60fps N-Body Priority Task Orbs */}
           {orbitNodes.map((node) => {
+            const phys = physics.stateMap.get(node.task.id);
             const isDragging = draggingOrb?.taskId === node.task.id && draggingOrb.moved;
-            const nx = isDragging ? draggingOrb.stageX : node.x;
-            const ny = isDragging ? draggingOrb.stageY : node.y;
+            const nx = isDragging ? draggingOrb.stageX : (phys?.x ?? node.x);
+            const ny = isDragging ? draggingOrb.stageY : (phys?.y ?? node.y);
 
             return (
               <div
@@ -588,13 +663,30 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                   const stage = stageRef.current;
                   if (!stage) return;
                   const rect = stage.getBoundingClientRect();
+                  const sx = e.clientX - rect.left;
+                  const sy = e.clientY - rect.top;
+                  physics.startDrag(node.task.id, sx, sy);
                   setDraggingOrb({
                     taskId: node.task.id,
                     startClientX: e.clientX,
                     startClientY: e.clientY,
-                    stageX: e.clientX - rect.left,
-                    stageY: e.clientY - rect.top,
+                    stageX: sx,
+                    stageY: sy,
                     moved: false,
+                  });
+                }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  onToggleTask(node.task.id);
+                  setBursts((prev) => [
+                    ...prev,
+                    { id: `sup-${Date.now()}`, x: nx, y: ny, tone: 'sage' },
+                  ]);
+                  dispatchCanvasRipple({
+                    x: e.clientX,
+                    y: e.clientY,
+                    tone: 'sage',
+                    burst: true,
                   });
                 }}
                 className={`group absolute flex flex-col items-center ${
@@ -608,7 +700,7 @@ export const CommandCenterView: React.FC<CommandCenterViewProps> = ({
                     borderColor: `${node.accentHex}99`,
                     boxShadow: `0 0 22px ${domainGlowRgba(node.task.domain)}`,
                   }}
-                  className="rounded-full border bg-[#161412]/95 flex items-center justify-center transition-transform duration-200 group-hover:scale-115 oryn-node-drift"
+                  className="rounded-full border bg-[#161412]/95 flex items-center justify-center transition-transform duration-150 group-hover:scale-120"
                 >
                   <span
                     style={{ backgroundColor: node.accentHex }}

@@ -8,6 +8,7 @@ import { isReducedMotionActive } from '../utils/motionConfig';
 import { RollingNumber } from './MotionPrimitives';
 import { buildHabitConstellationChain } from '../utils/spatialPhysics';
 import { dispatchCanvasRipple } from './AmbientConstellationCanvas';
+import { SupernovaBurstSvg } from './SpatialPhysicsEngine';
 
 export interface HabitMatrixViewProps {
   habits: HabitItem[];
@@ -25,7 +26,6 @@ interface StarBurst {
   tone: 'sage' | 'amber';
 }
 
-const BURST_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
 const CATEGORY_OPTIONS = ['Productivity', 'Health', 'Fitness', 'Deen', 'Study', 'Sleep', 'Personal'];
 const WEEKDAYS = [
   { value: 1, label: 'M' },
@@ -257,8 +257,8 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                       d={chain.pathD}
                       fill="none"
                       stroke={accentHex}
-                      strokeOpacity={pulseNonce > 0 ? 0.85 : 0.34}
-                      strokeWidth={pulseNonce > 0 ? 2 : 1.35}
+                      strokeOpacity={pulseNonce > 0 ? 0.88 : 0.36}
+                      strokeWidth={pulseNonce > 0 ? 2.2 : 1.35}
                       className={
                         reducedMotion
                           ? ''
@@ -267,6 +267,29 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                             : 'oryn-filament-flow'
                       }
                     />
+
+                    {/* Neural Lightning Electric Arc racing node-by-node on ignition */}
+                    {pulseNonce > 0 && !reducedMotion && chain.points.length > 1 && (
+                      <path
+                        key={`lightning-${chain.habit.id}-${pulseNonce}`}
+                        d={chain.points
+                          .map((p, idx) => {
+                            if (idx === 0) return `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+                            const prev = chain.points[idx - 1];
+                            const mx = ((prev.x + p.x) / 2).toFixed(1);
+                            const jag = idx % 2 === 0 ? -9 : 9;
+                            const my = (((prev.y + p.y) / 2) + jag).toFixed(1);
+                            return `L ${mx} ${my} L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+                          })
+                          .join(' ')}
+                        fill="none"
+                        stroke="#F4F1EA"
+                        strokeWidth={1.8}
+                        strokeLinecap="round"
+                        style={{ filter: `drop-shadow(0 0 8px ${accentHex})` }}
+                        className="oryn-lightning-arc"
+                      />
+                    )}
 
                     {/* Day Star Nodes */}
                     {chain.points.map((pt) => {
@@ -344,35 +367,14 @@ export const HabitMatrixView: React.FC<HabitMatrixViewProps> = ({
                       );
                     })}
 
-                    {/* Radial Shockwaves & Particle Bursts */}
+                    {/* 30-Particle Supernova Shockwaves */}
                     {habitBursts.map((burst) => (
-                      <g
+                      <SupernovaBurstSvg
                         key={burst.id}
-                        transform={`translate(${burst.x}, ${burst.y})`}
-                        className="pointer-events-none"
-                      >
-                        <circle
-                          r={14}
-                          fill="none"
-                          stroke={burst.tone === 'sage' ? '#6B9E7E' : '#C89B6E'}
-                          strokeWidth={2}
-                          className="oryn-shockwave"
-                        />
-                        {BURST_ANGLES.map((deg) => {
-                          const rad = (deg * Math.PI) / 180;
-                          const tx = `${(Math.cos(rad) * 28).toFixed(1)}px`;
-                          const ty = `${(Math.sin(rad) * 28).toFixed(1)}px`;
-                          return (
-                            <circle
-                              key={deg}
-                              r={1.8}
-                              fill={deg % 90 === 0 ? '#F4F1EA' : '#6B9E7E'}
-                              style={{ '--tx': tx, '--ty': ty } as React.CSSProperties}
-                              className="oryn-particle-burst"
-                            />
-                          );
-                        })}
-                      </g>
+                        x={burst.x}
+                        y={burst.y}
+                        tone={burst.tone}
+                      />
                     ))}
                   </svg>
                 </div>

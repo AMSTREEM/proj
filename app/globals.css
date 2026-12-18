@@ -1600,8 +1600,38 @@ html[data-motion="reduced"] .oryn-plasma-pulse,
 html[data-motion="reduced"] .oryn-beam-laser,
 html[data-motion="reduced"] .oryn-streak-pulse,
 html[data-motion="reduced"] .oryn-absorption-ripple,
-html[data-motion="reduced"] .oryn-node-ignite {
+html[data-motion="reduced"] .oryn-node-ignite,
+html[data-motion="reduced"] .oryn-lightning-arc {
   animation: none !important;
 }
 
+.oryn-liquid-plasma {
+  filter: url(#oryn-liquid-plasma);
+}
 
+.oryn-dock-bottom-pill {
+  background: rgba(6, 6, 8, 0.8);
+  border: 1px solid rgba(255, 248, 238, 0.11);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  box-shadow:
+    0 24px 54px -16px rgba(0, 0, 0, 0.82),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+@keyframes orynLightningArc {
+  0% { stroke-dashoffset: 260; opacity: 1; }
+  75% { opacity: 0.95; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+.oryn-lightning-arc {
+  stroke-dasharray: 28 18;
+  animation: orynLightningArc 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oryn-lightning-arc {
+    animation: none !important;
+  }
+}

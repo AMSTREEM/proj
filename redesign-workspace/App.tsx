@@ -92,6 +92,7 @@ import {
 } from './utils/preferences';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Sidebar } from './components/Sidebar';
+import { GlobalLiquidPlasmaFilter } from './components/SpatialPhysicsEngine';
 import { isReducedMotionActive, SPRING_SNAPPY } from './utils/motionConfig';
 import { getSidebarViewOrder } from './utils/workspaceUiHelpers';
 import { QuickCaptureModal, QuickCaptureTab } from './components/QuickCaptureModal';
@@ -1820,6 +1821,7 @@ function WorkspaceShell({
         }
       `}</style>
       <div className="oryn-spatial-shell min-h-dvh w-full relative overflow-x-clip text-[var(--text-primary)]">
+        <GlobalLiquidPlasmaFilter />
         <AmbientConstellationCanvas className="fixed inset-0 z-0" />
 
         <Sidebar
@@ -1899,7 +1901,7 @@ function WorkspaceShell({
           </div>
         )}
 
-        <main className="oryn-main relative z-[1] min-h-dvh w-full px-4 sm:px-6 lg:pl-24 lg:pr-6 pt-4 pb-20 lg:pb-6">
+        <main className="oryn-main relative z-[1] min-h-dvh w-full px-4 sm:px-8 pt-4 pb-24">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               className="oryn-page-frame oryn-view-frame w-full"

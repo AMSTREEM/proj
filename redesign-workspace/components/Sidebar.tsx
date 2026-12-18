@@ -22,6 +22,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { CurrencyCode, OptionalModuleId, WorkspaceView } from '../types/os';
 import { isModuleEnabled } from '../utils/osLogic';
 import { EASE_SETTLE } from '../utils/motionConfig';
+import { computeDockMagnification } from '../utils/spatialPhysics';
 import { Avatar } from './DesignSystem';
 
 export interface SidebarProps {
@@ -69,7 +70,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
   onOpenQuickCapture,
 }) => {
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [cursorX, setCursorX] = useState<number | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
+  const buttonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [centersX, setCentersX] = useState<Record<string, number>>({});
+
   const mobileDrawerRef = useRef<HTMLElement>(null);
   const onCloseMobileRef = useRef(onCloseMobile);
 
@@ -126,101 +132,117 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const accountLabel = userEmail || displayName || 'Local workspace';
 
-  const getDockScale = (idx: number) => {
-    if (hoveredIdx === null) return 1;
-    const dist = Math.abs(idx - hoveredIdx);
-    if (dist === 0) return 1.24;
-    if (dist === 1) return 1.11;
-    if (dist === 2) return 1.04;
-    return 1;
+  const measureCenters = () => {
+    const next: Record<string, number> = {};
+    for (const item of dockItems) {
+      const btn = buttonRefs.current[item.id];
+      if (btn) {
+        const rect = btn.getBoundingClientRect();
+        next[item.id] = rect.left + rect.width / 2;
+      }
+    }
+    setCentersX(next);
   };
 
   return (
     <>
-      {/* Desktop Ultra-Minimal Floating Glass-Obsidian Dock */}
+      {/* Desktop Ultra-Minimal Bottom Floating Glass Pill with macOS Spring Magnification */}
       <aside
         aria-label="Floating Spatial Dock"
-        className="hidden lg:flex fixed left-4 top-1/2 -translate-y-1/2 z-40 flex-col items-center gap-2"
+        className="hidden lg:flex fixed bottom-4 left-1/2 -translate-x-1/2 z-40 items-center gap-2.5"
       >
         <nav
+          ref={navRef}
           aria-label="Workspace Navigation"
-          onMouseLeave={() => setHoveredIdx(null)}
-          className="oryn-dock-glass rounded-[14px] px-1.5 py-2 flex flex-col items-center gap-1"
+          onMouseEnter={measureCenters}
+          onMouseMove={(e) => {
+            if (Object.keys(centersX).length !== dockItems.length) {
+              measureCenters();
+            }
+            setCursorX(e.clientX);
+          }}
+          onMouseLeave={() => {
+            setCursorX(null);
+            setHoveredId(null);
+          }}
+          className="oryn-dock-bottom-pill rounded-full px-3 py-1.5 flex items-center gap-1"
         >
           {/* ORYN Singularity Mark */}
           <button
             type="button"
             onClick={() => onSelectView('command')}
             title="ORYN Spatial OS"
-            className="mb-1 flex h-8 w-8 items-center justify-center rounded-[9px] text-[var(--accent-primary)] hover:bg-white/5 transition-colors cursor-pointer"
+            className="mr-1 flex h-8 w-8 items-center justify-center rounded-full text-[var(--accent-primary)] hover:bg-white/5 transition-colors cursor-pointer"
           >
-            <span className="h-3 w-3 rounded-full border-[1.8px] border-current shadow-[0_0_12px_rgba(200,155,110,0.65)]" />
+            <span className="h-3 w-3 rounded-full border-[1.8px] border-current shadow-[0_0_14px_rgba(200,155,110,0.85)]" />
           </button>
 
-          {dockItems.map((item, idx) => {
+          {dockItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeView === item.id;
-            const isHovered = hoveredIdx === idx;
-            const scale = getDockScale(idx);
-            const translateX =
-              hoveredIdx === null
-                ? 0
-                : Math.abs(idx - hoveredIdx) === 0
-                  ? 5
-                  : Math.abs(idx - hoveredIdx) === 1
-                    ? 2.5
-                    : 0;
+            const isHovered = hoveredId === item.id;
+            const center = centersX[item.id];
+            const scale =
+              cursorX !== null && center !== undefined
+                ? computeDockMagnification(cursorX, center, 108, 1.44)
+                : isHovered
+                  ? 1.32
+                  : 1;
+            const liftY = -(scale - 1) * 18;
 
             return (
               <div
                 key={item.id}
-                onMouseEnter={() => setHoveredIdx(idx)}
-                className="relative flex items-center"
+                onMouseEnter={() => setHoveredId(item.id)}
+                className="relative flex flex-col items-center"
               >
+                {/* Floating Magnetic Tooltip Label */}
+                {isHovered && (
+                  <div className="pointer-events-none absolute bottom-[calc(100%+14px)] z-50 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium text-[#F4F1EA] oryn-dock-bottom-pill">
+                    <span>{item.label}</span>
+                    {item.count !== undefined && item.count > 0 && (
+                      <span className="ml-1.5 font-mono text-[10px] text-[#C89B6E] tabular-nums">
+                        {item.count}
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 <button
+                  ref={(el) => {
+                    buttonRefs.current[item.id] = el;
+                  }}
                   type="button"
                   onClick={() => onSelectView(item.id)}
                   aria-label={item.label}
                   aria-current={isActive ? 'page' : undefined}
                   style={{
-                    transform: `translate3d(${translateX}px, 0, 0) scale(${scale})`,
-                    transition: 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1)',
+                    transform: `translate3d(0, ${liftY.toFixed(2)}px, 0) scale(${scale})`,
+                    transition: 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
-                  className={`relative flex h-8 w-8 items-center justify-center rounded-[8px] cursor-pointer ${
+                  className={`relative flex h-9 w-9 items-center justify-center rounded-full cursor-pointer ${
                     isActive
-                      ? 'text-[var(--text-primary)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      ? 'text-[#F4F1EA]'
+                      : 'text-[#9A9389] hover:text-[#F4F1EA]'
                   }`}
                 >
                   {isActive && (
                     <motion.span
                       layoutId="oryn-dock-active"
                       aria-hidden="true"
-                      transition={{ type: 'spring', stiffness: 520, damping: 36 }}
-                      className="absolute inset-0 rounded-[8px] border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/18 shadow-[0_0_16px_rgba(200,155,110,0.28)]"
+                      transition={{ type: 'spring', stiffness: 500, damping: 32 }}
+                      className="absolute inset-0 rounded-full border border-[#C89B6E]/55 bg-[#C89B6E]/20 shadow-[0_0_22px_rgba(200,155,110,0.45)]"
                     />
                   )}
-                  <Icon className="relative h-3.5 w-3.5" strokeWidth={1.7} />
+                  <Icon className="relative h-4 w-4" strokeWidth={1.7} />
 
                   {item.count !== undefined && item.count > 0 && (
                     <span
                       aria-hidden="true"
-                      className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]"
+                      className="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-[#C89B6E] shadow-[0_0_8px_#C89B6E]"
                     />
                   )}
                 </button>
-
-                {/* Floating Magnetic Tooltip Label */}
-                {isHovered && (
-                  <div className="pointer-events-none absolute left-[calc(100%+12px)] z-50 whitespace-nowrap rounded-[6px] px-2.5 py-1 text-[11.5px] font-medium text-[var(--text-primary)] oryn-dock-glass">
-                    <span>{item.label}</span>
-                    {item.count !== undefined && item.count > 0 && (
-                      <span className="ml-1.5 font-mono text-[10px] text-[var(--accent-primary)] tabular-nums">
-                        {item.count}
-                      </span>
-                    )}
-                  </div>
-                )}
               </div>
             );
           })}
@@ -231,24 +253,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={onOpenQuickCapture}
               aria-label="Quick capture"
               title="Quick capture (C)"
-              className="mt-1 flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--dock-border)] bg-[var(--accent-primary)]/16 text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/28 transition-colors cursor-pointer"
+              className="ml-1 flex h-9 w-9 items-center justify-center rounded-full border border-[#C89B6E]/35 bg-[#C89B6E]/18 text-[#C89B6E] hover:bg-[#C89B6E]/32 hover:scale-110 transition-all cursor-pointer"
             >
-              <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+              <Plus className="h-4 w-4" strokeWidth={2} />
             </button>
           )}
-        </nav>
 
-        {/* Compact Account / Sync Orb */}
-        <button
-          type="button"
-          onClick={onAuthAction}
-          disabled={isSyncing}
-          title={userEmail ? `Synced: ${userEmail}` : 'Local mode · Sign in to sync'}
-          aria-label={userEmail ? `Account: ${userEmail}` : 'Sign in to sync'}
-          className="oryn-dock-glass h-9 w-9 rounded-full flex items-center justify-center hover:border-[var(--accent-primary)]/50 transition-colors cursor-pointer disabled:opacity-60"
-        >
-          <Avatar name={accountLabel} size="sm" />
-        </button>
+          <button
+            type="button"
+            onClick={onAuthAction}
+            disabled={isSyncing}
+            title={userEmail ? `Synced: ${userEmail}` : 'Local mode · Sign in to sync'}
+            aria-label={userEmail ? `Account: ${userEmail}` : 'Sign in to sync'}
+            className="ml-1 h-9 w-9 rounded-full flex items-center justify-center hover:scale-110 transition-transform cursor-pointer disabled:opacity-60"
+          >
+            <Avatar name={accountLabel} size="sm" />
+          </button>
+        </nav>
       </aside>
 
       {/* Mobile Slide-Over Glass Dock Drawer */}

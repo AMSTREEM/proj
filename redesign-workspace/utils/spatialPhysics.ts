@@ -611,3 +611,216 @@ export function computeThoughtConnectedIds(
   }
   return connected;
 }
+
+export interface NBodyNodeInput {
+  id: string;
+  homeX: number;
+  homeY: number;
+  radius: number;
+  mass?: number;
+  charge?: number;
+  phase?: number;
+  driftAmp?: number;
+}
+
+export interface NBodyNodeState {
+  id: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  mass: number;
+  charge: number;
+  phase: number;
+  trail: { x: number; y: number }[];
+}
+
+export interface NBodyStepParams {
+  timeMs: number;
+  dt?: number;
+  width: number;
+  height: number;
+  cursor?: { x: number; y: number; active: boolean } | null;
+  dragged?: { id: string; x: number; y: number; vx?: number; vy?: number } | null;
+  springK?: number;
+  damping?: number;
+  repelStrength?: number;
+  magnetStrength?: number;
+  magnetRadius?: number;
+  maxTrail?: number;
+}
+
+export function stepNBodySimulation(
+  prevStates: NBodyNodeState[],
+  targets: NBodyNodeInput[],
+  params: NBodyStepParams,
+): NBodyNodeState[] {
+  const dt = Math.min(2.2, Math.max(0.25, params.dt ?? 1));
+  const springK = params.springK ?? 0.028;
+  const damping = params.damping ?? 0.885;
+  const repelStrength = params.repelStrength ?? 0.68;
+  const magnetStrength = params.magnetStrength ?? 0.34;
+  const magnetRadius = params.magnetRadius ?? 190;
+  const maxTrail = params.maxTrail ?? 6;
+  const prevMap = new Map(prevStates.map((s) => [s.id, s]));
+
+  const next: NBodyNodeState[] = targets.map((t, idx) => {
+    const existing = prevMap.get(t.id);
+    const phase = t.phase ?? (idx * 1.37) % (Math.PI * 2);
+    const amp = t.driftAmp ?? 9;
+    const harmonicX = t.homeX + Math.sin(params.timeMs * 0.00085 + phase) * amp;
+    const harmonicY = t.homeY + Math.cos(params.timeMs * 0.00105 + phase * 1.3) * (amp * 0.82);
+
+    if (params.dragged && params.dragged.id === t.id) {
+      const dx = params.dragged.x - (existing?.x ?? harmonicX);
+      const dy = params.dragged.y - (existing?.y ?? harmonicY);
+      const prevTrail = existing?.trail ?? [];
+      const nextTrail = [...prevTrail, { x: params.dragged.x, y: params.dragged.y }].slice(-maxTrail);
+      return {
+        id: t.id,
+        x: params.dragged.x,
+        y: params.dragged.y,
+        vx: params.dragged.vx ?? dx,
+        vy: params.dragged.vy ?? dy,
+        radius: t.radius,
+        mass: t.mass ?? 1,
+        charge: t.charge ?? 1,
+        phase,
+        trail: nextTrail,
+      };
+    }
+
+    let x = existing ? existing.x : harmonicX;
+    let y = existing ? existing.y : harmonicY;
+    let vx = existing ? existing.vx : 0;
+    let vy = existing ? existing.vy : 0;
+    const mass = Math.max(0.4, t.mass ?? 1);
+
+    // Spring pull toward Lissajous orbit home
+    vx += ((harmonicX - x) * springK * dt) / mass;
+    vy += ((harmonicY - y) * springK * dt) / mass;
+
+    // Magnetic cursor curvature
+    if (params.cursor && params.cursor.active) {
+      const mdx = params.cursor.x - x;
+      const mdy = params.cursor.y - y;
+      const dist = Math.hypot(mdx, mdy);
+      if (dist > 6 && dist < magnetRadius) {
+        const falloff = Math.pow(1 - dist / magnetRadius, 1.4);
+        vx += (mdx / dist) * magnetStrength * falloff * dt;
+        vy += (mdy / dist) * magnetStrength * falloff * dt;
+      }
+    }
+
+    vx *= Math.pow(damping, dt);
+    vy *= Math.pow(damping, dt);
+    x += vx * dt;
+    y += vy * dt;
+
+    // Soft viewport containment
+    const pad = t.radius + 10;
+    if (x < pad) {
+      x = pad;
+      vx = Math.abs(vx) * 0.6;
+    } else if (x > params.width - pad) {
+      x = params.width - pad;
+      vx = -Math.abs(vx) * 0.6;
+    }
+    if (y < pad) {
+      y = pad;
+      vy = Math.abs(vy) * 0.6;
+    } else if (y > params.height - pad) {
+      y = params.height - pad;
+      vy = -Math.abs(vy) * 0.6;
+    }
+
+    const prevTrail = existing?.trail ?? [];
+    const movedEnough =
+      prevTrail.length === 0 ||
+      Math.hypot(x - prevTrail[prevTrail.length - 1].x, y - prevTrail[prevTrail.length - 1].y) > 2.2;
+    const trail = movedEnough ? [...prevTrail, { x, y }].slice(-maxTrail) : prevTrail;
+
+    return {
+      id: t.id,
+      x,
+      y,
+      vx,
+      vy,
+      radius: t.radius,
+      mass,
+      charge: t.charge ?? 1,
+      phase,
+      trail,
+    };
+  });
+
+  // Pairwise soft collision & charge repulsion
+  for (let i = 0; i < next.length; i += 1) {
+    for (let j = i + 1; j < next.length; j += 1) {
+      const a = next[i];
+      const b = next[j];
+      if (params.dragged?.id === a.id || params.dragged?.id === b.id) continue;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy) || 0.001;
+      const minDist = a.radius + b.radius + 18;
+      if (dist < minDist) {
+        const push = ((minDist - dist) / minDist) * repelStrength * dt;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        a.vx -= nx * push;
+        a.vy -= ny * push;
+        b.vx += nx * push;
+        b.vy += ny * push;
+        const overlap = (minDist - dist) * 0.14;
+        a.x -= nx * overlap;
+        a.y -= ny * overlap;
+        b.x += nx * overlap;
+        b.y += ny * overlap;
+      }
+    }
+  }
+
+  return next;
+}
+
+export interface ElasticTetherMetrics {
+  distance: number;
+  tension: number;
+  color: string;
+  strokeWidth: number;
+  pathD: string;
+}
+
+export function computeElasticTether(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  maxDist = 260,
+): ElasticTetherMetrics {
+  const distance = Math.hypot(x2 - x1, y2 - y1);
+  const tension = Math.min(1, Math.max(0, distance / Math.max(1, maxDist)));
+  const color = tension < 0.35 ? '#6B9E7E' : tension < 0.72 ? '#C89B6E' : '#F4F1EA';
+  const strokeWidth = 1.4 + tension * 2.2;
+  const mx = (x1 + x2) / 2;
+  const my = (y1 + y2) / 2 - (1 - tension) * 18;
+  const pathD = `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  return { distance, tension, color, strokeWidth, pathD };
+}
+
+export function computeDockMagnification(
+  cursorX: number | null,
+  itemCenterX: number,
+  influenceRadius = 120,
+  maxScale = 1.46,
+): number {
+  if (cursorX === null) return 1;
+  const dist = Math.abs(cursorX - itemCenterX);
+  if (dist >= influenceRadius) return 1;
+  const normalized = dist / influenceRadius;
+  const cosineFalloff = (1 + Math.cos(normalized * Math.PI)) / 2;
+  return Number((1 + (maxScale - 1) * cosineFalloff).toFixed(3));
+}
+

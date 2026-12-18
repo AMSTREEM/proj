@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { CurrencyCode, FinanceEntry, FinanceEntryType, FinanceTxType } from '../types/os';
 import {
@@ -37,6 +37,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   onDeleteFinance,
 }) => {
   const reducedMotion = useReducedMotionFlag();
+  const riverCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const todayIso = toLocalIsoDate();
   const monthPrefix = todayIso.slice(0, 7);
   const currencyMeta = getCurrencyMeta(currencyCode);
@@ -102,6 +103,106 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     () => entries.find((e) => e.id === selectedEntryId) ?? null,
     [entries, selectedEntryId],
   );
+
+  // 60fps Particle Cashflow River streaming luminous micro-particles along cubic Bezier currents
+  useEffect(() => {
+    const canvas = riverCanvasRef.current;
+    if (!canvas || reducedMotion || entries.length === 0) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = RIVER_W * dpr;
+    canvas.height = RIVER_H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    type FlowCurve = {
+      x0: number;
+      y0: number;
+      cx1: number;
+      cy1: number;
+      cx2: number;
+      cy2: number;
+      x1: number;
+      y1: number;
+      rgb: string;
+    };
+
+    const curves: FlowCurve[] = [];
+    const inCount = Math.max(1, incomeCategories.length);
+    incomeCategories.forEach((_, idx) => {
+      const y = inCount === 1 ? CORE_Y : 86 + (idx / (inCount - 1)) * (RIVER_H - 172);
+      const sx = 156;
+      curves.push({
+        x0: sx,
+        y0: y,
+        cx1: sx + 140,
+        cy1: y,
+        cx2: CORE_X - 150,
+        cy2: CORE_Y,
+        x1: CORE_X - 54,
+        y1: CORE_Y,
+        rgb: '107, 158, 126',
+      });
+    });
+
+    const outCount = Math.max(1, expenseCategories.length);
+    expenseCategories.forEach((_, idx) => {
+      const y = outCount === 1 ? CORE_Y : 72 + (idx / (outCount - 1)) * (RIVER_H - 144);
+      const ex = RIVER_W - 156;
+      curves.push({
+        x0: CORE_X + 54,
+        y0: CORE_Y,
+        cx1: CORE_X + 150,
+        cy1: CORE_Y,
+        cx2: ex - 140,
+        cy2: y,
+        x1: ex,
+        y1: y,
+        rgb: '200, 155, 110',
+      });
+    });
+
+    if (curves.length === 0) return;
+
+    const particles = Array.from({ length: Math.min(240, curves.length * 26) }, (_, i) => ({
+      curveIdx: i % curves.length,
+      t: Math.random(),
+      speed: 0.0045 + Math.random() * 0.0055,
+      r: 1.1 + Math.random() * 1.4,
+      offset: (Math.random() - 0.5) * 6,
+    }));
+
+    let raf = 0;
+    const render = () => {
+      ctx.clearRect(0, 0, RIVER_W, RIVER_H);
+      for (const p of particles) {
+        p.t = (p.t + p.speed) % 1;
+        const c = curves[p.curveIdx];
+        const mt = 1 - p.t;
+        const x =
+          mt * mt * mt * c.x0 +
+          3 * mt * mt * p.t * c.cx1 +
+          3 * mt * p.t * p.t * c.cx2 +
+          p.t * p.t * p.t * c.x1;
+        const y =
+          mt * mt * mt * c.y0 +
+          3 * mt * mt * p.t * c.cy1 +
+          3 * mt * p.t * p.t * c.cy2 +
+          p.t * p.t * p.t * c.y1 +
+          p.offset;
+        const alpha = Math.sin(p.t * Math.PI) * 0.85;
+        ctx.fillStyle = `rgba(${c.rgb}, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      raf = requestAnimationFrame(render);
+    };
+
+    raf = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(raf);
+  }, [entries.length, expenseCategories, incomeCategories, reducedMotion]);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -185,9 +286,14 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           </div>
         ) : (
           <div className="relative w-full overflow-x-auto no-scrollbar">
+            <canvas
+              ref={riverCanvasRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full min-w-[680px] h-[400px]"
+            />
             <svg
               viewBox={`0 0 ${RIVER_W} ${RIVER_H}`}
-              className="w-full min-w-[680px] h-[400px] overflow-visible"
+              className="relative w-full min-w-[680px] h-[400px] overflow-visible"
             >
               {/* Inflow Streams (Left -> Core) */}
               {incomeCategories.map((cat, idx) => {
